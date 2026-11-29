@@ -10,6 +10,7 @@ import Carbon.HIToolbox
 import Combine
 import Quartz
 import SwiftUI
+import os
 
 private enum Layout {
     static let virtualNotchWidth: CGFloat = 185
@@ -57,6 +58,8 @@ struct Opening {
 /// One notch on one display: owns its window and decides when to peek, open and close.
 @MainActor
 final class NotchController {
+    /// Each click on the closed notch and what came of it, so one that opens nothing can be traced.
+    nonisolated static let clicks = Logger(subsystem: "dev.vibe.Glance", category: "clicks")
     /// The menu for a right-click on the notch, or a finger held on it.
     var contextMenu: (() -> NSMenu?)?
 
@@ -1246,7 +1249,10 @@ final class NotchController {
     /// the bubble shows. A tap in its window's margin, which takes them while a finger holds it open,
     /// closes it, as one anywhere else does.
     private func press(at p: CGPoint) {
-        guard !holds.contains(.sound), !model.activityControlsHidden else { return }
+        guard !holds.contains(.sound), !model.activityControlsHidden else {
+            Self.clicks.notice("Press ignored: Sound open \(self.holds.contains(.sound), privacy: .public), folding \(self.model.activityFolded, privacy: .public), opening \(self.model.activityOpening, privacy: .public)")
+            return
+        }
         // A done timer's buttons, in the closed notch, are buttons of their own.
         alertPress.begin(on: alertButton(at: p), alert: model.alert?.id)
         model.pressedAlertButton = alertPress.highlight(over: alertButton(at: p), alert: model.alert?.id)
@@ -1316,6 +1322,8 @@ final class NotchController {
             if model.state != .open { openTask?.cancel() }
         } else if opening.onClick, onBubble ? bubbleZone?.contains(p) == true : interactiveZone.contains(p) {
             open(byClick: true)
+        } else {
+            Self.clicks.notice("Release opened nothing: on click \(opening.onClick, privacy: .public), on the notch \(self.interactiveZone.contains(p), privacy: .public)")
         }
     }
 
@@ -1494,19 +1502,30 @@ final class NotchController {
         if !forDrop, !holds.contains(.keyboard), let alert = model.alert, !model.collapsed,
             Self.extendedWing(for: alert, closed: model.closedSize) != nil
         {
+            if byClick { Self.clicks.notice("Extending an announcement on a click: \(String(describing: alert.kind), privacy: .public)") }
             if !model.alertExtended { extend(alert) }
             return
         }
         // With no song and no live activity, there's no player to open to: the tray instead, or
         // nothing, as the Dynamic Island has nothing to expand with nothing going on.
-        guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty, trayOn: Tray.isOn) else { return }
+        guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty, trayOn: Tray.isOn) else {
+            Self.clicks.notice("Nothing to open: song \(self.nowPlaying.hasMedia, privacy: .public), activities \(self.model.activities.count, privacy: .public)")
+            return
+        }
         // Dismissing the announcement and choosing the open destination share one housing fold.
         if !forDrop { foldAnnouncement() }
         // The screen recording's countdown has nothing to open to, as on the iPhone.
-        if !forDrop, model.opensToNothing(fromBubble: model.bubbleHovered) { return }
+        if !forDrop, model.opensToNothing(fromBubble: model.bubbleHovered) {
+            Self.clicks.notice("Opens to nothing: a recording's countdown")
+            return
+        }
         // At the bench, it opens only to what's being tried, never to the player, unless what's tried
         // is announced, which is what opening is tried against.
-        if !ActivityBench.opensToPlayer, model.expansion(fromBubble: model.bubbleHovered) == nil { return }
+        if !ActivityBench.opensToPlayer, model.expansion(fromBubble: model.bubbleHovered) == nil {
+            Self.clicks.notice("Bench: not opening to the player")
+            return
+        }
+        if byClick { Self.clicks.notice("Opening to \(String(describing: page), privacy: .public) on a click, playing \(self.nowPlaying.isPlaying, privacy: .public)") }
         // A timer that's done has been seen: it's no longer said.
         ClockActivity.shared.dismissRing()
         // On a display that takes a finger, with the pointer elsewhere and not from the keyboard, a
