@@ -10,6 +10,10 @@
 
 ### Live Activities
 
+- Changed music recognition's waveform to show what it hears as the player's
+  waveform shows music, bass to treble, in Shazam's blue, and a song it finds
+  to come in with its cover already loaded, the waveform giving way to it.
+
 - Fixed an AirPods case running low showing macOS's banner under the menu bar
   rather than in the notch, when its level came in just after the earbuds
   connected, as it often does after the Mac wakes.

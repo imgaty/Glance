@@ -125,6 +125,9 @@ final class MusicRecognitionActivity: ObservableObject {
         var openMicrophoneSettings: () -> Bool
         /// The song a search macOS ran found, if it found one, begun since then (see `ShazamHistory`).
         var foundSince: (Date) async -> Song? = { _ in nil }
+        /// A found song's cover, fetched before it shows, so it comes in whole rather than after a
+        /// stand-in.
+        var loadCover: (URL) async -> NSImage? = { _ in nil }
 
         static var native: Backend {
             Backend(
@@ -135,7 +138,13 @@ final class MusicRecognitionActivity: ObservableObject {
                 openMicrophoneSettings: {
                     guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") else { return false }
                     return NSWorkspace.shared.open(url)
-                }, foundSince: { await ShazamHistory.waitForSong(since: $0) })
+                }, foundSince: { await ShazamHistory.waitForSong(since: $0) },
+                loadCover: { url in
+                    var request = URLRequest(url: url, timeoutInterval: 3)
+                    request.cachePolicy = .returnCacheDataElseLoad
+                    guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
+                    return NSImage(data: data)
+                })
         }
     }
 
@@ -156,6 +165,8 @@ final class MusicRecognitionActivity: ObservableObject {
         }
     }
     @Published private(set) var actionFailure: String?
+    /// The found song's cover, fetched before the song shows.
+    @Published private(set) var cover: NSImage?
     @Published private(set) var identity: UUID?
     /// When it began listening, for the words that follow "Listening…" as it goes on.
     @Published private(set) var listeningSince: Date?
@@ -207,6 +218,7 @@ final class MusicRecognitionActivity: ObservableObject {
         self.isEnabled = isEnabled
         self.followsElsewhere = followsElsewhere
         self.listens = listens
+        levels.withBands = true
     }
 
     /// Goes once the state it shows has been seen, unless something else happened meanwhile.
@@ -255,6 +267,7 @@ final class MusicRecognitionActivity: ObservableObject {
         guard isEnabled(), !live || ActivityBench.scene == nil else { return }
         endRequest()
         closing?.cancel()
+        cover = nil
         mirroring = true
         mirroredSince = .now
         following = true
@@ -275,6 +288,10 @@ final class MusicRecognitionActivity: ObservableObject {
             guard let self else { return }
             let song = await backend.foundSince(since)
             guard request == token, !Task.isCancelled else { return }
+            if let url = song?.artworkURL {
+                cover = await backend.loadCover(url)
+                guard request == token, !Task.isCancelled else { return }
+            }
             mirroring = false
             following = false
             finish(token)
@@ -289,6 +306,7 @@ final class MusicRecognitionActivity: ObservableObject {
         guard !isWorking else { return }
         following = false
         mirroring = false
+        cover = nil
         guard benched || isEnabled(), benched || !live || ActivityBench.scene == nil else { return }
         identity = UUID()
         actionFailure = nil
@@ -341,6 +359,10 @@ final class MusicRecognitionActivity: ObservableObject {
             state = .recognizing
             let result = await current.result()
             guard request == token, !Task.isCancelled else { return }
+            if case .match(let song) = result, let url = song.artworkURL {
+                cover = await backend.loadCover(url)
+                guard request == token, !Task.isCancelled else { return }
+            }
             // Even a framework failure must leave the microphone off. Stop before publishing a
             // terminal state so the visible result never implies recording has finished early.
             current.cancel()
@@ -389,6 +411,7 @@ final class MusicRecognitionActivity: ObservableObject {
         endRequest()
         following = false
         mirroring = false
+        cover = nil
         state = .idle
         identity = nil
         actionFailure = nil

@@ -88,6 +88,9 @@ struct MusicRecognitionCompactView: View {
                     trailing(h)
                         .padding(.trailing, h * ShazamLook.waveEdge)
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                        // Listening becomes the song it found as one thing gives way to another
+                        // beside the camera, on the island's spring, its cover already fetched.
+                        .animation(IslandMotion.open, value: state.isWorking)
                         .islandFade(!leadingOnly)
                 }
             }
@@ -99,10 +102,26 @@ struct MusicRecognitionCompactView: View {
     @ViewBuilder private func trailing(_ h: CGFloat) -> some View {
         if state.isWorking {
             ShazamWave(levels: activity.levels, height: h)
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
         } else if case .match(let song) = state, let url = song.artworkURL {
-            AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.2) }
+            SongCover(url: url, fetched: activity.cover)
                 .frame(width: h * ShazamLook.mark, height: h * ShazamLook.mark)
                 .clipShape(RoundedRectangle(cornerRadius: h * ShazamLook.mark * ArtworkShape.restingRadius, style: .continuous))
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+        }
+    }
+}
+
+/// A found song's cover: the one fetched before the song showed, or, if that failed, fetched now.
+struct SongCover: View {
+    let url: URL
+    let fetched: NSImage?
+
+    var body: some View {
+        if let fetched {
+            Image(nsImage: fetched).resizable().interpolation(.high).scaledToFill()
+        } else {
+            AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.2) }
         }
     }
 }
@@ -168,32 +187,32 @@ private struct ShazamGlyph: View {
     }
 }
 
-/// A waveform of what it hears, in Shazam's blue, as iOS 27's: six bars, newest at the right, dots
-/// when it's quiet. `height` is the island's height beside the camera; opened, its bars are wider
-/// and taller, as measured.
+/// A waveform of what it hears, in Shazam's blue: six bars from bass to treble, drawn as the music's
+/// waveform is (Apple's binned FFT, its bars' widths and rounding, each reading eased in over 80 ms),
+/// in iOS 27's place and size for it; dots when it's quiet. `height` is the island's height beside
+/// the camera; opened, it's wider and taller, as measured (the user, 2026-11-29: "the waveform
+/// should be of the audio its listening to, and follow the same apple waveform system").
 struct ShazamWave: View {
     @ObservedObject var levels: RecordingLevels
     let height: CGFloat
     var opened = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let look = ShazamLook.self
-        let h = height
-        let bar = h * (opened ? look.openBar : look.bar)
-        let pitch = h * (opened ? look.openPitch : look.pitch)
-        let tallest = h * (opened ? look.openTallest : look.tallest)
-        let count = look.bars
-        let shown = Array(levels.levels.suffix(count))
-        let padded = Array(repeating: CGFloat(0), count: max(count - shown.count, 0)) + shown
-        HStack(spacing: pitch - bar) {
-            ForEach(Array(padded.enumerated()), id: \.offset) { _, level in
-                Capsule()
-                    .fill(look.blue)
-                    .frame(width: bar, height: bar + (tallest - bar) * min(level * 1.6, 1))
-                    .animation(.easeOut(duration: 0.12), value: level)
+        let size = CGSize(
+            width: ShazamLook.waveWidth(height, opened: opened), height: height * (opened ? ShazamLook.openTallest : ShazamLook.tallest))
+        let shown = reduceMotion ? WaveformGlyph.motionless : levels.bands
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<AudioLevels.bands, id: \.self) { index in
+                let rect = WaveformGlyph.bar(index, level: index < shown.count ? shown[index] : 0, in: size)
+                RoundedRectangle(cornerRadius: WaveformGlyph.cornerRadius, style: .continuous)
+                    .fill(ShazamLook.blue)
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
             }
         }
-        .frame(width: look.waveWidth(h, opened: opened), height: tallest)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .animation(reduceMotion ? nil : WaveformGlyph.readingCurve, value: shown)
         .accessibilityHidden(true)
     }
 }
@@ -354,16 +373,15 @@ struct MusicRecognitionActivityView: View {
                 }
             }
         }
+        // The disc becomes the song's cover, already fetched, and the waveform gives way to what
+        // there is to do with the song, on the island's spring.
+        .animation(IslandMotion.open, value: state.isWorking)
         .accessibilityLabel(String(localized: "Music Recognition"))
     }
 
     @ViewBuilder private func picture(_ side: CGFloat, opens: Bool) -> some View {
         if case .match(let song) = state, let url = song.artworkURL {
-            let cover = AsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Color.white.opacity(0.2)
-            }
+            let cover = SongCover(url: url, fetched: activity.cover)
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: side * 0.2237, style: .continuous))
             if opens {

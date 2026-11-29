@@ -29,6 +29,12 @@ final class RecordingLevels: ObservableObject {
 
     /// From 0 to 1, as many as the open waveform shows.
     @Published private(set) var levels: [CGFloat] = []
+    /// What it hears, bass to treble, as the music's waveform shows the music (see `BinnedFFT`):
+    /// for a song search, which shows what it listens to as music's bars do. Only with `withBands`.
+    @Published private(set) var bands = [Float](repeating: 0, count: AudioLevels.bands)
+    var withBands = false
+    private var bandAnalyzer: ListeningBands?
+    private var bandClock: Timer?
     private var loudest: CGFloat = 0
     private var engine: AVAudioEngine?
     private var clock: Timer?
@@ -42,6 +48,14 @@ final class RecordingLevels: ObservableObject {
     func start() {
         guard clock == nil else { return }
         if !madeUp { startMicrophone() }
+        if withBands, madeUp {
+            // At the bench and in tests, as the made-up song's waveform moves.
+            let timer = Timer(timeInterval: 1 / BinnedFFT.readingsPerSecond, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.bands = WaveformGlyph.demoLevels(at: Date.now.timeIntervalSinceReferenceDate) }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            bandClock = timer
+        }
         let timer = Timer(timeInterval: RecordingLook.barTime, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -53,6 +67,8 @@ final class RecordingLevels: ObservableObject {
     func pause() {
         clock?.invalidate()
         clock = nil
+        bandClock?.invalidate()
+        bandClock = nil
         stopMicrophone()
     }
 
@@ -60,6 +76,7 @@ final class RecordingLevels: ObservableObject {
         pause()
         loudest = 0
         levels = []
+        bands = [Float](repeating: 0, count: AudioLevels.bands)
     }
 
     private func tick() {
@@ -106,9 +123,15 @@ final class RecordingLevels: ObservableObject {
         guard engine == nil else { return }
         let engine = AVAudioEngine()
         let input = engine.inputNode
-        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buffer, _ in
+        let format = input.outputFormat(forBus: 0)
+        let analyzer = withBands ? ListeningBands(sampleRate: format.sampleRate) { [weak self] bands in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.bands = bands } }
+        } : nil
+        bandAnalyzer = analyzer
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
             let count = Int(buffer.frameLength)
+            analyzer?.append(channel, count: count)
             var sum: Float = 0
             for index in 0..<count { sum += channel[index] * channel[index] }
             let level = Self.level(rms: (sum / Float(count)).squareRoot())
@@ -131,6 +154,56 @@ final class RecordingLevels: ObservableObject {
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil
+        bandAnalyzer?.stop()
+        bandAnalyzer = nil
+    }
+}
+
+/// What the microphone hears as the music's waveform's bands: the latest `BinnedFFT.size` samples,
+/// through Apple's binned FFT, `BinnedFFT.readingsPerSecond` times a second, off the main thread.
+final class ListeningBands: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ring = [Float](repeating: 0, count: BinnedFFT.size)
+    private var next = 0
+    private var filled = 0
+    private let fft: BinnedFFT
+    private let queue = DispatchQueue(label: "Glance.ListeningBands", qos: .userInitiated)
+    private var timer: DispatchSourceTimer?
+
+    init(sampleRate: Double, publish: @escaping @Sendable ([Float]) -> Void) {
+        fft = BinnedFFT(sampleRate: sampleRate)
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 1 / BinnedFFT.readingsPerSecond)
+        timer.setEventHandler { [weak self] in
+            guard let self, let window = latest() else { return }
+            publish(fft.levels(window))
+        }
+        self.timer = timer
+        timer.resume()
+    }
+
+    /// From the audio thread.
+    func append(_ samples: UnsafePointer<Float>, count: Int) {
+        lock.withLock {
+            for index in 0..<count {
+                ring[next] = samples[index]
+                next = (next + 1) % ring.count
+            }
+            filled = min(filled + count, ring.count)
+        }
+    }
+
+    /// The window, oldest first, once there's a whole one.
+    func latest() -> [Float]? {
+        lock.withLock {
+            guard filled == ring.count else { return nil }
+            return Array(ring[next...] + ring[..<next])
+        }
+    }
+
+    func stop() {
+        timer?.cancel()
+        timer = nil
     }
 }
 

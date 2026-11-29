@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 
@@ -18,6 +19,7 @@ struct SystemRecognitionTests {
         /// What macOS's own search found, as its Shazam library tells, and since when it was asked.
         var found: MusicRecognitionActivity.Song?
         var foundAskedSince: Date?
+        var coversLoaded = 0
 
         var backend: MusicRecognitionActivity.Backend {
             .init(
@@ -38,6 +40,10 @@ struct SystemRecognitionTests {
                 foundSince: {
                     self.foundAskedSince = $0
                     return self.found
+                },
+                loadCover: { _ in
+                    self.coversLoaded += 1
+                    return NSImage(size: CGSize(width: 4, height: 4))
                 })
         }
     }
@@ -157,6 +163,9 @@ struct SystemRecognitionTests {
         activity.followedEnded()
         try await Task.sleep(for: .milliseconds(30))
         #expect(activity.state == .match(song))
+        // Its cover was fetched before it showed, so it comes in whole.
+        #expect(recognizer.coversLoaded == 1)
+        #expect(activity.cover != nil)
         let asked = try #require(recognizer.foundAskedSince)
         #expect(asked <= began && asked > began - 10)
         activity.dismiss()
