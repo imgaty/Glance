@@ -1410,7 +1410,7 @@ struct NotchView: View {
             // Beside an open view, it comes out of the view's body, under the flare its top corner
             // reaches out to the screen's edge with, and rests past that flare.
             notchEnd: model.state != .open ? m.bodyWidth / 2 - m.fold : beside ? m.bodyWidth / 2 : restingEnd,
-            travel: beside ? m.flare : 0,
+            travel: beside ? IslandBubble.clearance(flare: m.flare, height: model.closedSize.height) - model.closedSize.height * IslandBubble.gap : 0,
             hidden: (model.state == .open && !beside) || model.activityFolded,
             swell: model.bubbleOutline, toolMotion: model.toolPresentation)
     }

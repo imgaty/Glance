@@ -2662,7 +2662,7 @@ final class NotchController {
         let h = model.closedSize.height
         let m = model.metrics(for: .open)
         let w = model.bubbleWidth(for: model.activities.first)
-        let out = m.bodyWidth / 2 + m.flare + h * IslandBubble.gap
+        let out = m.bodyWidth / 2 + IslandBubble.clearance(flare: m.flare, height: h)
         let left = Self.readsRightToLeft ? centerX - out - w : centerX + out
         return CGRect(x: left - 4, y: topY - h - 4, width: w + 8, height: h + 6)
     }

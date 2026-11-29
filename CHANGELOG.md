@@ -424,6 +424,10 @@
 
 ### Opening and displays
 
+- Fixed the bubble resting too far from an open view. It now keeps its gap
+  from the open notch's side, rather than from the tip of its flared top
+  corner, and comes about 12 points closer.
+
 - Fixed a click just beside the open notch leaving it open. A click anywhere
   but the notch, or the bubble beside it, now closes it.
 

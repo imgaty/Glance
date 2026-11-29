@@ -47,8 +47,9 @@ struct IslandBubble: View {
     var width: CGFloat? = nil
     /// How far from the notch's middle its trailing end is, which the bubble sits off.
     let notchEnd: CGFloat
-    /// How much further out than its gap it rests: beside an open view, past the flare its top
-    /// corner reaches out to the screen's edge with, coming out of the view's body under it.
+    /// How much further out than its gap it rests: beside an open view, clear of the flare its top
+    /// corner reaches out to the screen's edge with, coming out of the view's body under it (see
+    /// `clearance`).
     var travel: CGFloat = 0
     /// The notch is open over it: nothing of the bubble shows over its glass.
     let hidden: Bool
@@ -57,6 +58,7 @@ struct IslandBubble: View {
     var toolMotion = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandExpansionMotion) private var expansionMotion
+    @Environment(\.displayScale) private var displayScale
     /// What it showed, kept on as it runs back into the notch, so it fades as it goes rather than
     @Environment(\.displayScale) private var displayScale
     /// vanishing.
@@ -74,6 +76,34 @@ struct IslandBubble: View {
 
     /// Off the notch's end, by its height: 7.5 points off a 34.5 point island.
     static let gap: CGFloat = 0.217
+
+    /// How far past the notch's straight side the bubble's near end rests, for a top corner that
+    /// flares out this far at the screen's edge: `gap` from the notch's outline level with the
+    /// bubble's middle, as off the closed notch's end, and never nearer than half that to the flare
+    /// above, whose tip reaches furthest out along the screen's edge. Measured from that tip, it sat
+    /// about 12 points further off an open view (the user, 2026-11-29: "the trailing looks too far").
+    static func clearance(flare: CGFloat, height h: CGFloat) -> CGFloat {
+        let r = h / 2, wanted = h * gap, f = max(flare, 0)
+        // The flare as a quarter circle from its tip at the screen's edge down to the straight side.
+        let arc = (0...48).map { step -> CGPoint in
+            let angle = CGFloat(step) / 48 * .pi / 2
+            return CGPoint(x: f - f * sin(angle), y: f - f * cos(angle))
+        }
+        // Where the outline is, level with the bubble's middle.
+        let middle = r < f ? f - (f * f - (f - r) * (f - r)).squareRoot() : 0
+        func nearest(_ end: CGFloat) -> CGFloat {
+            let center = CGPoint(x: end + r, y: r)
+            let side = hypot(center.x, max(f - center.y, 0))
+            let curve = arc.map { hypot(center.x - $0.x, center.y - $0.y) }.min() ?? side
+            return min(side, curve) - r
+        }
+        var (low, high) = (CGFloat(0), f + wanted + h)
+        for _ in 0..<40 {
+            let mid = (low + high) / 2
+            if nearest(mid) < wanted / 2 { low = mid } else { high = mid }
+        }
+        return max(middle + wanted, high)
+    }
     /// How long it keeps what it showed as it runs back into the notch, at the notch's pace.
     private static var keeping: Duration { SystemActivityView.folding * (1 / max(NotchMotion.pace, 0.01)) }
 
@@ -145,6 +175,9 @@ struct IslandBubble: View {
                 }
                 .modifier(BubbleGlyph(out: reduceMotion ? 1 : out))
                 .animation(motion, value: out)
+                // In the middle of its outline as it leans and swells, as the notch's is.
+                .offset(x: (swell.trailing - swell.leading) / 2, y: swell.bottom / 2)
+                .animation(NotchMotion.hover, value: swell)
                 .animation(Animation.easeOut(duration: 0.1).paced) { $0.opacity(hidden ? 0 : 1) }
             }
             .frame(width: w, height: h)
