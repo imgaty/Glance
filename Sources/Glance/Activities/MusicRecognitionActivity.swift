@@ -7,7 +7,9 @@
 
 import AVFoundation
 import AppKit
+import Security
 import ShazamKit
+import os
 
 /// A recognition session started in Glance, or one following a song search macOS began for
 /// someone else (see `follow`). It never writes songs to the person's Shazam library.
@@ -17,7 +19,18 @@ final class MusicRecognitionActivity: ObservableObject {
         isEnabled: {
             (UserDefaults.standard.object(forKey: Preferences.activityRecognition) as? Bool ?? true)
                 && (UserDefaults.standard.object(forKey: Preferences.notchEnabled) as? Bool ?? true)
-        }, followsElsewhere: { LiveActivityPlace.allowsRecognitionsElsewhere() })
+        }, followsElsewhere: { LiveActivityPlace.allowsRecognitionsElsewhere() && MusicRecognitionActivity.signedForShazam })
+
+    /// Whether this copy of Glance is signed as an app of a developer team, which ShazamKit needs
+    /// to match a song. Built and signed on a Mac without a paid developer account, it isn't, and
+    /// every match is refused as "Missing entitlements" (seen 2026-11-29): Glance then never follows
+    /// a song search begun elsewhere, which it couldn't name.
+    nonisolated static let signedForShazam: Bool = {
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        return SecTaskCopyValueForEntitlement(task, "com.apple.application-identifier" as CFString, nil) != nil
+    }()
+
+    nonisolated static let log = Logger(subsystem: "dev.vibe.Glance", category: "songSearches")
 
     enum Permission: Equatable {
         case notDetermined, authorized, denied, restricted
@@ -161,6 +174,8 @@ final class MusicRecognitionActivity: ObservableObject {
     var stopFollowed: @MainActor () -> Void = {}
     /// Whether this search follows one macOS began (see `follow`).
     private(set) var following = false
+    /// ShazamKit refused this copy of Glance: a search begun elsewhere isn't followed again.
+    private(set) var unavailable = false
     private let live: Bool
     private var benched = false
     private var settingsObserver: NSObjectProtocol?
@@ -212,7 +227,10 @@ final class MusicRecognitionActivity: ObservableObject {
     /// notch shows it as its own, with the song it finds. It never asks for the microphone itself:
     /// without access already given, the search is left to macOS, as it is with Menu Bar chosen.
     func follow() {
-        guard !isWorking, !benched, followsElsewhere(), backend.permission() == .authorized else { return }
+        guard !isWorking, !benched, !unavailable, followsElsewhere(), backend.permission() == .authorized else {
+            Self.log.notice("Not following a song search begun elsewhere: unavailable \(self.unavailable, privacy: .public), signed \(Self.signedForShazam, privacy: .public)")
+            return
+        }
         recognize()
         following = isWorking
     }
@@ -290,7 +308,15 @@ final class MusicRecognitionActivity: ObservableObject {
                 switch result {
                 case .match(let song): state = .match(song)
                 case .noMatch: state = .noMatch
-                case .failure(let failure): state = .failure(failure)
+                case .failure(.configuration) where following:
+                    // Nothing to say about a search someone else began, which goes on in macOS.
+                    unavailable = true
+                    finish(token)
+                    dismiss()
+                    return
+                case .failure(let failure):
+                    if failure == .configuration { unavailable = true }
+                    state = .failure(failure)
                 }
             }
             finish(token)

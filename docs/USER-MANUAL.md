@@ -727,6 +727,11 @@ It never asks for the microphone for a search started elsewhere, and with
 `Menu Bar` chosen, those stay macOS's own. Opened again later, it says
 `Working on it…`, then `Still trying…`.
 
+A copy of Glance built from source on a Mac without a paid Apple developer
+account can't match songs, as ShazamKit needs that account. It says
+`Music Recognition Unavailable` when asked, and leaves song searches started
+elsewhere to macOS.
+
 When no song was found, it says `No song found.` with **Try Again** when
 opened, for a few seconds, then the activity goes by itself, as a canceled
 request does.

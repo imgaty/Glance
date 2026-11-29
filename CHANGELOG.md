@@ -18,7 +18,8 @@
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
   and shows them as music recognition, with the song it finds. With
-  `Menu Bar` chosen, they stay macOS's own.
+  `Menu Bar` chosen, they stay macOS's own, as they do in a copy of Glance
+  that can't match songs, which said `Not available in this build`.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.

@@ -47,7 +47,7 @@ final class SystemRecognitionWatch {
     func heard(_ listening: Bool) {
         // Glance's own search starting is no one else's, and neither is it ending.
         let own = isOwn()
-        if listening != edge.listening { Self.log.info("ShazamKit recording: \(listening, privacy: .public), Glance's own: \(own, privacy: .public)") }
+        if listening != edge.listening { Self.log.notice("ShazamKit recording: \(listening, privacy: .public), Glance's own: \(own, privacy: .public)") }
         guard edge.heard(listening), !own else { return }
         lastBegan = .now
         began()
