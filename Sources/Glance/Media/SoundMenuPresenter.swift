@@ -433,11 +433,10 @@ final class SoundCalloutView: NSView {
     /// The strip above the box the arrow stands in, the room AppKit's frame keeps on each side of its
     /// box: measured, 13 points.
     nonisolated static let margin: CGFloat = 13
-    /// Room round the rows inside the box: captured beside the menu bar's Sound menu on 2026-11-29,
-    /// the rows and words sat about a point nearer every edge of the box than Apple's do from its
-    /// panel's; with this, within half a point of Apple's (the user: "make it the same as in the
-    /// statusbar menu").
-    nonisolated static let padding = CGSize(width: 1, height: 1)
+    /// Room round the rows inside the box, past what the rows keep themselves: none, so they light
+    /// 7 points in from every edge, as Glance's own menu in the menu bar does (the user, 2026-11-29:
+    /// "make it the same as in the statusbar menu", meaning Glance's).
+    nonisolated static let padding = CGSize.zero
 
     /// The box round rows of this size.
     nonisolated static func box(around rows: CGSize) -> CGSize {

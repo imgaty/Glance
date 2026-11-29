@@ -465,4 +465,25 @@ struct PlayerScriptingTests {
         #expect(PlayingSource.tabScript(app: "com.google.Chrome", title: "Song")?.contains("active tab index") == true)
         #expect(PlayingSource.tabScript(app: "org.mozilla.firefox", title: "Song") == nil)
     }
+
+    /// The slider lagged behind the pointer (the user, 2026-11-29): its volume now goes as one
+    /// event, the one AppleScript's `set sound volume to` sends, without waiting for other scripts.
+    @Test("A volume goes as `set sound volume`, kept between 0 and 100")
+    func volumeEvent() throws {
+        for (asked, sent) in [(64, Int32(64)), (140, 100), (-5, 0)] {
+            let event = PlayerScripting.volumeEvent(asked, for: spotify)
+            #expect(event.eventClass == AEEventClass(kAECoreSuite))
+            #expect(event.eventID == AEEventID(kAESetData))
+            let property = try #require(event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)))
+            #expect(property.descriptorType == DescType(typeObjectSpecifier))
+            #expect(property.forKeyword(AEKeyword(keyAEKeyData))?.typeCodeValue == PlayerScripting.soundVolume)
+            #expect(event.paramDescriptor(forKeyword: AEKeyword(keyAEData))?.int32Value == sent)
+        }
+        // Both apps' dictionaries call it so.
+        #expect(PlayerScripting.soundVolume == OSType(UInt32(ascii: "pVol")))
+    }
+}
+
+private extension UInt32 {
+    init(ascii code: String) { self = code.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
 }

@@ -333,7 +333,9 @@ final class VolumeMenuSlider: NSView {
         autoresizingMask = [.width]
         let host = NSHostingView(rootView: VolumeSlider(volume: volume, level: self.level).environment(\.controlActiveState, .key))
         if let volume {
-            volumeWatch = volume.objectWillChange.sink { [weak self, weak host] in
+            // Only for another app, which may or may not be changeable: rebuilt on every move of a
+            // drag, the slider fell behind the pointer.
+            volumeWatch = volume.$app.removeDuplicates().dropFirst().sink { [weak self, weak host] _ in
                 Task { @MainActor in
                     guard let self else { return }
                     host?.rootView = VolumeSlider(volume: volume, level: self.level).environment(\.controlActiveState, .key)
@@ -787,12 +789,14 @@ enum SoundLook {
     static let fadeCurve = CAMediaTimingFunction(controlPoints: 0.15, 0.35, 0.5, 1)
     /// How far a held press moves before it chooses what it's let go on, rather than staying open.
     static let dragSlop: CGFloat = 3
-    static let inset: CGFloat = 14
-    static let highlightInset: CGFloat = 5
+    /// Spaced as Glance's own menu in the menu bar (see `StatusMenu`), which the user asked for on
+    /// 2026-11-29: lit rows 7 points in from every edge, words 9 points further in.
+    static let inset: CGFloat = highlightInset + 9
+    static let highlightInset: CGFloat = StatusMenu.inset
     /// A lit row's corners: nested in the panel's, they share a center when the panel's radius is the
     /// row's plus its inset.
     static let highlightRadius: CGFloat = radius - highlightInset
-    /// Sound, its words' frame so far below the panel's edge, the row 5 points under it.
+    /// Sound, its words' frame so far below its row's top, the row at the panel's edge.
     static let titleHeight: CGFloat = 25
     static let titleTop: CGFloat = 6.5
     static let sliderHeight: CGFloat = 30

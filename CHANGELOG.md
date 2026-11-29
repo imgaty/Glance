@@ -10,11 +10,16 @@
 
 ### Live Activities
 
+- Fixed an AirPods case running low showing macOS's banner under the menu bar
+  rather than in the notch, when its level came in just after the earbuds
+  connected, as it often does after the Mac wakes.
+
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
   and shows them as music recognition, with the song it finds. With
-  `Menu Bar` chosen, they stay macOS's own.
+  `Menu Bar` chosen, they stay macOS's own, as they do in a copy of Glance
+  that can't match songs, which said `Not available in this build`.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.
@@ -186,10 +191,10 @@
 - Fixed native activities being hidden while nothing showed them, and Glance
   not restoring settings it had changed.
 
-- Changed Sound to the menu bar's Sound menu's spacing, and its rows to light
-  in the system's own fill, 5 points in from the sides with corners that
-  follow the menu's. Its slider fills in the accent color, and the speakers at
-  its ends are gray, as macOS draws them.
+- Changed Sound to the spacing of Glance's own menu in the menu bar, and its
+  rows to light in the system's own fill, 7 points in from every edge with
+  corners that follow the menu's. Its slider fills in the accent color, and
+  the speakers at its ends are gray, as macOS draws them.
 - Fixed closing Sound taking focus away from another Glance window.
 
 - Changed Sound to open as the Dock's menus do: in macOS's own glass with an
@@ -347,6 +352,9 @@
   and the stopwatch's decorative hand stays still.
 
 ### Player
+
+- Fixed the volume slider in Sound taking too long to change `Music` or
+  `Spotify`: each move waited behind Glance's other requests to the app.
 
 - Fixed the cover beside the camera looking soft, and shimmering as the notch
   swelled under the pointer. It's now drawn at the size it shows.

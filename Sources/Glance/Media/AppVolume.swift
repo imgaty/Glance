@@ -146,13 +146,19 @@ final class AppVolume: ObservableObject {
         guard !sending else { return }
         sending = true
         Task {
+            var slowest: Duration = .zero
+            let clock = ContinuousClock()
             while let volume = wanted {
                 wanted = nil
-                if await PlayerScripting.run(PlayerScripting.tell(app, "set sound volume to \(volume)"), for: app) == nil {
+                let sent = clock.now
+                if !(await PlayerScripting.setVolume(volume, for: app)) {
                     Self.log.error("\(app, privacy: .public) didn't take its volume")
                 }
+                slowest = max(slowest, clock.now - sent)
             }
             sending = false
+            // A slider that lags can be traced: how long the slowest of a run of moves took.
+            if slowest > .milliseconds(100) { Self.log.notice("\(app, privacy: .public) took \(slowest, privacy: .public) for a volume") }
         }
     }
 

@@ -92,11 +92,28 @@ struct DeviceTurn {
     }
 
     @MainActor private static var turns: [Headphones: DeviceTurn] = [:]
+    /// Turns being read, so two asking at once read it once.
+    @MainActor private static var reading: [Headphones: Task<DeviceTurn?, Never>] = [:]
     private static let prepared = OSAllocatedUnfairLock(initialState: Set<Headphones>())
 
     /// Banner observation runs off the main actor. Only a fully decoded clip is safe to promise.
     static func isPrepared(_ headphones: Headphones) -> Bool {
         prepared.withLock { $0.contains(headphones) }
+    }
+
+    /// From the banners' thread, which can wait while a banner's out of sight: a clip not read yet
+    /// is read now, as a case's often isn't when it runs low just after its earbuds connect (seen on
+    /// macOS 27.3, 12 seconds apart). Reading one takes about a quarter of a second.
+    static func waitPrepared(_ headphones: Headphones, within seconds: Double = 1.5) -> Bool {
+        if isPrepared(headphones) { return true }
+        guard headphones.url != nil else { return false }
+        DispatchQueue.main.async { Task { @MainActor in _ = await prepare(headphones) } }
+        let deadline = Date.now + seconds
+        while Date.now < deadline {
+            usleep(20_000)
+            if isPrepared(headphones) { return true }
+        }
+        return false
     }
 
     @MainActor static func cached(_ headphones: Headphones) -> DeviceTurn? { turns[headphones] }
@@ -105,8 +122,12 @@ struct DeviceTurn {
     /// of it, or another.
     @MainActor static func prepare(_ headphones: Headphones, from clip: URL? = nil) async -> DeviceTurn? {
         if let turn = turns[headphones] { return turn }
+        if let read = reading[headphones] { return await read.value }
         guard let url = clip ?? headphones.url else { return nil }
-        let turn = await Task.detached(priority: .userInitiated) { await load(url) }.value
+        let read = Task.detached(priority: .userInitiated) { await load(url) }
+        reading[headphones] = read
+        let turn = await read.value
+        reading[headphones] = nil
         turns[headphones] = turn
         if turn != nil { _ = prepared.withLock { $0.insert(headphones) } }
         return turn

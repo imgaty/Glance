@@ -38,4 +38,24 @@ struct DeviceConnectionTests {
         }
         #expect(DeviceWatch.connection(name: "AirPods Pro", battery: battery(buds: nil, chargingCase: 80)) == nil)
     }
+
+    @Test("A banner's level is read in any order and digits")
+    func bannerLevel() {
+        #expect(DeviceWatch.level(in: ["Airpods Pro", "Case Low Battery", "16%"]) == 16)
+        #expect(DeviceWatch.level(in: ["%16", "Airpods Pro"]) == 16)
+        #expect(DeviceWatch.level(in: ["AirPods Pro", "Connected"]) == nil)
+    }
+
+    /// The user's AirPods Pro on 2026-11-29: connected at 97%, then macOS's "Case Low Battery" at
+    /// 16% twelve seconds later, which the notch never said.
+    @Test("macOS's banner for a case running low is said in the notch, closed, its ring red")
+    func caseLowFromBanner() throws {
+        let alert = try #require(DeviceWatch.caseLow(name: "Airpods Pro", battery: battery(buds: 97, chargingCase: 16), level: 16))
+        #expect(alert.kind == .caseBattery)
+        #expect(alert.content == .device(model: .airpodsPro2Case, battery: 16))
+        // The earbuds' level, a healthy case, or a level both share isn't a case running low.
+        #expect(DeviceWatch.caseLow(name: "Airpods Pro", battery: battery(buds: 97, chargingCase: 16), level: 97) == nil)
+        #expect(DeviceWatch.caseLow(name: "Airpods Pro", battery: battery(buds: 97, chargingCase: 40), level: 40) == nil)
+        #expect(DeviceWatch.caseLow(name: "Airpods Pro", battery: battery(buds: 16, chargingCase: 16), level: 16) == nil)
+    }
 }

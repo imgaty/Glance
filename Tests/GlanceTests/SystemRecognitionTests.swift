@@ -13,6 +13,8 @@ struct SystemRecognitionTests {
         var permissionRequests = 0
         var sessions = 0
         var cancels = 0
+        /// What a session finds; nil listens on for half a minute.
+        var result: MusicRecognitionActivity.Result?
 
         var backend: MusicRecognitionActivity.Backend {
             .init(
@@ -25,6 +27,7 @@ struct SystemRecognitionTests {
                     self.sessions += 1
                     return .init(
                         result: {
+                            if let result = self.result { return result }
                             try? await Task.sleep(for: .seconds(30))
                             return .noMatch
                         }, cancel: { self.cancels += 1 })
@@ -75,6 +78,27 @@ struct SystemRecognitionTests {
         activity.follow()
         try await Task.sleep(for: .milliseconds(30))
         #expect(recognizer.sessions == 1)
+        activity.dismiss()
+    }
+
+    /// The user's build on 2026-11-29, signed without a paid developer account: Control Center's
+    /// search showed "Not available in this build" in the notch.
+    @Test("A search ShazamKit refuses to follow goes quietly, and none is followed after it")
+    func refusedWhileFollowing() async throws {
+        let recognizer = Recognizer()
+        recognizer.result = .failure(.configuration)
+        let activity = MusicRecognitionActivity(backend: recognizer.backend)
+        activity.follow()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(activity.state == .idle)
+        #expect(activity.unavailable)
+        activity.follow()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(recognizer.sessions == 1)
+        // Asked for in Glance, it says why it can't.
+        activity.recognize()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(activity.state == .failure(.configuration))
         activity.dismiss()
     }
 

@@ -160,7 +160,7 @@ final class MenuBarBanners: @unchecked Sendable {
             let said = words.compactMap { SystemNotices.value($0, kAXValueAttribute) as? String }
             if Self.showsBattery(said) {
                 // This thread can wait: the banner's out of sight meanwhile.
-                if Self.notchShows(said, connected: DeviceWatch.readBluetoothReport()) { return said }
+                if Self.notchShows(said, connected: DeviceWatch.readBluetoothReport(), canRender: { DeviceTurn.waitPrepared($0) }) { return said }
                 break
             }
             usleep(20_000)
