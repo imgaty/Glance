@@ -12,6 +12,50 @@ import SwiftUI
 /// from the closed notch's to the player's as it grows. The playing app's icon sits on its corner
 /// in the player. Clicked, the cover or the icon goes where it plays from: its tab in the browser,
 /// the playlist it plays from.
+/// The cover drawn small, beside the camera or in the bubble: shrunk once, smoothly, to about the
+/// pixels it fills there, rather than drawn from the full picture, hundreds of pixels across, at
+/// every step. Drawn down from the full picture, it shimmered as the notch swelled and leaned under
+/// the pointer, and looked soft (the user, 2026-11-29).
+enum SmallCover {
+    /// A little more than it fills, for the notch stretching under a press.
+    static let room: CGFloat = 1.25
+
+    @MainActor private static var made: [ObjectIdentifier: (pixels: Int, image: NSImage)] = [:]
+
+    @MainActor static func image(_ artwork: NSImage, side: CGFloat, scale: CGFloat) -> NSImage {
+        let pixels = pixels(side: side, scale: scale)
+        let key = ObjectIdentifier(artwork)
+        if let made = made[key], made.pixels == pixels { return made.image }
+        let image = shrink(artwork, to: pixels) ?? artwork
+        if made.count > 8 { made.removeAll() }
+        made[key] = (pixels, image)
+        return image
+    }
+
+    static func pixels(side: CGFloat, scale: CGFloat) -> Int {
+        Int((max(side, 1) * max(scale, 1) * room).rounded(.up))
+    }
+
+    /// The picture with its shorter side this many pixels, or nil when it's no bigger already.
+    static func shrink(_ artwork: NSImage, to pixels: Int) -> NSImage? {
+        guard pixels > 0, let picture = artwork.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let (width, height) = (CGFloat(picture.width), CGFloat(picture.height))
+        let scale = CGFloat(pixels) / max(min(width, height), 1)
+        guard scale < 1 else { return nil }
+        let size = (width: max(Int((width * scale).rounded()), 1), height: max(Int((height * scale).rounded()), 1))
+        let space = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        guard
+            let context = CGContext(
+                data: nil, width: size.width, height: size.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        guard let small = context.makeImage() else { return nil }
+        return NSImage(cgImage: small, size: NSSize(width: size.width, height: size.height))
+    }
+}
+
 struct HeroArtwork: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
     @ObservedObject private var motion = MotionArtworkStore.shared
@@ -24,6 +68,7 @@ struct HeroArtwork: View {
     @State private var motionReady = false
     @Environment(\.notchThumbnail) private var thumbnail
     @Environment(\.notchPaused) private var paused
+    @Environment(\.displayScale) private var displayScale
     /// With Reduce Motion on, the cover is its picture, never the moving one.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The pointer on the open cover, which lifts it a little and lights it, and a click held on it,
@@ -62,7 +107,9 @@ struct HeroArtwork: View {
                         DJCover(talking: nowPlaying.isPlaying && !paused)
                             .transition(IslandMotion.fade)
                     } else if let artwork = nowPlaying.artwork ?? (isOpen || nowPlaying.hasMedia ? nil : lastArtwork) {
-                        Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
+                        // Beside the camera, shrunk once to about the pixels it fills there (see `SmallCover`).
+                        let drawn = isOpen ? artwork : SmallCover.image(artwork, side: restingSide, scale: displayScale)
+                        Image(nsImage: drawn).resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
                             .id(ObjectIdentifier(artwork))
                             .transition(IslandMotion.fade)
                     } else {

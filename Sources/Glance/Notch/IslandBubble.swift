@@ -16,7 +16,7 @@ import SwiftUI
 /// end draws back from it on a neck that thins until it parts, and it runs back into the end as it
 /// goes. Opened from the notch, the notch's end takes it in at once and grows from there; opened
 /// from the bubble, it runs into the notch, which folds to the housing first. The pointer resting on
-/// it swells its outline and leans it toward the pointer, with what's in it staying where it is.
+/// it swells its outline and leans it toward the pointer, and what's in it moves with it.
 /// With Reduce Motion on, it fades in and out where it rests. VoiceOver names it, and opens it as a
 /// click does.
 struct IslandBubble: View {
@@ -58,6 +58,7 @@ struct IslandBubble: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandExpansionMotion) private var expansionMotion
     /// What it showed, kept on as it runs back into the notch, so it fades as it goes rather than
+    @Environment(\.displayScale) private var displayScale
     /// vanishing.
     @State private var kept: ClockShown?
     @State private var keptAirDrop: AirDropShown?
@@ -113,7 +114,8 @@ struct IslandBubble: View {
                             let side = LiveActivityView.coverSide(h)
                             Group {
                                 if let keptArtwork {
-                                    Image(nsImage: keptArtwork).resizable().aspectRatio(contentMode: .fill)
+                                    Image(nsImage: SmallCover.image(keptArtwork, side: side, scale: displayScale))
+                                        .resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
                                 } else {
                                     Image(systemName: "music.note")
                                         .font(.system(size: side * 0.5, weight: .semibold))
@@ -172,6 +174,9 @@ struct IslandBubble: View {
                 } else if shown, !hidden, let airdrop {
                     Color.clear
                         .accessibilityElement()
+                // In the middle of its outline as it leans and swells, as the notch's is.
+                .offset(x: (swell.trailing - swell.leading) / 2, y: swell.bottom / 2)
+                .animation(NotchMotion.hover, value: swell)
                         .accessibilityLabel(ExpandedAirDropView.spoken(airdrop))
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction(.default, open)

@@ -1995,8 +1995,10 @@ private struct SteppedFrame: ViewModifier, Animatable {
 
 /// The outline's swell, laid out afresh at every step as it animates, as the notch's frame is, so
 /// the glass behind it swells with it. Inside, room at the ends and the bottom of what's in the
-/// notch, which stays where it is; balancing, as much again on the other side, so the notch's own
-/// frame stays in the middle however the outline leans.
+/// notch, which moves with the outline as it leans and swells, staying in its middle (the user,
+/// 2026-11-29: "make the content follow the movement of the notch as it follows the cursor");
+/// balancing, as much again on the other side, so the notch's own frame stays in the middle however
+/// the outline leans.
 private struct SteppedOutline: ViewModifier, Animatable {
     var swell: IslandSwell
     var balancing = false
@@ -2011,7 +2013,8 @@ private struct SteppedOutline: ViewModifier, Animatable {
         if balancing {
             content.padding(.leading, trailing).padding(.trailing, leading)
         } else {
-            content.padding(.leading, leading).padding(.trailing, trailing).padding(.bottom, bottom)
+            content.offset(x: (trailing - leading) / 2, y: bottom / 2)
+                .padding(.leading, leading).padding(.trailing, trailing).padding(.bottom, bottom)
         }
     }
 }
