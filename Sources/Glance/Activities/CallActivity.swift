@@ -1100,6 +1100,12 @@ final class CallVoices: ObservableObject {
     private var pipeline: TapPipeline?
     private var voice: CallVoiceLevel?
     private var clock: Timer?
+    /// The call's app, and the process of it last tapped for the other person's voice.
+    private var callBundle: String?
+    private var tapped: pid_t = 0
+    private var listensToCall = false
+    /// How loud each voice got, and how many ticks, for the log every ten seconds.
+    private var peaks: (theirs: CGFloat, yours: CGFloat, ticks: Int) = (0, 0, 0)
     /// At the bench: both voices made up, turn about, with nothing listened to.
     var madeUp = false
 
@@ -1114,17 +1120,9 @@ final class CallVoices: ObservableObject {
     /// `pid` makes the call's sound, and `bundle` is the call's app, whose microphone is listened to.
     func start(listeningTo pid: pid_t?, callIn bundle: String?, microphone: Bool) {
         guard clock == nil else { return }
-        if !madeUp, microphone, let pid, pid > 0, Permissions.audioCapture == .granted {
-            pipeline = TapPipeline(target: .player(pid)) { [weak self] reading in
-                guard reading.levels == nil else { return }
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
-                        // As loud as the waveform's bars, on average, once stood with this sound.
-                        self?.theirs = min(CGFloat(reading.loudness) * 1.1, 1)
-                    }
-                }
-            }
-        }
+        callBundle = bundle
+        listensToCall = !madeUp && microphone
+        if listensToCall, let pid { tap(pid) }
         if !madeUp, microphone { startMicrophone(callIn: bundle) }
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -1134,11 +1132,38 @@ final class CallVoices: ObservableObject {
         tick()
     }
 
+    /// The other person's voice, from the process of the call's app making its sound. An app such
+    /// as Discord can make it from another of its processes once the call's under way, so which
+    /// one is asked again every two seconds (see `tick`).
+    private func tap(_ pid: pid_t) {
+        guard pid > 0, pid != tapped else { return }
+        pipeline?.stop()
+        pipeline = nil
+        tapped = pid
+        guard Permissions.audioCapture == .granted else {
+            return CallVoiceLevel.log.notice("Their voice not listened to: audio capture \(String(describing: Permissions.audioCapture), privacy: .public)")
+        }
+        pipeline = TapPipeline(target: .player(pid)) { [weak self] reading in
+            guard reading.levels == nil else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // As loud as the waveform's bars, on average, once stood with this sound.
+                    self?.theirs = min(CGFloat(reading.loudness) * 1.1, 1)
+                }
+            }
+        }
+        CallVoiceLevel.log.notice("Their voice from process \(pid, privacy: .public) of \(self.callBundle ?? "any calling app", privacy: .public)")
+    }
+
     func stop() {
         clock?.invalidate()
         clock = nil
         pipeline?.stop()
         pipeline = nil
+        tapped = 0
+        callBundle = nil
+        listensToCall = false
+        peaks = (0, 0, 0)
         voice?.stop()
         voice = nil
         theirs = 0
@@ -1165,6 +1190,21 @@ final class CallVoices: ObservableObject {
             yours = 0
         } else if let voice {
             yours = voice.take()
+        }
+        if listensToCall {
+            peaks = (max(peaks.theirs, theirs), max(peaks.yours, yours), peaks.ticks + 1)
+            if peaks.ticks % 60 == 0 {
+                // Which process makes the call's sound is asked again, away from the notch's thread.
+                let bundle = callBundle
+                CallAudio.asking.async {
+                    let pid = CallAudio.pid(ofCallIn: bundle)
+                    DispatchQueue.main.async { MainActor.assumeIsolated { if let pid, self.listensToCall { self.tap(pid) } } }
+                }
+            }
+            if peaks.ticks >= 300 {
+                CallVoiceLevel.log.notice("Loudest in ten seconds: theirs \(Double(self.peaks.theirs), format: .fixed(precision: 2), privacy: .public), yours \(Double(self.peaks.yours), format: .fixed(precision: 2), privacy: .public)")
+                peaks = (0, 0, 0)
+            }
         }
         shownTheirs = Self.eased(shownTheirs, towards: theirs)
         shownYours = Self.eased(shownYours, towards: yours)
