@@ -333,7 +333,9 @@ final class VolumeMenuSlider: NSView {
         autoresizingMask = [.width]
         let host = NSHostingView(rootView: VolumeSlider(volume: volume, level: self.level).environment(\.controlActiveState, .key))
         if let volume {
-            volumeWatch = volume.objectWillChange.sink { [weak self, weak host] in
+            // Only for another app, which may or may not be changeable: rebuilt on every move of a
+            // drag, the slider fell behind the pointer.
+            volumeWatch = volume.$app.removeDuplicates().dropFirst().sink { [weak self, weak host] _ in
                 Task { @MainActor in
                     guard let self else { return }
                     host?.rootView = VolumeSlider(volume: volume, level: self.level).environment(\.controlActiveState, .key)

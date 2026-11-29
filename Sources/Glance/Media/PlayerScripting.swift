@@ -332,6 +332,41 @@ enum PlayerScripting {
         }
     }
 
+    /// A volume, straight to Music or Spotify as one Apple Event, setting the `sound volume` both
+    /// call `pVol`, on a line of its own: a slider sends dozens a second, and scripts wait their turn
+    /// behind a status read or a search of the whole library for a favorite, which takes seconds.
+    /// Nothing to compile, and about 8 ms to send (measured reading it, on macOS 27.3).
+    static func setVolume(_ volume: Int, for app: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            volumeQueue.async {
+                guard isRunning(app) else { return continuation.resume(returning: false) }
+                let reply = try? volumeEvent(volume, for: app).sendEvent(options: [.waitForReply], timeout: 2)
+                continuation.resume(returning: reply != nil && reply?.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil)
+            }
+        }
+    }
+
+    private static let volumeQueue = DispatchQueue(label: "Glance.PlayerVolume", qos: .userInitiated)
+
+    /// `set sound volume to …`, as AppleScript sends it.
+    static func volumeEvent(_ volume: Int, for app: String) -> NSAppleEventDescriptor {
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(kAESetData),
+            targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: app), returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID))
+        let property = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
+        property.setDescriptor(NSAppleEventDescriptor(typeCode: DescType(typeProperty)), forKeyword: AEKeyword(keyAEDesiredClass))
+        property.setDescriptor(NSAppleEventDescriptor(enumCode: DescType(formPropertyID)), forKeyword: AEKeyword(keyAEKeyForm))
+        property.setDescriptor(NSAppleEventDescriptor(typeCode: soundVolume), forKeyword: AEKeyword(keyAEKeyData))
+        property.setDescriptor(.null(), forKeyword: AEKeyword(keyAEContainer))
+        event.setParam(property, forKeyword: AEKeyword(keyDirectObject))
+        event.setParam(NSAppleEventDescriptor(int32: Int32(min(max(volume, 0), 100))), forKeyword: AEKeyword(keyAEData))
+        return event
+    }
+
+    /// `sound volume`'s code in both apps' scripting dictionaries.
+    static let soundVolume: OSType = 0x7056_6F6C  // 'pVol'
+
     private static func isRunning(_ app: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }
     }
