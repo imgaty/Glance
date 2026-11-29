@@ -772,7 +772,7 @@ final class SoundMenuContentRow: NSButton {
     }
 }
 
-/// A row's light, in the system's own fill for a lit row, redrawn for each appearance.
+/// A row's light, as Glance's menu in the menu bar lights its rows, redrawn for each appearance.
 final class SoundRowLight: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -782,7 +782,10 @@ final class SoundRowLight: NSView {
     }
     required init?(coder: NSCoder) { nil }
     override var wantsUpdateLayer: Bool { true }
-    override func updateLayer() { layer?.backgroundColor = NSColor.systemFill.cgColor }
+    override func updateLayer() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        layer?.backgroundColor = MenuLook.highlight(dark: dark).cgColor
+    }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
@@ -802,9 +805,8 @@ enum SoundLook {
     /// 2026-11-29: lit rows 7 points in from every edge, words 9 points further in.
     static let inset: CGFloat = highlightInset + 9
     static let highlightInset: CGFloat = StatusMenu.inset
-    /// A lit row's corners: nested in the panel's, they share a center when the panel's radius is the
-    /// row's plus its inset.
-    static let highlightRadius: CGFloat = radius - highlightInset
+    /// A lit row's corners, the same as in Glance's menu in the menu bar, whatever the box's.
+    static let highlightRadius: CGFloat = MenuLook.rowRadius
     /// Sound, its words' frame so far below its row's top, the row at the panel's edge.
     static let titleHeight: CGFloat = 25
     static let titleTop: CGFloat = 6.5
@@ -861,7 +863,7 @@ private enum SoundMenuPiece {
     /// The line a point tall, in the middle of `height`, as far in as the headings.
     @MainActor static func divider(height: CGFloat, inset: CGFloat = SoundLook.inset) -> NSView {
         view(height: height) {
-            Divider()
+            MenuLine()
                 .padding(.horizontal, inset).padding(.top, (height - 1) / 2)
         }
     }

@@ -483,6 +483,25 @@ final class StatusMenuState {
     var lit: StatusMenu.Action?
 }
 
+/// What Glance's menus share, its own in the menu bar and Sound: rows lit, and lines drawn, alike
+/// (the user, 2026-11-29: "make the radius and sizes 1:1"). Plain colors, as the glass would make
+/// vibrant ones fainter, measured against the Wi-Fi menu's.
+enum MenuLook {
+    /// A lit row's corners: the menu's 16, less the 7 it's inset by.
+    static let rowRadius: CGFloat = 9
+    static func highlight(dark: Bool) -> NSColor { dark ? .white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.055) }
+    static func line(dark: Bool) -> NSColor { dark ? .white.withAlphaComponent(0.13) : .black.withAlphaComponent(0.1) }
+}
+
+/// A line between a menu's groups, a point thick, as far in as the words.
+struct MenuLine: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Rectangle().fill(Color(nsColor: MenuLook.line(dark: scheme == .dark))).frame(height: 1)
+    }
+}
+
 /// The menu itself, as Control Center lays out its menus: the same padding all around, rows 22
 /// points tall one after another, lit under the pointer with corners as much rounder than the
 /// menu's as they're inset, and a real switch at the top. The keys work it as they do a menu (see
@@ -505,7 +524,6 @@ struct StatusMenu: View {
     let perform: (Action) -> Void
     @ObservedObject private var updater = Updater.shared
     @AppStorage(Preferences.notchEnabled) private var enabled = true
-    @Environment(\.colorScheme) private var scheme
 
     static let inset: CGFloat = 7
     static let radius: CGFloat = 16
@@ -588,11 +606,7 @@ struct StatusMenu: View {
     }
 
     private var separator: some View {
-        // A plain color, as the highlight: the glass makes a vibrant one fainter. Measured against
-        // the Wi-Fi menu's.
-        Rectangle()
-            .fill(scheme == .dark ? Color.white.opacity(0.13) : Color.black.opacity(0.1))
-            .frame(height: 1)
+        MenuLine()
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
     }
@@ -632,11 +646,9 @@ private struct StatusMenuLight: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        // A plain color: the glass would make a vibrant one fainter. Measured against the Wi-Fi
-        // menu's.
-        RoundedRectangle(cornerRadius: StatusMenu.radius - StatusMenu.inset, style: .continuous)
-            .fill(scheme == .dark ? Color.white : Color.black)
-            .opacity(lit ? (scheme == .dark ? 0.1 : 0.055) : 0)
+        RoundedRectangle(cornerRadius: MenuLook.rowRadius, style: .continuous)
+            .fill(Color(nsColor: MenuLook.highlight(dark: scheme == .dark)))
+            .opacity(lit ? 1 : 0)
     }
 }
 
