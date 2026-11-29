@@ -787,12 +787,14 @@ enum SoundLook {
     static let below: CGFloat = PlayerLayout.padding + 6
     /// Its fade in and out.
     static let fade: TimeInterval = 0.12
-    static let inset: CGFloat = 14
-    static let highlightInset: CGFloat = 5
+    /// Spaced as Glance's own menu in the menu bar (see `StatusMenu`), which the user asked for on
+    /// 2026-11-29: lit rows 7 points in from every edge, words 9 points further in.
+    static let inset: CGFloat = highlightInset + 9
+    static let highlightInset: CGFloat = StatusMenu.inset
     /// A lit row's corners: nested in the panel's, they share a center when the panel's radius is the
     /// row's plus its inset.
     static let highlightRadius: CGFloat = radius - highlightInset
-    /// Sound, its words' frame so far below the panel's edge, the row 5 points under it.
+    /// Sound, its words' frame so far below its row's top, the row at the panel's edge.
     static let titleHeight: CGFloat = 25
     static let titleTop: CGFloat = 6.5
     static let sliderHeight: CGFloat = 30

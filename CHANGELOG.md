@@ -191,9 +191,9 @@
 - Fixed native activities being hidden while nothing showed them, and Glance
   not restoring settings it had changed.
 
-- Changed Sound to the menu bar's Sound menu's spacing, and its rows to light
-  in the system's own fill, 5 points in from the sides with corners that
-  follow the menu's. Its slider fills in the accent color, and the speakers at
+- Changed Sound to the spacing of Glance's own menu in the menu bar, and its
+  rows to light in the system's own fill, 7 points in from every edge with
+  corners that follow the menu's. Its slider fills in the accent color, and the speakers at
   its ends are gray, as macOS draws them.
 - Fixed closing Sound taking focus away from another Glance window.
 
