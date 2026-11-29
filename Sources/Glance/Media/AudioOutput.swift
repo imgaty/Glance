@@ -789,9 +789,9 @@ final class SoundRowLight: NSView {
 enum SoundLook {
     static let edge: CGFloat = highlightInset
     static let width: CGFloat = 308
-    /// The box's corners, as AppKit rounds its container for a menu with an arrow, the Dock's: read
-    /// from its outline on macOS 27.3, continuous corners of 12 points.
-    static let radius: CGFloat = 12
+    /// The box's corners, as AppKit rounds a popover's frame: read from its outline on macOS 27.3,
+    /// continuous corners of 20 points.
+    static let radius: CGFloat = 20
     /// Its fade as it closes, a menu's: measured on 27.3, gone in about 0.24 seconds, half of it in
     /// the first 0.07, then slower and slower. It shows all at once, as a menu does.
     static let fade: TimeInterval = 0.24

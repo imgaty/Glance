@@ -196,11 +196,11 @@ struct SoundOutputMenuTests {
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         #expect(popover.window.styleMask.contains(.nonactivatingPanel))
-        // AppKit's container with an arrow, the Dock's menus' own, is the panel's. (This test hosts
-        // the rows in a window of its own.)
+        // AppKit's container with an arrow, a popover's own, is the panel's. (This test hosts the
+        // rows in a window of its own.)
         if SoundCalloutView.pointsWithArrow {
             let callout = try #require(popover.window.contentView as? SoundCalloutView)
-            #expect(NSStringFromClass(type(of: callout.background)) == "_NSPopupMenuWindowPopoverFrame")
+            #expect(NSStringFromClass(type(of: callout.background)) == "NSPopoverFrame")
             // Cut to the frame's outline: its margins stay clear.
             #expect(callout.layer?.mask is CAShapeLayer)
         }

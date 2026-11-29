@@ -422,12 +422,12 @@ private final class SoundMenuStack: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// AppKit's container for a menu that points at what opened it, the Dock's menus' own, drawn by its
-/// frame for such menus: glass with an arrow, its corners and arrow AppKit's. The window holds the box
-/// and, above it, the strip the arrow stands in; the frame's other margins fall outside it. Cut to the
-/// frame's own outline, as a menu's window is, so the strip stays clear beside the arrow and the
-/// window's shadow follows the outline. Where AppKit has no such frame, plain glass with the same
-/// corners and no arrow.
+/// AppKit's container for what points at the button that opened it, a popover's own frame: glass
+/// with an arrow, its corners and arrow AppKit's, as the Dock's menus have, with rounder corners.
+/// The window holds the box and, above it, the strip the arrow stands in; the frame's other margins
+/// fall outside it. Cut to the frame's own outline, as a menu's window is, so the strip stays clear
+/// beside the arrow and the window's shadow follows the outline. Where AppKit has no such frame,
+/// plain glass with the same corners and no arrow.
 @MainActor
 final class SoundCalloutView: NSView {
     /// The strip above the box the arrow stands in, the room AppKit's frame keeps on each side of its
@@ -442,7 +442,11 @@ final class SoundCalloutView: NSView {
     nonisolated static func box(around rows: CGSize) -> CGSize {
         CGSize(width: rows.width + padding.width * 2, height: rows.height + padding.height * 2)
     }
-    private static let frameClass = NSClassFromString("_NSPopupMenuWindowPopoverFrame") as? NSView.Type
+    /// A popover's own frame, the parent of the Dock menus' one: the same glass, arrow (27.5 by 13
+    /// points) and margins, with corners of 20 points rather than the menus' 12, which the user asked
+    /// to be bigger (2026-11-29). Neither takes a radius of its own (tried: `cornerConfiguration` and
+    /// CoreUI's options), so it's one or the other.
+    private static let frameClass = NSClassFromString("NSPopoverFrame") as? NSView.Type
     private static let outlineSelector = NSSelectorFromString("_copyFrameMaskPathInRect:")
     /// Whether AppKit's own container, with its arrow, is in use.
     static var pointsWithArrow: Bool { frameClass?.instancesRespond(to: outlineSelector) == true }
