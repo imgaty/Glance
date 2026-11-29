@@ -1417,6 +1417,9 @@ final class CallWatch: ObservableObject {
 
     private var microphone: CallAudio.App?
     private var popup: CallPopup?
+    /// A call through the iPhone on macOS 27.3, read off its Live Activity's banner (see
+    /// `CallLiveActivity`), as `popup` is off the old popup.
+    private var pillPopup: CallPopup?
     /// Who the call is with, kept from its popup in case that's closed during it.
     private var who: String?
     /// When the popup's call started.
@@ -1434,6 +1437,12 @@ final class CallWatch: ObservableObject {
             if let name = popup?.name { self?.who = name }
             self?.refresh()
         }
+        CallLiveActivity.shared.changed = { [weak self] popup in
+            self?.pillPopup = popup
+            if let name = popup?.name { self?.who = name }
+            self?.refresh()
+        }
+        CallLiveActivity.shared.start()
         // Once a second: which calling app has the microphone, asked off the notch's thread.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -1460,7 +1469,7 @@ final class CallWatch: ObservableObject {
     private func refresh() {
         CallBanners.shared.hides = turnedOn
         guard turnedOn else { return show(nil) }
-        if let popup {
+        if let popup = popup ?? pillPopup {
             let app = Self.appleApp(detail: popup.detail, phoneRunning: Self.phoneRunning)
             let name = popup.name ?? who ?? app.name
             if Self.connected(popup, microphone: microphone != nil) {
@@ -1501,7 +1510,8 @@ final class CallWatch: ObservableObject {
     /// It's connected once it shows a time. Before it can be read, a call service using the
     /// microphone says so, as long as there's no button to accept it.
     nonisolated static func connected(_ popup: CallPopup, microphone: Bool) -> Bool {
-        popup.elapsed != nil || (microphone && popup.green == nil)
+        // A Live Activity's banner shows no time: it's connected once answered, from then.
+        popup.elapsed != nil || (popup.started != nil && popup.green == nil) || (microphone && popup.green == nil)
     }
 
     private static var phoneRunning: Bool {
@@ -1554,6 +1564,7 @@ final class CallWatch: ObservableObject {
         Activities.shared.dismiss(.incomingCall)
         guard ActivityBench.scene == nil else { return ActivityBench.shared.answered() }
         if popup == nil, call?.app == DiscordCall.bundle { return DiscordCall.shared.accept() }
+        if popup == nil, pillPopup != nil { return CallLiveActivity.shared.press(.green) }
         CallBanners.shared.press(.green)
     }
 
@@ -1577,6 +1588,7 @@ final class CallWatch: ObservableObject {
     func end() {
         guard ActivityBench.scene == nil else { return ActivityBench.shared.stopped(.call) }
         if popup == nil, microphone?.bundle.hasPrefix(DiscordCall.bundle) == true { return DiscordCall.shared.end() }
+        if popup == nil, pillPopup != nil { return CallLiveActivity.shared.press(.red) }
         CallBanners.shared.press(.red)
     }
 
@@ -2326,7 +2338,7 @@ final class CallBanners {
         }
     }
 
-    private static func click(at point: CGPoint) async {
+    static func click(at point: CGPoint) async {
         let source = CGEventSource(stateID: .hidSystemState)
         let back = CGEvent(source: nil)?.location
         func post(_ type: CGEventType) {

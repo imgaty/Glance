@@ -1624,6 +1624,15 @@ struct SystemBannersTests {
         let neither = picture([(CGRect(x: 5, y: 5, width: 20, height: 20), red), (CGRect(x: 60, y: 5, width: 2, height: 4), green)])
         #expect(neither.red == nil)
         #expect(neither.green == nil)
+        // macOS 27.3's call banner under the menu bar has a lighter red, and a softer green.
+        let banner = picture([
+            (CGRect(x: 60, y: 10, width: 10, height: 10), [235, 86, 79]), (CGRect(x: 80, y: 10, width: 10, height: 10), [104, 206, 103]),
+        ])
+        #expect(abs((banner.red?.x ?? 0) - 0.645) < 0.01)
+        #expect(abs((banner.green?.x ?? 0) - 0.845) < 0.01)
+        // White words and a gray picture aren't either.
+        let words = picture([(CGRect(x: 60, y: 10, width: 10, height: 10), [230, 230, 230]), (CGRect(x: 80, y: 10, width: 10, height: 10), [120, 110, 140])])
+        #expect(words.red == nil && words.green == nil)
     }
 
     @Test("A call that can't be answered from the notch doesn't ring, and isn't connected yet")

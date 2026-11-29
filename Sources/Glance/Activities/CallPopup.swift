@@ -106,7 +106,8 @@ struct CallPopup: Equatable {
             for x in (width / 2)..<width {
                 let at = (y * width + x) * 4
                 let (r, g, b) = (Int(pixels[at]), Int(pixels[at + 1]), Int(pixels[at + 2]))
-                if r > 170, g < 60, b < 60 {
+                // The old popup's red (196, 10, 10) and the menu bar call banner's (235, 86, 79).
+                if r > 170, r - g > 110, r - b > 110 {
                     red = (red.x + x, red.y + y, red.count + 1)
                 } else if r < 110, g > 120, b < 120, g - r > 60 {
                     green = (green.x + x, green.y + y, green.count + 1)

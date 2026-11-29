@@ -10,6 +10,10 @@
 
 ### Live Activities
 
+- Added calls through your iPhone as macOS 27.3 shows them, a banner under the
+  menu bar and then a pill in it: the notch shows the call in their place,
+  with Accept and Decline, and macOS's banner and pill stay out of sight.
+
 - Changed music recognition's waveform to show what it hears as the player's
   waveform shows music, bass to treble, in Shazam's blue, and a song it finds
   to come in with its cover already loaded, the waveform giving way to it.

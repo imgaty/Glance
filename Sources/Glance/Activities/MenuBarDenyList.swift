@@ -87,10 +87,12 @@ struct MenuBarDenyList {
             store.setAdded(added + missing.filter { !added.contains($0) })
             store.setList(list + missing)
         } else {
-            guard !added.isEmpty else { return }
-            let kept = list.filter { !added.contains($0) }
+            // Only its own apps: AirDrop's and a call's come and go apart.
+            let ours = added.filter { apps.contains($0) }
+            guard !ours.isEmpty else { return }
+            let kept = list.filter { !ours.contains($0) }
             if kept != list { store.setList(kept.isEmpty ? nil : kept) }
-            store.setAdded([])
+            store.setAdded(added.filter { !apps.contains($0) })
         }
     }
 }

@@ -118,8 +118,15 @@ final class MenuBarBanners: @unchecked Sendable {
             var found: CFArray?
             let names = ["AXIdentifier", kAXPositionAttribute] as CFArray
             guard AXUIElementCopyMultipleAttributeValues(window, names, [], &found) == .success,
-                let values = found as? [AnyObject], values.count == 2, let banner = Banner(identifier: values[0] as? String)
+                let values = found as? [AnyObject], values.count == 2
             else { continue }
+            // A Live Activity's banner, a call's among them (see `CallLiveActivity`).
+            if values[0] as? String == CallLiveActivity.expandedIdentifier {
+                last = window
+                takeCall(window, backTo: values[1])
+                continue
+            }
+            guard let banner = Banner(identifier: values[0] as? String) else { continue }
             last = window
             switch banner {
             case .device:
@@ -141,6 +148,53 @@ final class MenuBarBanners: @unchecked Sendable {
         // At the bench, devices are off, but what's tried isn't to be talked over.
         let devices = defaults.bool(forKey: Preferences.activityDevices) || ActivityBench.scene != nil
         return defaults.bool(forKey: Preferences.notchEnabled) && devices
+    }
+
+    private var hidesCalls: Bool {
+        let defaults = UserDefaults.standard
+        return defaults.bool(forKey: Preferences.notchEnabled) && defaults.bool(forKey: Preferences.activityCalls)
+    }
+
+    /// A Live Activity's banner, taken out of sight at once, as a device's is, and put back unless
+    /// it's a call's: kept only its bottom point on the screen, where it shows nothing, so it can
+    /// still be pictured. One brought back to be pressed is left where it is.
+    private func takeCall(_ window: AXUIElement, backTo place: AnyObject) {
+        var origin = CGPoint.zero
+        var size = CGSize.zero
+        guard CFGetTypeID(place) == AXValueGetTypeID(), AXValueGetValue(place as! AXValue, .cgPoint, &origin),
+            let sizeValue = SystemNotices.value(window, kAXSizeAttribute), CFGetTypeID(sizeValue) == AXValueGetTypeID(),
+            AXValueGetValue(sizeValue as! AXValue, .cgSize, &size), size.height > 1
+        else { return }
+        let leaves = CallLiveActivity.leavesBanner
+        let hides = !leaves && hidesCalls
+        if hides {
+            var point = CGPoint(x: origin.x, y: 1 - size.height)
+            if let away = AXValueCreate(.cgPoint, &point) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, away) }
+        }
+        let now = hides ? CGPoint(x: origin.x, y: 1 - size.height) : origin
+        for _ in 0..<15 {
+            if let content = Self.callContent(in: window) {
+                let inWindow = CGRect(x: content.minX - now.x, y: content.minY - now.y, width: content.width, height: content.height)
+                let onScreen = leaves ? content : nil
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { CallLiveActivity.shared.bannerShown(inWindow: inWindow, windowSize: size, onScreen: onScreen) }
+                }
+                return
+            }
+            usleep(20_000)
+        }
+        // Not a call's: back where it was.
+        if hides { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, place) }
+    }
+
+    /// Where the call's part of a banner is, by the name Accessibility gives it.
+    static func callContent(in window: AXUIElement) -> CGRect? {
+        guard let content = SystemNotices.findAll(in: window, where: { SystemNotices.value($0, kAXDescriptionAttribute) as? String == CallLiveActivity.serviceName }).first,
+            let frame = SystemNotices.value(content, "AXFrame"), CFGetTypeID(frame) == AXValueGetTypeID()
+        else { return nil }
+        var rect = CGRect.zero
+        AXValueGetValue(frame as! AXValue, .cgRect, &rect)
+        return rect.width > 0 ? rect : nil
     }
 
     private var hidesLowBattery: Bool {

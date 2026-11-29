@@ -172,3 +172,22 @@ private final class DenyListSettings {
         return manager
     }
 }
+
+/// A call's Live Activity and AirDrop's are kept off the menu bar apart.
+@Suite("Menu bar list, two apps apart")
+struct MenuBarDenyListApartTests {
+    @Test("Taking a call's off the list leaves AirDrop's, and the other way round")
+    @MainActor func apart() {
+        let store = FakeDenyStore()
+        let airDrop = MenuBarDenyList(apps: ["com.apple.Sharing.AirDropUI"], store: store.store)
+        let call = MenuBarDenyList(apps: [CallLiveActivity.bundle], store: store.store)
+        airDrop.apply(hiding: true)
+        call.apply(hiding: true)
+        #expect(Set(store.list ?? []) == ["com.apple.Sharing.AirDropUI", CallLiveActivity.bundle])
+        call.apply(hiding: false)
+        #expect(store.list == ["com.apple.Sharing.AirDropUI"])
+        #expect(store.added == ["com.apple.Sharing.AirDropUI"])
+        airDrop.apply(hiding: false)
+        #expect(store.list == nil)
+    }
+}
