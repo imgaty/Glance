@@ -155,6 +155,25 @@ struct SoundOutputMenuTests {
         #expect(menu.level.value == 0.73)
     }
 
+    /// Pressed again while the last one was still fading out, the old panel's close went uncounted,
+    /// and the notch ignored every click after it.
+    @Test("A panel that fades out as the next opens is still counted closed")
+    func fadingPanelCounted() {
+        let menu = SoundOutputMenu(devices: [speakers], current: speakers.id, volume: nil, batteries: [:], choose: { _ in }, settings: {})
+        let before = SoundOutputMenu.open
+        let fading = SoundPanel(menu: menu, maximumHeight: 700)
+        var dismissals = 0
+        menu.panelOpened()
+        menu.panelOpened()
+        // The first's fade ends after the second has taken its place.
+        menu.panelClosed(fading) { dismissals += 1 }
+        #expect(SoundOutputMenu.open == before + 1)
+        menu.panelClosed(SoundPanel(menu: menu, maximumHeight: 700)) { dismissals += 1 }
+        #expect(SoundOutputMenu.open == before)
+        // Neither was the one the menu shows, so neither closes what's showing.
+        #expect(dismissals == 0)
+    }
+
     @Test("Connecting and disconnecting devices preserves rows and animates their insertion")
     func deviceTransitions() async throws {
         _ = NSApplication.shared

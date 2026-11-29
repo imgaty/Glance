@@ -596,18 +596,27 @@ final class SoundOutputMenu: NSMenu, NSMenuDelegate {
         self.popover = popover
         // Retain the menu until dismissal, even if its SwiftUI anchor goes away.
         // SoundPanel clears this callback before calling it, breaking the temporary ownership.
-        popover.onDismiss = { [self, weak popover] in
-            guard self.popover === popover else { return }
-            self.popover = nil
-            self.menuDidClose(self)
-            Self.open -= 1
-            NotificationCenter.default.post(name: Self.didClose, object: self)
-            dismissed()
-        }
+        popover.onDismiss = { [self, weak popover] in panelClosed(popover, dismissed: dismissed) }
+        panelOpened()
+        popover.show(from: anchor, pointer: pointer)
+    }
+
+    func panelOpened() {
         menuWillOpen(self)
         Self.open += 1
         NotificationCenter.default.post(name: Self.didOpen, object: self)
-        popover.show(from: anchor, pointer: pointer)
+    }
+
+    /// A panel has gone: the one showing, or one still fading out as the next opened. Each is
+    /// counted closed, or the notch goes on thinking Sound is open with none showing, and ignores
+    /// every click until Glance quits (the user, 2026-11-29: a click no longer opened the player).
+    func panelClosed(_ panel: SoundPanel?, dismissed: () -> Void) {
+        Self.open = max(Self.open - 1, 0)
+        NotificationCenter.default.post(name: Self.didClose, object: self)
+        guard popover === panel else { return }
+        popover = nil
+        menuDidClose(self)
+        dismissed()
     }
 
     func dismiss() { popover?.dismiss() }

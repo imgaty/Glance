@@ -432,6 +432,10 @@
 
 ### Opening and displays
 
+- Fixed a click on the notch opening nothing, and a click elsewhere no longer
+  closing it, after Sound was pressed again while it was still fading out.
+  It lasted until Glance quit.
+
 - Fixed the bubble resting too far from an open view. It now keeps its gap
   from the open notch's side, rather than from the tip of its flared top
   corner, and comes about 12 points closer.
