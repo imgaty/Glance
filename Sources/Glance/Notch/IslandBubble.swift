@@ -60,7 +60,6 @@ struct IslandBubble: View {
     @Environment(\.islandExpansionMotion) private var expansionMotion
     @Environment(\.displayScale) private var displayScale
     /// What it showed, kept on as it runs back into the notch, so it fades as it goes rather than
-    @Environment(\.displayScale) private var displayScale
     /// vanishing.
     @State private var kept: ClockShown?
     @State private var keptAirDrop: AirDropShown?
