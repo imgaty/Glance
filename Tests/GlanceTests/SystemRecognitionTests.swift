@@ -15,6 +15,9 @@ struct SystemRecognitionTests {
         var cancels = 0
         /// What a session finds; nil listens on for half a minute.
         var result: MusicRecognitionActivity.Result?
+        /// What macOS's own search found, as its Shazam library tells, and since when it was asked.
+        var found: MusicRecognitionActivity.Song?
+        var foundAskedSince: Date?
 
         var backend: MusicRecognitionActivity.Backend {
             .init(
@@ -31,7 +34,11 @@ struct SystemRecognitionTests {
                             try? await Task.sleep(for: .seconds(30))
                             return .noMatch
                         }, cancel: { self.cancels += 1 })
-                }, openURL: { _ in true }, openMicrophoneSettings: { true })
+                }, openURL: { _ in true }, openMicrophoneSettings: { true },
+                foundSince: {
+                    self.foundAskedSince = $0
+                    return self.found
+                })
         }
     }
 
@@ -94,12 +101,14 @@ struct SystemRecognitionTests {
         #expect(activity.mirroring)
         #expect(activity.unavailable)
         activity.followedEnded()
-        #expect(activity.state == .idle)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(activity.state == .noMatch)
+        activity.dismiss()
         activity.follow()
         try await Task.sleep(for: .milliseconds(50))
         #expect(activity.mirroring)
         #expect(recognizer.sessions == 1)
-        activity.followedEnded()
+        activity.dismiss()
         // Asked for in Glance, it says why it can't.
         activity.recognize()
         try await Task.sleep(for: .milliseconds(50))
@@ -109,7 +118,7 @@ struct SystemRecognitionTests {
 
     /// The user, 2026-11-29: "can you just read when macos calls the service and when it does show
     /// until it stops? like the same we did with airdrop".
-    @Test("A copy that can't match songs shows the search as it listens, and goes as it stops")
+    @Test("A copy that can't match songs shows the search as it listens, and ends with it")
     func shownTillItStops() async throws {
         let recognizer = Recognizer()
         let activity = MusicRecognitionActivity(backend: recognizer.backend, listens: { false })
@@ -119,14 +128,38 @@ struct SystemRecognitionTests {
         #expect(activity.following)
         try await Task.sleep(for: .milliseconds(30))
         #expect(recognizer.sessions == 0)
-        // Its end is the search's: one Glance runs itself isn't ended by it.
+        // Its end is the search's, with nothing saved to the library: no song found. One Glance runs
+        // itself isn't ended by it.
         activity.followedEnded()
-        #expect(activity.state == .idle)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(activity.state == .noMatch)
+        #expect(!activity.mirroring)
+        activity.dismiss()
         let own = MusicRecognitionActivity(backend: recognizer.backend)
         own.recognize()
         own.followedEnded()
         #expect(own.state == .recognizing)
         own.dismiss()
+    }
+
+    /// The user, 2026-11-29: "it cant really see? are you SURE?" It could: macOS's search had found
+    /// "Cold Blooded" and saved it to the Shazam library.
+    @Test("A search only shown ends on the song macOS found, from a little before it began")
+    func endsOnFoundSong() async throws {
+        let recognizer = Recognizer()
+        let song = MusicRecognitionActivity.Song(title: "Cold Blooded", artist: "Backtrack", artworkURL: URL(string: "https://example.com/a.jpg"))
+        recognizer.found = song
+        let activity = MusicRecognitionActivity(backend: recognizer.backend, listens: { false })
+        let began = Date.now
+        activity.follow()
+        activity.followedEnded()
+        // Told twice, by ShazamKit stopping and by Control Center's run ending, it looks once.
+        activity.followedEnded()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(activity.state == .match(song))
+        let asked = try #require(recognizer.foundAskedSince)
+        #expect(asked <= began && asked > began - 10)
+        activity.dismiss()
     }
 
     @Test("Cancel on a search only shown stops the run it came from")

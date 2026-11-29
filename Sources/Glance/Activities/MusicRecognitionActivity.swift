@@ -123,6 +123,8 @@ final class MusicRecognitionActivity: ObservableObject {
         var makeSession: () -> Session
         var openURL: (URL) -> Bool
         var openMicrophoneSettings: () -> Bool
+        /// The song a search macOS ran found, if it found one, begun since then (see `ShazamHistory`).
+        var foundSince: (Date) async -> Song? = { _ in nil }
 
         static var native: Backend {
             Backend(
@@ -133,7 +135,7 @@ final class MusicRecognitionActivity: ObservableObject {
                 openMicrophoneSettings: {
                     guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") else { return false }
                     return NSWorkspace.shared.open(url)
-                })
+                }, foundSince: { await ShazamHistory.waitForSong(since: $0) })
         }
     }
 
@@ -181,8 +183,10 @@ final class MusicRecognitionActivity: ObservableObject {
     private(set) var unavailable = false
     /// Showing a search macOS runs for someone else without listening along, as AirDrop's progress
     /// is shown from what macOS says of it: from when ShazamKit's service starts recording for it
-    /// until it stops. What it found isn't told to anyone else, so it goes as the search ends.
+    /// until it stops, then the song it found, from the Shazam library it's saved to, or none.
     private(set) var mirroring = false
+    /// When the search shown began.
+    private var mirroredSince: Date?
     private let live: Bool
     private var benched = false
     private var settingsObserver: NSObjectProtocol?
@@ -252,16 +256,30 @@ final class MusicRecognitionActivity: ObservableObject {
         endRequest()
         closing?.cancel()
         mirroring = true
+        mirroredSince = .now
         following = true
         identity = UUID()
         actionFailure = nil
         state = .recognizing
     }
 
-    /// The search macOS ran for someone else stopped listening: one only shown goes with it.
+    /// The search macOS ran for someone else stopped listening: one only shown ends on the song it
+    /// found, saved to the person's Shazam library a moment after, or on "No song found."
     func followedEnded() {
-        guard mirroring, isWorking else { return }
-        dismiss()
+        guard mirroring, isWorking, request == nil else { return }
+        // A moment's slack: the song's date is when macOS began, a little before it was heard.
+        let since = (mirroredSince ?? listeningSince ?? .now) - 5
+        let token = UUID()
+        request = token
+        task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let song = await backend.foundSince(since)
+            guard request == token, !Task.isCancelled else { return }
+            mirroring = false
+            following = false
+            finish(token)
+            state = song.map { .match($0) } ?? .noMatch
+        }
     }
 
     /// Call only in response to an explicit Recognize Music or Try Again action, or to follow a
@@ -342,6 +360,7 @@ final class MusicRecognitionActivity: ObservableObject {
                     // The search someone else began goes on in macOS: it's shown till it ends.
                     unavailable = true
                     mirroring = true
+                    mirroredSince = listeningSince
                     finish(token)
                     return
                 case .failure(let failure):

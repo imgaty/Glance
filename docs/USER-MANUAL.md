@@ -734,9 +734,9 @@ It never asks for the microphone for a search started elsewhere, and with
 A copy of Glance built from source on a Mac without a paid Apple developer
 account can't match songs, as ShazamKit needs that account. It says
 `Music Recognition Unavailable` when asked. A song search started elsewhere
-shows listening for as long as macOS listens, and goes when macOS stops,
-without the song it found, which macOS tells no other app. The same goes for
-one started elsewhere before microphone access is allowed.
+shows listening for as long as macOS listens, then the song macOS found, read
+from your Shazam library, where macOS saves it, or `No song found.` The same
+goes for one started elsewhere before microphone access is allowed.
 
 When no song was found, it says `No song found.` with **Try Again** when
 opened, for a few seconds, then the activity goes by itself, as a canceled
