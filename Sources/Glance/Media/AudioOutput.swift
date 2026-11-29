@@ -792,13 +792,15 @@ final class SoundRowLight: NSView {
 enum SoundLook {
     static let edge: CGFloat = highlightInset
     static let width: CGFloat = 308
-    /// The panel's corners, as Control Center's Sound menu rounds its own.
-    static let radius: CGFloat = 16
-    /// How far under the button's contact area the panel hangs: 6 points under the notch's edge,
-    /// which is the padding under it.
-    static let below: CGFloat = PlayerLayout.padding + 6
-    /// Its fade in and out.
-    static let fade: TimeInterval = 0.12
+    /// The box's corners, continuous, nested round its lit rows' as Glance's menu's are: the rows'
+    /// 9 and the 7 they're inset by (the user, 2026-11-29: the box's corners must match the rows').
+    static let radius: CGFloat = MenuLook.rowRadius + highlightInset
+    /// Its fade as it closes, a menu's: measured on 27.3, gone in about 0.24 seconds, half of it in
+    /// the first 0.07, then slower and slower. It shows all at once, as a menu does.
+    static let fade: TimeInterval = 0.24
+    static let fadeCurve = CAMediaTimingFunction(controlPoints: 0.15, 0.35, 0.5, 1)
+    /// How far a held press moves before it chooses what it's let go on, rather than staying open.
+    static let dragSlop: CGFloat = 3
     /// Spaced as Glance's own menu in the menu bar (see `StatusMenu`), which the user asked for on
     /// 2026-11-29: lit rows 7 points in from every edge, words 9 points further in.
     static let inset: CGFloat = highlightInset + 9
