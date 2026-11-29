@@ -19,12 +19,12 @@ final class MusicRecognitionActivity: ObservableObject {
         isEnabled: {
             (UserDefaults.standard.object(forKey: Preferences.activityRecognition) as? Bool ?? true)
                 && (UserDefaults.standard.object(forKey: Preferences.notchEnabled) as? Bool ?? true)
-        }, followsElsewhere: { LiveActivityPlace.allowsRecognitionsElsewhere() && MusicRecognitionActivity.signedForShazam })
+        }, followsElsewhere: { LiveActivityPlace.allowsRecognitionsElsewhere() }, listens: { MusicRecognitionActivity.signedForShazam })
 
     /// Whether this copy of Glance is signed as an app of a developer team, which ShazamKit needs
     /// to match a song. Built and signed on a Mac without a paid developer account, it isn't, and
-    /// every match is refused as "Missing entitlements" (seen 2026-11-29): Glance then never follows
-    /// a song search begun elsewhere, which it couldn't name.
+    /// every match is refused as "Missing entitlements" (seen 2026-11-29): a song search begun
+    /// elsewhere is then shown as it listens, without listening along (see `follow`).
     nonisolated static let signedForShazam: Bool = {
         guard let task = SecTaskCreateFromSelf(nil) else { return false }
         return SecTaskCopyValueForEntitlement(task, "com.apple.application-identifier" as CFString, nil) != nil
@@ -144,7 +144,8 @@ final class MusicRecognitionActivity: ObservableObject {
             if state.isWorking {
                 // Only the real notch listens for its waveform; the bench and tests make one up.
                 levels.madeUp = benched || !live
-                levels.start()
+                // Showing someone else's search, it listens only with the microphone already allowed.
+                if !mirroring || levels.madeUp || backend.permission() == .authorized { levels.start() }
             } else {
                 levels.stop()
             }
@@ -170,12 +171,18 @@ final class MusicRecognitionActivity: ObservableObject {
     private let backend: Backend
     private let isEnabled: () -> Bool
     private let followsElsewhere: () -> Bool
+    /// Whether this copy of Glance can match a song, to listen along with a search begun elsewhere.
+    private let listens: () -> Bool
     /// Stops the search macOS began that this one follows, as Cancel stops this one.
     var stopFollowed: @MainActor () -> Void = {}
     /// Whether this search follows one macOS began (see `follow`).
     private(set) var following = false
-    /// ShazamKit refused this copy of Glance: a search begun elsewhere isn't followed again.
+    /// ShazamKit refused this copy of Glance: a search begun elsewhere is only shown from then on.
     private(set) var unavailable = false
+    /// Showing a search macOS runs for someone else without listening along, as AirDrop's progress
+    /// is shown from what macOS says of it: from when ShazamKit's service starts recording for it
+    /// until it stops. What it found isn't told to anyone else, so it goes as the search ends.
+    private(set) var mirroring = false
     private let live: Bool
     private var benched = false
     private var settingsObserver: NSObjectProtocol?
@@ -186,7 +193,8 @@ final class MusicRecognitionActivity: ObservableObject {
 
     init(
         backend: Backend? = nil, closeDelay: Duration = .seconds(1.2), noMatchDelay: Duration = .seconds(ShazamLook.showsNoMatch),
-        isEnabled: @escaping () -> Bool = { true }, followsElsewhere: @escaping () -> Bool = { true }
+        isEnabled: @escaping () -> Bool = { true }, followsElsewhere: @escaping () -> Bool = { true },
+        listens: @escaping () -> Bool = { true }
     ) {
         self.backend = backend ?? .native
         self.live = backend == nil
@@ -194,6 +202,7 @@ final class MusicRecognitionActivity: ObservableObject {
         self.noMatchDelay = noMatchDelay
         self.isEnabled = isEnabled
         self.followsElsewhere = followsElsewhere
+        self.listens = listens
     }
 
     /// Goes once the state it shows has been seen, unless something else happened meanwhile.
@@ -225,14 +234,34 @@ final class MusicRecognitionActivity: ObservableObject {
     /// A song search macOS began for someone else, from Control Center, Siri or another app, began
     /// listening (see `SystemRecognitionWatch`): Glance listens along with a search of its own, so the
     /// notch shows it as its own, with the song it finds. It never asks for the microphone itself:
-    /// without access already given, the search is left to macOS, as it is with Menu Bar chosen.
+    /// without access already given, or in a copy that can't match songs, it shows the search as it
+    /// listens instead (see `mirroring`). With Menu Bar chosen, it's left to macOS.
     func follow() {
-        guard !isWorking, !benched, !unavailable, followsElsewhere(), backend.permission() == .authorized else {
-            Self.log.notice("Not following a song search begun elsewhere: unavailable \(self.unavailable, privacy: .public), signed \(Self.signedForShazam, privacy: .public)")
-            return
+        guard !isWorking, !benched, followsElsewhere() else { return }
+        guard listens(), !unavailable, backend.permission() == .authorized else {
+            Self.log.notice("Showing a song search begun elsewhere: unavailable \(self.unavailable, privacy: .public), signed \(Self.signedForShazam, privacy: .public)")
+            return mirror()
         }
         recognize()
         following = isWorking
+    }
+
+    /// Shows the search macOS runs, listening to nothing to name the song.
+    private func mirror() {
+        guard isEnabled(), !live || ActivityBench.scene == nil else { return }
+        endRequest()
+        closing?.cancel()
+        mirroring = true
+        following = true
+        identity = UUID()
+        actionFailure = nil
+        state = .recognizing
+    }
+
+    /// The search macOS ran for someone else stopped listening: one only shown goes with it.
+    func followedEnded() {
+        guard mirroring, isWorking else { return }
+        dismiss()
     }
 
     /// Call only in response to an explicit Recognize Music or Try Again action, or to follow a
@@ -241,6 +270,7 @@ final class MusicRecognitionActivity: ObservableObject {
     func recognize() {
         guard !isWorking else { return }
         following = false
+        mirroring = false
         guard benched || isEnabled(), benched || !live || ActivityBench.scene == nil else { return }
         identity = UUID()
         actionFailure = nil
@@ -309,10 +339,10 @@ final class MusicRecognitionActivity: ObservableObject {
                 case .match(let song): state = .match(song)
                 case .noMatch: state = .noMatch
                 case .failure(.configuration) where following:
-                    // Nothing to say about a search someone else began, which goes on in macOS.
+                    // The search someone else began goes on in macOS: it's shown till it ends.
                     unavailable = true
+                    mirroring = true
                     finish(token)
-                    dismiss()
                     return
                 case .failure(let failure):
                     if failure == .configuration { unavailable = true }
@@ -327,6 +357,7 @@ final class MusicRecognitionActivity: ObservableObject {
         guard isWorking else { return }
         if following { stopFollowed() }
         following = false
+        mirroring = false
         endRequest()
         state = .cancelled
         actionFailure = nil
@@ -338,6 +369,7 @@ final class MusicRecognitionActivity: ObservableObject {
     func dismiss() {
         endRequest()
         following = false
+        mirroring = false
         state = .idle
         identity = nil
         actionFailure = nil

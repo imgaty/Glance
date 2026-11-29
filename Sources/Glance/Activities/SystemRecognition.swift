@@ -27,6 +27,8 @@ final class SystemRecognitionWatch {
 
     /// A song search started by something else began listening, once each time.
     var began: () -> Void = {}
+    /// It stopped listening.
+    var ended: () -> Void = {}
     /// Whether Glance's own search is listening, which records through the same service and so
     /// isn't someone else's.
     var isOwn: () -> Bool = { false }
@@ -47,10 +49,15 @@ final class SystemRecognitionWatch {
     func heard(_ listening: Bool) {
         // Glance's own search starting is no one else's, and neither is it ending.
         let own = isOwn()
-        if listening != edge.listening { Self.log.notice("ShazamKit recording: \(listening, privacy: .public), Glance's own: \(own, privacy: .public)") }
-        guard edge.heard(listening), !own else { return }
-        lastBegan = .now
-        began()
+        let was = edge.listening
+        if listening != was { Self.log.notice("ShazamKit recording: \(listening, privacy: .public), Glance's own: \(own, privacy: .public)") }
+        if edge.heard(listening) {
+            guard !own else { return }
+            lastBegan = .now
+            began()
+        } else if was, !listening, !own {
+            ended()
+        }
     }
 
     /// Asks again every tenth of a second for a few seconds: a shortcut's progress just came out,

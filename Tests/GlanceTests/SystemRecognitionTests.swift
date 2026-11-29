@@ -83,18 +83,23 @@ struct SystemRecognitionTests {
 
     /// The user's build on 2026-11-29, signed without a paid developer account: Control Center's
     /// search showed "Not available in this build" in the notch.
-    @Test("A search ShazamKit refuses to follow goes quietly, and none is followed after it")
+    @Test("A search ShazamKit refuses to follow is shown till it ends, and only shown after it")
     func refusedWhileFollowing() async throws {
         let recognizer = Recognizer()
         recognizer.result = .failure(.configuration)
         let activity = MusicRecognitionActivity(backend: recognizer.backend)
         activity.follow()
         try await Task.sleep(for: .milliseconds(50))
-        #expect(activity.state == .idle)
+        #expect(activity.state == .recognizing)
+        #expect(activity.mirroring)
         #expect(activity.unavailable)
+        activity.followedEnded()
+        #expect(activity.state == .idle)
         activity.follow()
         try await Task.sleep(for: .milliseconds(50))
+        #expect(activity.mirroring)
         #expect(recognizer.sessions == 1)
+        activity.followedEnded()
         // Asked for in Glance, it says why it can't.
         activity.recognize()
         try await Task.sleep(for: .milliseconds(50))
@@ -102,16 +107,70 @@ struct SystemRecognitionTests {
         activity.dismiss()
     }
 
+    /// The user, 2026-11-29: "can you just read when macos calls the service and when it does show
+    /// until it stops? like the same we did with airdrop".
+    @Test("A copy that can't match songs shows the search as it listens, and goes as it stops")
+    func shownTillItStops() async throws {
+        let recognizer = Recognizer()
+        let activity = MusicRecognitionActivity(backend: recognizer.backend, listens: { false })
+        activity.follow()
+        #expect(activity.state == .recognizing)
+        #expect(activity.mirroring)
+        #expect(activity.following)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(recognizer.sessions == 0)
+        // Its end is the search's: one Glance runs itself isn't ended by it.
+        activity.followedEnded()
+        #expect(activity.state == .idle)
+        let own = MusicRecognitionActivity(backend: recognizer.backend)
+        own.recognize()
+        own.followedEnded()
+        #expect(own.state == .recognizing)
+        own.dismiss()
+    }
+
+    @Test("Cancel on a search only shown stops the run it came from")
+    func cancelShown() {
+        let recognizer = Recognizer()
+        let activity = MusicRecognitionActivity(backend: recognizer.backend, closeDelay: .milliseconds(10), listens: { false })
+        var stopped = 0
+        activity.stopFollowed = { stopped += 1 }
+        activity.follow()
+        activity.cancel()
+        #expect(stopped == 1)
+        #expect(activity.state == .cancelled)
+        #expect(!activity.mirroring)
+        activity.dismiss()
+    }
+
+    @Test("macOS's search stopping is told once, and never for Glance's own")
+    func searchEnds() {
+        let watch = SystemRecognitionWatch()
+        var ended = 0
+        watch.ended = { ended += 1 }
+        watch.heard(true)
+        watch.heard(false)
+        watch.heard(false)
+        #expect(ended == 1)
+        watch.isOwn = { true }
+        watch.heard(true)
+        watch.heard(false)
+        #expect(ended == 1)
+    }
+
     @Test("It never asks for the microphone, and follows nothing with Menu Bar chosen")
     func leftToMacOS() async throws {
         let recognizer = Recognizer()
         recognizer.permission = .notDetermined
+        // Without the microphone allowed, the search is shown, never listened to.
         let asking = MusicRecognitionActivity(backend: recognizer.backend)
         asking.follow()
-        #expect(asking.state == .idle)
+        #expect(asking.mirroring)
+        asking.dismiss()
         recognizer.permission = .denied
         asking.follow()
-        #expect(asking.state == .idle)
+        #expect(asking.mirroring)
+        asking.dismiss()
         recognizer.permission = .authorized
         let menuBar = MusicRecognitionActivity(backend: recognizer.backend, followsElsewhere: { false })
         menuBar.follow()
