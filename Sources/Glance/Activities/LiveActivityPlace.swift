@@ -59,4 +59,8 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
 
     /// Whether shortcuts run outside Glance show in the notch; those run from its menu always do.
     static func allowsShortcutsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) == .notch }
+
+    /// Whether song searches begun outside Glance, from Control Center, Siri or another app, show in
+    /// the notch; Menu Bar leaves them to macOS's own Music Recognition, as it leaves shortcuts.
+    static func allowsRecognitionsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) == .notch }
 }

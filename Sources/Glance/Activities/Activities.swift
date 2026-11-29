@@ -128,6 +128,14 @@ final class Activities: ObservableObject {
         AlarmActivity.shared.start()
         MusicRecognitionActivity.shared.start()
         ShortcutActivity.shared.start()
+        // A song search begun from Control Center, Siri or another app shows as music recognition.
+        SystemRecognitionWatch.shared.isOwn = { MusicRecognitionActivity.shared.isWorking }
+        SystemRecognitionWatch.shared.began = {
+            ShortcutActivity.shared.absorbRecent()
+            MusicRecognitionActivity.shared.follow()
+        }
+        MusicRecognitionActivity.shared.stopFollowed = { ShortcutActivity.shared.stopAbsorbed() }
+        SystemRecognitionWatch.shared.start()
         FocusWatch.shared.start { [weak self] change in
             guard ActivityBench.scene == nil,
                 UserDefaults.standard.bool(forKey: Preferences.notchEnabled),

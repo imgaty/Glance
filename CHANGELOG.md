@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 28 November 2026`
+`Created: 11 October 2026` | `Last updated: 29 November 2026`
 
 <br>
 
@@ -9,6 +9,12 @@
 `Released: not yet`
 
 ### Live Activities
+
+- Fixed song searches started from Control Center or Siri: Control Center's
+  showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
+  listens along with a search of its own, once microphone access is allowed,
+  and shows them as music recognition, with the song it finds. With
+  `Menu Bar` chosen, they stay macOS's own.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.
@@ -342,6 +348,10 @@
 
 ### Player
 
+- Fixed the closed player showing a disc for a moment before it folded when
+  the app playing quit. It now folds at once when that app quits, keeping the
+  cover to the end; a pause still waits a moment.
+
 - Fixed the gap between the artist and the progress bar with
   `Cover on the side`, which was half the gap with `Cover on top`. The cover on
   the side is a little larger, so the controls still end level with its bottom
@@ -412,6 +422,9 @@
   from the selected line.
 
 ### Opening and displays
+
+- Fixed a click just beside the open notch leaving it open. A click anywhere
+  but the notch, or the bubble beside it, now closes it.
 
 - Changed a new install to open the notch with a click. Opened with a click,
   the notch stays open with the pointer away, until you click outside it, press

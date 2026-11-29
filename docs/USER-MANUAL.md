@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 28 November 2026`
+`Created: 11 October 2026` | `Last updated: 29 November 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -147,7 +147,7 @@ camera housing. Leaving full screen restores the compact activities and bubble.
 | Gesture | Operation |
 | --- | --- |
 | Hover | Swells the notch toward the pointer; with `Hover` or `Hover or click`, opens it after the hover delay, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
-| Click | Opens the notch, which stays open until you click outside it; click and hold, if a hold time is set |
+| Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge; click and hold, if a hold time is set |
 | Swipe down with two fingers | Opens the notch |
 | Swipe up with two fingers | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it |
@@ -454,7 +454,8 @@ six bars, bass at the left and treble at the right, each as tall as its part of
 the sound, with the cover itself, blurred, showing through them. Dark covers
 are lightened and very bright covers are dimmed to keep the waveform clear
 against the black notch. While the music is paused, the bars settle into six
-still dots. When something new starts
+still dots, and a moment later the notch folds; when the app playing quits, it
+folds at once, keeping the cover to the end. When something new starts
 playing, its name and artist appear beside the notch for a moment. Everything
 here comes and goes as on the iPhone's Dynamic Island: the notch widens and
 folds, and what it shows rides in and out with its ends, fading in out of a blur
@@ -721,9 +722,12 @@ sends an audio signature to Shazam. It shows as the iPhone's Music Recognition
 does. Started from the notch's menu, the notch opens to it: Shazam's mark on a
 blue disc, `Listening…`, a waveform of what it hears, and **Cancel** in blue.
 It then settles beside the camera, the mark at the left with light passing
-through it and the waveform at the right. Started elsewhere, as from Control
-Center, it stays beside the camera until you click it. Opened again later, it
-says `Working on it…`, then `Still trying…`.
+through it and the waveform at the right. Started elsewhere, from Control
+Center, Siri or another app, Glance listens along with a search of its own, once
+microphone access is allowed, and it stays beside the camera until you click it.
+It never asks for the microphone for a search started elsewhere, and with
+`Menu Bar` chosen, those stay macOS's own. Opened again later, it says
+`Working on it…`, then `Still trying…`.
 
 When no song was found, it says `No song found.` with **Try Again** when
 opened, for a few seconds, then the activity goes by itself, as a canceled
@@ -1046,7 +1050,7 @@ again when `Notch` is chosen.
 | `Clock` | Shows Clock's timers counting down beside the camera, saying when one rings, and its stopwatch counting up. Start them in the Clock app, in Control Center or with Siri |
 | `Alarms` | Shows identifiable ringing Clock alerts with their available actions |
 | `Focus Changes` | Announces confirmed Focus changes |
-| `Music Recognition` | Enables recognition started from Glance's menu |
+| `Music Recognition` | Enables recognition started from Glance's menu, and follows song searches started from Control Center, Siri or another app |
 | `Shortcuts` | Shows shortcuts as they run, wherever you start them, with a button to stop each; turning this off does not interrupt them |
 | `Hide in menu bar` | Takes macOS's own timer out of the menu bar while the notch shows it, with `Accessibility` allowed (off at first). macOS keeps it out even after this is off; **Menu Bar settings**, under it, opens **System Settings > Menu Bar** to bring it back |
 

@@ -101,6 +101,12 @@ final class NotchController {
     private var musicDismissed = false
     private var playingWatch: AnyCancellable?
     private var activityTask: Task<Void, Never>?
+    /// The app the music came from, and whether it has quit: the closed player folds at once then,
+    /// rather than after a pause's moment (see `showActivity`).
+    private var musicSource: String?
+    private var musicSourceQuit = false
+    private var sourceWatch: AnyCancellable?
+    private var quitWatch: NSObjectProtocol?
     private var entryTask: Task<Void, Never>?
     private var titleWatch: AnyCancellable?
     private var settingsWatch: AnyCancellable?
@@ -447,10 +453,22 @@ final class NotchController {
             }
 
         // The live activity and the song announcements follow their settings as they change.
+        sourceWatch = nowPlaying.$appBundleID.removeDuplicates().sink { [weak self] app in
+            MainActor.assumeIsolated { self?.musicSourceChanged(to: app) }
+        }
+        quitWatch = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+            MainActor.assumeIsolated { self?.appQuit(app) }
+        }
         playingWatch = nowPlaying.$isPlaying.removeDuplicates().sink { [weak self] playing in
             MainActor.assumeIsolated {
                 // Playing again, what was swiped away comes back.
-                if playing { self?.musicDismissed = false }
+                if playing {
+                    self?.musicDismissed = false
+                    self?.musicSourceQuit = false
+                }
                 self?.showActivity(playing)
             }
         }
@@ -640,9 +658,37 @@ final class NotchController {
         }
     }
 
+    /// The music's app changed: a new one is remembered; none, once the last has quit, folds the
+    /// closed player at once. Its report can come before word of the quit, or after.
+    private func musicSourceChanged(to app: String?) {
+        if let app {
+            musicSource = app
+            musicSourceQuit = false
+        } else if let source = musicSource, !Self.isRunning(source) {
+            appQuit(source)
+        }
+    }
+
+    /// An app quit. The music's own folds the closed player at once, without the pause's moment, in
+    /// which its cover would have gone (the user, 2026-11-29).
+    private func appQuit(_ app: String?) {
+        guard let app, Self.quitFoldsAtOnce(quit: app, source: musicSource) else { return }
+        musicSourceQuit = true
+        showActivity(false, immediately: true)
+    }
+
+    /// Whether an app quitting folds the closed player at once: only the app the music came from.
+    nonisolated static func quitFoldsAtOnce(quit: String, source: String?) -> Bool { quit == source }
+
+    private static func isRunning(_ app: String) -> Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }
+    }
+
     /// The closed notch's live activity follows playback. A pause waits a couple of seconds before
-    /// it folds away, as on the iPhone, so skipping between tracks doesn't make it blink.
+    /// it folds away, as on the iPhone, so skipping between tracks doesn't make it blink; the
+    /// music's app quitting folds it at once.
     private func showActivity(_ playing: Bool, immediately: Bool = false) {
+        let immediately = immediately || (!playing && musicSourceQuit)
         activityTask?.cancel()
         let shown =
             playing && UserDefaults.standard.bool(forKey: Preferences.liveActivity) && LiveActivityPlace.allows(Preferences.liveActivity)
@@ -1163,7 +1209,14 @@ final class NotchController {
 
     func clicked(outsideAt p: CGPoint) {
         guard !holds.contains(.sound) else { return }
-        if model.state == .open, !openZone.contains(p), besideBubbleZone?.contains(p) != true { close(holdUntilExit: false) }
+        if model.state == .open, Self.closes(onClickAt: p, notch: rect(for: .open), bubble: besideBubbleZone) { close(holdUntilExit: false) }
+    }
+
+    /// Whether a click closes the open notch: anywhere on the screen but the notch itself and the
+    /// bubble beside it (the user, 2026-11-29). The margin the pointer is allowed past its edge
+    /// before it has left (see `openZone`) doesn't count: the notch doesn't take clicks there.
+    nonisolated static func closes(onClickAt p: CGPoint, notch: CGRect, bubble: CGRect?) -> Bool {
+        !notch.contains(p) && bubble?.contains(p) != true
     }
 
     /// A click in one of Glance's own windows, such as Settings, at a point on the screen, which

@@ -1,0 +1,163 @@
+import Foundation
+import Testing
+
+@testable import Glance
+
+/// Song searches macOS begins for someone else, from Control Center, Siri or another app, shown in
+/// the notch as music recognition rather than as a shortcut, or not at all (the user, 2026-11-29).
+@Suite("Song searches begun elsewhere", .serialized)
+@MainActor
+struct SystemRecognitionTests {
+    private final class Recognizer {
+        var permission = MusicRecognitionActivity.Permission.authorized
+        var permissionRequests = 0
+        var sessions = 0
+        var cancels = 0
+
+        var backend: MusicRecognitionActivity.Backend {
+            .init(
+                permission: { self.permission },
+                requestPermission: {
+                    self.permissionRequests += 1
+                    return false
+                },
+                makeSession: {
+                    self.sessions += 1
+                    return .init(
+                        result: {
+                            try? await Task.sleep(for: .seconds(30))
+                            return .noMatch
+                        }, cancel: { self.cancels += 1 })
+                }, openURL: { _ in true }, openMicrophoneSettings: { true })
+        }
+    }
+
+    private final class Shortcuts: ShortcutRunning {
+        func catalog() async throws -> [ShortcutDefinition] { [] }
+        func launch(_ shortcut: ShortcutDefinition, completion: @escaping @MainActor (ShortcutExit) -> Void) throws -> any ShortcutRunHandle {
+            throw ShortcutError.unavailable
+        }
+    }
+
+    @Test("A search is told once as it begins, however often ShazamKit's recording is asked about")
+    func edge() {
+        var edge = RecognitionEdge()
+        let heard = [false, true, true, false, true].map { edge.heard($0) }
+        #expect(heard == [false, true, false, false, true])
+    }
+
+    @Test("Glance's own search, which records through the same service, isn't someone else's")
+    func ownSearch() {
+        let watch = SystemRecognitionWatch()
+        var began = 0
+        watch.began = { began += 1 }
+        watch.isOwn = { true }
+        watch.heard(true)
+        #expect(began == 0)
+        #expect(watch.lastBegan == nil)
+        watch.heard(false)
+        watch.isOwn = { false }
+        watch.heard(true)
+        #expect(began == 1)
+        #expect(watch.lastBegan != nil)
+    }
+
+    @Test("Following a search begun elsewhere listens with Glance's own, without opening anything")
+    func follows() async throws {
+        let recognizer = Recognizer()
+        let activity = MusicRecognitionActivity(backend: recognizer.backend)
+        activity.follow()
+        #expect(activity.state == .recognizing)
+        #expect(activity.following)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(recognizer.sessions == 1)
+        // A second word of the same search starts nothing more.
+        activity.follow()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(recognizer.sessions == 1)
+        activity.dismiss()
+    }
+
+    @Test("It never asks for the microphone, and follows nothing with Menu Bar chosen")
+    func leftToMacOS() async throws {
+        let recognizer = Recognizer()
+        recognizer.permission = .notDetermined
+        let asking = MusicRecognitionActivity(backend: recognizer.backend)
+        asking.follow()
+        #expect(asking.state == .idle)
+        recognizer.permission = .denied
+        asking.follow()
+        #expect(asking.state == .idle)
+        recognizer.permission = .authorized
+        let menuBar = MusicRecognitionActivity(backend: recognizer.backend, followsElsewhere: { false })
+        menuBar.follow()
+        #expect(menuBar.state == .idle)
+        let off = MusicRecognitionActivity(backend: recognizer.backend, isEnabled: { false })
+        off.follow()
+        #expect(off.state == .idle)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(recognizer.permissionRequests == 0)
+        #expect(recognizer.sessions == 0)
+    }
+
+    @Test("Cancel stops the search it follows too; one started from Glance stops only itself")
+    func cancelStopsFollowed() {
+        let recognizer = Recognizer()
+        let activity = MusicRecognitionActivity(backend: recognizer.backend, closeDelay: .milliseconds(10))
+        var stopped = 0
+        activity.stopFollowed = { stopped += 1 }
+        activity.follow()
+        activity.cancel()
+        #expect(stopped == 1)
+        #expect(!activity.following)
+        activity.dismiss()
+        activity.recognize()
+        #expect(!activity.following)
+        activity.cancel()
+        #expect(stopped == 1)
+    }
+
+    @Test("An unnamed run that starts as a song search begins isn't shown as a shortcut")
+    func runTakenForSearch() {
+        let begun = Date.now
+        let activity = ShortcutActivity(source: Shortcuts(), recognitionBegan: { begun })
+        activity.progress(.began(publication: 1, shortcut: nil, fraction: 0))
+        #expect(activity.runs.isEmpty)
+        #expect(activity.shown == nil)
+        // Its later progress and end don't bring it back.
+        activity.progress(.progressed(publication: 1, fraction: 0.4))
+        activity.progress(.ended(publication: 1, cancelled: false))
+        #expect(activity.runs.isEmpty)
+        // A saved shortcut started at the same moment is still a shortcut.
+        activity.progress(.began(publication: 2, shortcut: UUID(), fraction: 0))
+        #expect(activity.runs.count == 1)
+    }
+
+    @Test("An unnamed run with no search beginning near it stays a shortcut")
+    func runAlone() {
+        let long = Date.now - 30
+        let activity = ShortcutActivity(source: Shortcuts(), recognitionBegan: { long })
+        activity.progress(.began(publication: 1, shortcut: nil, fraction: 0))
+        #expect(activity.runs.count == 1)
+        #expect(!ShortcutActivity.isSongSearch(begunAt: nil, runAt: .now))
+        #expect(ShortcutActivity.isSongSearch(begunAt: .now, runAt: .now - 2))
+        #expect(!ShortcutActivity.isSongSearch(begunAt: .now, runAt: .now - 3))
+    }
+
+    @Test("A search heard after its run showed takes the run off the notch, and Cancel stops it")
+    func searchAfterRun() {
+        var cancelled: [Int] = []
+        let activity = ShortcutActivity(source: Shortcuts(), cancelPublication: { cancelled.append($0) })
+        activity.progress(.began(publication: 4, shortcut: nil, fraction: 0))
+        #expect(activity.shown != nil)
+        activity.absorbRecent()
+        #expect(activity.runs.isEmpty)
+        #expect(activity.shown == nil)
+        activity.stopAbsorbed()
+        #expect(cancelled == [4])
+        // Once it has ended, there's nothing left to stop.
+        activity.progress(.ended(publication: 4, cancelled: true))
+        activity.stopAbsorbed()
+        #expect(cancelled == [4])
+    }
+}
