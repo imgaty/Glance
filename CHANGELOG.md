@@ -17,9 +17,10 @@
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
-  and shows them as music recognition, with the song it finds. With
-  `Menu Bar` chosen, they stay macOS's own, as they do in a copy of Glance
-  that can't match songs, which said `Not available in this build`.
+  and shows them as music recognition, with the song it finds. Without that
+  access, or in a copy of Glance that can't match songs, which said
+  `Not available in this build`, it shows them listening for as long as macOS
+  listens, without the song. With `Menu Bar` chosen, they stay macOS's own.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.

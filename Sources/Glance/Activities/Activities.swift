@@ -129,11 +129,13 @@ final class Activities: ObservableObject {
         MusicRecognitionActivity.shared.start()
         ShortcutActivity.shared.start()
         // A song search begun from Control Center, Siri or another app shows as music recognition.
-        SystemRecognitionWatch.shared.isOwn = { MusicRecognitionActivity.shared.isWorking }
+        // Glance's own search records through the same service; one it only shows doesn't.
+        SystemRecognitionWatch.shared.isOwn = { MusicRecognitionActivity.shared.isWorking && !MusicRecognitionActivity.shared.mirroring }
         SystemRecognitionWatch.shared.began = {
             ShortcutActivity.shared.absorbRecent()
             MusicRecognitionActivity.shared.follow()
         }
+        SystemRecognitionWatch.shared.ended = { MusicRecognitionActivity.shared.followedEnded() }
         MusicRecognitionActivity.shared.stopFollowed = { ShortcutActivity.shared.stopAbsorbed() }
         ShortcutProgressWatch.shared.published = { SystemRecognitionWatch.shared.lookClosely() }
         SystemRecognitionWatch.shared.start()
