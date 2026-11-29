@@ -346,6 +346,10 @@
 
 ### Player
 
+- Fixed the closed player showing a disc for a moment before it folded when
+  the app playing quit. It now folds at once when that app quits, keeping the
+  cover to the end; a pause still waits a moment.
+
 - Fixed the gap between the artist and the progress bar with
   `Cover on the side`, which was half the gap with `Cover on top`. The cover on
   the side is a little larger, so the controls still end level with its bottom

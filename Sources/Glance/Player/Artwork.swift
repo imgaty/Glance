@@ -30,6 +30,9 @@ struct HeroArtwork: View {
     /// which squashes it down, as a soft button (see `CoverMotion`).
     @State private var coverHovered = false
     @State private var coverPressed = false
+    /// The last cover shown, which the closed notch keeps as it folds once the music has gone,
+    /// rather than a disc.
+    @State private var lastArtwork: NSImage?
 
     /// The app icon's tile on the cover, one size in every layout, and how far past the cover's
     /// corner its corner is.
@@ -58,7 +61,7 @@ struct HeroArtwork: View {
                         // Spotify gives no picture while its DJ talks: its ring, moving with its voice.
                         DJCover(talking: nowPlaying.isPlaying && !paused)
                             .transition(IslandMotion.fade)
-                    } else if let artwork = nowPlaying.artwork {
+                    } else if let artwork = nowPlaying.artwork ?? (isOpen || nowPlaying.hasMedia ? nil : lastArtwork) {
                         Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
                             .id(ObjectIdentifier(artwork))
                             .transition(IslandMotion.fade)
@@ -75,6 +78,9 @@ struct HeroArtwork: View {
                     }
                 }
                 .animation(isOpen ? ToolMotion.bubble : IslandMotion.open, value: nowPlaying.artwork.map(ObjectIdentifier.init))
+                .onChange(of: nowPlaying.artwork.map(ObjectIdentifier.init), initial: true) {
+                    if let artwork = nowPlaying.artwork { lastArtwork = artwork }
+                }
             }
             .overlay {
                 // The moving cover, in the open player, once it can show its first frame.
