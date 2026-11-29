@@ -197,9 +197,9 @@
   accent color, and the speakers at its ends are gray, as macOS draws them.
 - Fixed closing Sound taking focus away from another Glance window.
 
-- Changed Sound to open as a popover: in macOS's own glass with an arrow and
-  round corners, centered under its button with the arrow pointing at it, as
-  soon as the button is pressed. The button stays lit while Sound is open, and Sound
+- Changed Sound to open as a popover: in macOS's own glass with an arrow,
+  its corners rounded round its rows' as Glance's menu's are, centered under
+  its button with the arrow pointing at it, as soon as the button is pressed. The button stays lit while Sound is open, and Sound
   fades as it closes. It takes the keys for its own rows and slider while the
   app you're using stays in front. Holding the button, dragging onto an output
   and letting go chooses it. Pressing the button again closes Sound.

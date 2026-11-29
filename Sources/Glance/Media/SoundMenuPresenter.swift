@@ -1,4 +1,5 @@
 import AppKit
+import ObjectiveC
 import SwiftUI
 
 /// The Sound menu, opened from the Sound button (see `SoundPanel`).
@@ -443,10 +444,31 @@ final class SoundCalloutView: NSView {
         CGSize(width: rows.width + padding.width * 2, height: rows.height + padding.height * 2)
     }
     /// A popover's own frame, the parent of the Dock menus' one: the same glass, arrow (27.5 by 13
-    /// points) and margins, with corners of 20 points rather than the menus' 12, which the user asked
-    /// to be bigger (2026-11-29). Neither takes a radius of its own (tried: `cornerConfiguration` and
-    /// CoreUI's options), so it's one or the other.
+    /// points) and margins. Its corners are 20 points, the menus' 12, and neither takes a radius
+    /// (tried: `cornerConfiguration`, `_cornerRadius` and CoreUI's options); the user asked for the
+    /// box's to nest round its rows' (2026-11-29), 16, so its glass is given that outline instead,
+    /// with its own arrow kept (see `reshape`).
     private static let frameClass = NSClassFromString("NSPopoverFrame") as? NSView.Type
+    /// The glass inside the frame takes the shape it draws, rim and shadow with it, as a path.
+    nonisolated private static let glassPathSelector = NSSelectorFromString("_setPath:")
+    nonisolated(unsafe) private static var shapeKey: UInt8 = 0
+    /// The frame's glass, made to keep the box's outline: the frame gives it its own again each
+    /// time it lays out, which is replaced by the one kept on it.
+    nonisolated private static let glassClass: AnyClass? = {
+        guard let base = NSClassFromString("NSGlassView"), class_getInstanceMethod(base, glassPathSelector) != nil else { return nil }
+        let name = "GlanceSoundGlass"
+        if let made = NSClassFromString(name) { return made }
+        guard let made = objc_allocateClassPair(base, name, 0) else { return nil }
+        typealias SetPath = @convention(c) (AnyObject, Selector, CGPath) -> Void
+        let given = unsafeBitCast(class_getMethodImplementation(base, glassPathSelector), to: SetPath.self)
+        let keep: @convention(block) (AnyObject, CGPath) -> Void = { glass, path in
+            let kept = objc_getAssociatedObject(glass, &shapeKey).map { $0 as! CGPath }
+            given(glass, glassPathSelector, kept ?? path)
+        }
+        class_addMethod(made, glassPathSelector, imp_implementationWithBlock(keep), "v@:^{CGPath=}")
+        objc_registerClassPair(made)
+        return made
+    }()
     private static let outlineSelector = NSSelectorFromString("_copyFrameMaskPathInRect:")
     /// Whether AppKit's own container, with its arrow, is in use.
     static var pointsWithArrow: Bool { frameClass?.instancesRespond(to: outlineSelector) == true }
@@ -510,7 +532,22 @@ final class SoundCalloutView: NSView {
         let copy = unsafeBitCast(background.method(for: Self.outlineSelector), to: Outline.self)
         guard let framePath = copy(background, Self.outlineSelector, background.bounds)?.takeRetainedValue() else { return }
         var shift = CGAffineTransform(translationX: -margin, y: -margin)
-        let path = framePath.copy(using: &shift) ?? framePath
+        let frameOutline = framePath.copy(using: &shift) ?? framePath
+        // The frame's glass, given the box's own outline in its coordinates, and made to keep it.
+        // Once made to, AppKit may wrap it in a class of its own for observing it, still a kind of
+        // the keeping one. Where the glass can't keep it, the frame's own outline stays.
+        var path = frameOutline
+        if let glass = background.subviews.first(where: { $0 is NSGlassEffectView }), let keeping = Self.glassClass {
+            if !glass.isKind(of: keeping), object_getClass(glass) === class_getSuperclass(keeping) { object_setClass(glass, keeping) }
+            if glass.isKind(of: keeping) {
+                path = Self.outline(arrowFrom: frameOutline, box: box)
+                var back = CGAffineTransform(translationX: margin, y: margin)
+                let shape = path.copy(using: &back) ?? path
+                objc_setAssociatedObject(glass, &Self.shapeKey, shape, .OBJC_ASSOCIATION_RETAIN)
+                typealias SetPath = @convention(c) (AnyObject, Selector, CGPath) -> Void
+                unsafeBitCast(glass.method(for: Self.glassPathSelector), to: SetPath.self)(glass, Self.glassPathSelector, shape)
+            }
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         outline.path = path
@@ -519,6 +556,17 @@ final class SoundCalloutView: NSView {
         CATransaction.commit()
         background.needsDisplay = true
         window?.invalidateShadow()
+    }
+}
+
+extension SoundCalloutView {
+    /// The box with corners of the box's own radius, and the frame's arrow above it, as the frame
+    /// draws it: what of the frame's outline stands above the box's top edge, its shoulders included.
+    /// Continuous corners, as Glance's menu has them and its rows' are.
+    nonisolated static func outline(arrowFrom frame: CGPath, box: CGRect) -> CGPath {
+        let rounded = RoundedRectangle(cornerRadius: SoundLook.radius, style: .continuous).path(in: box).cgPath
+        let strip = CGPath(rect: CGRect(x: box.minX, y: box.maxY - 0.5, width: box.width, height: margin + 1), transform: nil)
+        return rounded.union(frame.intersection(strip))
     }
 }
 
