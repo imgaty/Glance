@@ -29,6 +29,9 @@ final class DeviceWatch {
     private var batteries: [String: Int] = [:]
     /// Each connected device's case's battery as last read, by name.
     private var caseBatteries: [String: Int] = [:]
+    /// Running low, announced lately, by what the announcement names: a case's warning can come
+    /// from its connection, from a reading and from macOS's banner, all for one drop.
+    private var warned: [String: Date] = [:]
     private var batteryTimer: Timer?
     private var reading = false
 
@@ -231,6 +234,13 @@ final class DeviceWatch {
 
     private func batteriesRead(_ found: [String: Battery]) {
         reading = false
+        // Read ahead, so a banner for any of them, a case's above all, finds its clip ready.
+        for battery in found.values {
+            Task {
+                _ = await DeviceTurn.prepare(battery.model)
+                if let chargingCase = battery.model.chargingCase { _ = await DeviceTurn.prepare(chargingCase) }
+            }
+        }
         defer {
             // What a reading doesn't tell stays as last told, for as long as the device is connected:
             // a case tells its level only now and then.
@@ -255,16 +265,27 @@ final class DeviceWatch {
         BatteryWatch.warnings.contains { new <= $0 && old > $0 }
     }
 
-    /// A device or its case running low, its clip read once before it's shown.
-    private func announceLow(_ alert: NotchAlert, model: Headphones) {
+    /// A device or its case running low, its clip read once before it's shown. `news` when macOS
+    /// said so too, which it may just after waking.
+    private func announceLow(_ alert: NotchAlert, model: Headphones, news: Bool = false) {
+        guard firstWarning(alert) else { return }
         Task {
-            guard await DeviceTurn.prepare(model) != nil, !Activities.shared.settling,
+            guard await DeviceTurn.prepare(model) != nil, news || !Activities.shared.settling,
                 UserDefaults.standard.bool(forKey: Preferences.activityDevices)
             else { return }
             Activities.shared.post(alert)
             SystemNotices.hideBluetoothBanner()
             SystemNotices.closeAirPodsReminder()
         }
+    }
+
+    /// Whether this warning is the first for what it names in a minute; noted if so.
+    private func firstWarning(_ alert: NotchAlert) -> Bool {
+        let now = Date.now, named = alert.name ?? alert.spoken
+        warned = warned.filter { now.timeIntervalSince($0.value) < 60 }
+        guard warned[named] == nil else { return false }
+        warned[named] = now
+        return true
     }
 
     /// Running low: as it connects, its ring red.
@@ -295,7 +316,10 @@ final class DeviceWatch {
         recent = recent.filter { now.timeIntervalSince($0.value) < 5 }
         guard recent[name] == nil else { return }
         recent[name] = now
-        if alert.kind == .caseBattery { caseBatteries[name] = battery.casePercent }
+        if alert.kind == .caseBattery {
+            caseBatteries[name] = battery.casePercent
+            guard firstWarning(alert) else { return }
+        }
         Activities.shared.post(alert)
         SystemNotices.hideBluetoothBanner()
     }
@@ -313,10 +337,12 @@ final class DeviceWatch {
     }
 
     /// macOS announced a device with a banner, which was taken away for the notch to say the same.
-    /// Just after waking, what reconnects isn't announced otherwise, so the notch says it here; at
-    /// other times it already does, as the device connects.
+    /// A case running low is said here, whenever it comes: it's often the first the Mac hears of
+    /// the case's level, so no reading has seen it fall (on macOS 27.3, 12 seconds after its
+    /// earbuds connected). Just after waking, what reconnects isn't announced otherwise, so the
+    /// notch says that here too; at other times it already does, as the device connects.
     private func bannerTaken(_ words: [String]) {
-        guard Activities.shared.settling else { return }
+        let settling = Activities.shared.settling
         Task { [weak self] in
             let report = await Self.bluetoothReport()
             let said = Set(words.map { Self.shortName($0).lowercased() })
@@ -326,8 +352,34 @@ final class DeviceWatch {
                 let device = devices.first(where: { said.contains(Self.shortName($0.name).lowercased()) && report[$0.name.lowercased()]?.model != nil }),
                 let info = report[device.name.lowercased()], let battery = Battery(info)
             else { return }
+            if let level = Self.level(in: words), let alert = Self.caseLow(name: Self.shortName(device.name), battery: battery, level: level),
+                let chargingCase = battery.model.chargingCase
+            {
+                self?.caseBatteries[device.name] = level
+                self?.announceLow(alert, model: chargingCase, news: true)
+                return
+            }
+            guard settling else { return }
             await self?.announce(device.name, battery: battery, news: true)
         }
+    }
+
+    /// The level a banner shows, as "16%", in any digits.
+    nonisolated static func level(in words: [String]) -> Int? {
+        for word in words where !word.isEmpty && word.allSatisfy({ $0.isNumber || $0 == "%" }) {
+            let digits = word.compactMap(\.wholeNumberValue)
+            if !digits.isEmpty { return digits.reduce(0) { $0 * 10 + $1 } }
+        }
+        return nil
+    }
+
+    /// A banner for a case running low: the level it shows is the case's, at a warning or under,
+    /// and not the earbuds' too, which would leave it unclear whose it is.
+    static func caseLow(name: String, battery: Battery, level: Int) -> NotchAlert? {
+        guard let chargingCase = battery.model.chargingCase, battery.casePercent == level, battery.percent != level,
+            level <= (BatteryWatch.warnings.max() ?? 20)
+        else { return nil }
+        return caseLowBattery(name: name, model: chargingCase, battery: level)
     }
 
     /// Without its owner's name, as the iPhone names AirPods: Sam's AirPods Pro as AirPods Pro.

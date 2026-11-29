@@ -10,6 +10,10 @@
 
 ### Live Activities
 
+- Fixed an AirPods case running low showing macOS's banner under the menu bar
+  rather than in the notch, when its level came in just after the earbuds
+  connected, as it often does after the Mac wakes.
+
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
