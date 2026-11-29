@@ -193,8 +193,8 @@
 
 - Changed Sound to the spacing of Glance's own menu in the menu bar, and its
   rows to light in the system's own fill, 7 points in from every edge with
-  corners that follow the menu's. Its slider fills in the accent color, and the speakers at
-  its ends are gray, as macOS draws them.
+  corners that follow the menu's. Its slider fills in the accent color, and
+  the speakers at its ends are gray, as macOS draws them.
 - Fixed closing Sound taking focus away from another Glance window.
 
 - Changed Sound to open as the menu bar's Sound menu does: a glass panel under
