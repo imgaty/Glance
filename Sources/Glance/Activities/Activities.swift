@@ -135,6 +135,7 @@ final class Activities: ObservableObject {
             MusicRecognitionActivity.shared.follow()
         }
         MusicRecognitionActivity.shared.stopFollowed = { ShortcutActivity.shared.stopAbsorbed() }
+        ShortcutProgressWatch.shared.published = { SystemRecognitionWatch.shared.lookClosely() }
         SystemRecognitionWatch.shared.start()
         FocusWatch.shared.start { [weak self] change in
             guard ActivityBench.scene == nil,
