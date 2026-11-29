@@ -136,6 +136,7 @@ final class Activities: ObservableObject {
             MusicRecognitionActivity.shared.follow()
         }
         SystemRecognitionWatch.shared.ended = { MusicRecognitionActivity.shared.followedEnded() }
+        ShortcutActivity.shared.absorbedEnded = { MusicRecognitionActivity.shared.followedEnded() }
         MusicRecognitionActivity.shared.stopFollowed = { ShortcutActivity.shared.stopAbsorbed() }
         ShortcutProgressWatch.shared.published = { SystemRecognitionWatch.shared.lookClosely() }
         SystemRecognitionWatch.shared.start()

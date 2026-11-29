@@ -20,7 +20,9 @@
   and shows them as music recognition, with the song it finds. Without that
   access, or in a copy of Glance that can't match songs, which said
   `Not available in this build`, it shows them listening for as long as macOS
-  listens, without the song. With `Menu Bar` chosen, they stay macOS's own.
+  listens, without the song. A song search takes the notch ahead of music,
+  the music beside it in the bubble. With `Menu Bar` chosen, they stay
+  macOS's own.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.

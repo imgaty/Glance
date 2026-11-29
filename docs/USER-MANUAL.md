@@ -619,7 +619,9 @@ keeps the notch shows its time beside its ring, in short units such as `3m` or
 `27s`, as the iPhone's Clock does with two activities. A third waits
 its turn. As on the iPhone, they take their turns in the order they started,
 whatever they are; one that ends and starts again, such as music paused for a
-while, goes to the back. The order is kept when Glance opens again: what was
+while, goes to the back. The one exception is a song search, which listens to
+the music: it takes the notch ahead of music, and the music shows in the
+bubble. The order is kept when Glance opens again: what was
 still going on takes its place back as it's found. While a new song's name
 shows, the bubble runs back into the notch, and comes out again after it. With
 Reduce Motion on, it fades in and out where it rests.

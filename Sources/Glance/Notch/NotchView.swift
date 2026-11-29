@@ -410,8 +410,20 @@ final class NotchModel: ObservableObject {
         if alarm != nil { shown.append(.alarm) }
         if recognition != nil { shown.append(.recognition) }
         if shortcut != nil { shown.append(.shortcut) }
-        return shown.filter { !dismissed.contains($0) }.enumerated()
+        let ordered = shown.filter { !dismissed.contains($0) }.enumerated()
             .sorted { (arrivals[$0.element] ?? .max, $0.offset) < (arrivals[$1.element] ?? .max, $1.offset) }.map(\.element)
+        return Self.searchBeforeMusic(ordered)
+    }
+
+    /// The one exception to first come, first served: a song search listens to the music, so it
+    /// takes the notch and the music shows beside it, wherever it came (the user, 2026-11-29: "it
+    /// should have appeared in the notch with the player as the detached trailing").
+    nonisolated static func searchBeforeMusic(_ order: [Activity]) -> [Activity] {
+        guard let search = order.firstIndex(of: .recognition), let music = order.firstIndex(of: .music), music < search else { return order }
+        var order = order
+        order.remove(at: search)
+        order.insert(.recognition, at: music)
+        return order
     }
 
     /// Every ongoing activity with an expanded view, including those waiting behind the two

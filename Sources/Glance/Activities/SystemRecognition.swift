@@ -85,6 +85,10 @@ final class SystemRecognitionWatch {
 
     nonisolated(unsafe) private static var watched: Set<AudioObjectID> = []
     nonisolated(unsafe) private static var closeLook: DispatchSourceTimer?
+    /// Asks again while it records, till it stops.
+    nonisolated(unsafe) private static var whileRecording: DispatchSourceTimer?
+    /// How often: macOS's search can end at any moment, as it finds the song.
+    nonisolated static let recordingCheck: DispatchTimeInterval = .milliseconds(300)
 
     /// Listens for processes coming to Core Audio, and for each of ShazamKit's starting or stopping.
     /// Core Audio tells of a process starting or stopping, but never of its recording alone changing
@@ -104,6 +108,19 @@ final class SystemRecognitionWatch {
             AudioObjectAddPropertyListenerBlock(process, &running, queue) { _, _ in refresh() }
         }
         let listening = AudioProperty.recording(recorders)
+        // Core Audio tells of its starting, but not always of its stopping (seen on macOS 27.3: a
+        // search that found its song at 15:55:07 was never heard to stop), so while it records it's
+        // asked again and again.
+        if listening, whileRecording == nil {
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now() + recordingCheck, repeating: recordingCheck)
+            timer.setEventHandler { refresh() }
+            whileRecording = timer
+            timer.resume()
+        } else if !listening, let timer = whileRecording {
+            timer.cancel()
+            whileRecording = nil
+        }
         DispatchQueue.main.async { MainActor.assumeIsolated { shared.heard(listening) } }
     }
 

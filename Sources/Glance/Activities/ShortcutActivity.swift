@@ -339,6 +339,8 @@ final class ShortcutActivity: ObservableObject {
     private let recognitionBegan: () -> Date?
     /// Runs started elsewhere that were song searches, shown as music recognition, not as shortcuts.
     private var absorbed: [Int] = []
+    /// A song search's run has ended: Control Center's search is over, whatever it found.
+    var absorbedEnded: @MainActor () -> Void = {}
     /// Stops a run started elsewhere, by its published progress.
     private let cancelPublication: @MainActor (Int) -> Void
     private let stopDelay: Duration
@@ -497,7 +499,10 @@ final class ShortcutActivity: ObservableObject {
             guard progressRuns[publication] != nil else { return }
             progressChanged(publication: publication, shortcut: nil, fraction: fraction)
         case .ended(let publication, let cancelled):
-            absorbed.removeAll { $0 == publication }
+            if absorbed.contains(publication) {
+                absorbed.removeAll { $0 == publication }
+                absorbedEnded()
+            }
             progressEnded(publication: publication, cancelled: cancelled)
         }
     }

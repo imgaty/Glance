@@ -143,6 +143,31 @@ struct SystemRecognitionTests {
         activity.dismiss()
     }
 
+    /// The user, 2026-11-29: with music going, a search started after it showed as the bubble.
+    @Test("A song search takes the notch ahead of music, the music beside it")
+    func searchBeforeMusic() {
+        #expect(NotchModel.searchBeforeMusic([.music, .recognition]) == [.recognition, .music])
+        #expect(NotchModel.searchBeforeMusic([.timer, .music, .recognition]) == [.timer, .recognition, .music])
+        // Anything else keeps first come, first served.
+        #expect(NotchModel.searchBeforeMusic([.recognition, .music]) == [.recognition, .music])
+        #expect(NotchModel.searchBeforeMusic([.music, .timer]) == [.music, .timer])
+        #expect(NotchModel.searchBeforeMusic([.timer, .recognition]) == [.timer, .recognition])
+    }
+
+    @Test("Control Center's search ending, its run over, ends the search shown")
+    func runEnds() {
+        var ended = 0
+        let activity = ShortcutActivity(source: Shortcuts(), recognitionBegan: { .now })
+        activity.absorbedEnded = { ended += 1 }
+        activity.progress(.began(publication: 7, shortcut: nil, fraction: 0))
+        activity.progress(.ended(publication: 7, cancelled: false))
+        #expect(ended == 1)
+        // A shortcut's own run ending isn't a search's.
+        activity.progress(.began(publication: 8, shortcut: UUID(), fraction: 0))
+        activity.progress(.ended(publication: 8, cancelled: false))
+        #expect(ended == 1)
+    }
+
     @Test("macOS's search stopping is told once, and never for Glance's own")
     func searchEnds() {
         let watch = SystemRecognitionWatch()
