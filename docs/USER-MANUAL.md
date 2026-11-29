@@ -147,7 +147,7 @@ camera housing. Leaving full screen restores the compact activities and bubble.
 | Gesture | Operation |
 | --- | --- |
 | Hover | Swells the notch toward the pointer; with `Hover` or `Hover or click`, opens it after the hover delay, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
-| Click | Opens the notch, which stays open until you click outside it; click and hold, if a hold time is set |
+| Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge; click and hold, if a hold time is set |
 | Swipe down with two fingers | Opens the notch |
 | Swipe up with two fingers | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it |

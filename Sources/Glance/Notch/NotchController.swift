@@ -1209,7 +1209,14 @@ final class NotchController {
 
     func clicked(outsideAt p: CGPoint) {
         guard !holds.contains(.sound) else { return }
-        if model.state == .open, !openZone.contains(p), besideBubbleZone?.contains(p) != true { close(holdUntilExit: false) }
+        if model.state == .open, Self.closes(onClickAt: p, notch: rect(for: .open), bubble: besideBubbleZone) { close(holdUntilExit: false) }
+    }
+
+    /// Whether a click closes the open notch: anywhere on the screen but the notch itself and the
+    /// bubble beside it (the user, 2026-11-29). The margin the pointer is allowed past its edge
+    /// before it has left (see `openZone`) doesn't count: the notch doesn't take clicks there.
+    nonisolated static func closes(onClickAt p: CGPoint, notch: CGRect, bubble: CGRect?) -> Bool {
+        !notch.contains(p) && bubble?.contains(p) != true
     }
 
     /// A click in one of Glance's own windows, such as Settings, at a point on the screen, which

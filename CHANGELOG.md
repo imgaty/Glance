@@ -421,6 +421,9 @@
 
 ### Opening and displays
 
+- Fixed a click just beside the open notch leaving it open. A click anywhere
+  but the notch, or the bubble beside it, now closes it.
+
 - Changed a new install to open the notch with a click. Opened with a click,
   the notch stays open with the pointer away, until you click outside it, press
   Escape (with `Accessibility` allowed) or swipe up; opened by hovering, it
