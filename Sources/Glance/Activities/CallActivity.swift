@@ -104,7 +104,9 @@ enum CallLook {
     static let phoneTilt: Double = 15
     /// From the ends, by the notch's height, for the phone's ink and the waveform's to be as far in
     /// as the iPhone's, 0.264 and 0.291: the tilted symbol inks 0.078 inside its bounds.
-    static let phoneEdge: CGFloat = 0.186
+    /// The phone's frame from its end: its ink, tilted, as far in as the phone is from the top and
+    /// bottom (the user, 2026-11-28: the padding "consistent all around").
+    static let phoneEdge: CGFloat = 0.225
     static let waveEdge: CGFloat = 0.291
 
     /// Inside the round buttons, the symbol's size for the button's, as on the iPhone: its cross a
@@ -124,9 +126,8 @@ enum CallLook {
     static let endSymbol: CGFloat = 0.458
     static let videoFill = Color(.displayP3, red: 0x1D / 255, green: 0x1D / 255, blue: 0x1F / 255)
     static let videoGlyph = Color(.displayP3, red: 0x61 / 255, green: 0x60 / 255, blue: 0x65 / 255)
-    /// Opened on a call, the name by the notch's height, and how far in it starts.
+    /// Opened on a call, the name by the notch's height.
     static let name: CGFloat = 0.215
-    static let nameEdge: CGFloat = 0.246
     /// Opened, as far apart as on the user's phone, by the buttons' size, measured at 3x on their
     /// screenshot: 150 pixel buttons, 63 between them, and 50 between the caller's circle and them.
     static let buttonSpacing: CGFloat = 63.0 / 150
@@ -201,6 +202,22 @@ enum CallLayout {
     /// From the right end to where the words stop, before the buttons.
     static func wordsEnd(buttons: CGFloat, restingHeight h: CGFloat) -> CGFloat {
         buttons > 0 ? roundEdge(h) + round(h) * buttons + roundGap(h) * (buttons - 1) + wordsGap(h) : roundEdge(h)
+    }
+
+    /// How low the caller's two lines reach: the caller's picture and the buttons end there too, and
+    /// the notch's edge comes up as far under it as they stand in from the ends (see
+    /// `UnderCamera.twoLineHeight`).
+    static func wordsBottom(for call: CallShown, restingHeight h: CGFloat) -> CGFloat {
+        UnderCamera.twoLineBottom(
+            [call.line ?? call.over], first: .systemFont(ofSize: NotchType.size), line: call.name,
+            font: .systemFont(ofSize: NotchType.size, weight: .semibold), restingHeight: h)
+    }
+    /// Where the caller's picture and the buttons stand: their middle, so they end where the words do.
+    static func sidesMiddle(for call: CallShown, restingHeight h: CGFloat) -> CGFloat {
+        UnderCamera.twoLineSidesMiddle(bottom: wordsBottom(for: call, restingHeight: h), side: round(h))
+    }
+    static func comingHeight(for call: CallShown, restingHeight h: CGFloat) -> CGFloat {
+        UnderCamera.twoLineHeight(bottom: wordsBottom(for: call, restingHeight: h), edge: roundEdge(h))
     }
 
     /// Where the first of the caller's two lines, what the call's over, stands: as high as it goes
@@ -285,25 +302,21 @@ struct CallAvatar: View {
 /// How long the call has been going, a second at a time.
 struct CallTime: View {
     let since: Date
-    var bubble = false
 
     var body: some View {
         TimelineView(.periodic(from: since, by: 1)) { context in
             let seconds = max(Int(context.date.timeIntervalSince(since)), 0)
-            Text(bubble ? CallBubbleMark.text(seconds) : ClockText.of(seconds))
+            Text(ClockText.of(seconds))
                 .monospacedDigit()
         }
     }
 }
 
-/// A call in the bubble, off the notch's end, when another activity started first: its time, as large
-/// as the notch's time beside the camera when it fits, smaller when it doesn't, never under the Mac's
-/// smallest text; and the green phone before it, only where both fit (the user, 2026-11-08: "it
-/// should show the time, and if it fits the phone icon"). Measured at a 32 point notch: m:ss is 29.5
-/// points at the notch's 13.6 point text and the circle holds about 28, so it's drawn a little
-/// smaller; mm:ss fits at about 10; with the phone, even m:ss would need 31 at 10, so the phone doesn't
-/// show at 32 or 37 points. Past an hour it goes on counting minutes, as h:mm:ss can't fit at 10.
-/// Ringing or going out, it's the phone alone, as large as any mark in the bubble.
+/// A call in the bubble, off the notch's end, when another activity started first: the green phone
+/// and the call's time, as large as beside the camera, in a pill as wide as they need (the user,
+/// 2026-11-26: "it can be a pill", over 2026-11-08's time shrunk to fit a circle and the phone only
+/// where it fit). Ringing or going out, it's the phone alone, as large as any mark in the bubble, in
+/// a circle.
 struct CallBubbleMark: View {
     let call: CallShown
     let restingHeight: CGFloat
@@ -312,21 +325,17 @@ struct CallBubbleMark: View {
         let h = restingHeight
         switch call.phase {
         case .connected(let since):
-            TimelineView(.periodic(from: since, by: 1)) { context in
-                let text = Self.text(max(Int(context.date.timeIntervalSince(since)), 0))
-                let fit = Self.fit(text, restingHeight: h)
-                HStack(spacing: fit.size * Self.gap) {
-                    if fit.phone {
-                        Image(systemName: "phone.fill")
-                            .font(.system(size: fit.size * Self.phone, weight: .medium))
-                            .rotationEffect(.degrees(CallLook.phoneTilt))
-                    }
-                    Text(text)
-                        .font(.system(size: fit.size, weight: .semibold).monospacedDigit())
-                        .fixedSize()
-                }
-                .foregroundStyle(CallLook.green)
+            HStack(spacing: 0) {
+                Image(systemName: "phone.fill")
+                    .font(.system(size: h * CallLook.phone, weight: .medium))
+                    .rotationEffect(.degrees(CallLook.phoneTilt))
+                    .padding(.trailing, CallLook.timeGap)
+                CallTime(since: since)
+                    .font(IslandType.font(LiveActivityView.textSize(for: h), weight: .semibold, restingHeight: h))
+                    .fixedSize()
             }
+            .offset(x: -h * Self.inkShift)
+            .foregroundStyle(CallLook.green)
         case .ringing, .calling:
             Image(systemName: "phone.fill")
                 .font(.system(size: h * Self.mark, weight: .medium))
@@ -335,53 +344,20 @@ struct CallBubbleMark: View {
         }
     }
 
-    /// The phone's size beside the time, as beside the camera; the gap between them, both as shares of
-    /// the text's size; alone, as wide as the timer's ring by its ink.
-    static let phone: CGFloat = CallLook.phone / 0.426
-    static let gap: CGFloat = CallLook.timeGap / (32 * 0.426)
+    /// The phone alone, as wide as the timer's ring by its ink.
     static let mark: CGFloat = TimerLayout.ring / 0.936
-    /// How far in from the circle's edge the time keeps, as a share of the notch's height.
-    static let margin: CGFloat = 0.05
+    /// The tilted phone's ink stands about 2.5 points inside its frame at a 32-point notch, the
+    /// digits' about 0.5: the pair moves this much of the height toward the phone, so its ink is as
+    /// far from each end of the pill.
+    static let inkShift: CGFloat = 0.03
 
-    /// The time as the bubble shows it: minutes and seconds, past 59 minutes too, as h:mm:ss can't fit
-    /// and h:mm would read as minutes; hours and minutes only from 100 minutes, which can't fit either.
-    static func text(_ seconds: Int) -> String {
-        seconds < 100 * 60 ? String(format: "%d:%02d", seconds / 60, seconds % 60) : String(format: "%d:%02d", seconds / 3600, seconds / 60 % 60)
-    }
-
-    /// The time's size and whether the phone shows: the largest that fits across the circle at the
-    /// text's height, the notch's size at most and the Mac's smallest at least, the phone only if it
-    /// fits there too.
-    static func fit(_ text: String, restingHeight h: CGFloat) -> (size: CGFloat, phone: Bool) {
-        let most = LiveActivityView.textSize(for: h), least = StopwatchReading.smallest
-        func width(_ size: CGFloat, phone: Bool) -> CGFloat {
-            let digits = text.replacingOccurrences(of: "[0-9]", with: "0", options: .regularExpression)
-            let font = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .semibold)
-            var width = (digits as NSString).size(withAttributes: [.font: font]).width
-            if phone,
-                let symbol = NSImage(systemSymbolName: "phone.fill", accessibilityDescription: nil)?
-                    .withSymbolConfiguration(.init(pointSize: size * Self.phone, weight: .medium))
-            {
-                width += symbol.size.width + size * Self.gap
-            }
-            return width
-        }
-        func room(_ size: CGFloat) -> CGFloat {
-            // Across the circle where the digits' tops and bottoms reach, less the margin each side.
-            let half = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .semibold).capHeight / 2
-            let r = h / 2
-            return 2 * (r * r - half * half).squareRoot() - 2 * h * Self.margin
-        }
-        func largest(phone: Bool) -> CGFloat? {
-            var size = most
-            while size >= least {
-                if width(size, phone: phone) <= room(size) { return size }
-                size -= 0.25
-            }
-            return nil
-        }
-        if let size = largest(phone: true) { return (size, true) }
-        return (largest(phone: false) ?? least, false)
+    /// The bubble's width: going on, the phone and the time as beside the camera, as far in from each
+    /// end as the phone is from the notch's there; ringing or going out, a circle.
+    static func width(for call: CallShown, restingHeight h: CGFloat, at date: Date = .now) -> CGFloat {
+        guard case .connected(let since) = call.phase else { return h }
+        let time = ClockText.of(max(Int(date.timeIntervalSince(since)), 0))
+        let words = SystemActivityView.digitsWidth(time, LiveActivityView.textSize(for: h), .semibold)
+        return max(h, (2 * h * CallLook.phoneEdge + h * CallLook.phone * 1.15 + CallLook.timeGap + words).rounded(.up))
     }
 }
 
@@ -580,7 +556,10 @@ struct IncomingCallView: View {
             .padding(.trailing, CallLayout.roundEdge(h))
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .frame(maxHeight: .infinity)
+        // Twice as tall as the picture's and the buttons' middle, so they end where the words do; the
+        // notch ends sooner, under them (see `CallLayout.comingHeight`), the words staying at its top.
+        .frame(height: 2 * CallLayout.sidesMiddle(for: call, restingHeight: h))
+        .frame(height: CallLayout.comingHeight(for: call, restingHeight: h), alignment: .top)
     }
 
     private func button(_ symbol: String, _ color: Color, _ side: CGFloat, _ glyph: CGFloat, _ highlighted: Bool) -> some View {
@@ -671,12 +650,11 @@ struct ExpandedCallView: View {
         // The time grows out of where it shows beside the camera, going from green to gray as it comes.
         let spread = ((closedWidth ?? width) - width) / 2
         let timeBaseline = top + side
-        let bubbleText = CallBubbleMark.text(max(Int(Date.now.timeIntervalSince(since)), 0))
-        let fit = CallBubbleMark.fit(bubbleText, restingHeight: h)
-        let compactSize = bubbleCenter == nil ? LiveActivityView.textSize(for: h) : fit.size
-        let compactWidth = (bubbleText as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: compactSize, weight: .semibold)]).width
+        let compactText = ClockText.of(max(Int(Date.now.timeIntervalSince(since)), 0))
+        let compactSize = LiveActivityView.textSize(for: h)
+        let compactWidth = (compactText as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: compactSize, weight: .semibold)]).width
         let timeFrom = CGSize(
-            width: bubbleCenter.map { $0 + width / 2 - words - compactWidth / 2 + (fit.phone ? fit.size * (CallBubbleMark.phone + CallBubbleMark.gap) / 2 : 0) }
+            width: bubbleCenter.map { $0 + width / 2 - words - compactWidth / 2 + (h * CallLook.phone * 1.15 + CallLook.timeGap) / 2 }
                 ?? (h * CallLook.phoneEdge + h * CallLook.phone * 1.15 + CallLook.timeGap - words - spread),
             height: h / 2 + closedDrop - (timeBaseline - detail.capHeight / 2))
         let count = CGFloat(2 + (sourceAvailable ? 1 : 0) + (microphone.available ? 1 : 0) + (call.canEnd ? 1 : 0))
@@ -696,7 +674,7 @@ struct ExpandedCallView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .firstBaseline(nameBaseline)
                         .padding(.leading, side + CallLayout.wordsGap(h))
-                    CallTime(since: since, bubble: bubbleCenter != nil)
+                    CallTime(since: since)
                         .font(IslandType.detail(restingHeight))
                         .foregroundStyle(out || closedWidth == nil && bubbleCenter == nil ? NotchType.detailColor : CallLook.green)
                         .modifier(
@@ -736,15 +714,20 @@ struct ExpandedCallView: View {
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .firstBaseline(UnderCamera.baseline([call.name], font: .systemFont(ofSize: size, weight: .semibold), restingHeight: h))
-                    .padding(.leading, TimerLayout.rowHeight(h) * CallLook.nameEdge - CallLayout.roundEdge(h))
                     .contentShape(Rectangle())
                     .modifier(IslandReveal(hidden: !revealed))
             }
             HStack(spacing: CallLayout.roundGap(h)) { inlineButtons(h) }
                 .modifier(IslandReveal(hidden: !revealed))
         }
-        .padding(.horizontal, CallLayout.roundEdge(h))
-        .frame(width: width, height: TimerLayout.rowHeight(h))
+        // The name's ink as far in from the left end as the buttons are from the right (the user,
+        // 2026-11-28: the padding "consistent all around").
+        .padding(.leading, CallLayout.roundEdge(h) - Ink.lead(call.name, font: .systemFont(ofSize: size, weight: .semibold)))
+        .padding(.trailing, CallLayout.roundEdge(h))
+        // Twice as tall as the name's middle, so the buttons, centered, stand level with it; the notch
+        // ends sooner, under them.
+        .frame(width: width, height: 2 * Self.inlineMiddle(h))
+        .frame(height: Self.inlineHeight(h), alignment: .top)
     }
 
     /// The sound output, and a red cross to end it where the app's own button can be pressed.
@@ -766,11 +749,12 @@ struct ExpandedCallView: View {
         let side = CallLayout.round(h)
         let out = revealed
         let spread = ((closedWidth ?? width) - width) / 2
-        let rise = (h - TimerLayout.rowHeight(h)) / 2 + closedDrop
+        let row = 2 * CallLayout.sidesMiddle(for: call, restingHeight: h)
+        let rise = (h - row) / 2 + closedDrop
         let avatarFrom = CGSize(width: CallLayout.edge(h) - CallLayout.roundEdge(h) - spread, height: rise)
         // The words as high as they go under the camera, from the top of the caller's row, as tall as
         // the picture, in the row's middle.
-        let baseline = CallLayout.wordsBaseline(for: call, restingHeight: h) - (TimerLayout.rowHeight(h) - side) / 2
+        let baseline = CallLayout.wordsBaseline(for: call, restingHeight: h) - (row - side) / 2
         return HStack(spacing: CallLayout.wordsGap(h)) {
             sourceButton {
                 ZStack(alignment: .leading) {
@@ -803,7 +787,7 @@ struct ExpandedCallView: View {
                 .modifier(IslandReveal(hidden: !revealed))
         }
         .padding(.horizontal, CallLayout.roundEdge(h))
-        .frame(width: width, height: TimerLayout.rowHeight(h))
+        .frame(width: width, height: row)
     }
 
     @ViewBuilder private func buttons(_ h: CGFloat) -> some View {
@@ -986,8 +970,24 @@ struct ExpandedCallView: View {
 
     /// Connected over FaceTime or Phone, the caller's row, as tall as the circle, and the buttons'
     /// with a gap between, the padding under them; otherwise as tall as the Alarm.
+    /// Another app's call: its name alone, large, as high as it goes under the camera, the row a
+    /// little taller than the iPhone's for its buttons to stand level with it (see
+    /// `UnderCamera.oneLineHeight`).
+    static func inlineHeight(_ h: CGFloat) -> CGFloat {
+        UnderCamera.oneLineHeight(middle: inlineMiddle(h), side: CallLayout.round(h), edge: CallLayout.roundEdge(h))
+    }
+
+    /// The middle of another app's call's name, as high as it goes under the camera: the buttons stand
+    /// level with it.
+    static func inlineMiddle(_ h: CGFloat) -> CGFloat {
+        UnderCamera.oneLineMiddle(font: .systemFont(ofSize: TimerLayout.rowHeight(h) * CallLook.name, weight: .semibold), restingHeight: h)
+    }
+
     static func height(for call: CallShown, restingHeight h: CGFloat) -> CGFloat {
-        guard call.isConnected, call.throughApple else { return TimerLayout.rowHeight(h) }
+        // Coming in or going out, the picture and buttons level with the two lines; another app's call,
+        // a little taller for its buttons to stand level with its name.
+        guard call.isConnected else { return CallLayout.comingHeight(for: call, restingHeight: h) }
+        guard call.throughApple else { return inlineHeight(h) }
         // To a whole point, the rest of it under the buttons.
         return (circleTop(for: call, restingHeight: h) + CallLayout.round(h) + rowGap(restingHeight: h) + CallLayout.round(h) + CallLayout.roundEdge(h)).rounded(.up)
     }

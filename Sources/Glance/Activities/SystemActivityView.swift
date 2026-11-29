@@ -7,6 +7,7 @@
 
 import AppKit
 import SwiftUI
+import os
 
 /// What the Mac announces, and Clock's timer or stopwatch, in the closed notch's wings, as the
 /// iPhone's Dynamic Island draws its own, the two sides read as one: a device beside its battery's
@@ -161,7 +162,7 @@ struct SystemActivityView: View {
                         }
                     }
                     // From its end, as far as from the top and bottom.
-                    .padding(.leading, Self.ringEdge(restingHeight))
+                    .padding(.leading, Self.clockEdge(shown, restingHeight))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Nothing opened takes its place: it fades as the notch opens, and back as it closes.
                     .islandFade(!grown)
@@ -209,7 +210,9 @@ struct SystemActivityView: View {
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction(.default, open)
                     }
-                    .padding(.trailing, LiveActivityView.textEdge(restingHeight: restingHeight))
+                    // Its ink as far from its end as the ring's or the symbol's is from theirs, and
+                    // from the top and bottom.
+                    .padding(.trailing, Self.clockEdge(shown, restingHeight) - Self.readingTrail(shown, restingHeight))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .islandFade(!leadingOnly)
                     .modifier(GrownAway(grown: grown))
@@ -381,14 +384,65 @@ struct SystemActivityView: View {
         let words = LiveActivityView.textEdge(restingHeight: h)
         switch content {
         case .battery: return (words, words)
-        case .status: return (edge, words)
+        case .status(let symbol, _, let text, _):
+            // The symbol's ink as far in from its end as from the top and bottom, and the word's as
+            // far from the other (the user, 2026-11-28: the padding "consistent all around").
+            let size = LiveActivityView.textSize(for: h)
+            let ink = symbolInk(symbol, size: size + 2)
+            let around = LiveActivityView.concentric(ink.height, in: h)
+            return (around - (side(h) - ink.width) / 2, around - Ink.trail(text, font: .systemFont(ofSize: size, weight: .semibold)))
         default: return (edge, edge)
         }
     }
 
+    /// How large a symbol's ink is at this size, as the notch draws it: read from where it's drawn,
+    /// as its picture has room around it.
+    static func symbolInk(_ symbol: String, size: CGFloat) -> CGSize {
+        let key = "\(symbol)@\(size)"
+        if let known = symbolInks.withLock({ $0[key] }) { return known }
+        let config = NSImage.SymbolConfiguration(pointSize: size, weight: .semibold)
+        guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+            ?? SystemSymbol.image(symbol)?.withSymbolConfiguration(config)
+        else { return CGSize(width: size, height: size) }
+        let scale: CGFloat = 4
+        let width = Int(ceil(image.size.width * scale)), height = Int(ceil(image.size.height * scale))
+        guard width > 0, height > 0,
+            let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue),
+            let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        else { return image.size }
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return image.size }
+        var top = height, bottom = -1, left = width, right = -1
+        for y in 0..<height {
+            for x in 0..<width where data[y * width + x] > 40 {
+                top = min(top, y); bottom = max(bottom, y); left = min(left, x); right = max(right, x)
+            }
+        }
+        let ink = bottom < 0 ? image.size : CGSize(width: CGFloat(right - left + 1) / scale, height: CGFloat(bottom - top + 1) / scale)
+        symbolInks.withLock { $0[key] = ink }
+        return ink
+    }
+    private static let symbolInks = OSAllocatedUnfairLock(initialState: [String: CGSize]())
+
     /// How far in from its end the timer's ring or the stopwatch's symbol sits: as far as from the
     /// top and bottom, concentric with the end.
     static func ringEdge(_ h: CGFloat) -> CGFloat { LiveActivityView.concentric(h * TimerLayout.ring, in: h) }
+
+    /// Beside the camera, how far in from the ends the clock's ink stands, either side: as far as the
+    /// ring's, or the stopwatch's symbol's with its crown, from the top and bottom (the user,
+    /// 2026-11-28: the padding "consistent all around").
+    static func clockEdge(_ shown: ClockShown, _ h: CGFloat) -> CGFloat {
+        guard case .stopwatch = shown else { return ringEdge(h) }
+        return LiveActivityView.concentric(h * TimerLayout.ring + h * TimerLayout.ringLine * 1.5, in: h)
+    }
+
+    /// How far short of its frame's end the time's ink stops: past its last digit, and the
+    /// stopwatch's small hundredths, short of the time's own end.
+    static func readingTrail(_ shown: ClockShown, _ h: CGFloat) -> CGFloat {
+        let size = LiveActivityView.textSize(for: h)
+        guard case .stopwatch = shown else { return Ink.trail("0", font: .monospacedDigitSystemFont(ofSize: size, weight: .medium)) }
+        return size * 0.09 + Ink.trail("0", font: .monospacedDigitSystemFont(ofSize: size * StopwatchReading.share(size), weight: .semibold))
+    }
 
     /// Where a timer's squeezed time starts beside its ring, with another activity detached: after
     /// the ring by 0.27 of the height, as iOS 27's Clock spaces them.
@@ -688,9 +742,10 @@ private struct IslandFadeModifier: ViewModifier {
     }
 }
 
-/// The fade's curves, measured frame by frame from the iPhone's AirPods arriving and leaving, with
-/// what its island's resting shape hides taken out, since the notch's own hides what rides under it
-/// just as much: from when the wings start to move, how far along it is.
+/// The fade's curves, measured frame by frame from the Mac's own island opening and closing: from
+/// when the shape starts to move, how far along it is. What comes waits while the shape grows,
+/// hidden for its first tenth of a second, blurred and dim to 0.15, and is sharp and bright by
+/// 0.24; what goes is gone within a frame or two, before the shape has visibly moved.
 private struct IslandCurve: CustomAnimation {
     enum Part: Hashable { case blurIn, opacityIn, blurOut, opacityOut, ringIn, ringOut }
     /// Hidden, blurred by this much of the height.
@@ -701,26 +756,12 @@ private struct IslandCurve: CustomAnimation {
 
     /// Seconds, and how far along.
     private static let curves: [Part: [(Double, Double)]] = [
-        // Half there while it's still all but under the resting shape, then the rest as it rides out.
-        .opacityIn: [
-            (0.050, 0), (0.074, 0.15), (0.090, 0.30), (0.107, 0.42), (0.124, 0.48), (0.140, 0.52), (0.157, 0.56),
-            (0.174, 0.60), (0.190, 0.64), (0.207, 0.68), (0.224, 0.70), (0.240, 0.72), (0.257, 0.745), (0.274, 0.78),
-            (0.290, 0.81), (0.307, 0.85), (0.324, 0.88), (0.340, 0.91), (0.357, 0.94), (0.374, 0.96), (0.390, 0.97),
-            (0.407, 0.99), (0.424, 1),
-        ],
-        .blurIn: [
-            (0.134, 0), (0.167, 0.125), (0.184, 0.25), (0.200, 0.34), (0.217, 0.46), (0.234, 0.59), (0.251, 0.69),
-            (0.267, 0.76), (0.284, 0.825), (0.300, 0.875), (0.317, 0.925), (0.350, 0.96), (0.434, 1),
-        ],
-        .opacityOut: [
-            (0, 0), (0.013, 0.09), (0.030, 0.21), (0.046, 0.35), (0.063, 0.60), (0.080, 0.73), (0.096, 0.86),
-            (0.113, 0.94), (0.130, 0.97), (0.146, 0.99), (0.163, 1),
-        ],
-        // Blurring on past where it rests hidden while it's still seen; it's gone by the time it's back.
-        .blurOut: [
-            (0, 0), (0.013, 0.10), (0.030, 0.28), (0.046, 0.55), (0.063, 0.88), (0.080, 1.05), (0.096, 1.12), (0.113, 1.15),
-            (0.163, 1.15),
-        ],
+        .opacityIn: [(0.10, 0), (0.13, 0.15), (0.15, 0.30), (0.17, 0.50), (0.19, 0.72), (0.21, 0.88), (0.24, 1)],
+        // The artwork's edges show a little from 0.08, the words' from 0.14; most of it between 0.17
+        // and 0.2.
+        .blurIn: [(0.08, 0), (0.12, 0.10), (0.155, 0.20), (0.17, 0.30), (0.185, 0.48), (0.20, 0.78), (0.215, 0.90), (0.24, 0.96), (0.27, 1)],
+        .opacityOut: [(0, 0), (0.025, 0.85), (0.05, 1)],
+        .blurOut: [(0, 0), (0.025, 0.93), (0.05, 1)],
         // Of what's arrived, how much of a battery's ring shows: it comes in a little after, and goes
         // a little ahead.
         .ringIn: [

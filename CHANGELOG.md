@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 23 November 2026`
+`Created: 11 October 2026` | `Last updated: 28 November 2026`
 
 <br>
 
@@ -9,6 +9,31 @@
 `Released: not yet`
 
 ### Live Activities
+
+- Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
+  notch open.
+
+- Changed live activities to open only when you hover over or click them,
+  unless they have nothing to show beside the camera, as Low Battery, a call
+  coming in or an AirDrop request: a Focus change no longer extends by itself,
+  music recognition no longer opens as it starts listening or finds nothing,
+  and a screen recording no longer opens as it's saved. Clicking a Focus change
+  or a device arriving shows its extended view rather than opening the player.
+
+- Fixed a Focus turned on or off from Control Center never showing in the
+  notch: macOS shows no banner for a change made there. Glance now also reads
+  what macOS records as a Focus changes, from anywhere, which needs an
+  administrator account.
+
+- Changed every live activity, closed and opened, to keep the same room at
+  both ends and under what it shows, and above it too unless words stand under
+  the camera, where they stay as high as they go. Pictures and buttons beside
+  two lines of words end where the words do, and the notch is only as tall as
+  that needs.
+
+- Changed a call in the bubble off the notch's end to a pill as wide as its
+  green phone and time need, the time as large as beside the camera, rather
+  than a circle it had to shrink to fit.
 
 - Added shortcuts started anywhere to the notch, not only those run from its
   menu: from the Shortcuts app, Terminal or any other app, each with its name,
@@ -23,7 +48,9 @@
   macOS's own Music Recognition included, and to turn them all back on when it
   goes off or `Menu Bar` is chosen. Clock stays on, as macOS shows ringing
   alarms nowhere without it. Screen recordings still show in the notch with
-  Screenshot's turned off.
+  Screenshot's turned off. macOS's own AirDrop Live Activity, which isn't
+  listed there, is hidden too while `AirDrop` is on, and shows only while a
+  request someone sends you waits for an answer.
 
 - Added `Show in` to **Settings > Live Activities**, with `Notch` and
   `Menu Bar`. `Menu Bar` leaves Now Playing, Clock, recordings, AirDrop and
@@ -39,15 +66,32 @@
 
 - Fixed the ring of a shortcut run from the notch's menu never filling.
 
+- Fixed files coming in over AirDrop never showing in the notch on macOS 27.3.
+  They now show from when the file starts coming until it's in, with its ring
+  and **Stop**. Opened, the notch names the file rather than the sender, as
+  macOS 27.3 no longer tells other apps who sent it.
+
+- Fixed quitting Glance sometimes leaving System Settings open, and macOS's own
+  Live Activities turned off while Glance wasn't running. Glance now turns back
+  on what `Hide native Live Activities` turned off before it quits, which can
+  take a couple of seconds.
+
 - Changed a ringing Clock alarm to come in as the iPhone's does in the Dynamic
   Island, as tall as the notch's alerts: Clock's own alarm clock in its orange,
   rocking as its bells shake, the time above the alarm's name, and **Snooze**
   and **Stop** as round buttons. Swiped away, it stays beside the camera.
 
-- Changed activities to open as the iPhone's Dynamic Island does when held: one
-  alone beside the camera grows straight into its open view. Closing, switching
-  and a second activity coming or going still fold to the camera first, now at
-  the iPhone's own pace.
+- Changed opening, closing and switching, the player and the tray included, to
+  one spring with a slight overshoot. What the notch shows grows straight into
+  its open view and closes straight back, beside a bubble too, which the notch's
+  end takes in at once. Opening the bubble's activity, closing back into it, and
+  another activity taking the notch fold to the camera first, and the notch's
+  own activity stays as a bubble beside the open view. After closing, the notch
+  comes back a little taller and settles.
+
+- Changed what opens to come in once the notch has grown, sharp in about a
+  quarter of a second, and to go at once as it closes. Bubbles sit a little
+  further from the notch.
 
 - Changed a timer sharing the notch with another activity to keep its time
   beside its ring, as `3m` or `27s`, as the iPhone's Clock does.
@@ -61,23 +105,23 @@
   rounded as the iPhone rounds it.
 
 - Changed Focus changes to show as the iPhone and Apple's MacBook Pro do: the
-  Focus's symbol and `On` or `Off` in its color, extending for a moment with its
-  name. Do Not Disturb is purple, Work teal, and each of Apple's Focuses keeps
-  its color.
+  Focus's symbol and `On` or `Off` in its color, extending with its name when
+  you hover over or click it. Do Not Disturb is purple, Work teal, and each of
+  Apple's Focuses keeps its color.
 
 - Changed opened activities to the iPhone's own sizes for their round buttons,
   pictures and words, their words standing just under the camera, and each
-  only as wide as what stands beside the camera needs.
+  only as wide as what stands beside the camera needs. A screen recording's
+  time stands beside the camera, centered on its row.
 
 - Changed a time beside the camera to slide the notch wider a moment before it
   gains a digit, such as 59:59 to 1:00:00, rather than running under the camera.
 
 - Changed music recognition to show as the iPhone's Music Recognition does:
-  the notch opens by itself as it starts listening, with Shazam's mark on a
-  blue disc, `Listening…`, a waveform of what it hears and a blue **Cancel**,
-  then settles beside the camera with the mark and the waveform. When no song
-  is found it opens to `No song found.` with **Try Again**, then goes by
-  itself, as a canceled request does.
+  Shazam's mark and a waveform of what it hears beside the camera, opening, when
+  clicked or started from Glance, to the mark on a blue disc, `Listening…` and
+  a blue **Cancel**. When no song is found it says `No song found.` with
+  **Try Again** when opened, then goes by itself, as a canceled request does.
 
 - Changed shortcuts started from Glance to show as the iPhone shows a shortcut
   running: its own icon beside the camera with a ring in its color that fills
@@ -342,9 +386,14 @@
   follow fresh audio in order, with independent rounded ends, and delayed
   readings no longer disturb the background's beat. Reduce Motion holds
   the bars still while playing and shows dots while paused.
-- Changed the flowing artwork background and `Spotlight` to move in the
-  cover's colors and hold still while paused. The background and progress
-  bar share the same colors, which pulse on stronger beats.
+- Changed the waveform to take a new reading 25 times a second, about twice as
+  often as before, so it moves smoothly rather than in steps.
+- Changed the background behind the player to three slowly turning copies of the
+  cover, softly blurred and warped, that pulse with the whole of the music: the
+  bass swells them and the treble deepens their colors. They keep moving while
+  the music is paused, and a new cover fades in over the last. `Spotlight` moves
+  in the cover's colors and holds still while paused, and the progress bar
+  shares the background's colors.
 - Changed paused covers to shrink and dim with the background and lyrics.
   Player buttons use native symbol transitions as their state changes.
 - Changed new installs to start with `Background` set to `None`,
@@ -364,6 +413,16 @@
 
 ### Opening and displays
 
+- Changed a new install to open the notch with a click. Opened with a click,
+  the notch stays open with the pointer away, until you click outside it, press
+  Escape (with `Accessibility` allowed) or swipe up; opened by hovering, it
+  closes as the pointer leaves. Hover is still a choice in **Settings > Opening
+  > Open with**, and an install that never changed it keeps `Hover or click`.
+- Changed the closed notch and its bubble to swell a little under the pointer
+  and lean toward it, the nearer end reaching out while what's in them stays
+  still. Pressing gives back the width before it opens. Nothing happens any
+  more as the pointer only comes near.
+- Added a soft shadow under the open notch.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to
   open or close, swipe to change songs or move through the tray, and touch
   and hold for menus.
@@ -422,6 +481,11 @@
   `Haptic feedback` as **Force Click and haptic feedback** is set in
   **System Settings > Trackpad**, and `Animated cover` off while
   **Reduce motion** is on. Updates keep every setting as it was.
+- Changed `Rebuild` in the menu bar to bring in what's new on Glance's branch
+  on GitHub before it builds. It stops with the reason if this copy can't
+  simply move forward to it.
+- Changed the Live Activities page's icon in the sidebar to macOS's own Live
+  Activities icon, a clock on blue.
 
 ### Accessibility and languages
 

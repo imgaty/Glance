@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 23 November 2026`
+`Created: 11 October 2026` | `Last updated: 28 November 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -91,36 +91,45 @@ song. Times and percentages use the digits of your language and region.
 
 ## Opening and closing
 
-Hover over the notch or click it, depending on **Settings > Opening > Open
-with**: `Hover`, `Click`, or `Hover or click`. The notch closes when the pointer
-leaves it. With no song, playing or paused, and no live activity, there's no
-player to open: the notch opens to the tray, and with the tray off it stays as
-it is. The player's shortcut then does nothing, and swiping stays on the tray.
-The player and tray open and close with their original direct springs. Swipes
-follow your fingers and settle with that same tool motion; changing tools keeps
-the notch open, including while the pointer remains over the wider tray. Lyrics
-resizing, hover and press feedback also keep their original motion. Tools remain
-interactive during animation. When another activity is detached, its bubble
-merges before the tool opens and buds off after it closes. Opening music from
-its bubble returns to that bubble.
+Click the notch to open it, or hover over it, depending on **Settings >
+Opening > Open with**: `Click` at first, `Hover`, or `Hover or click`. Opened
+with a click, the notch stays open with the pointer away, until you click
+outside it, press Escape (with `Accessibility` allowed) or swipe up. Opened by
+hovering, it closes when the pointer leaves it. With no song, playing or
+paused, and no live activity, there's no player to open: the notch opens to the
+tray, and with the tray off it stays as it is. The player's shortcut then does
+nothing, and swiping stays on the tray. Swipes follow your fingers and settle
+on their own spring; changing tools keeps the notch open, including while the
+pointer remains over the wider tray. Tools remain interactive during animation.
 
-An activity alone beside the camera opens straight out of it, as the iPhone's
-Dynamic Island does when you hold it: the notch grows into the open view with a
-small bounce while what was beside the camera blurs away and the open view
-blurs in. Closing it, switching activities, an announcement, and opening beside
-another activity first fold to the camera housing, as the iPhone's island
-shrinks to its bare pill, then expand into the next view. The fold starts fast
-and slows into the housing, and the next view opens about a third of a second
-after it began. Only the expansion bounces, both into the open view and back to
-the compact live activity. Hover keeps those compact activity footprints fixed.
-Their contents and detached bubble follow the same motion. Device announcements
-use this sequence too. When the last activity ends, it stays at the housing.
-Time and progress updates keep their place, and a new action replaces an
-unfinished transition.
+With the pointer on it, the closed notch swells a little at its ends and bottom,
+leaning toward the pointer: the end nearer the pointer reaches out, the other
+stays still, and what the notch shows doesn't move. A bubble beside it does the
+same, and the notch's swell pushes it along. Pressing gives back the width,
+keeping the height, and letting go opens it. A pointer only passing over barely
+swells it, and nothing happens as it only comes near. The open notch takes no
+notice of the pointer.
 
-With Reduce Motion on, nothing bounces: the notch, bubbles and cover settle
-straight where they're going, the star glows without swelling, the skip arrows
-stay where they are, and the welcome tour's pages fade rather than slide.
+Every opening, closing and switch moves on one spring, with a slight overshoot.
+What the notch shows grows straight into its open view and closes straight back
+to it: an activity beside the camera, or the player with music there. Beside a
+bubble, the notch's end takes the bubble in at once and grows from there, and
+the bubble buds off again as it closes. Anything that changes what the notch
+shows first folds to the camera housing, then grows into the next view about a
+quarter of a second after it began: opening the bubble's activity, closing back
+into it, switching activities, an announcement, and a second activity coming or
+going. Opened from its bubble, an activity has the notch's own activity beside
+it as a bubble, and clicking that bubble opens it. What opens comes in once the
+notch has grown, sharp in about a quarter of a second, and goes at once as it
+closes. After closing, the notch comes back a little taller and settles. Only
+the open notch casts a shadow. Device announcements use this sequence too. When
+the last activity ends, it stays at the housing. Time and progress updates keep
+their place, and a new action replaces an unfinished transition.
+
+With Reduce Motion on, nothing bounces or swells: the notch, bubbles and cover
+settle straight where they're going, the star glows without swelling, the skip
+arrows stay where they are, and the welcome tour's pages fade rather than
+slide.
 
 Activity controls become available as they appear. Escape can close an opening
 activity, and the activity navigation keys can change its destination during the
@@ -137,8 +146,8 @@ camera housing. Leaving full screen restores the compact activities and bubble.
 
 | Gesture | Operation |
 | --- | --- |
-| Hover | Opens the notch, after the hover delay; with two activities showing, opens the notch or the bubble once the pointer stops on it |
-| Click | Opens the notch; click and hold, if a hold time is set |
+| Hover | Swells the notch toward the pointer; with `Hover` or `Hover or click`, opens it after the hover delay, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
+| Click | Opens the notch, which stays open until you click outside it; click and hold, if a hold time is set |
 | Swipe down with two fingers | Opens the notch |
 | Swipe up with two fingers | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it |
@@ -240,12 +249,14 @@ shrinks and fades the current shape away.
 Changing the layout moves the title, timeline and controls with the cover and
 the notch, keeping them visible throughout.
 
-Behind the player, the cover's colors flow slowly through one another in long
-ribbons and pulse on the music's biggest hits, as you hear them. Only a beat
-that takes the waveform nearly to its full height shows, so with most songs they
-hardly ever pulse. On AirPods and other wireless headphones, which play a moment
-late, the pulse and the waveform wait for the sound. The beat needs the
-`Audio from apps` permission. With Reduce Motion on, the colors hold still.
+Behind the player, the cover's colors drift slowly, three copies of the cover
+turning and bending under a soft blur. They pulse with the music as you hear it,
+not only on its biggest hits: the bass makes them swell and the treble deepens
+their colors, so most songs move them a little all the time. On AirPods and
+other wireless headphones, which play a moment late, the pulse and the waveform
+wait for the sound. The pulse needs the `Audio from apps` permission. With
+Reduce Motion on, the colors move ten times slower and still pulse. With
+Increase Contrast on, they hold still.
 
 <img src="../assets/screenshots/player.png"
      width="450"
@@ -487,7 +498,7 @@ sliding under the notch as it folds:
 | A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside |
 | The charging case's battery at 20%, and again at 10% | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
 | A call coming in | The notch grows as tall as the Alarm: the caller and what the call is over, with a red button to decline and a green one to accept, in place of macOS's popup. FaceTime and phone callers show their initial in a purple to teal circle; other apps' show no picture. Swiped up, a gray handset stays beside the camera while it rings, with the caller's initial for FaceTime and phone calls |
-| On a call | A green phone and the call's time beside the camera, and on the other side a waveform of both voices, the other person's green from the left and yours orange from the right, each crossing the whole waveform and fading as it goes, yellow where they overlap, so quiet bars are yellow dots. With Reduce Motion on, each bar follows the voices without flickering on its own. Click it and the notch opens. Shared call times and caller pictures move into their open positions when they stay on the same side; the other details fade in. For FaceTime and phone calls it's laid out as the player: the caller's photo from Contacts in the top corner, or their initial in a circle when they have none, and beside it their name, with the call's time on the circle's bottom edge; under them, buttons for the sound output, video, which is off, muting your microphone, going to the call, and a red one to end it. For calls in other apps it's one row, as tall as the Alarm: the caller's name, a button for the sound output and, where Glance can press the app's own, a red one to end it. Click the caller to go to the call. If you mute your microphone from the notch, it's unmuted when the call ends. With music or anything else going on, whichever started first keeps its side by the camera as it is, and the other takes the notch's right side's place in a round bubble off its end: the call by its time, as large as fits, or by its phone while it rings or goes out, music by its cover, dimmed while paused |
+| On a call | A green phone and the call's time beside the camera, and on the other side a waveform of both voices, the other person's green from the left and yours orange from the right, each crossing the whole waveform and fading as it goes, yellow where they overlap, so quiet bars are yellow dots. With Reduce Motion on, each bar follows the voices without flickering on its own. Click it and the notch opens. Shared call times and caller pictures move into their open positions when they stay on the same side; the other details fade in. For FaceTime and phone calls it's laid out as the player: the caller's photo from Contacts in the top corner, or their initial in a circle when they have none, and beside it their name, with the call's time on the circle's bottom edge; under them, buttons for the sound output, video, which is off, muting your microphone, going to the call, and a red one to end it. For calls in other apps it's one row, as tall as the Alarm: the caller's name, a button for the sound output and, where Glance can press the app's own, a red one to end it. Click the caller to go to the call. If you mute your microphone from the notch, it's unmuted when the call ends. With music or anything else going on, whichever started first keeps its side by the camera as it is, and the other takes the notch's right side's place in a bubble off its end: the call as a pill as wide as its green phone and time need, the time as large as beside the camera, or a circle with its phone while it rings or goes out, music by its cover, dimmed while paused |
 
 Nothing else is announced: not other makers' headphones and speakers, nor
 keyboards, mice, trackpads or game controllers.
@@ -707,14 +718,16 @@ invent a countdown after snoozing, and leaves Clock's native alert available.
 Right-click the notch and choose **Recognize Music**. Glance requests microphone
 permission at that point and uses ShazamKit to identify the song. ShazamKit
 sends an audio signature to Shazam. It shows as the iPhone's Music Recognition
-does. The notch opens by itself for a moment as it starts listening: Shazam's
-mark on a blue disc, `Listening…`, a waveform of what it hears, and **Cancel**
-in blue. It then settles beside the camera, the mark at the left with light
-passing through it and the waveform at the right. Opened again later, it says
-`Working on it…`, then `Still trying…`.
+does. Started from the notch's menu, the notch opens to it: Shazam's mark on a
+blue disc, `Listening…`, a waveform of what it hears, and **Cancel** in blue.
+It then settles beside the camera, the mark at the left with light passing
+through it and the waveform at the right. Started elsewhere, as from Control
+Center, it stays beside the camera until you click it. Opened again later, it
+says `Working on it…`, then `Still trying…`.
 
-When no song was found, the notch opens to `No song found.` with **Try Again**
-for a few seconds, then the activity goes by itself, as a canceled request does.
+When no song was found, it says `No song found.` with **Try Again** when
+opened, for a few seconds, then the activity goes by itself, as a canceled
+request does.
 A song found shows its cover, which opens it in Music, with its title and
 artist, until **Done**. Opening or closing the notch never starts a recognition
 session by itself.
@@ -765,12 +778,15 @@ not a nonempty result you may still want to keep.
 
 A confirmed Focus change appears as the iPhone and Apple's MacBook Pro show it:
 the Focus's symbol at the left end and `On` or `Off` at the right, both in the
-Focus's color, or gray when it turned off. After a second it extends for a
-moment, the symbol in a circle beside the Focus's name, then settles back and
-goes. Apple's own Focuses keep their colors; a Focus of your own takes your
-Mac's accent color. Glance observes the system's actual announcement; it does
-not infer Focus from preferences or show a persistent state that may be out of
-date. macOS keeps its own Focus controls.
+Focus's color, or gray when it turned off. Hover over or click it and it
+extends: the symbol in a circle beside the Focus's name. It settles back as the
+pointer leaves, then goes. Apple's own Focuses keep their colors; a Focus of your own takes your
+Mac's accent color. Glance reads macOS's own Focus banner and what macOS
+records in its log as a Focus turns on or off, so a change made from Control
+Center, where macOS shows no banner, shows too. Reading the log needs an
+administrator account; without one, only changes macOS announces show. Glance
+does not infer Focus from preferences or show a persistent state that may be
+out of date. macOS keeps its own Focus controls.
 
 ### AirDrop
 
@@ -782,19 +798,27 @@ goes in a bubble of its own, showing the ring.
 When someone nearby asks to share a file with you, the notch opens by itself to
 the file's picture, who it's from, and two buttons: **Decline**, a cross, and
 **Accept**, a check on AirDrop's blue. Accepted, the file comes in as above.
-macOS's own request stays where it is, so it can be answered there too. An
-incoming request hasn't yet been tried with a real AirDrop, so if the notch's
-buttons don't answer it, use macOS's.
+macOS's own request stays where it is, so it can be answered there too, even
+with `Hide native Live Activities` on: macOS's AirDrop Live Activity then comes
+back for the request, and goes once it's answered. An incoming request hasn't
+yet been tried with a real AirDrop, so if the notch's buttons don't answer it,
+use macOS's. On macOS 27.3 and later, Glance learns of a file only once it's
+accepted, so answer a request in macOS's own AirDrop Live Activity in the menu
+bar; the file then shows in the notch.
 
 If several files arrive together, the visible transfer stays until it ends;
-the next accepted transfer then takes its place in arrival order.
+the next accepted transfer then takes its place in arrival order. On macOS 27.3
+and later, files coming in at the same time show as one, the ring counting all
+of them.
 
 Hover over or click the notch while AirDrop has it, or click its bubble, and it
 opens to a picture of the file, who it's from, and the ring around a button:
-click it to stop the transfer. If cancellation is unavailable or the transfer
-is complete, the ring shows progress without a stop button. Closing the system
-transfer window can make cancellation unavailable until it is opened again.
-With Reduce Motion, the ring updates without sweeping between positions.
+click it to stop the transfer. On macOS 27.3 and later, which no longer tells
+other apps who sent a file, it shows the file's kind and its name instead. If
+cancellation is unavailable or the transfer is complete, the ring shows progress
+without a stop button. Closing the system transfer window can make cancellation
+unavailable until it is opened again. With Reduce Motion, the ring updates
+without sweeping between positions.
 
 A file you send shows the same way, once it's accepted, the ring filling as it
 goes out. Opened, it says who it's going to while macOS's AirDrop window is
@@ -811,15 +835,14 @@ long as it records. Before that, while macOS counts down to the recording, the
 count shows in a ring; it has nothing to open to, so hovering or clicking keeps
 it in place. VoiceOver reads it as status, not as a button, and its count stays
 current as the visible number changes. Recording and memo labels also keep their
-elapsed times current in compact and expanded views. Once you stop,
-it opens by itself,
-with `Saving Recording…` under the time and the ring around the button going
-round; then the square in the ring grows into the recording's first picture, and
-the notch says where it went, such as `Recording Saved to Desktop`. Click the
+elapsed times current in compact and expanded views. Once you stop, it stays
+beside the camera; click it and it opens with `Saving Recording…` under the
+time and the ring around the button going round; then the square in the ring
+grows into the recording's first picture, and the notch says where it went,
+such as `Recording Saved to Desktop`. Click the
 picture to open the recording. Long folder names shorten before the picture;
-VoiceOver reads the full destination. Moving the pointer onto the notch and
-away closes it sooner. In a bubble, or beside one, the countdown's number shows inside its
-ring.
+VoiceOver reads the full destination. In a bubble, or beside one, the
+countdown's number shows inside its ring.
 
 Hover over or click the notch while the recording has it, or click its bubble,
 and it opens to the red dot and the recording's time over `Screen Recording`,
@@ -883,7 +906,7 @@ Glance's icon in the menu bar opens a menu:
 | --- | --- |
 | `Glance` switch | Turns the notch off on every display, until it's turned back on |
 | `Check for Updates…` | Looks for a new version now |
-| `Rebuild` | Builds Glance again from its source and relaunches it (builds made from source only) |
+| `Rebuild` | Brings in what's new on Glance's branch on GitHub, then builds Glance again from its source and relaunches it (builds made from source only) |
 | `Glance Settings…` | Opens Settings |
 | `Quit Glance` | Closes the notch away, then quits Glance, as any other way of quitting it does but `Force Quit` |
 
@@ -946,10 +969,11 @@ shows a sharp circle at one end and the same circle blurred at the other.
 
 With **Reduce transparency** or **Increase contrast** on in **System Settings >
 Accessibility > Display**, the notch is opaque, and with **Increase contrast**
-the cover's colors behind the player are darker, so its words read on any
-cover, and a call's green Accept button is darker, so its phone stands out. With **Reduce motion** on, covers and their
-colors hold still, without pulsing on the beat, the spotlight stays by the
-cover, and long titles end in an ellipsis instead of scrolling.
+the cover's colors behind the player are darker and hold still, so its words
+read on any cover, and a call's green Accept button is darker, so its phone
+stands out. With **Reduce motion** on, covers hold still, the colors behind the
+player move ten times slower, the spotlight stays by the cover, and long titles
+end in an ellipsis instead of scrolling.
 
 VoiceOver identifies the Liquid Glass and Blur sliders by name. The background
 pictures are single choices; their pictured playback controls are decorative.
@@ -969,10 +993,10 @@ the selected output.
 | `Show audio from` | Which apps' audio Glance shows; **Add App…** adds an app, and right-clicking one offers **Remove from List** |
 | `Show new apps` | Whether apps that start playing are added turned on |
 
-The background's colors turn and bend while music plays, and resume from where
-they stopped after a pause. Changing `Background` reshapes the same field of
-color between the full background and the spotlight. Choosing `None` fades
-the light away.
+The background's colors keep turning and bending while music plays and while
+it's paused, and a new song's cover fades in over the last one's colors.
+Changing `Background` reshapes the same field of color between the full
+background and the spotlight. Choosing `None` fades the light away.
 `Spotlight` circles the cover, shrinking gently before it reaches the camera
 and growing again as it passes. Pausing freezes the glow where it is.
 
@@ -1012,7 +1036,7 @@ again when `Notch` is chosen.
 | Setting | Operation |
 | --- | --- |
 | `Show in` | `Notch` or `Menu Bar`, as above |
-| `Hide native Live Activities` | Turns off every Live Activity in **System Settings > Menu Bar > Live Activities**, other apps' included and macOS's own Music Recognition, while the notch shows Live Activities, with `Accessibility` allowed. Clock stays on, as with it off macOS shows ringing alarms nowhere, not even as a notification. Now Playing and Screenshot stay on while `Now Playing` or `Recordings` is off. Turning this off, choosing `Menu Bar` or turning the notch off turns back on everything Glance turned off; what you turned off yourself stays off |
+| `Hide native Live Activities` | Turns off every Live Activity in **System Settings > Menu Bar > Live Activities**, other apps' included and macOS's own Music Recognition, while the notch shows Live Activities, with `Accessibility` allowed. Clock stays on, as with it off macOS shows ringing alarms nowhere, not even as a notification. Now Playing and Screenshot stay on while `Now Playing` or `Recordings` is off. macOS's own AirDrop Live Activity, which isn't listed there, is hidden too while `AirDrop` is on, with or without `Accessibility`, and shows only while a request someone sends you waits for an answer. Turning this off, choosing `Menu Bar`, turning the notch off or quitting Glance turns back on everything Glance turned off, AirDrop's included; what you turned off yourself stays off |
 | `Now Playing` | What's playing beside the camera while the notch is closed, its cover and a waveform, and a moment's announcement of what starts playing |
 | `Battery` | Shows the battery's level when you plug in, and warns at 20% and again at 10% (MacBooks only) |
 | `Devices` | Shows AirPods and Beats as they connect |
@@ -1030,7 +1054,7 @@ again when `Notch` is chosen.
 
 | Setting | Operation |
 | --- | --- |
-| `Open with` | `Hover`, `Click`, or `Hover or click` |
+| `Open with` | `Click` at first, `Hover`, or `Hover or click`; opened with a click, the notch stays open until you click outside it |
 | `Hover delay` | How long the pointer rests on the notch before it opens |
 | `Click and hold` | How long a click is held before it opens |
 | `Haptic feedback` | A light tap as the player starts opening, or when another activity reaches the housing before expanding (at first, as **Force Click and haptic feedback** in **System Settings > Trackpad**); with Reduce Motion, the tap is immediate |
@@ -1178,4 +1202,12 @@ rm -rf ~/Library/Caches/dev.vibe.Glance
 ```
 ```sh
 tccutil reset All dev.vibe.Glance
+```
+
+If macOS's AirDrop Live Activity still doesn't show in the menu bar once Glance
+is gone, Glance didn't get to show it again before it was removed. To show it,
+run:
+
+```sh
+defaults delete -g MenuBarDeniedLiveActivityBundleIDs
 ```
