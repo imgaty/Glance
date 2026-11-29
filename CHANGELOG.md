@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 28 November 2026`
+`Created: 11 October 2026` | `Last updated: 29 November 2026`
 
 <br>
 
@@ -9,6 +9,12 @@
 `Released: not yet`
 
 ### Live Activities
+
+- Fixed song searches started from Control Center or Siri: Control Center's
+  showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
+  listens along with a search of its own, once microphone access is allowed,
+  and shows them as music recognition, with the song it finds. With
+  `Menu Bar` chosen, they stay macOS's own.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.

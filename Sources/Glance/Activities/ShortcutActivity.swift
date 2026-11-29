@@ -327,7 +327,7 @@ final class ShortcutCLI: ShortcutRunning {
 final class ShortcutActivity: ObservableObject {
     static let shared = ShortcutActivity(
         isEnabled: { UserDefaults.standard.object(forKey: Preferences.activityShortcuts) as? Bool ?? true },
-        showsElsewhere: { LiveActivityPlace.allowsShortcutsElsewhere() })
+        showsElsewhere: { LiveActivityPlace.allowsShortcutsElsewhere() }, recognitionBegan: { SystemRecognitionWatch.shared.lastBegan })
     @Published private(set) var runs: [ShortcutRun] = []
     @Published private(set) var shown: ShortcutShown?
     private let source: any ShortcutRunning
@@ -335,6 +335,10 @@ final class ShortcutActivity: ObservableObject {
     private let isEnabled: () -> Bool
     /// Whether runs started outside Glance show in the notch.
     private let showsElsewhere: () -> Bool
+    /// When a song search macOS began last started listening (see `SystemRecognitionWatch`).
+    private let recognitionBegan: () -> Date?
+    /// Runs started elsewhere that were song searches, shown as music recognition, not as shortcuts.
+    private var absorbed: [Int] = []
     /// Stops a run started elsewhere, by its published progress.
     private let cancelPublication: @MainActor (Int) -> Void
     private let stopDelay: Duration
@@ -362,7 +366,7 @@ final class ShortcutActivity: ObservableObject {
     init(
         source: (any ShortcutRunning)? = nil, stopDelay: Duration = .seconds(8), closeDelay: Duration = .seconds(1.8),
         isEnabled: @escaping () -> Bool = { true }, showsElsewhere: @escaping () -> Bool = { true },
-        cancelPublication: (@MainActor (Int) -> Void)? = nil
+        recognitionBegan: @escaping () -> Date? = { nil }, cancelPublication: (@MainActor (Int) -> Void)? = nil
     ) {
         self.source = source ?? ShortcutCLI()
         live = source == nil
@@ -370,6 +374,7 @@ final class ShortcutActivity: ObservableObject {
         self.closeDelay = closeDelay
         self.isEnabled = isEnabled
         self.showsElsewhere = showsElsewhere
+        self.recognitionBegan = recognitionBegan
         self.cancelPublication = cancelPublication ?? { ShortcutProgressWatch.shared.cancel($0) }
     }
 
@@ -491,7 +496,9 @@ final class ShortcutActivity: ObservableObject {
             // Only one already told for: one left out as it began stays out.
             guard progressRuns[publication] != nil else { return }
             progressChanged(publication: publication, shortcut: nil, fraction: fraction)
-        case .ended(let publication, let cancelled): progressEnded(publication: publication, cancelled: cancelled)
+        case .ended(let publication, let cancelled):
+            absorbed.removeAll { $0 == publication }
+            progressEnded(publication: publication, cancelled: cancelled)
         }
     }
 
@@ -527,6 +534,12 @@ final class ShortcutActivity: ObservableObject {
     /// gives it, stopped through its progress.
     private func beganElsewhere(publication: Int, shortcut: UUID?, fraction: Double) {
         guard !benched, showsElsewhere() else { return }
+        // Control Center's Recognize Music runs as a shortcut no one saved: a song search, which the
+        // notch shows as music recognition (see `SystemRecognitionWatch`).
+        if shortcut == nil, Self.isSongSearch(begunAt: recognitionBegan(), runAt: .now) {
+            absorbed.append(publication)
+            return
+        }
         let name = shortcut.flatMap { id in catalogCache.first { $0.id == id }?.name } ?? String(localized: "Shortcut")
         var run = ShortcutRun(id: UUID(), shortcut: ShortcutDefinition(id: shortcut ?? UUID(), name: name), startedAt: .now, state: .running)
         run.elsewhere = publication
@@ -538,6 +551,40 @@ final class ShortcutActivity: ObservableObject {
         if selected.flatMap({ id in runs.first { $0.id == id } })?.state.active != true { selected = run.id }
         publish()
         if let shortcut, !catalogCache.contains(where: { $0.id == shortcut }) { loadName(of: shortcut) }
+    }
+
+    /// How close together a song search's listening and an unnamed run's start are, for the run to
+    /// be that search: Control Center's came 80 ms apart on macOS 27.3, told once its name has been
+    /// waited for (see `ShortcutRunPairing.wait`).
+    static let songSearchWindow: TimeInterval = 2.5
+
+    static func isSongSearch(begunAt began: Date?, runAt run: Date) -> Bool {
+        guard let began else { return false }
+        return abs(run.timeIntervalSince(began)) <= songSearchWindow
+    }
+
+    /// A song search macOS began started listening: an unnamed run started elsewhere a moment ago
+    /// was that search, and goes from the notch, which shows it as music recognition instead.
+    func absorbRecent() {
+        let now = Date.now
+        let searches = runs.filter { run in
+            run.elsewhere != nil && !run.identified && run.state.active && Self.isSongSearch(begunAt: now, runAt: run.startedAt)
+        }
+        guard !searches.isEmpty else { return }
+        for run in searches {
+            if let publication = run.elsewhere {
+                absorbed.append(publication)
+                progressRuns[publication] = nil
+            }
+            runs.removeAll { $0.id == run.id }
+            if selected == run.id { selected = nil }
+        }
+        publish()
+    }
+
+    /// Stops the song searches taken from shortcuts' runs, as Cancel on their music recognition does.
+    func stopAbsorbed() {
+        absorbed.forEach(cancelPublication)
     }
 
     /// Reads Shortcuts' catalog again for a shortcut it didn't have, and names its runs.

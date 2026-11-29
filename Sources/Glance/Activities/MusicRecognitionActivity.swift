@@ -9,14 +9,15 @@ import AVFoundation
 import AppKit
 import ShazamKit
 
-/// A recognition session explicitly started in Glance. This does not observe Control Center's
-/// recognition session or write songs to the person's Shazam library.
+/// A recognition session started in Glance, or one following a song search macOS began for
+/// someone else (see `follow`). It never writes songs to the person's Shazam library.
 @MainActor
 final class MusicRecognitionActivity: ObservableObject {
-    static let shared = MusicRecognitionActivity(isEnabled: {
-        (UserDefaults.standard.object(forKey: Preferences.activityRecognition) as? Bool ?? true)
-            && (UserDefaults.standard.object(forKey: Preferences.notchEnabled) as? Bool ?? true)
-    })
+    static let shared = MusicRecognitionActivity(
+        isEnabled: {
+            (UserDefaults.standard.object(forKey: Preferences.activityRecognition) as? Bool ?? true)
+                && (UserDefaults.standard.object(forKey: Preferences.notchEnabled) as? Bool ?? true)
+        }, followsElsewhere: { LiveActivityPlace.allowsRecognitionsElsewhere() })
 
     enum Permission: Equatable {
         case notDetermined, authorized, denied, restricted
@@ -155,6 +156,11 @@ final class MusicRecognitionActivity: ObservableObject {
 
     private let backend: Backend
     private let isEnabled: () -> Bool
+    private let followsElsewhere: () -> Bool
+    /// Stops the search macOS began that this one follows, as Cancel stops this one.
+    var stopFollowed: @MainActor () -> Void = {}
+    /// Whether this search follows one macOS began (see `follow`).
+    private(set) var following = false
     private let live: Bool
     private var benched = false
     private var settingsObserver: NSObjectProtocol?
@@ -165,13 +171,14 @@ final class MusicRecognitionActivity: ObservableObject {
 
     init(
         backend: Backend? = nil, closeDelay: Duration = .seconds(1.2), noMatchDelay: Duration = .seconds(ShazamLook.showsNoMatch),
-        isEnabled: @escaping () -> Bool = { true }
+        isEnabled: @escaping () -> Bool = { true }, followsElsewhere: @escaping () -> Bool = { true }
     ) {
         self.backend = backend ?? .native
         self.live = backend == nil
         self.closeDelay = closeDelay
         self.noMatchDelay = noMatchDelay
         self.isEnabled = isEnabled
+        self.followsElsewhere = followsElsewhere
     }
 
     /// Goes once the state it shows has been seen, unless something else happened meanwhile.
@@ -200,10 +207,22 @@ final class MusicRecognitionActivity: ObservableObject {
         if !benched, !isEnabled() { dismiss() }
     }
 
-    /// Call only in response to an explicit Recognize Music or Try Again action. Constructing the
-    /// model, enabling the activity, opening its view and expanding the notch never start recording.
+    /// A song search macOS began for someone else, from Control Center, Siri or another app, began
+    /// listening (see `SystemRecognitionWatch`): Glance listens along with a search of its own, so the
+    /// notch shows it as its own, with the song it finds. It never asks for the microphone itself:
+    /// without access already given, the search is left to macOS, as it is with Menu Bar chosen.
+    func follow() {
+        guard !isWorking, !benched, followsElsewhere(), backend.permission() == .authorized else { return }
+        recognize()
+        following = isWorking
+    }
+
+    /// Call only in response to an explicit Recognize Music or Try Again action, or to follow a
+    /// search macOS began (see `follow`). Constructing the model, enabling the activity, opening its
+    /// view and expanding the notch never start recording.
     func recognize() {
         guard !isWorking else { return }
+        following = false
         guard benched || isEnabled(), benched || !live || ActivityBench.scene == nil else { return }
         identity = UUID()
         actionFailure = nil
@@ -280,6 +299,8 @@ final class MusicRecognitionActivity: ObservableObject {
 
     func cancel() {
         guard isWorking else { return }
+        if following { stopFollowed() }
+        following = false
         endRequest()
         state = .cancelled
         actionFailure = nil
@@ -290,6 +311,7 @@ final class MusicRecognitionActivity: ObservableObject {
     /// the request running and keep Cancel available when the activity is expanded again.
     func dismiss() {
         endRequest()
+        following = false
         state = .idle
         identity = nil
         actionFailure = nil
