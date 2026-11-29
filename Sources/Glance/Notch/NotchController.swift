@@ -130,6 +130,7 @@ final class NotchController {
     private var airDropWatch: AnyCancellable?
     private var alarmWatch: AnyCancellable?
     private var recognitionWatch: AnyCancellable?
+    private var recognitionSwap: Task<Void, Never>?
     private var shortcutWatch: AnyCancellable?
     /// Songs reported in the first moments are what was already playing, not new ones.
     private let createdAt = Date.now
@@ -498,6 +499,13 @@ final class NotchController {
                     MainActor.assumeIsolated { self?.pointerMoved(to: NSEvent.mouseLocation) }
                 }
             },
+            // Only the bench asks: a scene tried opened and closed, with no click.
+            NotificationCenter.default.publisher(for: ActivityBench.openNotch).sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.model.openNotch() }
+            },
+            NotificationCenter.default.publisher(for: ActivityBench.closeNotch).sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.close(holdUntilExit: false) }
+            },
             NotificationCenter.default.publisher(for: SoundOutputMenu.didOpen).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.model.soundMenuShown = true }
             },
@@ -811,6 +819,28 @@ final class NotchController {
     private func show(recognition state: MusicRecognitionActivity.State, identity: UUID?) {
         let shown = state == .idle ? nil : state
         let wasPresent = model.recognition != nil
+        // Opened, listening handing on to what it found: the old row fades out as it was, then the
+        // notch springs to the new one's width as it fades in, rather than both showing at once
+        // over a width that jumps (the user, 2026-11-29: "the animation between searching and
+        // found is ugly").
+        if let shown, let before = model.recognition, before.isWorking, !shown.isWorking, identity == model.recognitionIdentity,
+            model.state == .open, model.expanded == .recognition
+        {
+            recognitionSwap?.cancel()
+            model.recognitionSwapping = true
+            recognitionSwap = Task { [weak self] in
+                // The old row is gone within a couple of frames (see `IslandReveal`).
+                try? await Task.sleep(for: .milliseconds(110))
+                guard let self, !Task.isCancelled else { return }
+                // The new row first, with no animation of its own, so the old one leaves no trace in
+                // it; then the notch springs to its width as it fades in.
+                self.model.recognitionSwapping = false
+                withAnimation(IslandMotion.resize) { self.model.recognition = shown }
+            }
+            return
+        }
+        recognitionSwap?.cancel()
+        model.recognitionSwapping = false
         if (shown != nil) == wasPresent {
             if identity != model.recognitionIdentity { model.dismissed.remove(.recognition) }
             model.recognitionIdentity = identity

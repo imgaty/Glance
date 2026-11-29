@@ -742,7 +742,9 @@ When no song was found, it says `No song found.` with **Try Again** when
 opened, for a few seconds, then the activity goes by itself, as a canceled
 request does.
 A song found shows its cover, which opens it in Music, with its title and
-artist, until **Done**. Opening or closing the notch never starts a recognition
+artist, until **Done**. Beside the camera, the waveform fades into the cover.
+With the notch open, listening fades out, the notch takes the song's size and
+then the song fades in. Opening or closing the notch never starts a recognition
 session by itself.
 
 Recognition needs a network connection and ShazamKit authorization for this

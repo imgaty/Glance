@@ -33,7 +33,7 @@ final class ActivityBench {
         case alarm, alarmNoSnooze, alarmUnavailable, alarmPending, alarmFailed
         /// Local invocation snapshots only; these scenarios never execute a user shortcut.
         case shortcut, shortcutStarting, shortcutStopping, shortcutStopDelayed, shortcutComplete, shortcutStopped, shortcutEndedAfterStop, shortcutFailed, shortcutConcurrent
-        case recognition, recognitionPermission, recognitionMatch, recognitionNoMatch, recognitionDenied, recognitionRestricted, recognitionOffline, recognitionFailed, recognitionCancelled
+        case recognition, recognitionFound, recognitionFoundOpen, recognitionPermission, recognitionMatch, recognitionNoMatch, recognitionDenied, recognitionRestricted, recognitionOffline, recognitionFailed, recognitionCancelled
         /// AirDrop alone, nothing made up: for real files, coming in or going out.
         case airdropReal
         /// Low Battery made up, its button the real one: it changes the Mac's Low Power Mode.
@@ -79,6 +79,8 @@ final class ActivityBench {
             case .shortcutConcurrent: "Concurrent Shortcuts"
             case .recognition: "Recognizing Music"
             case .recognitionPermission: "Recognition Permission"
+            case .recognitionFound: "Listening, Then Found"
+            case .recognitionFoundOpen: "Found While Open, Then Closed"
             case .recognitionMatch: "Recognized Song"
             case .recognitionNoMatch: "No Song Found"
             case .recognitionDenied: "Microphone Denied"
@@ -110,8 +112,9 @@ final class ActivityBench {
             (
                 "Music Recognition",
                 [
-                    .recognition, .recognitionPermission, .recognitionMatch, .recognitionNoMatch, .recognitionDenied, .recognitionRestricted, .recognitionOffline, .recognitionFailed,
-                    .recognitionCancelled,
+                    .recognition, .recognitionFound, .recognitionFoundOpen, .recognitionPermission, .recognitionMatch, .recognitionNoMatch, .recognitionDenied,
+                    .recognitionRestricted,
+                    .recognitionOffline, .recognitionFailed, .recognitionCancelled,
                 ]
             ),
             ("Shortcuts", [.shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent]),
@@ -221,7 +224,8 @@ final class ActivityBench {
         case .airdropAsk: await airDropAsk()
         case .timer: await timer()
         case .stopwatch: await stopwatch()
-        case .recognition, .recognitionPermission, .recognitionMatch, .recognitionNoMatch, .recognitionDenied, .recognitionRestricted, .recognitionOffline, .recognitionFailed, .recognitionCancelled:
+        case .recognition, .recognitionFound, .recognitionFoundOpen, .recognitionPermission, .recognitionMatch, .recognitionNoMatch, .recognitionDenied, .recognitionRestricted,
+            .recognitionOffline, .recognitionFailed, .recognitionCancelled:
             await recognition(scene)
         case .shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent:
             await shortcuts(scene)
@@ -476,11 +480,45 @@ final class ActivityBench {
             }
         while !Task.isCancelled {
             activity.bench(state)
+            if scene == .recognitionFound || scene == .recognitionFoundOpen {
+                // Listening a while, then the song it found, its cover with it, as one search; for
+                // the other, opened while it listens, and closed a while after it found it.
+                if scene == .recognitionFoundOpen {
+                    await wait(1)
+                    NotificationCenter.default.post(name: Self.openNotch, object: nil)
+                    await wait(3)
+                } else {
+                    await wait(4)
+                }
+                activity.benchFound(
+                    .init(title: "Example Song", artist: "Example Artist", artworkURL: URL(string: "https://example.com/cover.jpg"), musicURL: URL(string: "https://music.apple.com/")),
+                    cover: Self.exampleCover)
+                if scene == .recognitionFoundOpen {
+                    await wait(3.5)
+                    NotificationCenter.default.post(name: Self.closeNotch, object: nil)
+                }
+            }
             await round(of: .recognition)
             activity.bench(.idle)
             await wait(Self.rest)
         }
     }
+
+    /// Asks the notch on the screen to open or close, as a click would, for a scene that's tried
+    /// opened and closed.
+    static let openNotch = Notification.Name("GlanceBenchOpenNotch")
+    static let closeNotch = Notification.Name("GlanceBenchCloseNotch")
+
+    /// A made-up cover: a soft diagonal of two colors.
+    private static let exampleCover: NSImage = {
+        let side = 300
+        let image = NSImage(size: CGSize(width: side, height: side))
+        image.lockFocus()
+        NSGradient(colors: [NSColor(red: 0.95, green: 0.45, blue: 0.3, alpha: 1), NSColor(red: 0.35, green: 0.2, blue: 0.7, alpha: 1)])?
+            .draw(in: CGRect(x: 0, y: 0, width: side, height: side), angle: -45)
+        image.unlockFocus()
+        return image
+    }()
 
     private func shortcuts(_ scene: Scene) async {
         let activity = ShortcutActivity.shared

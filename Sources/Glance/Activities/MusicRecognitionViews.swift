@@ -67,6 +67,16 @@ struct MusicRecognitionCompactView: View {
     var restingHeight: CGFloat = 32
     @ObservedObject private var activity = MusicRecognitionActivity.shared
 
+    init(state: MusicRecognitionActivity.State, minimal: Bool = false, leadingOnly: Bool = false, restingHeight: CGFloat = 32) {
+        self.state = state
+        self.minimal = minimal
+        self.leadingOnly = leadingOnly
+        self.restingHeight = restingHeight
+        // Made again as the notch closes over a song found: it starts on the song, not on a
+        // waveform for a frame.
+        _foundShown = State(initialValue: !state.isWorking)
+    }
+
     static func wing(for state: MusicRecognitionActivity.State, restingHeight h: CGFloat) -> CGFloat {
         let gap = LiveActivityView.cameraGap
         let left = h * ShazamLook.markEdge + ShazamLook.markWidth(h) + gap
@@ -88,26 +98,42 @@ struct MusicRecognitionCompactView: View {
                     trailing(h)
                         .padding(.trailing, h * ShazamLook.waveEdge)
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        // Listening becomes the song it found as one thing gives way to another
-                        // beside the camera, on the island's spring, its cover already fetched.
-                        .animation(IslandMotion.open, value: state.isWorking)
                         .islandFade(!leadingOnly)
                 }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Music recognition, \(state.title)"))
+        .onChange(of: state.isWorking) { _, working in
+            // Listening gives way to the song it found as the island hands one thing to another
+            // beside the camera: the waveform blurs out at once, and the cover, fetched already,
+            // grows in out of the blur just after.
+            withAnimation(Self.crossing(arriving: !working)) { foundShown = !working }
+        }
     }
 
-    @ViewBuilder private func trailing(_ h: CGFloat) -> some View {
-        if state.isWorking {
+    /// Whether the found song's cover shows, rather than the waveform; changed with its own
+    /// animation, as the notch around it may be updated without one.
+    @State private var foundShown: Bool
+
+    static func crossing(arriving: Bool) -> Animation {
+        arriving ? .spring(response: 0.42, dampingFraction: 0.86).delay(0.06) : .easeIn(duration: 0.16)
+    }
+
+    private func trailing(_ h: CGFloat) -> some View {
+        ZStack(alignment: .trailing) {
             ShazamWave(levels: activity.levels, height: h)
-                .transition(.opacity.combined(with: .scale(scale: 0.6)))
-        } else if case .match(let song) = state, let url = song.artworkURL {
-            SongCover(url: url, fetched: activity.cover)
-                .frame(width: h * ShazamLook.mark, height: h * ShazamLook.mark)
-                .clipShape(RoundedRectangle(cornerRadius: h * ShazamLook.mark * ArtworkShape.restingRadius, style: .continuous))
-                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                .opacity(foundShown ? 0 : 1)
+                .blur(radius: foundShown ? h * 0.08 : 0)
+                .scaleEffect(foundShown ? 0.7 : 1, anchor: .trailing)
+            if case .match(let song) = state, let url = song.artworkURL {
+                SongCover(url: url, fetched: activity.cover)
+                    .frame(width: h * ShazamLook.mark, height: h * ShazamLook.mark)
+                    .clipShape(RoundedRectangle(cornerRadius: h * ShazamLook.mark * ArtworkShape.restingRadius, style: .continuous))
+                    .opacity(foundShown ? 1 : 0)
+                    .blur(radius: foundShown ? 0 : h * 0.1)
+                    .scaleEffect(foundShown ? 1 : 0.7)
+            }
         }
     }
 }
@@ -373,9 +399,6 @@ struct MusicRecognitionActivityView: View {
                 }
             }
         }
-        // The disc becomes the song's cover, already fetched, and the waveform gives way to what
-        // there is to do with the song, on the island's spring.
-        .animation(IslandMotion.open, value: state.isWorking)
         .accessibilityLabel(String(localized: "Music Recognition"))
     }
 

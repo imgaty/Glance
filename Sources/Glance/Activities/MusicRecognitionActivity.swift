@@ -438,6 +438,13 @@ final class MusicRecognitionActivity: ObservableObject {
 
     /// Inert source-build presentation. Neither its buttons nor rendering reach the microphone,
     /// the recognition service, or another app.
+    /// At the bench: the search going on finds its song, as one search does, its cover fetched.
+    func benchFound(_ song: Song, cover: NSImage?) {
+        guard benched else { return }
+        self.cover = cover
+        state = .match(song)
+    }
+
     func bench(_ state: State, actionFailure: String? = nil) {
         endRequest()
         benched = true

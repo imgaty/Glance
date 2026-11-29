@@ -559,6 +559,8 @@ final class NotchModel: ObservableObject {
     /// the notch's controller).
     var openBubble: () -> Void = {}
     var openNotch: () -> Void = {}
+    /// Music recognition, opened, handing what it showed on to what it found.
+    @Published var recognitionSwapping = false
 
     /// Turning the notch off and on, 0 to 1: translation above the display edge.
     @Published var vanish: CGFloat = 0
@@ -1524,8 +1526,12 @@ struct NotchView: View {
     @ViewBuilder private func expandedRecognition(shown: Bool) -> some View {
         if let state = model.recognition {
             let visible = shown && model.expanded == .recognition
+            // Handing listening on to the song it found, opened: what it showed fades out as it
+            // was, the notch takes the new row's width, and the new row fades in (see
+            // `NotchController.show(recognition:identity:)`).
             MusicRecognitionActivityView(
-                stateOverride: activityPreview ? state : nil, restingHeight: model.closedSize.height, camera: model.camera, revealed: visible)
+                stateOverride: activityPreview || model.recognitionSwapping ? state : nil, restingHeight: model.closedSize.height,
+                camera: model.camera, revealed: visible && !model.recognitionSwapping)
                 .environment(\.notchControls, visible && !activityPreview)
                 .allowsHitTesting(places == nil && visible)
                 .accessibilityHidden(!visible)
