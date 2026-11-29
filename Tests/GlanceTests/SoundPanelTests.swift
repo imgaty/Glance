@@ -109,7 +109,7 @@ struct SoundPanelTests {
         // The rows follow the window as it grows, the arrow's strip kept above them.
         let grown = panel.window.frame.insetBy(dx: 0, dy: -20)
         panel.window.setFrame(grown, display: true)
-        #expect(panel.contentView.frame.maxY == panel.window.frame.height - SoundCalloutView.margin)
+        #expect(panel.contentView.frame.maxY == panel.window.frame.height - SoundCalloutView.margin - SoundCalloutView.padding.height)
         panel.window.setFrame(grown.insetBy(dx: 0, dy: 20), display: true)
         let item = try #require(menu.items.first { $0.tag == Int(speakers.id) })
         let row = try #require(item.view as? SoundMenuContentRow)

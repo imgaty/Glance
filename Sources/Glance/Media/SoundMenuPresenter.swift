@@ -110,7 +110,8 @@ final class SoundPanel: NSObject {
         // Rows scrolled under the corners stay inside them, and follow the window as it grows.
         contentView.autoresizingMask = [.width, .height]
         contentView.wantsLayer = true
-        contentView.layer?.cornerRadius = SoundLook.radius
+        // Concentric with the box's corners, the rows a little in from them.
+        contentView.layer?.cornerRadius = SoundLook.radius - SoundCalloutView.padding.width
         contentView.layer?.cornerCurve = .continuous
         contentView.layer?.masksToBounds = true
         callout.addSubview(contentView)
@@ -163,13 +164,13 @@ final class SoundPanel: NSObject {
         if contentSize != size {
             contentSize = size
             if let placement, window.isVisible {
-                let box = SoundMenuPlacement.frame(for: size, below: placement.anchor, in: placement.visible)
+                let box = SoundMenuPlacement.frame(for: SoundCalloutView.box(around: size), below: placement.anchor, in: placement.visible)
                 window.setFrame(Self.windowFrame(around: box), display: true, animate: animate)
             } else {
-                window.setContentSize(Self.windowFrame(around: CGRect(origin: .zero, size: size)).size)
+                window.setContentSize(Self.windowFrame(around: CGRect(origin: .zero, size: SoundCalloutView.box(around: size))).size)
             }
             callout.frame = CGRect(origin: .zero, size: window.frame.size)
-            contentView.frame = CGRect(origin: .zero, size: size)
+            contentView.frame = CGRect(origin: CGPoint(x: SoundCalloutView.padding.width, y: SoundCalloutView.padding.height), size: size)
             scroll.frame = contentView.bounds
             pointArrow()
             window.invalidateShadow()
@@ -199,7 +200,7 @@ final class SoundPanel: NSObject {
         let onScreen = parent.convertToScreen(anchor.convert(rect, to: nil))
         placement = (onScreen, screen.visibleFrame)
         window.level = NSWindow.Level(rawValue: max(parent.level.rawValue, NSWindow.Level.popUpMenu.rawValue) + 1)
-        let box = SoundMenuPlacement.frame(for: contentSize, below: onScreen, in: screen.visibleFrame)
+        let box = SoundMenuPlacement.frame(for: SoundCalloutView.box(around: contentSize), below: onScreen, in: screen.visibleFrame)
         window.setFrame(Self.windowFrame(around: box), display: false)
         callout.frame = CGRect(origin: .zero, size: window.frame.size)
         pointArrow()
@@ -432,6 +433,16 @@ final class SoundCalloutView: NSView {
     /// The strip above the box the arrow stands in, the room AppKit's frame keeps on each side of its
     /// box: measured, 13 points.
     nonisolated static let margin: CGFloat = 13
+    /// Room round the rows inside the box: captured beside the menu bar's Sound menu on 2026-11-29,
+    /// the rows and words sat about a point nearer every edge of the box than Apple's do from its
+    /// panel's; with this, within half a point of Apple's (the user: "make it the same as in the
+    /// statusbar menu").
+    nonisolated static let padding = CGSize(width: 1, height: 1)
+
+    /// The box round rows of this size.
+    nonisolated static func box(around rows: CGSize) -> CGSize {
+        CGSize(width: rows.width + padding.width * 2, height: rows.height + padding.height * 2)
+    }
     private static let frameClass = NSClassFromString("_NSPopupMenuWindowPopoverFrame") as? NSView.Type
     private static let outlineSelector = NSSelectorFromString("_copyFrameMaskPathInRect:")
     /// Whether AppKit's own container, with its arrow, is in use.

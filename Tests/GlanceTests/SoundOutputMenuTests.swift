@@ -196,7 +196,7 @@ struct SoundOutputMenuTests {
         #expect(popover.contentSize.height == oldHeight + headphone.frame.height)
         #expect(!window.isKeyWindow)
         // The box, and the arrow's strip above it.
-        #expect(popover.window.frame.size == CGSize(width: popover.contentSize.width, height: popover.contentSize.height + SoundCalloutView.margin))
+        #expect(popover.window.frame.size == CGSize(width: SoundCalloutView.box(around: popover.contentSize).width, height: SoundCalloutView.box(around: popover.contentSize).height + SoundCalloutView.margin))
         // A current-output refresh must not replace or restart the appearing row.
         menu.refresh(devices: [speakers, headphones], current: speakers.id, batteries: [:])
         popover.reload(animated: true)
@@ -215,6 +215,6 @@ struct SoundOutputMenuTests {
         #expect(speaker.superview === holder)
         #expect(popover.contentSize.height == oldHeight)
         // The box, and the arrow's strip above it.
-        #expect(popover.window.frame.size == CGSize(width: popover.contentSize.width, height: popover.contentSize.height + SoundCalloutView.margin))
+        #expect(popover.window.frame.size == CGSize(width: SoundCalloutView.box(around: popover.contentSize).width, height: SoundCalloutView.box(around: popover.contentSize).height + SoundCalloutView.margin))
     }
 }
