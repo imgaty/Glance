@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import SwiftUI
 
 /// One live activity alone on the notch, to try it, or two together, the most the notch shows: a
 /// build made from source, started with `--bench airdrop` or `--bench airdrop+timer`, shows them
@@ -25,6 +26,9 @@ final class ActivityBench {
         /// going on, with someone whose name is too long and for over an hour, with a number, in an app
         /// that says nothing about it, and with nothing read from macOS's popup.
         case callRinging, callSwiped, callOutgoing, callOngoing, callLong, callNumber, callOtherApp, callUnread
+        /// A call through the iPhone as macOS 27.3 shows it, read off a stand-in for its banner and
+        /// followed through the lines Control Center writes in the log: ringing, answered, over.
+        case callBanner
         /// The screen recorded: counting down, recording until it's stopped, saved; and each state held
         /// for the round.
         case screenRecording, screenCountdown, screenSaving, screenSaved
@@ -49,6 +53,7 @@ final class ActivityBench {
             case .music: "Music"
             case .call: "Whole Call"
             case .callRinging: "Ringing"
+            case .callBanner: "From the Menu Bar Banner"
             case .callSwiped: "Ringing, Swiped Away"
             case .callOutgoing: "Calling"
             case .callOngoing: "On a Call"
@@ -104,7 +109,7 @@ final class ActivityBench {
 
         /// The menu's groups, each under its label, in the order the notch takes them.
         static let groups: [(label: String, scenes: [Scene])] = [
-            ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread]),
+            ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner]),
             ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
             ("Music", [.music]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
@@ -231,6 +236,7 @@ final class ActivityBench {
             await shortcuts(scene)
         case .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed: await alarm(scene)
         case .call: await call()
+        case .callBanner: await callBanner()
         case .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread: await callState(scene)
         case .screenRecording: await screenRecording()
         case .screenCountdown, .screenSaving: await screenState(scene)
@@ -502,6 +508,49 @@ final class ActivityBench {
             activity.bench(.idle)
             await wait(Self.rest)
         }
+    }
+
+    /// A call read off a stand-in for macOS 27.3's call banner, as `CallLiveActivity` reads the real
+    /// one, then told answered and over by the lines Control Center writes in the log.
+    private func callBanner() async {
+        CallWatch.shared.benchFromBanner()
+        while !Task.isCancelled {
+            guard let banner = Self.standInBanner() else { return }
+            CallLiveActivity.shared.simulate(banner: banner)
+            await wait(5)
+            CallLiveActivity.shared.simulateLog(#"{"eventMessage":"resolvedStatusChangedForCall <TUProxyCall p=com.apple.coretelephony> isoCC=pt stat=Active tStat=0"}"#)
+            await wait(8)
+            CallLiveActivity.shared.simulateLog(#"{"eventMessage":"Incoming message of type CallDisconnected from destination"}"#)
+            await wait(Self.rest)
+        }
+    }
+
+    /// macOS 27.3's call banner, as recorded on 2026-11-29, with a made-up caller: their initials in
+    /// a circle, their name over "From Your iPhone", and the red and green buttons.
+    static func standInBanner() -> CGImage? {
+        let banner = HStack(spacing: 10) {
+            Circle()
+                .fill(LinearGradient(colors: [Color(white: 0.55), Color(white: 0.35)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 44, height: 44)
+                .overlay { Text(verbatim: "ST").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white) }
+            VStack(alignment: .leading, spacing: 2) {
+                // One line each, cut off rather than wrapped, as the real banner's.
+                Text(verbatim: "Sam Taylor").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                Text(verbatim: "From Your iPhone").font(.system(size: 11)).foregroundStyle(Color(white: 0.6)).lineLimit(1)
+            }
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+            Circle().fill(Color(red: 235 / 255, green: 86 / 255, blue: 79 / 255)).frame(width: 38, height: 38)
+                .overlay { Image(systemName: "phone.down.fill").foregroundStyle(.white) }
+            Circle().fill(Color(red: 104 / 255, green: 206 / 255, blue: 103 / 255)).frame(width: 38, height: 38)
+                .overlay { Image(systemName: "phone.fill").foregroundStyle(.white) }
+        }
+        .padding(.horizontal, 12)
+        .frame(width: 285, height: 70)
+        .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        let renderer = ImageRenderer(content: banner)
+        renderer.scale = 2
+        return renderer.cgImage
     }
 
     /// Asks the notch on the screen to open or close, as a click would, for a scene that's tried

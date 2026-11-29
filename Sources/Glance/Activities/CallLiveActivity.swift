@@ -73,12 +73,14 @@ final class CallLiveActivity {
     }
 
     private func read(inWindow: CGRect, windowSize: CGSize) async {
-        guard let popup = await Self.picture(inWindow: inWindow, windowSize: windowSize).map({ image in CallPopup.read(image, accurate: false) })
+        guard var popup = await Self.picture(inWindow: inWindow, windowSize: windowSize).map({ image in CallPopup.read(image, accurate: false, banner: true) })
         else {
             Self.log.error("Call banner couldn't be pictured: it's left to show")
             return
         }
         Self.log.notice("Call read: name \(popup.name != nil, privacy: .public), green \(popup.green != nil, privacy: .public), red \(popup.red != nil, privacy: .public)")
+        // The banner cuts a long name off; one contact whose name starts so is who it is.
+        if let name = popup.name { popup.name = await Task.detached { CallPhotos.fullName(startingWith: name) }.value ?? name }
         reading = popup
         changed?(popup)
         denyList.apply(hiding: true)
@@ -102,6 +104,20 @@ final class CallLiveActivity {
             })
         else { return nil }
         return await CallPopupCamera.picture(of: inWindow.offsetBy(dx: window.frame.minX, dy: window.frame.minY), in: window)
+    }
+
+    /// At the bench: a call read off a stand-in for its banner, with nothing hidden.
+    func simulate(banner: CGImage) {
+        var popup = CallPopup.read(banner, accurate: false, banner: true)
+        popup.name = popup.name.map { CallPhotos.fullName(startingWith: $0) ?? $0 }
+        Self.log.notice("Stand-in call read: name \(popup.name ?? "none", privacy: .public), green \(popup.green != nil, privacy: .public), red \(popup.red != nil, privacy: .public)")
+        reading = popup
+        changed?(popup)
+    }
+
+    /// At the bench: a line as Control Center writes it in the log.
+    func simulateLog(_ line: String) {
+        heard(line + "\n")
     }
 
     // MARK: The call's status, from the log
@@ -218,7 +234,7 @@ final class CallLiveActivity {
             Self.log.error("Call's banner didn't come back to be pressed")
             return
         }
-        let popup = await Task.detached { CallPopup.read(image, accurate: false) }.value
+        let popup = await Task.detached { CallPopup.read(image, accurate: false, banner: true) }.value
         guard let spot = button == .green ? popup.green : popup.red else {
             Self.log.error("Call's \(button == .green ? "green" : "red", privacy: .public) button wasn't found")
             return

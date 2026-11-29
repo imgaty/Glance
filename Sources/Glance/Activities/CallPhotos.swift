@@ -145,6 +145,20 @@ final class CallPhotos: ObservableObject {
             })
     }
 
+    /// The whole name of the one contact whose name starts as one read off the call's banner, which
+    /// cuts a long name off ("Taylor Apples" for Taylor Appleseed); nil without Contacts, or with
+    /// none or more than one. Never asks for Contacts.
+    nonisolated static func fullName(startingWith read: String) -> String? {
+        let read = read.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "…."))).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        guard CNContactStore.authorizationStatus(for: .contacts) == .authorized, let first = read.split(separator: " ").first else { return nil }
+        let keys = [CNContactFormatter.descriptorForRequiredKeys(for: .fullName)]
+        let found = (try? CNContactStore().unifiedContacts(matching: CNContact.predicateForContacts(matchingName: String(first)), keysToFetch: keys)) ?? []
+        let names = Set(found.compactMap { CNContactFormatter.string(from: $0, style: .fullName) }).filter {
+            $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).hasPrefix(read)
+        }
+        return names.count == 1 ? names.first : nil
+    }
+
     /// Contacts, or made up, in tests.
     var book: Book
     /// The caller looked up, and what was found, each photo with its cells.

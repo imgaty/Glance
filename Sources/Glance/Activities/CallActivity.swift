@@ -1468,7 +1468,7 @@ final class CallWatch: ObservableObject {
 
     private func refresh() {
         CallBanners.shared.hides = turnedOn
-        guard turnedOn else { return show(nil) }
+        guard turnedOn || benchesBanner else { return show(nil) }
         if let popup = popup ?? pillPopup {
             let app = Self.appleApp(detail: popup.detail, phoneRunning: Self.phoneRunning)
             let name = popup.name ?? who ?? app.name
@@ -1604,6 +1604,17 @@ final class CallWatch: ObservableObject {
         CallVoices.shared.madeUp = true
         show(made)
     }
+
+    /// At the bench: calls read off a stand-in for macOS 27.3's call banner, as they are for real.
+    func benchFromBanner() {
+        CallVoices.shared.madeUp = true
+        benchesBanner = true
+        CallLiveActivity.shared.changed = { [weak self] popup in
+            self?.pillPopup = popup
+            self?.refresh()
+        }
+    }
+    private var benchesBanner = false
 }
 
 /// When a call in an app other than FaceTime or Phone started, as near as can be known: by the app's

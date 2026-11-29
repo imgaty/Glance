@@ -42,10 +42,27 @@ struct CallPopup: Equatable {
 
     /// The words beside the caller's picture, top first. Anything else read, like the picture's
     /// initial or the buttons' marks, is to the side or below.
-    nonisolated static func words(in lines: [Line]) -> (name: String?, detail: String?) {
-        let column = lines.filter { (0.12...0.45).contains($0.box.minX) && $0.box.maxY >= 0.45 }
+    /// The menu bar's call banner (see `CallLiveActivity`) is a single row: its words stand lower
+    /// in the picture than the popup's, beside its middle.
+    nonisolated static func words(in lines: [Line], banner: Bool = false) -> (name: String?, detail: String?) {
+        let column = rows(lines.filter { (0.12...0.6).contains($0.box.minX) && $0.box.maxY >= (banner ? 0.2 : 0.45) })
+            .filter { (0.12...0.45).contains($0.box.minX) }
             .sorted { $0.box.maxY > $1.box.maxY }
         return (column.first?.text, column.dropFirst().first?.text)
+    }
+
+    /// What Vision reads as separate pieces on one line, such as a name's two words, joined left to
+    /// right into one: pieces whose middles are level within half a line's height.
+    nonisolated static func rows(_ lines: [Line]) -> [Line] {
+        var rows: [Line] = []
+        for line in lines.sorted(by: { $0.box.minX < $1.box.minX }) {
+            if let index = rows.firstIndex(where: { abs($0.box.midY - line.box.midY) < min($0.box.height, line.box.height) / 2 }) {
+                rows[index] = Line(text: rows[index].text + " " + line.text, box: rows[index].box.union(line.box))
+            } else {
+                rows.append(line)
+            }
+        }
+        return rows
     }
 
     /// The seconds in a time at the end of a line, like "Using Your iPhone - 4:37".
@@ -148,7 +165,7 @@ struct CallPopup: Equatable {
     }
 
     /// Reads its words and buttons from its picture.
-    nonisolated static func read(_ image: CGImage, accurate: Bool) -> CallPopup {
+    nonisolated static func read(_ image: CGImage, accurate: Bool, banner: Bool = false) -> CallPopup {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = accurate ? .accurate : .fast
         request.usesLanguageCorrection = false
@@ -160,7 +177,7 @@ struct CallPopup: Equatable {
         let lines = (request.results ?? []).compactMap { result in
             result.topCandidates(1).first.map { Line(text: $0.string, box: result.boundingBox) }
         }
-        let words = words(in: lines)
+        let words = words(in: lines, banner: banner)
         let width = image.width
         let height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)

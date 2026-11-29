@@ -1569,6 +1569,16 @@ struct SystemBannersTests {
         #expect(words.name == "Silva")
         #expect(words.detail == "Using Your iPhone - 0:11")
         #expect(CallPopup.words(in: []).name == nil)
+        // macOS 27.3's call banner: a name Vision reads as two pieces on one line is one name, and
+        // the buttons' marks to its right aren't part of it.
+        let banner = CallPopup.words(in: [
+            CallPopup.Line(text: "Taylor", box: CGRect(x: 0.33, y: 0.52, width: 0.15, height: 0.2)),
+            CallPopup.Line(text: "Appleseed", box: CGRect(x: 0.5, y: 0.53, width: 0.2, height: 0.19)),
+            CallPopup.Line(text: "From Your iPhone", box: CGRect(x: 0.33, y: 0.33, width: 0.3, height: 0.14)),
+            CallPopup.Line(text: "x", box: CGRect(x: 0.7, y: 0.52, width: 0.04, height: 0.2)),
+        ])
+        #expect(banner.name == "Taylor Appleseed")
+        #expect(banner.detail == "From Your iPhone")
     }
 
     @Test("A call's time is read from the end of its popup's line")
