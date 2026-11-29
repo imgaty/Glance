@@ -7,6 +7,7 @@
 
 import CoreAudio
 import Foundation
+import os
 
 /// Song searches macOS runs for someone else: Control Center's Recognize Music, Siri's "What song
 /// is this?" and any app's ShazamKit search. All of them listen through ShazamKit's own service,
@@ -22,6 +23,7 @@ final class SystemRecognitionWatch {
 
     /// The bundle Core Audio gives ShazamKit's service, which records for every song search.
     nonisolated static let recorder = "com.apple.ShazamKit"
+    nonisolated static let log = Logger(subsystem: "dev.vibe.Glance", category: "songSearches")
 
     /// A song search started by something else began listening, once each time.
     var began: () -> Void = {}
@@ -45,17 +47,42 @@ final class SystemRecognitionWatch {
     func heard(_ listening: Bool) {
         // Glance's own search starting is no one else's, and neither is it ending.
         let own = isOwn()
+        if listening != edge.listening { Self.log.info("ShazamKit recording: \(listening, privacy: .public), Glance's own: \(own, privacy: .public)") }
         guard edge.heard(listening), !own else { return }
         lastBegan = .now
         began()
     }
 
+    /// Asks again every tenth of a second for a few seconds: a shortcut's progress just came out,
+    /// which a song search begun from Control Center or Siri does, as a second way to hear it.
+    func lookClosely() {
+        Self.queue.async { Self.lookClosely() }
+    }
+
+    nonisolated private static func lookClosely() {
+        closeLook?.cancel()
+        let started = DispatchTime.now()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 0.1)
+        timer.setEventHandler {
+            refresh()
+            if DispatchTime.now() > started + closeLookFor { closeLook?.cancel() }
+        }
+        closeLook = timer
+        timer.resume()
+    }
+
+    nonisolated static let closeLookFor: DispatchTimeInterval = .seconds(3)
+
     // MARK: Core Audio, away from the main thread
 
     nonisolated(unsafe) private static var watched: Set<AudioObjectID> = []
+    nonisolated(unsafe) private static var closeLook: DispatchSourceTimer?
 
-    /// Listens for processes coming to Core Audio, and for each of ShazamKit's starting or stopping
-    /// recording. Every answer waits on macOS's sound service, so it's all asked on its own queue.
+    /// Listens for processes coming to Core Audio, and for each of ShazamKit's starting or stopping.
+    /// Core Audio tells of a process starting or stopping, but never of its recording alone changing
+    /// (seen on macOS 27.3), so each time it's asked whether it records. Every answer waits on
+    /// macOS's sound service, so it's all asked on its own queue.
     nonisolated private static func watch() {
         var processes = AudioProperty.address(kAudioHardwarePropertyProcessObjectList)
         AudioObjectAddPropertyListenerBlock(AudioProperty.system, &processes, queue) { _, _ in refresh() }
@@ -66,7 +93,7 @@ final class SystemRecognitionWatch {
         let recorders = AudioProperty.readArray(AudioProperty.system, kAudioHardwarePropertyProcessObjectList).filter { bundle(of: $0) == recorder }
         for process in recorders where !watched.contains(process) {
             watched.insert(process)
-            var running = AudioProperty.address(kAudioProcessPropertyIsRunningInput)
+            var running = AudioProperty.address(kAudioProcessPropertyIsRunning)
             AudioObjectAddPropertyListenerBlock(process, &running, queue) { _, _ in refresh() }
         }
         let listening = AudioProperty.recording(recorders)

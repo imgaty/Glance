@@ -348,6 +348,9 @@
 
 ### Player
 
+- Fixed the cover beside the camera looking soft, and shimmering as the notch
+  swelled under the pointer. It's now drawn at the size it shows.
+
 - Fixed the closed player showing a disc for a moment before it folded when
   the app playing quit. It now folds at once when that app quits, keeping the
   cover to the end; a pause still waits a moment.
@@ -423,6 +426,10 @@
 
 ### Opening and displays
 
+- Fixed the bubble resting too far from an open view. It now keeps its gap
+  from the open notch's side, rather than from the tip of its flared top
+  corner, and comes about 12 points closer.
+
 - Fixed a click just beside the open notch leaving it open. A click anywhere
   but the notch, or the bubble beside it, now closes it.
 
@@ -432,8 +439,8 @@
   closes as the pointer leaves. Hover is still a choice in **Settings > Opening
   > Open with**, and an install that never changed it keeps `Hover or click`.
 - Changed the closed notch and its bubble to swell a little under the pointer
-  and lean toward it, the nearer end reaching out while what's in them stays
-  still. Pressing gives back the width before it opens. Nothing happens any
+  and lean toward it, the nearer end reaching out and what's in them moving
+  with them. Pressing gives back the width before it opens. Nothing happens any
   more as the pointer only comes near.
 - Added a soft shadow under the open notch.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to

@@ -35,6 +35,9 @@ final class ShortcutProgressWatch {
     }
 
     var changed: (Event) -> Void = { _ in }
+    /// Any progress came out, a run's or Spotlight's: a song search begun from Control Center or
+    /// Siri publishes one as it starts (see `SystemRecognitionWatch.lookClosely`).
+    var published: () -> Void = {}
 
     private var subscriber: AnyObject?
     private var libraryObserver: NSObjectProtocol?
@@ -86,6 +89,7 @@ final class ShortcutProgressWatch {
             }
         }
         watched[publication] = Watched(progress: progress, observation: observation)
+        published()
         // Spotlight's own tool runs publish here too, with no actions to count: not shortcuts, so
         // they never take a shortcut's note.
         guard progress.totalUnitCount > 0 else { return publication }
