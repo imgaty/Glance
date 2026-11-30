@@ -355,7 +355,8 @@ Click the waveform to show the song's words beside the player, and click it
 again to hide them. The line being sung is large and bright. The surrounding
 lines stay dim, softly blurred and a touch smaller as they glide up one after
 another; sung lines leave through the top edge. In a pause in the singing, three
-dots breathe and light one by one, then make way for the next line. While the
+dots breathe and light one by one, then make way for the next line; for Spotify,
+a note does the same. While the
 song is paused they dim, as the cover and the colors behind the player do. Lyrics come from
 [LRCLIB](https://lrclib.net), found as
 each song starts so they're ready when you ask for them, and show only when a

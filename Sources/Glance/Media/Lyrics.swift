@@ -429,7 +429,7 @@ struct LyricsView: View {
                         PlainLyricsView(lines: lines, credits: store.credits, isVisible: isVisible)
                             .opacity(kept)
                     case .loading where notes:
-                        LoadingNote(breathing: isVisible)
+                        LoadingDots(breathing: isVisible, note: true)
                             .position(x: proxy.size.width / 2, y: middle)
                     case .loading:
                         LoadingDots(breathing: isVisible)
@@ -784,10 +784,8 @@ private struct TimedLyricsView: View {
                 .accessibilityAction { nowPlaying.seek(to: entry.start) }
         case .credits:
             CreditsView(credits: credits)
-        case .interlude where notes:
-            line("♪", index: index, current: current, now: now)
         case .interlude:
-            InterludeDots(elapsed: time - entry.start, length: entry.end - entry.start, isCurrent: index == current)
+            InterludeDots(elapsed: time - entry.start, length: entry.end - entry.start, isCurrent: index == current, note: notes)
         }
     }
 
@@ -823,12 +821,12 @@ private struct TimedLyricsView: View {
         return focus
     }
 
-    /// Apple Music's dots only take room while they're on; Spotify's notes are lines like any other.
+    /// A pause's dots, or Spotify's note, only take room while they're on.
     /// A line's height is worked out from its text before it's ever drawn, so nothing jumps when it
     /// appears.
     private func size(_ k: Int, current: Int) -> CGFloat {
         switch entries[k].item {
-        case .interlude where notes: return heights[k] ?? Self.measure("♪", width: width)
+        case .interlude where notes: return k == current ? heights[k] ?? Self.measure("♪", width: width) : 0
         case .interlude: return k == current ? InterludeDots.height : 0
         case .credits: return heights[k] ?? 44
         case .line(let text): return heights[k] ?? Self.measure(text, width: width)
@@ -860,23 +858,6 @@ private struct TimedLyricsView: View {
     }
 }
 
-/// Spotify's note, breathing gently while the lyrics are found; still with Reduce Motion on.
-private struct LoadingNote: View {
-    let breathing: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(paused: !breathing || reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let breath = reduceMotion ? 0.5 : (1 + sin(t * 2 * .pi / 2.4)) / 2
-            Text("♪")
-                .font(LyricsStyle.font)
-                .foregroundStyle(.white.opacity(LyricsStyle.dim + 0.25 * breath))
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 /// Three dots through a pause in the singing, as Apple Music shows them (LyricsX's
 /// `InstrumentalContentLayer`, read from Music on macOS 27.3 and filmed): the three breathe together,
 /// from 85 percent of their size to full and back, in as many breaths of at least four seconds as fit
@@ -892,6 +873,9 @@ struct InterludeDots: View {
     let isCurrent: Bool
     /// While the lyrics load: breathing, none lit.
     var lights = true
+    /// Spotify's one note in place of the three dots, which lights through the pause as they do, and
+    /// otherwise moves as they do (the user, 2026-11-30).
+    var note = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Not lit before a second in, all lit 1.8 seconds before the end, each taking a moment to light.
@@ -907,17 +891,33 @@ struct InterludeDots: View {
 
     var body: some View {
         let look = Self.look(elapsed: elapsed, length: length)
-        HStack(spacing: 7) {
-            ForEach(0..<3, id: \.self) { dot in
-                let lit = lights ? Self.lit(dot, elapsed: elapsed, length: length) : 0
-                Circle()
-                    .fill(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * lit))
-                    .frame(width: 10, height: 10)
+        Group {
+            if note {
+                Text(verbatim: "♪")
+                    .font(LyricsStyle.font)
+                    .foregroundStyle(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * (lights ? Self.lit(elapsed: elapsed, length: length) : 0)))
+                    .fixedSize()
+            } else {
+                HStack(spacing: 7) {
+                    ForEach(0..<3, id: \.self) { dot in
+                        let lit = lights ? Self.lit(dot, elapsed: elapsed, length: length) : 0
+                        Circle()
+                            .fill(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * lit))
+                            .frame(width: 10, height: 10)
+                    }
+                }
+                .frame(height: Self.height)
             }
         }
         .scaleEffect(reduceMotion ? 1 : look.scale)
         .opacity(isCurrent ? look.opacity : 0)
-        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// How far the note has lit, 0 to 1: through the same stretch as the dots, all at once.
+    static func lit(elapsed: Double, length: Double) -> Double {
+        let window = max(length - lead - tail, 0.3)
+        return easeInOut(min(max((elapsed - lead) / window, 0), 1))
     }
 
     /// How far a dot has lit, 0 to 1.
@@ -950,14 +950,15 @@ struct InterludeDots: View {
     private static func easeInOut(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 }
 
-/// The dots breathing while the lyrics are found, by the clock.
+/// The dots, or Spotify's note, breathing while the lyrics are found, by the clock.
 private struct LoadingDots: View {
     let breathing: Bool
+    var note = false
     @State private var since = Date.now
 
     var body: some View {
         TimelineView(.animation(paused: !breathing)) { context in
-            InterludeDots(elapsed: context.date.timeIntervalSince(since) + 1, length: .infinity, isCurrent: true, lights: false)
+            InterludeDots(elapsed: context.date.timeIntervalSince(since) + 1, length: .infinity, isCurrent: true, lights: false, note: note)
         }
     }
 }

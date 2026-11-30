@@ -77,6 +77,14 @@ struct LyricsMotionTests {
         #expect(InterludeDots.lit(2, elapsed: 3.9, length: 4.4) > 0.99)
     }
 
+    @Test("Spotify's note lights through the same stretch as the dots, all at once")
+    func noteLights() {
+        let length = 10.0
+        #expect(InterludeDots.lit(elapsed: 1, length: length) == 0)
+        #expect(abs(InterludeDots.lit(elapsed: 4.6, length: length) - 0.5) < 0.001)
+        #expect(InterludeDots.lit(elapsed: length - 1.8, length: length) == 1)
+    }
+
     @Test("The dots breathe in whole breaths, swell to full before the end, and go as it ends")
     func dotsBreathe() {
         let length = 10.0

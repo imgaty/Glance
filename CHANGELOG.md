@@ -463,6 +463,8 @@
 - Changed the dots in a pause in the singing to breathe together, light one by
   one through the pause, swell before the singing starts again, then shrink and
   fade as the next line comes.
+- Changed Spotify's note in a pause in the singing to take room only during the
+  pause and move as the dots do, lighting through the pause.
 - Changed sung lines to stay above the current line, softly blurred as they
   scroll away, with spacing that follows the type. Reduce Motion uses fades.
 - Changed lyrics to load as each song starts, with shorter waits and retries
