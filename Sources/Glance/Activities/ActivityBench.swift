@@ -21,6 +21,8 @@ final class ActivityBench {
 
     enum Scene: String, CaseIterable {
         case focus
+        /// The made-up song, the player opened from it and closed again and again, as a click would.
+        case musicOpened
         case music, airdrop, airdropSend, airdropAsk, timer, stopwatch, call, charging, lowBattery, headphones, deviceBattery, caseBattery
         /// A call in one state, held for the round: coming in, swiped away while it rings, going out,
         /// going on, with someone whose name is too long and for over an hour, with a number, in an app
@@ -43,6 +45,8 @@ final class ActivityBench {
         /// Low Battery made up, its button the real one: it changes the Mac's Low Power Mode.
         case lowBatteryReal
 
+        var playsMusic: Bool { self == .music || self == .musicOpened }
+
         /// Said for a moment, with no view of its own to open to.
         var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus].contains(self) }
 
@@ -51,6 +55,7 @@ final class ActivityBench {
             switch self {
             case .focus: "Focus Change"
             case .music: "Music"
+            case .musicOpened: "Music, Opened and Closed"
             case .call: "Whole Call"
             case .callRinging: "Ringing"
             case .callBanner: "From the Menu Bar Banner"
@@ -111,7 +116,7 @@ final class ActivityBench {
         static let groups: [(label: String, scenes: [Scene])] = [
             ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner]),
             ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
-            ("Music", [.music]),
+            ("Music", [.music, .musicOpened]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
             ("Clock", [.timer, .stopwatch, .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed]),
             (
@@ -154,7 +159,9 @@ final class ActivityBench {
     /// Low Power Mode is only said, and the Mac's stays as it is.
     nonisolated static var fakesPower: Bool { !scenes.isEmpty && !scenes.contains(.lowBatteryReal) }
     /// The notch can open to the player: unless what's tried stays, with nothing to open to but itself.
-    nonisolated static var opensToPlayer: Bool { scenes.isEmpty || scenes.contains { $0.announces || $0 == .music } }
+    nonisolated static var opensToPlayer: Bool { scenes.isEmpty || scenes.contains { $0.announces || $0.playsMusic } }
+    /// The made-up song plays in place of what's really playing.
+    nonisolated static var playsMusic: Bool { scenes.contains { $0.playsMusic } }
     private var length: Double { Self.chosen?.seconds ?? 300 }
 
     /// Between one round and the next.
@@ -175,7 +182,7 @@ final class ActivityBench {
             Preferences.activityRecognition, Preferences.activityShortcuts,
         ] { off[key] = false }
         if Self.scenes.contains(.airdropReal) { off[Preferences.activityAirDrop] = true }
-        if Self.scenes.contains(.music) { off[Preferences.liveActivity] = true }
+        if Self.playsMusic { off[Preferences.liveActivity] = true }
         let shortcutScenes: Set<Scene> = [
             .shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent,
         ]
@@ -224,6 +231,7 @@ final class ActivityBench {
     private func play(_ scene: Scene) async {
         switch scene {
         case .airdropReal, .music: break
+        case .musicOpened: await musicOpened()
         case .airdrop: await airDrop(sending: false)
         case .airdropSend: await airDrop(sending: true)
         case .airdropAsk: await airDropAsk()
@@ -551,6 +559,16 @@ final class ActivityBench {
         let renderer = ImageRenderer(content: banner)
         renderer.scale = 2
         return renderer.cgImage
+    }
+
+    /// The player opened as a click opens it, a while, then closed, for its cover and timeline.
+    private func musicOpened() async {
+        while !Task.isCancelled {
+            await wait(2.5)
+            NotificationCenter.default.post(name: Self.openNotch, object: nil)
+            await wait(4)
+            NotificationCenter.default.post(name: Self.closeNotch, object: nil)
+        }
     }
 
     /// Asks the notch on the screen to open or close, as a click would, for a scene that's tried

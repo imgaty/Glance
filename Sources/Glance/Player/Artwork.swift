@@ -78,6 +78,14 @@ struct HeroArtwork: View {
     /// The last cover shown, which the closed notch keeps as it folds once the music has gone,
     /// rather than a disc.
     @State private var lastArtwork: NSImage?
+    /// Drawn from the full picture: while the player is open, opening or closing. Only at rest
+    /// beside the camera is it the small one (see `SmallCover`). Swapped in the middle of the notch's
+    /// motion, the two pictures faded into each other as each grew, a doubled cover (the user,
+    /// 2026-11-30), so the swap is never animated, and back to the small one only once it's closed.
+    @State private var full = false
+    @State private var resting: Task<Void, Never>?
+    /// Long enough for the notch's spring to settle closed.
+    static let closingSettles: Duration = .milliseconds(700)
 
     /// The app icon's tile on the cover, one size in every layout, and how far past the cover's
     /// corner its corner is.
@@ -108,7 +116,9 @@ struct HeroArtwork: View {
                             .transition(IslandMotion.fade)
                     } else if let artwork = nowPlaying.artwork ?? (isOpen || nowPlaying.hasMedia ? nil : lastArtwork) {
                         // Beside the camera, shrunk once to about the pixels it fills there (see `SmallCover`).
-                        let drawn = isOpen ? artwork : SmallCover.image(artwork, side: restingSide, scale: displayScale)
+                        // The swap follows `full`, set apart from the notch's motion, never `isOpen`, which changes
+                        // within it.
+                        let drawn = full ? artwork : SmallCover.image(artwork, side: restingSide, scale: displayScale)
                         Image(nsImage: drawn).resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
                             .id(ObjectIdentifier(artwork))
                             .transition(IslandMotion.fade)
@@ -151,6 +161,17 @@ struct HeroArtwork: View {
             .animation(CoverMotion.light, value: coverHovered)
             .animation(CoverMotion.light, value: coverPressed)
             .onChange(of: video) { motionReady = false }
+            .onChange(of: isOpen, initial: true) { _, open in
+                resting?.cancel()
+                var still = Transaction()
+                still.disablesAnimations = true
+                guard !open else { return withTransaction(still) { full = true } }
+                resting = Task { @MainActor in
+                    try? await Task.sleep(for: Self.closingSettles)
+                    guard !Task.isCancelled else { return }
+                    withTransaction(still) { full = false }
+                }
+            }
             // Looked up when the player opens on a new album.
             .onChange(
                 of: isOpen && animated ? [nowPlaying.artist, nowPlaying.album, nowPlaying.artwork == nil ? "" : "cover"] : [],

@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 29 November 2026`
+`Created: 11 October 2026` | `Last updated: 30 November 2026`
 
 <br>
 
@@ -368,6 +368,10 @@
   and the stopwatch's decorative hand stays still.
 
 ### Player
+
+- Fixed the cover looking doubled as the player opened: the small cover beside
+  the camera and the large one faded into each other as both grew. It now
+  grows as one picture.
 
 - Fixed the volume slider in Sound taking too long to change `Music` or
   `Spotify`: each move waited behind Glance's other requests to the app.
