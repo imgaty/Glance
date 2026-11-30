@@ -197,6 +197,9 @@ struct NowPlayingView: View {
 
     /// Elapsed time, the bar, and time left, on one line as on the iPhone, the times flush with
     /// the edges. It runs left to right in every language; only the times' digits change.
+    /// How often the bar moves: a second song's bar, a few hundred pixels, moves a few a second.
+    static let barTick: TimeInterval = 1.0 / 30
+
     private var timeline: some View {
         TimelineView(.animation(minimumInterval: 0.5, paused: !(isVisible && nowPlaying.isPlaying))) { context in
             // With nothing playing, no times and an empty bar, as on the iPhone.
@@ -208,17 +211,22 @@ struct NowPlayingView: View {
             HStack(spacing: 10) {
                 Text(timed ? Self.time(position) : "--:--")
                     .frame(minWidth: 26, alignment: .leading)
-                Scrubber(
-                    fraction: duration > 0 ? position / duration : 0,
-                    color: accentTimeline ? accent : .white.opacity(0.7),
-                    spoken: timed ? String(localized: "\(Self.time(position)) of \(Self.time(duration))") : "",
-                    // Ten seconds at a time.
-                    step: duration > 0 ? min(10 / duration, 1) : 0
-                ) {
-                    scrub = $0
-                } onCommit: { fraction in
-                    nowPlaying.seek(to: fraction * duration)
-                    scrub = nil
+                // The bar on a clock of its own, every frame: on the times' half second, it moved a
+                // pixel or more at a time, in jerks (the user, 2026-11-30).
+                TimelineView(.animation(minimumInterval: Self.barTick, paused: !(isVisible && nowPlaying.isPlaying) || scrub != nil)) { bar in
+                    let shown = scrub.map { $0 * duration } ?? (playing ? nowPlaying.position(at: bar.date) : 0)
+                    Scrubber(
+                        fraction: duration > 0 ? shown / duration : 0,
+                        color: accentTimeline ? accent : .white.opacity(0.7),
+                        spoken: timed ? String(localized: "\(Self.time(position)) of \(Self.time(duration))") : "",
+                        // Ten seconds at a time.
+                        step: duration > 0 ? min(10 / duration, 1) : 0
+                    ) {
+                        scrub = $0
+                    } onCommit: { fraction in
+                        nowPlaying.seek(to: fraction * duration)
+                        scrub = nil
+                    }
                 }
                 .disabled(!timed)
                 .keyRing(.position, in: Capsule(), outset: CGSize(width: 6, height: 0))

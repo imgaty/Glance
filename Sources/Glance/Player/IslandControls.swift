@@ -269,6 +269,16 @@ struct IslandPressFeedback<Label: View>: View {
     }
 }
 
+/// A stretch of a bar, from one fraction of its width to another.
+struct BarPart: Shape {
+    var from: Double
+    var to: Double
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX + rect.width * from, y: rect.minY, width: rect.width * max(to - from, 0), height: rect.height))
+    }
+}
+
 /// A progress bar you can drag to seek. It thickens a little under the pointer.
 struct Scrubber: View {
     let fraction: Double
@@ -289,10 +299,12 @@ struct Scrubber: View {
             // One bar, its played part and the rest side by side within its shape, rather than a second
             // bar laid over the first: the played part ends in a straight edge, however short, and the
             // gray never shows through it.
-            let played = width * min(max(fraction, 0), 1)
-            HStack(spacing: 0) {
-                Rectangle().fill(color).frame(width: played)
-                Rectangle().fill(.white.opacity(0.2))
+            // Drawn as shapes, not laid out, so the played part's end moves by fractions of a pixel,
+            // where a frame's width is rounded to whole ones.
+            let played = min(max(fraction, 0), 1)
+            ZStack {
+                BarPart(from: 0, to: played).fill(color)
+                BarPart(from: played, to: 1).fill(.white.opacity(0.2))
             }
             .frame(height: 6)
             .clipShape(Capsule())

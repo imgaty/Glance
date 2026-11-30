@@ -373,6 +373,9 @@
   the camera and the large one faded into each other as both grew. It now
   grows as one picture.
 
+- Fixed the progress bar moving in small jumps, twice a second. It now moves
+  smoothly.
+
 - Fixed the volume slider in Sound taking too long to change `Music` or
   `Spotify`: each move waited behind Glance's other requests to the app.
 
