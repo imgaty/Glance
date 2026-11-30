@@ -383,6 +383,9 @@
 
 - Fixed the volume slider in Sound taking too long to change `Music` or
   `Spotify`: each move waited behind Glance's other requests to the app.
+  A fast drag could also leave `Music` short of where it ended, such as below
+  full after a drag to the end. Glance now checks the app kept the last volume
+  and sends it again if not.
 
 - Fixed the cover beside the camera looking soft, and shimmering as the notch
   swelled under the pointer. It's now drawn at the size it shows.

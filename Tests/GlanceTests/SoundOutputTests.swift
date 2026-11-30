@@ -41,6 +41,20 @@ struct SoundOutputTests {
         #expect(Set([0.0, 0.2, 0.5, 0.9].map(AudioOutput.waves)).count == 4)
     }
 
+    @Test("A fast run of moves ends on the last one, as each waits for the player to take the one before")
+    func lastMoveSent() async throws {
+        let volume = AppVolume.shared
+        try #require(volume.app == nil)
+        volume.followBenchPlayer()
+        defer { volume.follow(app: nil, pid: 0) }
+        // The made-up player takes 60 ms a volume: most of these wait, and only the last is kept.
+        for level in [0.2, 0.5, 0.05, 0.8, 0.33, 1.0] { volume.set(level) }
+        try await settle("The made-up player never got the last volume") { AppVolume.benchHas == 100 }
+        // A moment later it's read back and found kept: nothing more is sent.
+        try await Task.sleep(for: AppVolume.keptAfter + .milliseconds(150))
+        #expect(AppVolume.benchHas == 100)
+    }
+
     @Test("Headphones retain their device symbol when volume changes")
     func headphones() {
         let headphones = AudioOutput.Device(id: 0, name: "External Headphones", symbol: "headphones", transport: kAudioDeviceTransportTypeBuiltIn)

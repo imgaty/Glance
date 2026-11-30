@@ -36,6 +36,9 @@ final class AppVolume: ObservableObject {
     /// and the slowest answer, so a slider that lags can be told from an app that does.
     private var run = (moves: 0, sent: 0, slowest: Duration.zero)
     private var runEnds: Task<Void, Never>?
+    /// Once a drag stops, whether the app kept the last volume sent.
+    private var check: Task<Void, Never>?
+    private var resent = 0
     /// What the slider does, in the system log, so a slider that does nothing can be traced.
     nonisolated static let log = Logger(subsystem: "dev.vibe.Glance", category: "volume")
 
@@ -84,11 +87,8 @@ final class AppVolume: ObservableObject {
 
     /// Music's and Spotify's volume can change in the app itself, so it's read as the menu opens.
     func refresh() async {
-        guard let app, Self.scriptable(app),
-            let reply = await PlayerScripting.run(PlayerScripting.tell(app, "return sound volume"), for: app),
-            let volume = Double(reply.trimmingCharacters(in: .whitespacesAndNewlines)), app == self.app
-        else { return }
-        level = min(max(volume / 100, 0), 1)
+        guard let app, Self.scriptable(app), let volume = await Self.volume(of: app), app == self.app else { return }
+        level = min(max(Double(volume) / 100, 0), 1)
     }
 
     func set(_ value: Double) {
@@ -101,6 +101,8 @@ final class AppVolume: ObservableObject {
         guard let app else { return }
         if Self.scriptable(app) {
             run.moves += 1
+            resent = 0
+            check?.cancel()
             endRun(of: app)
             return send(Int((value * 100).rounded()), to: app)
         }
@@ -156,10 +158,12 @@ final class AppVolume: ObservableObject {
         Task {
             var slowest: Duration = .zero
             let clock = ContinuousClock()
+            var last = volume
             while let volume = wanted {
                 wanted = nil
+                last = volume
                 let sent = clock.now
-                if !(await PlayerScripting.setVolume(volume, for: app)) {
+                if !(await Self.setVolume(volume, for: app)) {
                     Self.log.error("\(app, privacy: .public) didn't take its volume")
                 }
                 slowest = max(slowest, clock.now - sent)
@@ -167,9 +171,55 @@ final class AppVolume: ObservableObject {
                 run.slowest = max(run.slowest, clock.now - sent)
             }
             sending = false
+            checkKept(last, by: app)
             // A slider that lags can be traced: how long the slowest of a run of moves took.
             if slowest > .milliseconds(100) { Self.log.notice("\(app, privacy: .public) took \(slowest, privacy: .public) for a volume") }
         }
+    }
+
+    /// Music sometimes ends a fast drag on a volume from the middle of it, though the last one
+    /// sent was taken and answered (seen 2026-11-30: flung down and back to full, Music stayed at
+    /// half), so a moment after the last, it's read back, and sent again if it's not what it has.
+    private func checkKept(_ volume: Int, by app: String) {
+        check?.cancel()
+        check = Task { [weak self] in
+            try? await Task.sleep(for: Self.keptAfter)
+            guard let self, !Task.isCancelled, !sending, app == self.app, let has = await Self.volume(of: app) else { return }
+            guard !Task.isCancelled, !sending, app == self.app, abs(has - volume) > 1, resent < Self.resends else { return }
+            resent += 1
+            Self.log.notice("\(app, privacy: .public) kept \(has, privacy: .public) of \(volume, privacy: .public) sent: sent again")
+            send(volume, to: app)
+        }
+    }
+
+    /// How long after the last volume it's read back, and how often it's sent again.
+    static let keptAfter: Duration = .milliseconds(350)
+    static let resends = 2
+
+    // MARK: The bench's made-up player
+
+    /// At the bench, a player that takes its volume as Music does, tens of milliseconds a time, and
+    /// is no app: the slider can be tried with nothing real changed.
+    nonisolated static let benchPlayer = "dev.vibe.Glance.bench.player"
+    nonisolated private static let benchVolume = OSAllocatedUnfairLock(initialState: 50)
+    nonisolated static var benchHas: Int { benchVolume.withLock { $0 } }
+
+    /// The slider follows the made-up player.
+    func followBenchPlayer() {
+        app = Self.benchPlayer
+        pid = 0
+        level = Double(Self.benchHas) / 100
+    }
+
+    private static func setVolume(_ volume: Int, for app: String) async -> Bool {
+        guard app == benchPlayer else { return await PlayerScripting.setVolume(volume, for: app) }
+        try? await Task.sleep(for: .milliseconds(60))
+        benchVolume.withLock { $0 = volume }
+        return true
+    }
+
+    private static func volume(of app: String) async -> Int? {
+        app == benchPlayer ? benchHas : await PlayerScripting.volume(of: app)
     }
 
     /// A second after the last move, the drag is written in the log.
@@ -184,7 +234,7 @@ final class AppVolume: ObservableObject {
     }
 
     private static func scriptable(_ app: String) -> Bool {
-        app == PlayerScripting.music || app == PlayerScripting.spotify
+        app == PlayerScripting.music || app == PlayerScripting.spotify || app == benchPlayer
     }
 }
 

@@ -348,10 +348,25 @@ enum PlayerScripting {
 
     private static let volumeQueue = DispatchQueue(label: "Glance.PlayerVolume", qos: .userInitiated)
 
-    /// `set sound volume to …`, as AppleScript sends it.
-    static func volumeEvent(_ volume: Int, for app: String) -> NSAppleEventDescriptor {
+    /// The app's volume, 0 to 100, read the same way on the same line: a couple of milliseconds,
+    /// where a script waits its turn behind the others (measured on macOS 27.3, Music playing).
+    static func volume(of app: String) async -> Int? {
+        await withCheckedContinuation { continuation in
+            volumeQueue.async {
+                guard isRunning(app) else { return continuation.resume(returning: nil) }
+                let reply = try? volumeEvent(nil, for: app).sendEvent(options: [.waitForReply], timeout: 2)
+                guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil,
+                    let value = reply.paramDescriptor(forKeyword: keyDirectObject)
+                else { return continuation.resume(returning: nil) }
+                continuation.resume(returning: Int(value.int32Value))
+            }
+        }
+    }
+
+    /// `set sound volume to …`, as AppleScript sends it, or with no volume, `get sound volume`.
+    static func volumeEvent(_ volume: Int?, for app: String) -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
-            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(kAESetData),
+            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(volume == nil ? kAEGetData : kAESetData),
             targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: app), returnID: AEReturnID(kAutoGenerateReturnID),
             transactionID: AETransactionID(kAnyTransactionID))
         let property = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
@@ -360,7 +375,7 @@ enum PlayerScripting {
         property.setDescriptor(NSAppleEventDescriptor(typeCode: soundVolume), forKeyword: AEKeyword(keyAEKeyData))
         property.setDescriptor(.null(), forKeyword: AEKeyword(keyAEContainer))
         event.setParam(property, forKeyword: AEKeyword(keyDirectObject))
-        event.setParam(NSAppleEventDescriptor(int32: Int32(min(max(volume, 0), 100))), forKeyword: AEKeyword(keyAEData))
+        if let volume { event.setParam(NSAppleEventDescriptor(int32: Int32(min(max(volume, 0), 100))), forKeyword: AEKeyword(keyAEData)) }
         return event
     }
 
