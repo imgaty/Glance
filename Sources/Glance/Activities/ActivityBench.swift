@@ -28,6 +28,9 @@ final class ActivityBench {
         /// The player open, the Sound slider swept up and down as a drag moves it, timing how long the
         /// notch takes to keep up. Only ever the made-up player's volume: no app's is changed.
         case volumeSweep
+        /// The player open, its Sound slider changing a made-up player that takes its volume as
+        /// slowly as Music does, for a drag to be tried and timed with nothing real changed.
+        case volumeSlider
         case music, airdrop, airdropSend, airdropAsk, timer, stopwatch, call, charging, lowBattery, headphones, deviceBattery, caseBattery
         /// A call in one state, held for the round: coming in, swiped away while it rings, going out,
         /// going on, with someone whose name is too long and for over an hour, with a number, in an app
@@ -50,7 +53,7 @@ final class ActivityBench {
         /// Low Battery made up, its button the real one: it changes the Mac's Low Power Mode.
         case lowBatteryReal
 
-        var playsMusic: Bool { self == .music || self == .musicOpened || self == .volumeSweep }
+        var playsMusic: Bool { self == .music || self == .musicOpened || self == .volumeSweep || self == .volumeSlider }
 
         /// Said for a moment, with no view of its own to open to.
         var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus].contains(self) }
@@ -62,6 +65,7 @@ final class ActivityBench {
             case .music: "Music"
             case .musicOpened: "Music, Opened and Closed"
             case .volumeSweep: "Sound Slider, Swept"
+            case .volumeSlider: "Sound Slider, Made-Up Player"
             case .call: "Whole Call"
             case .callRinging: "Ringing"
             case .callBanner: "From the Menu Bar Banner"
@@ -122,7 +126,7 @@ final class ActivityBench {
         static let groups: [(label: String, scenes: [Scene])] = [
             ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner]),
             ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
-            ("Music", [.music, .musicOpened, .volumeSweep]),
+            ("Music", [.music, .musicOpened, .volumeSweep, .volumeSlider]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
             ("Clock", [.timer, .stopwatch, .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed]),
             (
@@ -239,6 +243,10 @@ final class ActivityBench {
         case .airdropReal, .music: break
         case .musicOpened: await musicOpened()
         case .volumeSweep: await volumeSweep()
+        case .volumeSlider:
+            AppVolume.shared.followBenchPlayer()
+            await wait(2)
+            NotificationCenter.default.post(name: Self.openNotch, object: nil)
         case .airdrop: await airDrop(sending: false)
         case .airdropSend: await airDrop(sending: true)
         case .airdropAsk: await airDropAsk()

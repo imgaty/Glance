@@ -95,7 +95,11 @@ final class AudioOutput: NSObject, ObservableObject {
 
     fileprivate static func readBluetooth() async {
         bluetooth.merge(await DeviceWatch.bluetoothReport(), uniquingKeysWith: kept)
+        bluetoothReads += 1
     }
+
+    /// How many times they've been read, so a picture worked out from an earlier read is redone.
+    fileprivate static var bluetoothReads = 0
 
     /// A device's latest report, keeping its model from an earlier one: macOS can list a pair
     /// that's just connected before it tells what model they are.
@@ -157,6 +161,8 @@ final class AudioOutput: NSObject, ObservableObject {
         devices = Self.outputs()
         self.current = current
         watchVolume(of: current)
+        hardware = Self.outputLevel(of: current)
+        fixedLook = nil
         refreshSymbol(appLevel: AppVolume.shared.level)
         let device = devices.first { $0.id == current }
         // Bluetooth headphones are pictured as their model once System Information has told it,
@@ -193,7 +199,9 @@ final class AudioOutput: NSObject, ObservableObject {
                 guard AudioObjectHasProperty(device, &address) else { continue }
                 let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
                     MainActor.assumeIsolated {
-                        self?.refreshSymbol(appLevel: AppVolume.shared.level)
+                        guard let self else { return }
+                        self.hardware = Self.outputLevel(of: device)
+                        self.refreshSymbol(appLevel: AppVolume.shared.level)
                     }
                 }
                 if AudioObjectAddPropertyListenerBlock(device, &address, .main, listener) == noErr {
@@ -203,13 +211,23 @@ final class AudioOutput: NSObject, ObservableObject {
         }
     }
 
-    /// Told on every move of the Sound slider: what's published, and so the player redrawn, only
-    /// when the speaker it shows changes.
+    /// The Mac's own volume for the output, as macOS last told it.
+    private var hardware = (level: 1.0, muted: false)
+    /// The output's own picture, nil for the laptop's speakers: worked out once for each output
+    /// and each read of Bluetooth's models, as it looks up symbol images, about a millisecond.
+    private var fixedLook: (id: AudioDeviceID, read: Int, symbol: String?)?
+
+    /// Told on every move of the Sound slider, so it does next to nothing then (profiled
+    /// 2026-11-30: picturing the AirPods and asking Core Audio for the Mac's volume on each move took
+    /// most of what a move cost): what's published, and so the player redrawn, only when the speaker
+    /// it shows changes.
     private func refreshSymbol(appLevel: Double) {
-        let device = devices.first { $0.id == current }
-        let hardware = Self.outputLevel(of: current)
-        let symbol = Self.controlSymbol(device: device, appLevel: appLevel, outputLevel: hardware.level, muted: hardware.muted)
-        let level = symbol.hasPrefix("speaker.") ? Self.waves(Self.shownLevel(appLevel: appLevel, outputLevel: hardware.level, muted: hardware.muted)) : nil
+        if fixedLook?.id != current || fixedLook?.read != Self.bluetoothReads {
+            fixedLook = (current, Self.bluetoothReads, Self.fixedSymbol(device: devices.first { $0.id == current }))
+        }
+        let shown = Self.shownLevel(appLevel: appLevel, outputLevel: hardware.level, muted: hardware.muted)
+        let symbol = fixedLook?.symbol ?? Self.speakerSymbol(level: shown, muted: hardware.muted)
+        let level = symbol.hasPrefix("speaker.") ? Self.waves(shown) : nil
         if symbol != self.symbol { self.symbol = symbol }
         if level != speakerLevel { speakerLevel = level }
     }
@@ -239,11 +257,13 @@ final class AudioOutput: NSObject, ObservableObject {
     }
 
     static func controlSymbol(device: Device?, appLevel: Double, outputLevel: Double, muted: Bool) -> String {
-        let level = shownLevel(appLevel: appLevel, outputLevel: outputLevel, muted: muted)
-        guard let device else { return speakerSymbol(level: level, muted: muted) }
-        if device.transport == kAudioDeviceTransportTypeBuiltIn, device.symbol != "headphones" {
-            return speakerSymbol(level: level, muted: muted)
-        }
+        fixedSymbol(device: device) ?? speakerSymbol(level: shownLevel(appLevel: appLevel, outputLevel: outputLevel, muted: muted), muted: muted)
+    }
+
+    /// The output's own picture, or nil for the laptop's speakers, whose waves follow the volume.
+    static func fixedSymbol(device: Device?) -> String? {
+        guard let device else { return nil }
+        if device.transport == kAudioDeviceTransportTypeBuiltIn, device.symbol != "headphones" { return nil }
         return device.model?.symbol ?? device.symbol
     }
 
