@@ -432,7 +432,7 @@ struct LyricsView: View {
                         LoadingNote(breathing: isVisible)
                             .position(x: proxy.size.width / 2, y: middle)
                     case .loading:
-                        InterludeDots(progress: 0, isCurrent: true, breathing: isVisible)
+                        LoadingDots(breathing: isVisible)
                             .position(x: proxy.size.width / 2, y: middle)
                     case .instrumental, .unavailable:
                         message(String(localized: "No lyrics available for this song"))
@@ -505,8 +505,19 @@ private enum LyricsStyle {
         return (1.4 + 2 * CGFloat(step)) * capHeight / 72
     }
 
-    /// The line-layer animator's blur curve, separate from the spring moving the lines.
-    static let softening = Animation.timingCurve(0.33, 0, 0.2, 0.1, duration: 0.12)
+    /// A blur between those of two neighboring distances, for a line on its way from one to the
+    /// next.
+    static func blur(distance: Double) -> CGFloat {
+        let below = distance.rounded(.down)
+        let t = CGFloat(distance - below)
+        return blur(distance: Int(below)) * (1 - t) + blur(distance: Int(below) + 1) * t
+    }
+
+    /// How quickly a line lights and sharpens as it starts to be sung, and dims and softens after.
+    static let lighting = 0.18
+    /// Lines not being sung are a touch smaller, as Apple Music's (LyricsX's `deselectedTransform`,
+    /// read from Music on macOS 27.3).
+    static let unsungScale: CGFloat = 0.98
     /// Lines fade in and out softly at the top and bottom edges: at the top through the gap above
     /// them, so a long line being sung, which reaches right up to that edge, stays whole, and at the
     /// bottom over a quarter of the height. It stays open past the sides, so a blurred letter's soft
@@ -530,10 +541,108 @@ private enum LyricsStyle {
         .padding(.horizontal, -16)
     }
 
-    /// The lines move with a soft spring, each a moment after the one above it.
-    static func glide(delay: Double) -> Animation {
-        .interpolatingSpring(mass: 1, stiffness: 100, damping: 18).delay(delay)
+    /// Each line below the one being sung sets off this long after the one above it (`lineDelay`).
+    static let lineDelay = 0.05
+}
+
+/// Where each line is, and how lit, as the lines move on from one being sung to the next: worked
+/// out every frame from the time since each began to change, as Apple Music moves its line layers,
+/// on its line-change spring (LyricsX's `lineChangeSpringTimingParametersValues`: mass 1, stiffness
+/// 100, damping 18). Left to SwiftUI's own spring inside the lyrics' every-frame timeline, the lines
+/// jumped in an eighth of a second instead (filmed 2026-11-30). Not observed: it's changed while
+/// the view is being drawn, and only read there.
+final class LyricsMotion {
+    /// A value moving to another on the spring, from where it was and how fast it was going.
+    struct Glide {
+        var to: CGFloat
+        var from: CGFloat
+        var velocity: CGFloat = 0
+        var start: Date
+        var delay: Double = 0
+
+        static let omega = (100.0 / 1.0).squareRoot()
+        static let zeta = 18.0 / (2 * (100.0 * 1.0).squareRoot())
+        static let damped = omega * (1 - zeta * zeta).squareRoot()
+
+        func value(at now: Date) -> (place: CGFloat, velocity: CGFloat) {
+            let t = now.timeIntervalSince(start) - delay
+            guard t > 0 else { return (from, delay > 0 ? 0 : velocity) }
+            let a = Double(from - to)
+            let b = (Double(velocity) + Self.zeta * Self.omega * a) / Self.damped
+            let fade = exp(-Self.zeta * Self.omega * t)
+            let (cosine, sine) = (cos(Self.damped * t), sin(Self.damped * t))
+            let place = Double(to) + fade * (a * cosine + b * sine)
+            let speed = fade * ((b * Self.damped - Self.zeta * Self.omega * a) * cosine - (a * Self.damped + Self.zeta * Self.omega * b) * sine)
+            return (CGFloat(place), CGFloat(speed))
+        }
     }
+
+    /// A value easing out to another over a fixed time.
+    struct Fade {
+        var to: Double
+        var from: Double
+        var start: Date
+        var duration: Double
+
+        func value(at now: Date) -> Double {
+            let t = min(max(now.timeIntervalSince(start) / duration, 0), 1)
+            let eased = 1 - (1 - t) * (1 - t)
+            return from + (to - from) * eased
+        }
+    }
+
+    private var places: [Int: Glide] = [:]
+    private var lights: [Int: Fade] = [:]
+    private var distances: [Int: Fade] = [:]
+    private var current: Int?
+    private var focus: Int?
+
+    /// Sets each line off for where it's to be now, when that's changed: the one that was being sung
+    /// and those above it at once, and each below it a moment after the one above, as filmed in
+    /// Apple Music (2026-11-30: 0, 51, 120 and 177 ms).
+    func follow(current: Int, focus: Int, targets: [Int: CGFloat], still: Bool, at now: Date) {
+        let moved = current != self.current
+        let leaving = self.focus ?? focus
+        self.current = current
+        self.focus = focus
+        func delay(_ index: Int) -> Double { moved && !still ? Double(max(index - leaving, 0)) * LyricsStyle.lineDelay : 0 }
+        for (index, target) in targets {
+            guard let glide = places[index], glide.to != target else { continue }
+            let (place, velocity) = still ? (target, 0) : glide.value(at: now)
+            let delay = delay(index)
+            places[index] = Glide(to: target, from: place, velocity: delay > 0 ? 0 : velocity, start: now, delay: delay)
+        }
+        // Coming into the range, a line moves along with its nearest neighbor already there.
+        let known = places.filter { targets[$0.key] != nil }
+        for (index, target) in targets where places[index] == nil {
+            let neighbor = known.keys.min { abs($0 - index) < abs($1 - index) }
+            let shift = neighbor.flatMap { k in known[k].map { $0.value(at: now).place - $0.to } } ?? 0
+            places[index] = Glide(to: target, from: still ? target : target + shift, start: now, delay: delay(index))
+        }
+        for index in places.keys where targets[index] == nil { places[index] = nil }
+        for index in targets.keys {
+            let lit = index == current ? 1.0 : 0
+            let distance = Double(index - current)
+            if lights[index]?.to != lit {
+                let from = lights[index]?.value(at: now) ?? lit
+                lights[index] = Fade(to: lit, from: still ? lit : from, start: now, duration: LyricsStyle.lighting)
+            }
+            if distances[index]?.to != distance {
+                let from = distances[index]?.value(at: now) ?? distance
+                distances[index] = Fade(to: distance, from: still ? distance : from, start: now, duration: LyricsStyle.lighting)
+            }
+        }
+        for index in lights.keys where targets[index] == nil {
+            lights[index] = nil
+            distances[index] = nil
+        }
+    }
+
+    func place(_ index: Int, at now: Date) -> CGFloat? { places[index]?.value(at: now).place }
+    /// 1 while it's sung, 0 when it isn't, and between as it changes.
+    func light(_ index: Int, at now: Date) -> Double { lights[index]?.value(at: now) ?? 0 }
+    /// How many lines away from the one being sung, on its way from one count to the next.
+    func distance(_ index: Int, at now: Date) -> Double? { distances[index]?.value(at: now) }
 }
 
 private struct TimedLyricsView: View {
@@ -553,6 +662,7 @@ private struct TimedLyricsView: View {
     @Environment(\.playerKeys) private var keys
     /// The line the keyboard moved to, until it's reached or the ring goes elsewhere.
     @State private var chosen: Int?
+    @State private var motion = LyricsMotion()
 
     /// The lines, then the credits a moment after the last one has been sung.
     private var entries: [TimedLyrics.Entry] {
@@ -565,10 +675,16 @@ private struct TimedLyricsView: View {
             let time = nowPlaying.position(at: context.date) + LyricsStyle.lead
             let current = current(at: time)
             let focus = focus(current)
+            let shown = max(focus - 3, 0)..<min(focus + 9, entries.count)
+            let now = context.date
+            let _ = motion.follow(
+                current: current, focus: focus,
+                targets: Dictionary(uniqueKeysWithValues: shown.map { ($0, offset(of: $0, focus: focus, current: current)) }),
+                still: reduceMotion, at: now)
             ZStack(alignment: .topLeading) {
-                ForEach(max(focus - 3, 0)..<min(focus + 9, entries.count), id: \.self) { index in
-                    let y = offset(of: index, focus: focus, current: current)
-                    entry(index, current: current, time: time)
+                ForEach(shown, id: \.self) { index in
+                    let y = motion.place(index, at: now) ?? offset(of: index, focus: focus, current: current)
+                    entry(index, current: current, time: time, now: now)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.size.height
                         } action: {
@@ -576,9 +692,6 @@ private struct TimedLyricsView: View {
                         }
                         .blur(radius: edgeBlur(atY: y + size(index, current: current) / 2))
                         .offset(y: y)
-                        .animation(
-                            reduceMotion ? nil : LyricsStyle.glide(delay: Double(max(index - focus, 0)) * 0.05),
-                            value: current)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -649,11 +762,11 @@ private struct TimedLyricsView: View {
 
     /// The line being sung bright white, the lines around it dimmed and softened. Sung lines stay
     /// above the current one until scrolling carries them through the top edge.
-    @ViewBuilder private func entry(_ index: Int, current: Int, time: Double) -> some View {
+    @ViewBuilder private func entry(_ index: Int, current: Int, time: Double, now: Date) -> some View {
         let entry = entries[index]
         switch entry.item {
         case .line(let text):
-            line(text, index: index, current: current)
+            line(text, index: index, current: current, now: now)
                 .contentShape(Rectangle())
                 .onTapGesture { nowPlaying.seek(to: entry.start) }
                 .notchControl(enabled: isVisible)
@@ -672,25 +785,24 @@ private struct TimedLyricsView: View {
         case .credits:
             CreditsView(credits: credits)
         case .interlude where notes:
-            line("♪", index: index, current: current)
+            line("♪", index: index, current: current, now: now)
         case .interlude:
-            let progress = (time - entry.start) / max(entry.end - entry.start, 0.1)
-            InterludeDots(
-                progress: progress, isCurrent: index == current, breathing: isVisible && nowPlaying.isPlaying,
-                fold: entry.end - time)
+            InterludeDots(elapsed: time - entry.start, length: entry.end - entry.start, isCurrent: index == current)
         }
     }
 
-    /// Bright and sharp while sung; the surrounding lines keep their ink as they soften and move.
-    private func line(_ text: String, index: Int, current: Int) -> some View {
-        Text(text)
+    /// Bright, sharp and full size while sung; the surrounding lines keep their ink as they soften
+    /// and move, a touch smaller.
+    private func line(_ text: String, index: Int, current: Int, now: Date) -> some View {
+        let light = motion.light(index, at: now)
+        let distance = motion.distance(index, at: now) ?? Double(index - current)
+        return Text(text)
             .font(LyricsStyle.font)
-            .foregroundStyle(.white.opacity(index == current ? 1 : LyricsStyle.dim))
+            .foregroundStyle(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * light))
             .fixedSize(horizontal: false, vertical: true)
+            .scaleEffect(reduceMotion ? 1 : LyricsStyle.unsungScale + (1 - LyricsStyle.unsungScale) * light, anchor: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(.easeOut(duration: 0.18), value: current)
-            .blur(radius: LyricsStyle.blur(distance: index - current))
-            .animation(reduceMotion ? nil : LyricsStyle.softening, value: current)
+            .blur(radius: LyricsStyle.blur(distance: distance))
     }
 
     /// Lines soften as they near the top and bottom edges: no blur until well away from the middle,
@@ -765,37 +877,87 @@ private struct LoadingNote: View {
     }
 }
 
-/// Three dots that fill one by one through a pause in the singing, breathing gently while the song
-/// plays, then fold away just before the next line. With Reduce Motion on, they hold their size,
-/// and fade away rather than fold.
-private struct InterludeDots: View {
+/// Three dots through a pause in the singing, as Apple Music shows them (LyricsX's
+/// `InstrumentalContentLayer`, read from Music on macOS 27.3 and filmed): the three breathe together,
+/// from 85 percent of their size to full and back, in as many breaths of at least four seconds as fit
+/// the pause but its last 1.8; each lights in turn, from a second in until 1.8 seconds before the
+/// end; then they swell to full, and shrink and fade away as the next line comes. Timed by the
+/// song, so they hold still while it's paused. With Reduce Motion on, they hold their size and only
+/// fade away.
+struct InterludeDots: View {
     static let height: CGFloat = 18
-    let progress: Double
+    /// Seconds into the pause, and how long it lasts.
+    let elapsed: Double
+    let length: Double
     let isCurrent: Bool
-    let breathing: Bool
-    var fold: Double = .infinity
+    /// While the lyrics load: breathing, none lit.
+    var lights = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Not lit before a second in, all lit 1.8 seconds before the end, each taking a moment to light.
+    static let lead = 1.0
+    static let tail = 1.8
+    static let lighting = 1.2
+    /// The smallest a breath takes them, the shortest a breath is, and how long they take to swell
+    /// back to full before the end and to go.
+    static let smallest: CGFloat = 0.85
+    static let breath = 4.0
+    static let swell = 0.9
+    static let leaving = 0.25
+
     var body: some View {
-        TimelineView(.animation(paused: !(breathing && isCurrent) || reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            // Still while paused: what's around it redraws all the time, so pausing the timeline
-            // alone wouldn't hold it.
-            let breath = breathing && !reduceMotion ? 1 + 0.08 * sin(t * 2 * .pi / 2.4) : 1
-            // Paused just as they fold, they stay whole until the song goes on.
-            let folding = breathing ? min(max(fold / 0.4, 0), 1) : 1
-            HStack(spacing: 7) {
-                ForEach(0..<3, id: \.self) { dot in
-                    let fill = min(max(progress * 3 - Double(dot), 0), 1)
-                    Circle()
-                        .fill(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * fill))
-                        .frame(width: 10, height: 10)
-                }
+        let look = Self.look(elapsed: elapsed, length: length)
+        HStack(spacing: 7) {
+            ForEach(0..<3, id: \.self) { dot in
+                let lit = lights ? Self.lit(dot, elapsed: elapsed, length: length) : 0
+                Circle()
+                    .fill(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * lit))
+                    .frame(width: 10, height: 10)
             }
-            .scaleEffect(reduceMotion ? 1 : (isCurrent ? breath * folding : 0.4), anchor: .leading)
-            .animation(.easeOut(duration: 0.3), value: breathing)
-            .opacity(isCurrent ? (reduceMotion ? folding : 1) : 0)
-            .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+        }
+        .scaleEffect(reduceMotion ? 1 : look.scale)
+        .opacity(isCurrent ? look.opacity : 0)
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+    }
+
+    /// How far a dot has lit, 0 to 1.
+    static func lit(_ dot: Int, elapsed: Double, length: Double) -> Double {
+        let window = max(length - lead - tail, 0.3)
+        let turn = window / 3
+        let t = (elapsed - lead - Double(dot) * turn) / min(lighting, turn)
+        return easeInOut(min(max(t, 0), 1))
+    }
+
+    /// The three's size and opacity at a moment of the pause.
+    static func look(elapsed: Double, length: Double) -> (scale: CGFloat, opacity: Double) {
+        let appearing = min(max(elapsed / 0.3, 0), 1)
+        let breathing = max(length - tail, 0)
+        var scale: CGFloat
+        if !length.isFinite || elapsed < breathing {
+            // Whole breaths, from small to full and back, filling the time before the tail.
+            let cycle = length.isFinite ? breathing / max((breathing / breath).rounded(.down), 1) : breath
+            let phase = elapsed / max(cycle, 0.1)
+            scale = smallest + (1 - smallest) * CGFloat((1 - cos(2 * .pi * phase)) / 2)
+        } else {
+            scale = smallest + (1 - smallest) * CGFloat(easeInOut(min((elapsed - breathing) / swell, 1)))
+        }
+        let left = length - elapsed
+        let going = left < leaving ? 1 - left / leaving : 0
+        scale *= 1 - 0.3 * CGFloat(going * going)
+        return (scale, appearing * (1 - going))
+    }
+
+    private static func easeInOut(_ t: Double) -> Double { t * t * (3 - 2 * t) }
+}
+
+/// The dots breathing while the lyrics are found, by the clock.
+private struct LoadingDots: View {
+    let breathing: Bool
+    @State private var since = Date.now
+
+    var body: some View {
+        TimelineView(.animation(paused: !breathing)) { context in
+            InterludeDots(elapsed: context.date.timeIntervalSince(since) + 1, length: .infinity, isCurrent: true, lights: false)
         }
     }
 }

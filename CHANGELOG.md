@@ -456,6 +456,13 @@
 
 ### Lyrics
 
+- Fixed lyrics jumping to the next line in an eighth of a second. The lines now
+  glide over about half a second, each below the line that was sung setting
+  off a moment after the one above it, and the line being sung grows a touch as
+  it lights.
+- Changed the dots in a pause in the singing to breathe together, light one by
+  one through the pause, swell before the singing starts again, then shrink and
+  fade as the next line comes.
 - Changed sung lines to stay above the current line, softly blurred as they
   scroll away, with spacing that follows the type. Reduce Motion uses fades.
 - Changed lyrics to load as each song starts, with shorter waits and retries
