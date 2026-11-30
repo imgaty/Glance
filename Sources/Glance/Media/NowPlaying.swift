@@ -378,7 +378,7 @@ final class NowPlaying: ObservableObject {
     /// A song for the welcome tour's pictures, always playing, round and round its first verse: the
     /// tour's song, whose cover and words come from Apple Music and LRCLIB as any song's do. If
     /// either can't be had, offline say, it becomes the made-up song.
-    static func demo(_ song: FeaturedSong, looksUpSong: Bool = true) -> NowPlaying {
+    static func demo(_ song: FeaturedSong, looksUpSong: Bool = true, madeUp: DemoSong = DemoSong()) -> NowPlaying {
         let player = NowPlaying(followsPlayers: false)
         player.isSong = true
         player.isPlaying = true
@@ -395,7 +395,7 @@ final class NowPlaying: ObservableObject {
         player.lyricsStore = LyricsStore()
         // A local test scene can exercise the actual demo without fetching artwork or lyrics.
         guard looksUpSong else {
-            player.playMadeUp()
+            player.playMadeUp(madeUp)
             return player
         }
         player.loop(verse(from: song.firstLine))

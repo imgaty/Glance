@@ -17,7 +17,9 @@ struct DemoSong {
 
     /// The stretch that plays, again and again: two seconds before the first line to just after
     /// the last.
-    let loop: ClosedRange<Double> = 8...45
+    var loop: ClosedRange<Double> = 8...45
+    /// Each line and when it starts, in place of a line every four and a half seconds.
+    var timing: [(time: Double, line: String)]?
 
     private let lines = [
         "Streetlights fold into the river", "Every color starts to shiver", "We drive until the night runs thin",
@@ -27,9 +29,9 @@ struct DemoSong {
 
     /// A line every four and a half seconds, from ten seconds in.
     var lyrics: TimedLyrics {
-        let lrc = lines.enumerated().map { index, line in
-            let time = 10 + 4.5 * Double(index)
-            return String(format: "[%02d:%05.2f]%@", Int(time) / 60, time.truncatingRemainder(dividingBy: 60), line)
+        let timed = timing ?? lines.enumerated().map { index, line in (10 + 4.5 * Double(index), line) }
+        let lrc = timed.map { time, line in
+            String(format: "[%02d:%05.2f]%@", Int(time) / 60, time.truncatingRemainder(dividingBy: 60), line)
         }
         return TimedLyrics(lrc: lrc.joined(separator: "\n"), duration: duration)!
     }

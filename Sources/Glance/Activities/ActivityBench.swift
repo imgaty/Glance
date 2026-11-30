@@ -31,6 +31,9 @@ final class ActivityBench {
         /// The player open, its Sound slider changing a made-up player that takes its volume as
         /// slowly as Music does, for a drag to be tried and timed with nothing real changed.
         case volumeSlider
+        /// The made-up song's lyrics with a pause in the singing between two verses, for its dots and
+        /// the lines moving on; Show Lyrics is pressed in the player.
+        case lyrics
         case music, airdrop, airdropSend, airdropAsk, timer, stopwatch, call, charging, lowBattery, headphones, deviceBattery, caseBattery
         /// A call in one state, held for the round: coming in, swiped away while it rings, going out,
         /// going on, with someone whose name is too long and for over an hour, with a number, in an app
@@ -53,7 +56,7 @@ final class ActivityBench {
         /// Low Battery made up, its button the real one: it changes the Mac's Low Power Mode.
         case lowBatteryReal
 
-        var playsMusic: Bool { self == .music || self == .musicOpened || self == .volumeSweep || self == .volumeSlider }
+        var playsMusic: Bool { self == .music || self == .musicOpened || self == .volumeSweep || self == .volumeSlider || self == .lyrics }
 
         /// Said for a moment, with no view of its own to open to.
         var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus].contains(self) }
@@ -66,6 +69,7 @@ final class ActivityBench {
             case .musicOpened: "Music, Opened and Closed"
             case .volumeSweep: "Sound Slider, Swept"
             case .volumeSlider: "Sound Slider, Made-Up Player"
+            case .lyrics: "Lyrics, With a Pause"
             case .call: "Whole Call"
             case .callRinging: "Ringing"
             case .callBanner: "From the Menu Bar Banner"
@@ -126,7 +130,7 @@ final class ActivityBench {
         static let groups: [(label: String, scenes: [Scene])] = [
             ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner]),
             ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
-            ("Music", [.music, .musicOpened, .volumeSweep, .volumeSlider]),
+            ("Music", [.music, .musicOpened, .volumeSweep, .volumeSlider, .lyrics]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
             ("Clock", [.timer, .stopwatch, .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed]),
             (
@@ -193,6 +197,7 @@ final class ActivityBench {
         ] { off[key] = false }
         if Self.scenes.contains(.airdropReal) { off[Preferences.activityAirDrop] = true }
         if Self.playsMusic { off[Preferences.liveActivity] = true }
+        if Self.scenes.contains(.lyrics) { off[Preferences.lyrics] = true }
         let shortcutScenes: Set<Scene> = [
             .shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent,
         ]
@@ -243,6 +248,9 @@ final class ActivityBench {
         case .airdropReal, .music: break
         case .musicOpened: await musicOpened()
         case .volumeSweep: await volumeSweep()
+        case .lyrics:
+            await wait(2)
+            NotificationCenter.default.post(name: Self.openNotch, object: nil)
         case .volumeSlider:
             AppVolume.shared.followBenchPlayer()
             await wait(2)
@@ -610,6 +618,18 @@ final class ActivityBench {
             await wait(2)
         }
     }
+
+    /// The made-up song for the lyrics scene: three lines, eight seconds without singing, and four
+    /// more, played round and round.
+    static let lyricsSong: DemoSong = {
+        var song = DemoSong()
+        song.timing = [
+            (10, "Streetlights fold into the river"), (14.5, "Every color starts to shiver"), (19, "We drive until the night runs thin"),
+            (31, "Oh, lights over water"), (35.5, "Carry us farther"), (40, "Hold on, the city's glowing"), (44.5, "Wherever we're going"),
+        ]
+        song.loop = 8...48
+        return song
+    }()
 
     /// Asks the notch on the screen to open or close, as a click would, for a scene that's tried
     /// opened and closed.
