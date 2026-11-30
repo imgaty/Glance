@@ -11,19 +11,34 @@ struct SoundOutputTests {
 
     @Test("The laptop control distinguishes muted, low, medium and high volume")
     func speakerLevels() {
-        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: 0, muted: false) == "speaker.slash.fill")
-        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: 0.15, muted: false) == "speaker.wave.1.fill")
-        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: 0.5, muted: false) == "speaker.wave.2.fill")
+        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 0, outputLevel: 1, muted: false) == "speaker.slash.fill")
+        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 0.15, outputLevel: 1, muted: false) == "speaker.wave.1.fill")
+        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 0.5, outputLevel: 1, muted: false) == "speaker.wave.2.fill")
         #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: 1, muted: false) == "speaker.wave.3.fill")
         #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: 1, muted: true) == "speaker.slash.fill")
     }
 
-    @Test("App gain and hardware volume both affect the laptop control")
-    func combinedVolume() {
-        let hardwareVolume = 0.8
-        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: hardwareVolume, muted: false) == "speaker.wave.3.fill")
-        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 0.5, outputLevel: hardwareVolume, muted: false) == "speaker.wave.2.fill")
-        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 0.2, outputLevel: hardwareVolume, muted: false) == "speaker.wave.1.fill")
+    @Test("The waves follow the Sound slider, not the Mac's volume, which only silences them at zero")
+    func followsSlider() {
+        // The slider at full is full, with the Mac's own volume anywhere above zero.
+        for hardware in [0.15, 0.5, 0.8, 1.0] {
+            #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: hardware, muted: false) == "speaker.wave.3.fill")
+            #expect(AudioOutput.shownLevel(appLevel: 1, outputLevel: hardware, muted: false) == 1)
+        }
+        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 0.5, outputLevel: 0.8, muted: false) == "speaker.wave.2.fill")
+        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 0.2, outputLevel: 0.8, muted: false) == "speaker.wave.1.fill")
+        #expect(AudioOutput.controlSymbol(device: speakers, appLevel: 1, outputLevel: 0, muted: false) == "speaker.slash.fill")
+        #expect(AudioOutput.shownLevel(appLevel: 1, outputLevel: 0, muted: false) == 0)
+        #expect(AudioOutput.shownLevel(appLevel: 1, outputLevel: 1, muted: true) == 0)
+    }
+
+    @Test("The speaker's level changes only where its waves do, so a drag doesn't redraw the player each move")
+    func wavesOnly() {
+        #expect(AudioOutput.waves(0) == 0)
+        #expect(AudioOutput.waves(0.1) == AudioOutput.waves(0.33))
+        #expect(AudioOutput.waves(0.34) == AudioOutput.waves(0.66))
+        #expect(AudioOutput.waves(0.67) == AudioOutput.waves(1))
+        #expect(Set([0.0, 0.2, 0.5, 0.9].map(AudioOutput.waves)).count == 4)
     }
 
     @Test("Headphones retain their device symbol when volume changes")

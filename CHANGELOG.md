@@ -376,6 +376,11 @@
 - Fixed the progress bar moving in small jumps, twice a second. It now moves
   smoothly.
 
+- Changed the Sound button's speaker, with the laptop speakers chosen, to show
+  what the volume slider in Sound is set to: at full, three waves, whatever the
+  Mac's own volume. It shows muted when the Mac is muted or turned all the way
+  down.
+
 - Fixed the volume slider in Sound taking too long to change `Music` or
   `Spotify`: each move waited behind Glance's other requests to the app.
 

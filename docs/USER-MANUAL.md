@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 29 November 2026`
+`Created: 11 October 2026` | `Last updated: 30 November 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -339,9 +339,10 @@ appear only in macOS. Selecting an output closes Sound.
 and other headphone options are managed in macOS. Output rows and settings
 use native buttons. The settings row stays compact.
 
-When the laptop speakers are selected, the button shows muted, low, medium
-or high volume as the app or speaker volume changes. The speaker stays in
-place as its waves follow the volume.
+When the laptop speakers are selected, the button shows low, medium or high
+volume as the volume slider in Sound moves, and muted when the Mac is muted or
+turned all the way down. The speaker stays in place as its waves follow the
+volume.
 
 On a call, the sound button opens the outputs alone. If macOS moves the sound
 back to AirPods you're wearing within a few seconds, as their automatic

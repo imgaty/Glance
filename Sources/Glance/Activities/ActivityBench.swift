@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import os
 import SwiftUI
 
 /// One live activity alone on the notch, to try it, or two together, the most the notch shows: a
@@ -18,11 +19,15 @@ import SwiftUI
 @MainActor
 final class ActivityBench {
     static let shared = ActivityBench()
+    nonisolated static let log = Logger(subsystem: "dev.vibe.Glance", category: "bench")
 
     enum Scene: String, CaseIterable {
         case focus
         /// The made-up song, the player opened from it and closed again and again, as a click would.
         case musicOpened
+        /// The player open, the Sound slider swept up and down as a drag moves it, timing how long the
+        /// notch takes to keep up. Only ever the made-up player's volume: no app's is changed.
+        case volumeSweep
         case music, airdrop, airdropSend, airdropAsk, timer, stopwatch, call, charging, lowBattery, headphones, deviceBattery, caseBattery
         /// A call in one state, held for the round: coming in, swiped away while it rings, going out,
         /// going on, with someone whose name is too long and for over an hour, with a number, in an app
@@ -45,7 +50,7 @@ final class ActivityBench {
         /// Low Battery made up, its button the real one: it changes the Mac's Low Power Mode.
         case lowBatteryReal
 
-        var playsMusic: Bool { self == .music || self == .musicOpened }
+        var playsMusic: Bool { self == .music || self == .musicOpened || self == .volumeSweep }
 
         /// Said for a moment, with no view of its own to open to.
         var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus].contains(self) }
@@ -56,6 +61,7 @@ final class ActivityBench {
             case .focus: "Focus Change"
             case .music: "Music"
             case .musicOpened: "Music, Opened and Closed"
+            case .volumeSweep: "Sound Slider, Swept"
             case .call: "Whole Call"
             case .callRinging: "Ringing"
             case .callBanner: "From the Menu Bar Banner"
@@ -116,7 +122,7 @@ final class ActivityBench {
         static let groups: [(label: String, scenes: [Scene])] = [
             ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner]),
             ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
-            ("Music", [.music, .musicOpened]),
+            ("Music", [.music, .musicOpened, .volumeSweep]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
             ("Clock", [.timer, .stopwatch, .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed]),
             (
@@ -232,6 +238,7 @@ final class ActivityBench {
         switch scene {
         case .airdropReal, .music: break
         case .musicOpened: await musicOpened()
+        case .volumeSweep: await volumeSweep()
         case .airdrop: await airDrop(sending: false)
         case .airdropSend: await airDrop(sending: true)
         case .airdropAsk: await airDropAsk()
@@ -568,6 +575,31 @@ final class ActivityBench {
             NotificationCenter.default.post(name: Self.openNotch, object: nil)
             await wait(4)
             NotificationCenter.default.post(name: Self.closeNotch, object: nil)
+        }
+    }
+
+    /// Moves the volume 60 times a second for three seconds, as a drag does, and writes in the log how
+    /// far behind each move came: the notch redrawing for each holds up the next.
+    private func volumeSweep() async {
+        await wait(2)
+        NotificationCenter.default.post(name: Self.openNotch, object: nil)
+        await wait(1.5)
+        let clock = ContinuousClock()
+        while !Task.isCancelled {
+            // The made-up player is no app's: nothing is sent anywhere.
+            guard AppVolume.shared.app == nil else { return }
+            var gaps: [Double] = []
+            var last = clock.now
+            for tick in 0..<180 {
+                try? await Task.sleep(for: .milliseconds(16))
+                let now = clock.now
+                gaps.append(Double((now - last).components.attoseconds) / 1e15 + Double((now - last).components.seconds) * 1000)
+                last = now
+                AppVolume.shared.set(0.5 + 0.5 * sin(Double(tick) / 20))
+            }
+            gaps.sort()
+            Self.log.notice("Volume sweep: median \(gaps[gaps.count / 2], format: .fixed(precision: 1)) ms, 90th \(gaps[gaps.count * 9 / 10], format: .fixed(precision: 1)) ms, slowest \(gaps.last ?? 0, format: .fixed(precision: 1)) ms between moves")
+            await wait(2)
         }
     }
 

@@ -203,11 +203,24 @@ final class AudioOutput: NSObject, ObservableObject {
         }
     }
 
+    /// Told on every move of the Sound slider: what's published, and so the player redrawn, only
+    /// when the speaker it shows changes.
     private func refreshSymbol(appLevel: Double) {
         let device = devices.first { $0.id == current }
         let hardware = Self.outputLevel(of: current)
-        symbol = Self.controlSymbol(device: device, appLevel: appLevel, outputLevel: hardware.level, muted: hardware.muted)
-        speakerLevel = symbol.hasPrefix("speaker.") ? (hardware.muted ? 0 : min(max(appLevel * hardware.level, 0), 1)) : nil
+        let symbol = Self.controlSymbol(device: device, appLevel: appLevel, outputLevel: hardware.level, muted: hardware.muted)
+        let level = symbol.hasPrefix("speaker.") ? Self.waves(Self.shownLevel(appLevel: appLevel, outputLevel: hardware.level, muted: hardware.muted)) : nil
+        if symbol != self.symbol { self.symbol = symbol }
+        if level != speakerLevel { speakerLevel = level }
+    }
+
+    /// A level as the speaker's waves draw it, one value for each number of waves lit, as
+    /// `speakerSymbol` counts them.
+    nonisolated static func waves(_ level: Double) -> Double {
+        if level <= 0 { return 0 }
+        if level <= 1.0 / 3.0 { return 0.2 }
+        if level <= 2.0 / 3.0 { return 0.5 }
+        return 1
     }
 
     nonisolated static func speakerSymbol(level: Double, muted: Bool) -> String {
@@ -217,8 +230,16 @@ final class AudioOutput: NSObject, ObservableObject {
         return "speaker.wave.3.fill"
     }
 
+    /// The speaker's waves say what the Sound slider beside them sets, the playing app's volume:
+    /// full, it's full whatever the Mac's own volume, which the menu bar shows (the user, 2026-11-30:
+    /// at full it showed two waves, the app's volume times the Mac's). A Mac muted or turned all the
+    /// way down is silent all the same.
+    nonisolated static func shownLevel(appLevel: Double, outputLevel: Double, muted: Bool) -> Double {
+        muted || outputLevel <= 0 ? 0 : min(max(appLevel, 0), 1)
+    }
+
     static func controlSymbol(device: Device?, appLevel: Double, outputLevel: Double, muted: Bool) -> String {
-        let level = appLevel * outputLevel
+        let level = shownLevel(appLevel: appLevel, outputLevel: outputLevel, muted: muted)
         guard let device else { return speakerSymbol(level: level, muted: muted) }
         if device.transport == kAudioDeviceTransportTypeBuiltIn, device.symbol != "headphones" {
             return speakerSymbol(level: level, muted: muted)

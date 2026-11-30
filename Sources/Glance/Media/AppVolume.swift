@@ -32,6 +32,10 @@ final class AppVolume: ObservableObject {
     private var sending = false
     /// When the slider last moved: each move after a pause is written in the log.
     private var movedAt = Date.distantPast
+    /// One drag of the slider, for the log once it stops: how many moves, how many volumes sent,
+    /// and the slowest answer, so a slider that lags can be told from an app that does.
+    private var run = (moves: 0, sent: 0, slowest: Duration.zero)
+    private var runEnds: Task<Void, Never>?
     /// What the slider does, in the system log, so a slider that does nothing can be traced.
     nonisolated static let log = Logger(subsystem: "dev.vibe.Glance", category: "volume")
 
@@ -95,7 +99,11 @@ final class AppVolume: ObservableObject {
         }
         movedAt = .now
         guard let app else { return }
-        if Self.scriptable(app) { return send(Int((value * 100).rounded()), to: app) }
+        if Self.scriptable(app) {
+            run.moves += 1
+            endRun(of: app)
+            return send(Int((value * 100).rounded()), to: app)
+        }
         if value > 0.995 {
             // Back to full: the tap goes, and the app plays straight to the speakers again.
             levels[app] = nil
@@ -155,10 +163,23 @@ final class AppVolume: ObservableObject {
                     Self.log.error("\(app, privacy: .public) didn't take its volume")
                 }
                 slowest = max(slowest, clock.now - sent)
+                run.sent += 1
+                run.slowest = max(run.slowest, clock.now - sent)
             }
             sending = false
             // A slider that lags can be traced: how long the slowest of a run of moves took.
             if slowest > .milliseconds(100) { Self.log.notice("\(app, privacy: .public) took \(slowest, privacy: .public) for a volume") }
+        }
+    }
+
+    /// A second after the last move, the drag is written in the log.
+    private func endRun(of app: String) {
+        runEnds?.cancel()
+        runEnds = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !Task.isCancelled else { return }
+            Self.log.notice("Slider drag for \(app, privacy: .public): \(self.run.moves, privacy: .public) moves, \(self.run.sent, privacy: .public) volumes sent, slowest answer \(self.run.slowest, privacy: .public)")
+            run = (0, 0, .zero)
         }
     }
 
