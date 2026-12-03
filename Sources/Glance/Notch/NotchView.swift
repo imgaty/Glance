@@ -1154,7 +1154,7 @@ struct NotchView: View {
 
         ZStack(alignment: .top) {
             // One persistent field of color reshapes between the background and the spotlight.
-            artworkBackground(m, shown: playerShown && nowPlaying.artwork != nil)
+            artworkBackground(m, open: heroOpen && nowPlaying.artwork != nil, onTray: onTray)
             // As wide as the notch is at each step, so what the wings show rides in and out with their
             // ends, as the Dynamic Island's activities do.
             LiveActivityView(restingHeight: closed.height, wing: model.wing, pop: model.pop, swell: swell)
@@ -1619,22 +1619,29 @@ struct NotchView: View {
     /// cover's colors, the title far more.
     static let contrastDim = 0.7
 
+    /// The song's colors behind the player, and only the player: they grow out of the middle as the
+    /// notch opens, and turning to the tray and back, they go and come with the player's own page,
+    /// sliding and fading with it, rather than shrinking into the middle and growing out again.
     @ViewBuilder
-    private func artworkBackground(_ m: NotchMetrics, shown: Bool) -> some View {
-        let lit = shown && background != .none
+    private func artworkBackground(_ m: NotchMetrics, open: Bool, onTray: Bool) -> some View {
+        let lit = open && background != .none
+        let shown = lit && !onTray
         let shape = background == .none ? lastLitBackground : background
         let fills = shape != .spotlight
         let travels = background == .spotlight && !reduceMotion
         let opacity = (shape == .spotlight ? 0.9 : 1) * (nowPlaying.isPlaying ? 1.0 : PausedLook.kept)
-        LightClock(running: travels && lit && !paused && nowPlaying.isPlaying, shown: lit) { travelled in
+        LightClock(running: travels && shown && !paused && nowPlaying.isPlaying, shown: lit) { travelled in
             let spot = spotlight(m, travelled: reduceMotion ? 0 : travelled)
             ArtworkLight(
                 dim: accessibility.increasesContrast ? Self.contrastDim : (fills ? Self.colorsDim : 0),
-                active: lit && !paused, spread: lightSpread
+                active: shown && !paused, spread: lightSpread
             )
             // Keep the painted plane on the notch while its soft mask moves and shrinks.
             // Moving the plane with the spotlight exposed its rectangular edge mid-morph.
             .frame(width: lightSize.width, height: lightSize.height)
+            // The colors slide with the player's page, inside the notch's edges and away from the
+            // camera, which stay where they are.
+            .offset(x: onTray ? -pageShift : 0)
             .mask {
                 lightShape(m, grown: lit, fills: fills, spot: spot)
                     .animation(reduceMotion ? nil : lightGrowth(lit, fills: fills), value: lit)
@@ -1645,6 +1652,9 @@ struct NotchView: View {
         }
         .frame(width: lightSize.width, height: lightSize.height)
         .opacity(lit ? opacity : 0)
+        // With the player's page, as `PageFade` fades it, without its blur, which would soften the
+        // edges round the camera.
+        .animation(Self.fade(in: !onTray)) { $0.opacity(onTray ? 0 : 1) }
         .animation(.easeInOut(duration: 0.5), value: nowPlaying.isPlaying)
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.6).paced, value: background)
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.5).paced, value: lit)

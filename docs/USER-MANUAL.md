@@ -252,7 +252,9 @@ If no source can be found, Glance brings the playing app forward.
 Changing the background reshapes the same field of color into the spotlight.
 The colors stay pinned to the notch while the soft mask moves and shrinks,
 keeping the transition free of a moving rectangular edge. Choosing `None`
-shrinks and fades the current shape away.
+shrinks and fades the current shape away. The background shows behind the
+player alone: turning to the tray, it slides and fades away with the player,
+and it comes back with it.
 Changing the layout moves the title, timeline and controls with the cover and
 the notch, keeping them visible throughout.
 
@@ -1005,7 +1007,6 @@ shows a sharp circle at one end and the same circle blurred at the other.
 | `Liquid Glass` | From black on the left to clear glass on the right |
 | `Blur` | How much the glass blurs what's behind it |
 | `Use cover colors` | Tints the notch with the cover's colors; off, with your Mac's accent color |
-| `Background` | `Replace glass`, `Spotlight`, or `None` behind the player (`None` at first). `Spotlight` is a glow of the cover's colors that comes out of the cover and travels slowly round it, its colors turning, going behind the cover as it passes the camera; it holds still while paused |
 
 With **Reduce transparency** or **Increase contrast** on in **System Settings >
 Accessibility > Display**, the notch is opaque, and with **Increase contrast**
@@ -1015,16 +1016,16 @@ stands out. With **Reduce motion** on, covers hold still, the colors behind the
 player move ten times slower, the spotlight stays by the cover, and long titles
 end in an ellipsis instead of scrolling.
 
-VoiceOver identifies the Liquid Glass and Blur sliders by name. The background
-pictures are single choices; their pictured playback controls are decorative.
-Only the visible notch page exposes its controls, and the sound menu identifies
-the selected output.
+VoiceOver identifies the Liquid Glass and Blur sliders by name. Only the
+visible notch page exposes its controls, and the sound menu identifies the
+selected output.
 
 ### Player
 
 | Setting | Operation |
 | --- | --- |
 | `Layout` | `Cover on top` or `Cover on the side` |
+| `Background` | `Replace glass`, `Spotlight`, or `None` behind the player (`None` at first). `Spotlight` is a glow of the cover's colors that comes out of the cover and travels slowly round it, its colors turning, going behind the cover as it passes the camera; it holds still while paused. With more than one display and `Use the same appearance on all displays` off in **Settings > Appearance**, each display keeps its own, chosen with the `Display` menu above it |
 | `Controls` | The two buttons beside the playback controls |
 | `Lyrics` | Whether clicking the waveform shows the words |
 | `Tint progress bar` | Colors the progress bar with the accent color (off at first) |
@@ -1038,7 +1039,9 @@ it's paused, and a new song's cover fades in over the last one's colors.
 Changing `Background` reshapes the same field of color between the full
 background and the spotlight. Choosing `None` fades the light away.
 `Spotlight` circles the cover, shrinking gently before it reaches the camera
-and growing again as it passes. Pausing freezes the glow where it is.
+and growing again as it passes. Pausing freezes the glow where it is. The
+background pictures are single choices; their pictured playback controls are
+decorative.
 
 ### Tray
 

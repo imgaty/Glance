@@ -374,11 +374,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var keywords: String {
         switch self {
         case .general: String(localized: "login launch startup permissions privacy accessibility about build version source update updates automatically")
-        case .appearance: String(localized: "look glass system black clear dark blur opaque liquid transparency accent color cover artwork background spotlight display preview")
+        case .appearance: String(localized: "look glass system black clear dark blur opaque liquid transparency accent color cover artwork display preview")
         case .player:
             String(
                 localized:
-                    "music apps sources apple spotify safari browser layout cover progress bar tint controls customize buttons favorite shuffle repeat sound output volume lyrics animated art artwork")
+                    "music apps sources apple spotify safari browser layout cover progress bar tint controls customize buttons favorite shuffle repeat sound output volume lyrics animated art artwork background spotlight")
         case .tray: String(localized: "shelf files drop drag clipboard copy copies paste history screenshots recordings private passwords keep clear share quick look")
         case .activities:
             String(

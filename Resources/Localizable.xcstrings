@@ -99876,222 +99876,222 @@
         }
       }
     },
-    "look glass system black clear dark blur opaque liquid transparency accent color cover artwork background spotlight display preview": {
+    "look glass system black clear dark blur opaque liquid transparency accent color cover artwork display preview": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مظهر زجاج نظام أسود شفاف داكن ضبابية معتم سائل شفافية لون التمييز غلاف عمل فني خلفية spotlight شاشة معاينة"
+            "value": "مظهر زجاج نظام أسود شفاف داكن ضبابية معتم سائل شفافية لون التمييز غلاف عمل فني شاشة معاينة"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspecte vidre sistema negre transparent fosc desenfocament opac líquid transparència color d’èmfasi portada fons spotlight pantalla previsualització"
+            "value": "aspecte vidre sistema negre transparent fosc desenfocament opac líquid transparència color d’èmfasi portada pantalla previsualització"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "vzhled sklo systém černá průhledné tmavý rozostření neprůhledný tekuté průhlednost zvýrazňovací barva obal pozadí spotlight monitor náhled"
+            "value": "vzhled sklo systém černá průhledné tmavý rozostření neprůhledný tekuté průhlednost zvýrazňovací barva obal monitor náhled"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "udseende glas system sort gennemsigtig mørk sløring ugennemsigtig flydende gennemsigtighed fremhævningsfarve cover baggrund spotlight skærm eksempel"
+            "value": "udseende glas system sort gennemsigtig mørk sløring ugennemsigtig flydende gennemsigtighed fremhævningsfarve cover skærm eksempel"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "erscheinungsbild glas system schwarz transparent dunkel unschärfe deckend flüssig transparenz akzentfarbe cover artwork hintergrund spotlight display vorschau"
+            "value": "erscheinungsbild glas system schwarz transparent dunkel unschärfe deckend flüssig transparenz akzentfarbe cover artwork display vorschau"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "εμφάνιση γυαλί σύστημα μαύρο διαφανές σκούρο θάμπωμα αδιαφανές υγρό διαφάνεια χρώμα έμφασης εξώφυλλο φόντο spotlight οθόνη προεπισκόπηση"
+            "value": "εμφάνιση γυαλί σύστημα μαύρο διαφανές σκούρο θάμπωμα αδιαφανές υγρό διαφάνεια χρώμα έμφασης εξώφυλλο οθόνη προεπισκόπηση"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspecto vidrio sistema negro transparente oscuro desenfoque opaco líquido transparencia color de realce portada ilustración fondo spotlight pantalla vista previa"
+            "value": "aspecto vidrio sistema negro transparente oscuro desenfoque opaco líquido transparencia color de realce portada ilustración pantalla vista previa"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "ulkoasu lasi järjestelmä musta läpinäkyvä tumma sumennus peittävä neste läpinäkyvyys korostusväri kansi tausta spotlight näyttö esikatselu"
+            "value": "ulkoasu lasi järjestelmä musta läpinäkyvä tumma sumennus peittävä neste läpinäkyvyys korostusväri kansi näyttö esikatselu"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "apparence verre système noir transparent sombre flou opaque liquide transparence couleur d’accentuation pochette illustration fond spotlight écran aperçu"
+            "value": "apparence verre système noir transparent sombre flou opaque liquide transparence couleur d’accentuation pochette illustration écran aperçu"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מראה זכוכית מערכת שחור שקוף כהה טשטוש אטום נוזלי שקיפות צבע הדגשה עטיפה רקע spotlight מסך תצוגה מקדימה"
+            "value": "מראה זכוכית מערכת שחור שקוף כהה טשטוש אטום נוזלי שקיפות צבע הדגשה עטיפה מסך תצוגה מקדימה"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "दिखावट ग्लास सिस्टम काला पारदर्शी गहरा धुंधला अपारदर्शी लिक्विड पारदर्शिता ऐक्सेंट रंग कवर बैकग्राउंड spotlight डिस्प्ले प्रीव्यू"
+            "value": "दिखावट ग्लास सिस्टम काला पारदर्शी गहरा धुंधला अपारदर्शी लिक्विड पारदर्शिता ऐक्सेंट रंग कवर डिस्प्ले प्रीव्यू"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "izgled staklo sustav crno prozirno tamno zamućenje neprozirno tekuće prozirnost istaknuta boja omot pozadina spotlight zaslon pregled"
+            "value": "izgled staklo sustav crno prozirno tamno zamućenje neprozirno tekuće prozirnost istaknuta boja omot zaslon pregled"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "megjelenés üveg rendszer fekete átlátszó sötét elmosás átlátszatlan folyékony átlátszóság kiemelőszín borító háttér spotlight kijelző előnézet"
+            "value": "megjelenés üveg rendszer fekete átlátszó sötét elmosás átlátszatlan folyékony átlátszóság kiemelőszín borító kijelző előnézet"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "tampilan kaca sistem hitam transparan gelap kabur buram cair transparansi warna aksen sampul latar spotlight layar pratinjau"
+            "value": "tampilan kaca sistem hitam transparan gelap kabur buram cair transparansi warna aksen sampul layar pratinjau"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspetto vetro sistema nero trasparente scuro sfocatura opaco liquido trasparenza colore di evidenziazione copertina sfondo spotlight monitor anteprima"
+            "value": "aspetto vetro sistema nero trasparente scuro sfocatura opaco liquido trasparenza colore di evidenziazione copertina monitor anteprima"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "外観 ガラス システム 黒 透明 ダーク ぼかし 不透明 リキッド 透明度 アクセントカラー カバー アートワーク 背景 spotlight ディスプレイ プレビュー"
+            "value": "外観 ガラス システム 黒 透明 ダーク ぼかし 不透明 リキッド 透明度 アクセントカラー カバー アートワーク ディスプレイ プレビュー"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모양 유리 시스템 검정 투명 다크 흐림 불투명 리퀴드 투명도 강조 색상 커버 아트워크 배경 spotlight 디스플레이 미리보기"
+            "value": "모양 유리 시스템 검정 투명 다크 흐림 불투명 리퀴드 투명도 강조 색상 커버 아트워크 디스플레이 미리보기"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "penampilan kaca sistem hitam lut sinar gelap kabur legap cecair kelutsinaran warna aksen kulit latar belakang spotlight paparan pratonton"
+            "value": "penampilan kaca sistem hitam lut sinar gelap kabur legap cecair kelutsinaran warna aksen kulit paparan pratonton"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "utseende glass system svart gjennomsiktig mørk uskarphet ugjennomsiktig flytende gjennomsiktighet uthevingsfarge omslag bakgrunn spotlight skjerm forhåndsvisning"
+            "value": "utseende glass system svart gjennomsiktig mørk uskarphet ugjennomsiktig flytende gjennomsiktighet uthevingsfarge omslag skjerm forhåndsvisning"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "weergave glas systeem zwart transparant donker vervaging ondoorzichtig vloeibaar transparantie accentkleur hoes illustratie achtergrond spotlight beeldscherm voorvertoning"
+            "value": "weergave glas systeem zwart transparant donker vervaging ondoorzichtig vloeibaar transparantie accentkleur hoes illustratie beeldscherm voorvertoning"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "wygląd szkło system czarny przezroczysty ciemny rozmycie nieprzezroczysty płynne przezroczystość kolor akcentu okładka tło spotlight monitor podgląd"
+            "value": "wygląd szkło system czarny przezroczysty ciemny rozmycie nieprzezroczysty płynne przezroczystość kolor akcentu okładka monitor podgląd"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "aparência vidro sistema preto transparente escuro desfoque opaco líquido transparência cor de destaque capa arte fundo spotlight tela pré-visualização"
+            "value": "aparência vidro sistema preto transparente escuro desfoque opaco líquido transparência cor de destaque capa arte tela pré-visualização"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspeto vidro sistema preto transparente escuro desfoque opaco líquido transparência cor de destaque capa arte fundo spotlight ecrã pré-visualização"
+            "value": "aspeto vidro sistema preto transparente escuro desfoque opaco líquido transparência cor de destaque capa arte ecrã pré-visualização"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspect sticlă sistem negru transparent întunecat neclaritate opac lichid transparență culoare de accent copertă fundal spotlight ecran previzualizare"
+            "value": "aspect sticlă sistem negru transparent întunecat neclaritate opac lichid transparență culoare de accent copertă ecran previzualizare"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "оформление стекло система чёрный прозрачный тёмный размытие непрозрачный жидкое прозрачность акцентный цвет обложка фон spotlight дисплей просмотр"
+            "value": "оформление стекло система чёрный прозрачный тёмный размытие непрозрачный жидкое прозрачность акцентный цвет обложка дисплей просмотр"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "vzhľad sklo systém čierna priehľadné tmavý rozmazanie nepriehľadný tekuté priehľadnosť farba zvýraznenia obal pozadie spotlight monitor náhľad"
+            "value": "vzhľad sklo systém čierna priehľadné tmavý rozmazanie nepriehľadný tekuté priehľadnosť farba zvýraznenia obal monitor náhľad"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "videz steklo sistem črno prosojno temno zameglitev neprosojno tekoče prosojnost poudarjena barva naslovnica ozadje spotlight zaslon predogled"
+            "value": "videz steklo sistem črno prosojno temno zameglitev neprosojno tekoče prosojnost poudarjena barva naslovnica zaslon predogled"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "utseende glas system svart genomskinlig mörk oskärpa ogenomskinlig flytande genomskinlighet accentfärg omslag bakgrund spotlight skärm förhandsvisning"
+            "value": "utseende glas system svart genomskinlig mörk oskärpa ogenomskinlig flytande genomskinlighet accentfärg omslag skärm förhandsvisning"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ลักษณะที่แสดง กระจก ระบบ ดำ โปร่งใส มืด เบลอ ทึบ ของเหลว ความโปร่งใส สีเน้น ปก พื้นหลัง spotlight จอภาพ ตัวอย่าง"
+            "value": "ลักษณะที่แสดง กระจก ระบบ ดำ โปร่งใส มืด เบลอ ทึบ ของเหลว ความโปร่งใส สีเน้น ปก จอภาพ ตัวอย่าง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "görünüm cam sistem siyah saydam koyu bulanık opak sıvı saydamlık vurgu rengi kapak arka plan spotlight ekran önizleme"
+            "value": "görünüm cam sistem siyah saydam koyu bulanık opak sıvı saydamlık vurgu rengi kapak ekran önizleme"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "вигляд скло система чорний прозорий темний розмиття непрозорий рідке прозорість колір акценту обкладинка тло spotlight дисплей перегляд"
+            "value": "вигляд скло система чорний прозорий темний розмиття непрозорий рідке прозорість колір акценту обкладинка дисплей перегляд"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "giao diện kính hệ thống đen trong suốt tối làm mờ không trong suốt lỏng độ trong suốt màu nhấn bìa nền spotlight màn hình xem trước"
+            "value": "giao diện kính hệ thống đen trong suốt tối làm mờ không trong suốt lỏng độ trong suốt màu nhấn bìa màn hình xem trước"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "外观 玻璃 系统 黑色 透明 深色 模糊 不透明 液态 透明度 强调色 封面 插图 背景 spotlight 显示器 预览"
+            "value": "外观 玻璃 系统 黑色 透明 深色 模糊 不透明 液态 透明度 强调色 封面 插图 显示器 预览"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "外觀 玻璃 系統 黑色 透明 深色 模糊 不透明 液態 透明度 強調色 封面 插圖 背景 spotlight 顯示器 預覽"
+            "value": "外觀 玻璃 系統 黑色 透明 深色 模糊 不透明 液態 透明度 強調色 封面 插圖 顯示器 預覽"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "look glass system black clear dark blur opaque liquid transparency accent colour cover artwork background spotlight display preview"
+            "value": "look glass system black clear dark blur opaque liquid transparency accent colour cover artwork display preview"
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "look glass system black clear dark blur opaque liquid transparency accent colour cover artwork background spotlight display preview"
+            "value": "look glass system black clear dark blur opaque liquid transparency accent colour cover artwork display preview"
           }
         }
       }
@@ -100512,222 +100512,222 @@
         }
       }
     },
-    "music apps sources apple spotify safari browser layout cover progress bar tint controls customize buttons favorite shuffle repeat sound output volume lyrics animated art artwork": {
+    "music apps sources apple spotify safari browser layout cover progress bar tint controls customize buttons favorite shuffle repeat sound output volume lyrics animated art artwork background spotlight": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "موسيقى تطبيقات مصادر apple spotify safari متصفح تخطيط غلاف شريط التقدم تلوين عناصر التحكم تخصيص أزرار مفضلة عشوائي تكرار إخراج الصوت مستوى الصوت كلمات متحرك عمل فني"
+            "value": "موسيقى تطبيقات مصادر apple spotify safari متصفح تخطيط غلاف شريط التقدم تلوين عناصر التحكم تخصيص أزرار مفضلة عشوائي تكرار إخراج الصوت مستوى الصوت كلمات متحرك عمل فني خلفية spotlight"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "música apps fonts apple spotify safari navegador disposició portada barra de progrés tint controls personalitzar botons preferit aleatori repetir sortida de so volum lletra animada"
+            "value": "música apps fonts apple spotify safari navegador disposició portada barra de progrés tint controls personalitzar botons preferit aleatori repetir sortida de so volum lletra animada fons spotlight"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "hudba aplikace zdroje apple spotify safari prohlížeč rozvržení obal průběh barva ovládání přizpůsobit tlačítka oblíbené náhodně opakovat výstup zvuku hlasitost text animovaný"
+            "value": "hudba aplikace zdroje apple spotify safari prohlížeč rozvržení obal průběh barva ovládání přizpůsobit tlačítka oblíbené náhodně opakovat výstup zvuku hlasitost text animovaný pozadí spotlight"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "musik apps kilder apple spotify safari browser layout cover statuslinje farve betjening tilpas knapper favorit bland gentag lydudgang lydstyrke sangtekst animeret"
+            "value": "musik apps kilder apple spotify safari browser layout cover statuslinje farve betjening tilpas knapper favorit bland gentag lydudgang lydstyrke sangtekst animeret baggrund spotlight"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "musik apps quellen apple spotify safari browser layout cover fortschrittsbalken färbung bedienelemente anpassen tasten favorit zufall wiederholen tonausgabe lautstärke text animiert artwork"
+            "value": "musik apps quellen apple spotify safari browser layout cover fortschrittsbalken färbung bedienelemente anpassen tasten favorit zufall wiederholen tonausgabe lautstärke text animiert artwork hintergrund spotlight"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "μουσική εφαρμογές πηγές apple spotify safari πρόγραμμα περιήγησης διάταξη εξώφυλλο γραμμή προόδου χρώμα χειριστήρια προσαρμογή κουμπιά αγαπημένο τυχαία επανάληψη έξοδος ήχου ένταση στίχοι κινούμενο"
+            "value": "μουσική εφαρμογές πηγές apple spotify safari πρόγραμμα περιήγησης διάταξη εξώφυλλο γραμμή προόδου χρώμα χειριστήρια προσαρμογή κουμπιά αγαπημένο τυχαία επανάληψη έξοδος ήχου ένταση στίχοι κινούμενο φόντο spotlight"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "música apps fuentes apple spotify safari navegador diseño portada barra de progreso tinte controles personalizar botones favorito aleatorio repetir salida de sonido volumen letra animada ilustración"
+            "value": "música apps fuentes apple spotify safari navegador diseño portada barra de progreso tinte controles personalizar botones favorito aleatorio repetir salida de sonido volumen letra animada ilustración fondo spotlight"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "musiikki apit lähteet apple spotify safari selain asettelu kansi edistymispalkki väri säätimet mukauta painikkeet suosikki sekoitus toisto äänen ulostulo äänenvoimakkuus sanat animoitu"
+            "value": "musiikki apit lähteet apple spotify safari selain asettelu kansi edistymispalkki väri säätimet mukauta painikkeet suosikki sekoitus toisto äänen ulostulo äänenvoimakkuus sanat animoitu tausta spotlight"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "musique apps sources apple spotify safari navigateur disposition pochette barre de progression teinte commandes personnaliser boutons favori aléatoire répéter sortie audio volume paroles animée illustration"
+            "value": "musique apps sources apple spotify safari navigateur disposition pochette barre de progression teinte commandes personnaliser boutons favori aléatoire répéter sortie audio volume paroles animée illustration fond spotlight"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מוזיקה יישומים מקורות apple spotify safari דפדפן פריסה עטיפה סרגל התקדמות צביעה פקדים התאמה כפתורים מועדף ערבוב חזרה פלט שמע עוצמת קול מילים מונפש"
+            "value": "מוזיקה יישומים מקורות apple spotify safari דפדפן פריסה עטיפה סרגל התקדמות צביעה פקדים התאמה כפתורים מועדף ערבוב חזרה פלט שמע עוצמת קול מילים מונפש רקע spotlight"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "संगीत ऐप्स स्रोत apple spotify safari ब्राउज़र लेआउट कवर प्रगति बार रंग नियंत्रण कस्टमाइज़ बटन पसंदीदा शफ़ल दोहराएँ ध्वनि आउटपुट वॉल्यूम बोल ऐनिमेटेड"
+            "value": "संगीत ऐप्स स्रोत apple spotify safari ब्राउज़र लेआउट कवर प्रगति बार रंग नियंत्रण कस्टमाइज़ बटन पसंदीदा शफ़ल दोहराएँ ध्वनि आउटपुट वॉल्यूम बोल ऐनिमेटेड बैकग्राउंड spotlight"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "glazba appovi izvori apple spotify safari preglednik raspored omot traka napretka boja kontrole prilagodi tipke omiljeno nasumično ponovi izlaz zvuka glasnoća tekst animirano"
+            "value": "glazba appovi izvori apple spotify safari preglednik raspored omot traka napretka boja kontrole prilagodi tipke omiljeno nasumično ponovi izlaz zvuka glasnoća tekst animirano pozadina spotlight"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "zene appok források apple spotify safari böngésző elrendezés borító folyamatjelző szín vezérlők testreszabás gombok kedvenc véletlen ismétlés hangkimenet hangerő dalszöveg animált"
+            "value": "zene appok források apple spotify safari böngésző elrendezés borító folyamatjelző szín vezérlők testreszabás gombok kedvenc véletlen ismétlés hangkimenet hangerő dalszöveg animált háttér spotlight"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "musik app sumber apple spotify safari browser tata letak sampul bar kemajuan warna kontrol sesuaikan tombol favorit acak ulangi keluaran suara volume lirik animasi"
+            "value": "musik app sumber apple spotify safari browser tata letak sampul bar kemajuan warna kontrol sesuaikan tombol favorit acak ulangi keluaran suara volume lirik animasi latar spotlight"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "musica app fonti apple spotify safari browser layout copertina barra di avanzamento colore controlli personalizza pulsanti preferito casuale ripeti uscita audio volume testo animata"
+            "value": "musica app fonti apple spotify safari browser layout copertina barra di avanzamento colore controlli personalizza pulsanti preferito casuale ripeti uscita audio volume testo animata sfondo spotlight"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "音楽 アプリ ソース apple spotify safari ブラウザ レイアウト カバー 進行状況バー 色 コントロール カスタマイズ ボタン お気に入り シャッフル リピート サウンド出力 音量 歌詞 アニメーション アートワーク"
+            "value": "音楽 アプリ ソース apple spotify safari ブラウザ レイアウト カバー 進行状況バー 色 コントロール カスタマイズ ボタン お気に入り シャッフル リピート サウンド出力 音量 歌詞 アニメーション アートワーク 背景 spotlight"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "음악 앱 출처 apple spotify safari 브라우저 레이아웃 커버 진행 막대 색상 제어기 사용자화 버튼 즐겨찾기 임의 재생 반복 사운드 출력 음량 가사 움직이는 아트워크"
+            "value": "음악 앱 출처 apple spotify safari 브라우저 레이아웃 커버 진행 막대 색상 제어기 사용자화 버튼 즐겨찾기 임의 재생 반복 사운드 출력 음량 가사 움직이는 아트워크 배경 spotlight"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "muzik app sumber apple spotify safari pelayar susun atur kulit bar kemajuan warna kawalan sesuaikan butang kegemaran kocok ulang output bunyi kelantangan lirik animasi"
+            "value": "muzik app sumber apple spotify safari pelayar susun atur kulit bar kemajuan warna kawalan sesuaikan butang kegemaran kocok ulang output bunyi kelantangan lirik animasi latar belakang spotlight"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "musikk apper kilder apple spotify safari nettleser oppsett omslag framdriftslinje farge kontroller tilpass knapper favoritt tilfeldig gjenta lydutgang volum sangtekst animert"
+            "value": "musikk apper kilder apple spotify safari nettleser oppsett omslag framdriftslinje farge kontroller tilpass knapper favoritt tilfeldig gjenta lydutgang volum sangtekst animert bakgrunn spotlight"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "muziek apps bronnen apple spotify safari browser indeling hoes voortgangsbalk kleur regelaars aanpassen knoppen favoriet willekeurig herhalen geluidsuitvoer volume songtekst geanimeerd illustratie"
+            "value": "muziek apps bronnen apple spotify safari browser indeling hoes voortgangsbalk kleur regelaars aanpassen knoppen favoriet willekeurig herhalen geluidsuitvoer volume songtekst geanimeerd illustratie achtergrond spotlight"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "muzyka aplikacje źródła apple spotify safari przeglądarka układ okładka pasek postępu barwa narzędzia dostosuj przyciski ulubione losowo powtarzanie wyjście dźwięku głośność tekst animowana"
+            "value": "muzyka aplikacje źródła apple spotify safari przeglądarka układ okładka pasek postępu barwa narzędzia dostosuj przyciski ulubione losowo powtarzanie wyjście dźwięku głośność tekst animowana tło spotlight"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "música apps fontes apple spotify safari navegador layout capa barra de progresso cor controles personalizar botões favorito aleatório repetir saída de som volume letra animada arte"
+            "value": "música apps fontes apple spotify safari navegador layout capa barra de progresso cor controles personalizar botões favorito aleatório repetir saída de som volume letra animada arte fundo spotlight"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "música apps fontes apple spotify safari navegador esquema capa barra de progresso cor controlos personalizar botões favorito aleatório repetir saída de som volume letra animada arte"
+            "value": "música apps fontes apple spotify safari navegador esquema capa barra de progresso cor controlos personalizar botões favorito aleatório repetir saída de som volume letra animada arte fundo spotlight"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "muzică aplicații surse apple spotify safari browser aranjare copertă bară de progres culoare comenzi personalizare butoane favorit amestecare repetare ieșire sunet volum versuri animată"
+            "value": "muzică aplicații surse apple spotify safari browser aranjare copertă bară de progres culoare comenzi personalizare butoane favorit amestecare repetare ieșire sunet volum versuri animată fundal spotlight"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "музыка приложения источники apple spotify safari браузер макет обложка полоса прогресса цвет элементы управления настроить кнопки избранное перемешивание повтор вывод звука громкость текст анимированная"
+            "value": "музыка приложения источники apple spotify safari браузер макет обложка полоса прогресса цвет элементы управления настроить кнопки избранное перемешивание повтор вывод звука громкость текст анимированная фон spotlight"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "hudba aplikácie zdroje apple spotify safari prehliadač rozloženie obal priebeh farba ovládanie prispôsobiť tlačidlá obľúbené náhodne opakovať výstup zvuku hlasitosť text animovaný"
+            "value": "hudba aplikácie zdroje apple spotify safari prehliadač rozloženie obal priebeh farba ovládanie prispôsobiť tlačidlá obľúbené náhodne opakovať výstup zvuku hlasitosť text animovaný pozadie spotlight"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "glasba aplikacije viri apple spotify safari brskalnik postavitev naslovnica vrstica napredka barva kontrolniki prilagodi gumbi priljubljeno naključno ponovi izhod zvoka glasnost besedilo animirano"
+            "value": "glasba aplikacije viri apple spotify safari brskalnik postavitev naslovnica vrstica napredka barva kontrolniki prilagodi gumbi priljubljeno naključno ponovi izhod zvoka glasnost besedilo animirano ozadje spotlight"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "musik appar källor apple spotify safari webbläsare layout omslag förloppsindikator färg reglage anpassa knappar favorit blanda upprepa ljudutgång volym låttext animerad"
+            "value": "musik appar källor apple spotify safari webbläsare layout omslag förloppsindikator färg reglage anpassa knappar favorit blanda upprepa ljudutgång volym låttext animerad bakgrund spotlight"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เพลง แอป แหล่งที่มา apple spotify safari เบราว์เซอร์ เลย์เอาต์ ปก แถบความคืบหน้า สี ตัวควบคุม ปรับแต่ง ปุ่ม รายการโปรด สุ่ม เล่นซ้ำ ช่องสัญญาณออกเสียง ระดับเสียง เนื้อเพลง เคลื่อนไหว"
+            "value": "เพลง แอป แหล่งที่มา apple spotify safari เบราว์เซอร์ เลย์เอาต์ ปก แถบความคืบหน้า สี ตัวควบคุม ปรับแต่ง ปุ่ม รายการโปรด สุ่ม เล่นซ้ำ ช่องสัญญาณออกเสียง ระดับเสียง เนื้อเพลง เคลื่อนไหว พื้นหลัง spotlight"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "müzik uygulamalar kaynaklar apple spotify safari tarayıcı yerleşim kapak ilerleme çubuğu renk denetimler özelleştir düğmeler sık kullanılan karıştır tekrarla ses çıkışı ses düzeyi sözler hareketli"
+            "value": "müzik uygulamalar kaynaklar apple spotify safari tarayıcı yerleşim kapak ilerleme çubuğu renk denetimler özelleştir düğmeler sık kullanılan karıştır tekrarla ses çıkışı ses düzeyi sözler hareketli arka plan spotlight"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "музика програми джерела apple spotify safari браузер макет обкладинка смуга поступу колір елементи керування налаштувати кнопки вподобане перемішування повтор вивід звуку гучність текст анімована"
+            "value": "музика програми джерела apple spotify safari браузер макет обкладинка смуга поступу колір елементи керування налаштувати кнопки вподобане перемішування повтор вивід звуку гучність текст анімована тло spotlight"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "nhạc ứng dụng nguồn apple spotify safari trình duyệt bố cục bìa thanh tiến trình tô màu điều khiển tùy chỉnh nút yêu thích trộn bài lặp lại đầu ra âm thanh âm lượng lời bài hát động"
+            "value": "nhạc ứng dụng nguồn apple spotify safari trình duyệt bố cục bìa thanh tiến trình tô màu điều khiển tùy chỉnh nút yêu thích trộn bài lặp lại đầu ra âm thanh âm lượng lời bài hát động nền spotlight"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音乐 App 来源 apple spotify safari 浏览器 布局 封面 进度条 着色 控制项 自定义 按钮 个人收藏 随机播放 重复 声音输出 音量 歌词 动态 插图"
+            "value": "音乐 App 来源 apple spotify safari 浏览器 布局 封面 进度条 着色 控制项 自定义 按钮 个人收藏 随机播放 重复 声音输出 音量 歌词 动态 插图 背景 spotlight"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "音樂 App 來源 apple spotify safari 瀏覽器 佈局 封面 進度列 上色 控制項目 自訂 按鈕 喜好項目 隨機播放 重複 聲音輸出 音量 歌詞 動態 插圖"
+            "value": "音樂 App 來源 apple spotify safari 瀏覽器 佈局 封面 進度列 上色 控制項目 自訂 按鈕 喜好項目 隨機播放 重複 聲音輸出 音量 歌詞 動態 插圖 背景 spotlight"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "music apps sources apple spotify safari browser layout cover progress bar tint controls customise buttons favourite shuffle repeat sound output volume lyrics animated art artwork"
+            "value": "music apps sources apple spotify safari browser layout cover progress bar tint controls customise buttons favourite shuffle repeat sound output volume lyrics animated art artwork background spotlight"
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "music apps sources apple spotify safari browser layout cover progress bar tint controls customise buttons favourite shuffle repeat sound output volume lyrics animated art artwork"
+            "value": "music apps sources apple spotify safari browser layout cover progress bar tint controls customise buttons favourite shuffle repeat sound output volume lyrics animated art artwork background spotlight"
           }
         }
       }

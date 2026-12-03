@@ -9,9 +9,9 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// How the notch looks: Liquid Glass from black to clear, how much it blurs what's behind it, the
-/// accent color, and the background while music plays. With more than one display, each keeps its
-/// own look unless they share one; the preview above shows the display being edited.
+/// How the notch looks: Liquid Glass from black to clear, how much it blurs what's behind it, and the
+/// accent color. With more than one display, each keeps its own look unless they share one; the
+/// preview above shows the display being edited. The background behind the player is in Player.
 struct AppearancePage: View {
     @EnvironmentObject private var preview: SettingsPreview
     @AppStorage(Preferences.sameLook) private var sameLook = false
@@ -65,23 +65,18 @@ enum GlassSlider {
 
 /// The look's settings for one display, or the shared one.
 private struct LookEditor: View {
-    let display: String
     @ObservedObject private var accessibility = SystemAccessibility.shared
     @AppStorage private var followsSystem: Bool
     @AppStorage private var darkness: Double
     @AppStorage private var blur: Double
-    @AppStorage private var background: MusicBackground
-    @AppStorage(Preferences.musicLayout) private var layout = PlayerLayout.top
     @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
 
     init(display: String, shared: Bool) {
         if !shared { Preferences.seed(display) }
         func key(_ name: String) -> String { shared ? name : Preferences.key(name, for: display) }
-        self.display = display
         _followsSystem = AppStorage(wrappedValue: false, key(Preferences.glassFollowsSystem))
         _darkness = AppStorage(wrappedValue: 0, key(Preferences.glassDarkness))
         _blur = AppStorage(wrappedValue: 0, key(Preferences.glassBlur))
-        _background = AppStorage(wrappedValue: .none, key(Preferences.musicBackground))
     }
 
     var body: some View {
@@ -111,15 +106,6 @@ private struct LookEditor: View {
             Toggle(isOn: Binding(get: { accentSource == .artwork }, set: { accentSource = $0 ? .artwork : .system })) {
                 Text("Use cover colors")
                 Text("Tints the notch with the cover's colors, instead of your Mac's accent color.")
-            }
-            CenteredRow(alignment: .top) {
-                // Level with the tops of the pictures, inside their rings.
-                Text("Background")
-                    .padding(.top, 3)
-            } trailing: {
-                ThumbnailPicker(selection: $background, options: MusicBackground.allCases.map { ($0, $0.title) }, columns: 3) { background in
-                    NotchThumbnail(layout: layout, display: display, background: background)
-                }
             }
         }
     }

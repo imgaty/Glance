@@ -10,6 +10,8 @@ import SwiftUI
 
 struct PlayerPage: View {
     @EnvironmentObject private var preview: SettingsPreview
+    @AppStorage(Preferences.sameLook) private var sameLook = false
+    @State private var screens = NSScreen.screens
     @State private var customizing = false
     @AppStorage(Preferences.lyrics) private var lyrics = true
     @AppStorage(Preferences.musicHiddenApps) private var hiddenApps = ""
@@ -35,6 +37,14 @@ struct PlayerPage: View {
                         NotchThumbnail(layout: layout, display: preview.display)
                     }
                 }
+                // Each display keeps its own background, as its own look, unless they share one.
+                if screens.count > 1, !sameLook {
+                    Picker("Display", selection: $preview.display) {
+                        ForEach(screens, id: \.notchID) { Text($0.localizedName).tag($0.notchID) }
+                    }
+                }
+                BackgroundPicker(display: preview.display, shared: sameLook, layout: layout)
+                    .id(sameLook ? "shared" : preview.display)
                 CenteredRow {
                     Text("Controls")
                     Text("Choose the buttons beside the playback controls.")
@@ -81,6 +91,36 @@ struct PlayerPage: View {
         }
         .sheet(isPresented: $customizing) {
             ControlsSheet(display: preview.display, top: preview.top)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            screens = NSScreen.screens
+        }
+    }
+}
+
+/// The background behind the player for one display, or the shared one: the same setting as
+/// before it moved here from Notch Appearance, so a background chosen there stays.
+private struct BackgroundPicker: View {
+    let display: String
+    let layout: PlayerLayout
+    @AppStorage private var background: MusicBackground
+
+    init(display: String, shared: Bool, layout: PlayerLayout) {
+        if !shared { Preferences.seed(display) }
+        self.display = display
+        self.layout = layout
+        _background = AppStorage(wrappedValue: .none, shared ? Preferences.musicBackground : Preferences.key(Preferences.musicBackground, for: display))
+    }
+
+    var body: some View {
+        CenteredRow(alignment: .top) {
+            // Level with the tops of the pictures, inside their rings.
+            Text("Background")
+                .padding(.top, 3)
+        } trailing: {
+            ThumbnailPicker(selection: $background, options: MusicBackground.allCases.map { ($0, $0.title) }, columns: 3) { background in
+                NotchThumbnail(layout: layout, display: display, background: background)
+            }
         }
     }
 }

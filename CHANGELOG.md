@@ -29,6 +29,14 @@
   `Shortcuts`. It comes back once you switch away. A call that rings and an
   alarm always show.
 
+- Changed `Background`, the song's colors behind the player, to sit in
+  **Settings > Player** rather than **Settings > Appearance**, keeping the
+  background you chose.
+
+- Fixed the song's colors staying behind the tray as the notch turned to it,
+  and coming back only after the player did. They now leave and come back
+  with the player.
+
 - Fixed an AirPods case running low showing macOS's banner under the menu bar
   rather than in the notch, when its level came in just after the earbuds
   connected, as it often does after the Mac wakes.
