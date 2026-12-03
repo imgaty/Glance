@@ -85,4 +85,34 @@ struct AppInFrontTests {
         model.appHidden = []
         #expect(model.activities == both)
     }
+
+    @Test("An activity that starts while its app is in front never comes in, and comes in once its app leaves")
+    @MainActor func startsInFront() {
+        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
+        var front: String? = "com.spotify.client"
+        model.appsInFront = {
+            AppInFront.hidden(sources: model.activity ? [.music: "com.spotify.client"] : [:], frontmost: front, covering: nil)
+        }
+        model.changeActivityPresentation { model.activity = true }
+        #expect(model.activities.isEmpty)
+        #expect(model.appHidden == [.music])
+        // Nothing moved: no fold, no growth, no transition under way.
+        #expect(!model.activityFolded && !model.activityOpening)
+        #expect(model.activityTransitionTask == nil)
+        // Its app gone from the front, the next change brings it in.
+        front = "com.apple.finder"
+        model.changeActivityPresentation {}
+        #expect(model.activities == [.music])
+        #expect(model.appHidden.isEmpty)
+    }
+
+    @Test("Opened, nothing steps aside or comes back until the notch closes")
+    @MainActor func openStays() {
+        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
+        model.activity = true
+        model.state = .open
+        model.appsInFront = { [.music] }
+        model.changeActivityPresentation {}
+        #expect(model.appHidden.isEmpty)
+    }
 }

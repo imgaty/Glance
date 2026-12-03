@@ -26,8 +26,9 @@
   the iPhone, and on a display where one of that app's windows is full screen
   or fills it: music for the app playing it, a call for its app, a timer or
   the stopwatch for `Clock`, a voice memo for `Voice Memos` and a shortcut for
-  `Shortcuts`. It comes back once you switch away. A call that rings and an
-  alarm always show.
+  `Shortcuts`. One that starts while its app is in front doesn't show at all,
+  and each comes back once you switch away. A call that rings and an alarm
+  always show.
 
 - Changed `Background`, the song's colors behind the player, to sit in
   **Settings > Player** rather than **Settings > Appearance**, keeping the

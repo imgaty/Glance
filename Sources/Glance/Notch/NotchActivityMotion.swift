@@ -71,6 +71,7 @@ extension NotchModel {
         transaction.disablesAnimations = reduced || animation == nil
         withTransaction(transaction) {
             changes()
+            settleAppHidden()
             guard before != activityPresentation else { return }
             feedbackAtCommit = true
             toolPresentation = false

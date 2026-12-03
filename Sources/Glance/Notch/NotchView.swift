@@ -397,6 +397,18 @@ final class NotchModel: ObservableObject {
     @Published var dismissed: Set<Activity> = []
     /// Stepped aside while their own app is in front, or covers this display (see `AppInFront`).
     @Published var appHidden: Set<Activity> = []
+    /// The activities going on whose app is in front, or covers this display, worked out afresh.
+    var appsInFront: (() -> Set<Activity>)?
+
+    /// Brings `appHidden` up to date, in whatever change is under way, so an activity that starts
+    /// while its app is in front never comes in at all, rather than coming in and stepping aside a
+    /// moment later. Not while the notch is open, whose page stays as it is.
+    func settleAppHidden() {
+        guard state != .open, let appsInFront else { return }
+        let hidden = appsInFront()
+        guard hidden != appHidden else { return }
+        appHidden = hidden
+    }
 
     /// Those showing now, in the order they started: every one going on, whatever else is. The first
     /// has the notch, the second is detached beside it, and the rest wait their turn.

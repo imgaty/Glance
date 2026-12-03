@@ -558,6 +558,7 @@ final class NotchController {
                     }
                 }
         }
+        model.appsInFront = { [weak self] in self?.activitiesForAppsInFront() ?? [] }
         watchAppsInFront()
         settingsWatch = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .map { _ in UserDefaults.standard.bool(forKey: Preferences.liveActivity) && LiveActivityPlace.allows(Preferences.liveActivity) }
@@ -2550,22 +2551,35 @@ final class NotchController {
 
     /// Steps each activity aside while its app is in front or covers this display, and brings it
     /// back after, with the same motion as one swiped away. Not while the notch is open, whose page
-    /// stays as it is; it's done once it closes.
+    /// stays as it is; it's done once it closes. An activity that starts while its app is in front
+    /// is settled as it starts (see `NotchModel.settleAppHidden`), so it never comes in.
     private func stepAsideForApps() {
+        guard model.state != .open else { return }
+        let hidden = activitiesForAppsInFront()
+        guard hidden != model.appHidden else { return }
+        let leaving = !hidden.subtracting(model.appHidden).isEmpty
+        model.changeActivityPresentation(animation: leaving ? IslandMotion.fold : IslandMotion.open) { model.appHidden = hidden }
+    }
+
+    /// The activities going on whose app is in front, or has a window covering this display.
+    private func activitiesForAppsInFront() -> Set<NotchModel.Activity> {
         let sources = AppInFront.sources(
             music: model.activity ? nowPlaying.appBundleID : nil, call: model.call, timer: model.timer != nil,
             stopwatch: model.stopwatch != nil, voiceMemo: model.voiceMemo != nil, shortcut: model.shortcut != nil)
-        var hidden: Set<NotchModel.Activity> = []
-        if !sources.isEmpty {
-            let frames = AppInFront.frames(of: screen)
-            hidden = AppInFront.hidden(
-                sources: sources, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-                covering: AppInFront.covering(windows: AppInFront.windows(), screen: frames.screen, visible: frames.visible))
+        guard !sources.isEmpty else {
+            if !model.appHidden.isEmpty { NotchModel.log.notice("Stepped aside for their app: [], nothing from an app") }
+            return []
         }
-        guard hidden != model.appHidden, model.state != .open else { return }
-        NotchModel.log.notice("Stepped aside for their app: \(hidden.map(\.rawValue).sorted(), privacy: .public)")
-        let leaving = !hidden.subtracting(model.appHidden).isEmpty
-        model.changeActivityPresentation(animation: leaving ? IslandMotion.fold : IslandMotion.open) { model.appHidden = hidden }
+        let frames = AppInFront.frames(of: screen)
+        let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let covering = AppInFront.covering(windows: AppInFront.windows(), screen: frames.screen, visible: frames.visible)
+        let hidden = AppInFront.hidden(sources: sources, frontmost: frontmost, covering: covering)
+        if hidden != model.appHidden {
+            NotchModel.log.notice(
+                "Stepped aside for their app: \(hidden.map(\.rawValue).sorted(), privacy: .public), front \(frontmost ?? "none", privacy: .public), covering \(covering ?? "none", privacy: .public)"
+            )
+        }
+        return hidden
     }
 
     private var appsInFrontWatch: [AnyCancellable] = []
