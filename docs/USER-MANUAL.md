@@ -98,9 +98,12 @@ outside it, press Escape (with `Accessibility` allowed) or swipe up. Opened by
 hovering, it closes when the pointer leaves it. With no song, playing or
 paused, and no live activity, there's no player to open: the notch opens to the
 tray, and with the tray off it stays as it is. The player's shortcut then does
-nothing, and swiping stays on the tray. Swipes follow your fingers and settle
-on their own spring; changing tools keeps the notch open, including while the
-pointer remains over the wider tray. Tools remain interactive during animation.
+nothing, and swiping stays on the tray. A paused song leaves the notch after a
+moment; clicking or hovering then opens the tray, with the player a swipe away,
+or the player with the tray off. The player's shortcut still opens the player.
+Swipes follow your fingers and settle on their own spring; changing tools keeps
+the notch open, including while the pointer remains over the wider tray. Tools
+remain interactive during animation.
 
 With the pointer on it, the closed notch swells a little at its ends and bottom,
 leaning toward the pointer: the end nearer the pointer reaches out, the other

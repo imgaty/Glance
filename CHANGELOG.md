@@ -476,6 +476,10 @@
 
 ### Opening and displays
 
+- Fixed a click on the notch opening the player while the song was paused and
+  no longer showed in the notch. It now opens the tray, with the player a swipe
+  away, or the player with the tray off.
+
 - Fixed a click on the notch opening nothing, and a click elsewhere no longer
   closing it, after Sound was pressed again while it was still fading out.
   It lasted until Glance quit.

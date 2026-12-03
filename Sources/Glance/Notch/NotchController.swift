@@ -1537,9 +1537,12 @@ final class NotchController {
             return
         }
         // With no song and no live activity, there's no player to open to: the tray instead, or
-        // nothing, as the Dynamic Island has nothing to expand with nothing going on.
-        guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty, trayOn: Tray.isOn) else {
-            Self.clicks.notice("Nothing to open: song \(self.nowPlaying.hasMedia, privacy: .public), activities \(self.model.activities.count, privacy: .public)")
+        // nothing, as the Dynamic Island has nothing to expand with nothing going on. A paused song
+        // gone from the notch opens to the tray too, from a click or the pointer; its shortcut still
+        // opens the player.
+        let paused = !holds.contains(.keyboard) && songOutOfSight
+        guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty, paused: paused, trayOn: Tray.isOn) else {
+            Self.clicks.notice("Nothing to open: song \(self.nowPlaying.hasMedia, privacy: .public), playing \(self.nowPlaying.isPlaying, privacy: .public), activities \(self.model.activities.count, privacy: .public)")
             return
         }
         // Dismissing the announcement and choosing the open destination share one housing fold.
@@ -1604,10 +1607,13 @@ final class NotchController {
     }
 
     /// What opening the notch shows: the page asked for; the tray in place of a player with nothing in
-    /// it; or, with the tray off too, nothing.
-    nonisolated static func openingPage(_ asked: NotchPage, forDrop: Bool, playerEmpty: Bool, trayOn: Bool) -> NotchPage? {
-        guard asked == .player, !forDrop, playerEmpty else { return asked }
-        return trayOn ? .tray : nil
+    /// it, or nothing with the tray off too; the tray in place of a paused song's player once its
+    /// live activity has left the notch, the player hidden behind it rather than gone, so with the
+    /// tray off it's the player (the user, 2026-12-03).
+    nonisolated static func openingPage(_ asked: NotchPage, forDrop: Bool, playerEmpty: Bool, paused: Bool = false, trayOn: Bool) -> NotchPage? {
+        guard asked == .player, !forDrop else { return asked }
+        if playerEmpty { return trayOn ? .tray : nil }
+        return paused && trayOn ? .tray : asked
     }
 
     /// Nothing for the player to show: no song, and no live activity it would open to or show.
@@ -1615,6 +1621,17 @@ final class NotchController {
 
     nonisolated static func playerEmpty(hasMedia: Bool, activities: [NotchModel.Activity]) -> Bool {
         !hasMedia && activities.allSatisfy { $0 == .music }
+    }
+
+    /// A song that isn't playing, with nothing in the closed notch: its live activity folds away a
+    /// moment after a pause, and a click there then isn't on the song (the user, 2026-12-03: "song
+    /// is paused and when I click the notch it still opens the player").
+    private var songOutOfSight: Bool {
+        Self.songOutOfSight(playing: nowPlaying.isPlaying, activities: model.activities)
+    }
+
+    nonisolated static func songOutOfSight(playing: Bool, activities: [NotchModel.Activity]) -> Bool {
+        !playing && activities.isEmpty
     }
 
     /// Whether hovering the closed notch leads anywhere: with an empty player and the tray off, it
