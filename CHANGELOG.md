@@ -573,6 +573,11 @@
   simply move forward to it.
 - Changed the Live Activities page's icon in the sidebar to macOS's own Live
   Activities icon, a clock on blue.
+- Added Glance's icon in the menu bar turning your accent color while a new
+  version waits, with `Check for Updates…` reading `Update…`, with a dot in
+  the menu bar menu, and as an accent button in **Settings > General**, which
+  says `New update available`, until it's installed or skipped. Updates are
+  found and installed as before.
 
 ### Accessibility and languages
 

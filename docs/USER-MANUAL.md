@@ -933,7 +933,7 @@ Glance's icon in the menu bar opens a menu:
 | Item | Operation |
 | --- | --- |
 | `Glance` switch | Turns the notch off on every display, until it's turned back on |
-| `Check for Updates…` | Looks for a new version now |
+| `Check for Updates…` | Looks for a new version now; reads `Update…`, with a dot, while a new version waits, and shows it |
 | `Rebuild` | Brings in what's new on Glance's branch on GitHub, then builds Glance again from its source and relaunches it (builds made from source only) |
 | `Glance Settings…` | Opens Settings |
 | `Quit Glance` | Closes the notch away, then quits Glance, as any other way of quitting it does but `Force Quit` |
@@ -969,7 +969,7 @@ After that, they change only in Glance. An update keeps every setting as it was.
 | --- | --- |
 | `Open at login` | Starts Glance when you log in |
 | `Permissions` | Shows each permission, why it's asked and whether it's allowed, over the Settings window |
-| `Check for Updates…` | Looks for a new version now |
+| `Check for Updates…` | Looks for a new version now; while a new version waits, reads `Update…` and shows it, with `New update available` beside the version |
 | `Update automatically` | Looks for, downloads and installs new versions on its own |
 
 Opening lyrics in the preview makes room for a narrower lyrics column while
@@ -1149,6 +1149,13 @@ Glance looks for a new version once a day. With **Update automatically** on, it
 downloads and installs it the next time Glance quits; otherwise it asks first.
 To check now, use **Check for Updates…** in the menu bar menu or in
 **Settings > General**.
+
+While a new version waits, Glance's icon in the menu bar turns your accent
+color, and **Check for Updates…** reads **Update…**: with a dot in the menu
+bar menu, and as an accent button in **Settings > General**, which says
+`New update available`. Choose it to see the new version and install it. The
+icon goes back to its own colors once it's installed, or once you choose
+**Skip This Version**.
 
 Updates come from Glance's
 [releases](https://github.com/imgaty/Glance/releases), and are installed only if

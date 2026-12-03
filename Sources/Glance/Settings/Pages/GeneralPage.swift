@@ -26,10 +26,21 @@ struct GeneralPage: View {
             Section {
                 CenteredRow {
                     Text("Version \(BuildInfo.version)")
-                    Text("New versions come from Glance's releases on GitHub.")
+                    if updater.foundVersion != nil {
+                        Text("New update available").foregroundStyle(Color.accentColor)
+                    } else {
+                        Text("New versions come from Glance's releases on GitHub.")
+                    }
                 } trailing: {
-                    Button("Check for Updates…", action: updater.checkForUpdates)
-                        .disabled(!updater.canCheck)
+                    if updater.foundVersion != nil {
+                        // A short accent button, as Software Update's own (the user chose it, 2026-12-03).
+                        Button("Update…", action: updater.checkForUpdates)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!updater.canCheck)
+                    } else {
+                        Button("Check for Updates…", action: updater.checkForUpdates)
+                            .disabled(!updater.canCheck)
+                    }
                 }
                 Toggle(
                     String(localized: "Update automatically"),

@@ -20,6 +20,10 @@ final class Updater: NSObject, ObservableObject {
     @Published private(set) var isAvailable = false
     /// False while a check is underway, and when the updater isn't available.
     @Published private(set) var canCheck = false
+    /// The version of a newer release Sparkle found that isn't installed yet: the menu bar icon has a
+    /// dot, and Check for Updates… reads Update…, until it's installed, skipped or no longer offered.
+    /// Kept between launches, so the dot doesn't wait for the next day's check.
+    @Published private(set) var foundVersion: String?
 
     /// Looking every day, downloading and installing, all without asking.
     var updatesAutomatically: Bool {
@@ -38,9 +42,10 @@ final class Updater: NSObject, ObservableObject {
     /// would greet them with an error, so they leave it off.
     func start() {
         guard controller == nil, Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil else { return }
-        let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+        let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
         self.controller = controller
         isAvailable = true
+        found(Self.waiting(UserDefaults.standard.string(forKey: Preferences.updateFound), installed: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String))
         canCheckWatch = controller.updater.observe(\.canCheckForUpdates, options: [.initial]) { [weak self] updater, _ in
             let can = updater.canCheckForUpdates
             Task { @MainActor in self?.canCheck = can }
@@ -49,6 +54,41 @@ final class Updater: NSObject, ObservableObject {
 
     func checkForUpdates() {
         controller?.checkForUpdates(nil)
+    }
+
+    /// A release found earlier, if it's still newer than the version running, which it isn't once
+    /// it's installed. Compared as Sparkle compares versions.
+    nonisolated static func waiting(_ found: String?, installed: String?) -> String? {
+        guard let found, let installed else { return nil }
+        return SUStandardVersionComparator.default.compareVersion(installed, toVersion: found) == .orderedAscending ? found : nil
+    }
+
+    func found(_ version: String?) {
+        foundVersion = version
+        if let version {
+            UserDefaults.standard.set(version, forKey: Preferences.updateFound)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Preferences.updateFound)
+        }
+    }
+}
+
+/// What Sparkle found, for the dot and Update…. Nothing here changes how updates are looked for,
+/// downloaded or installed, so releases and the appcast stay as every installed version reads them.
+extension Updater: SPUUpdaterDelegate {
+    nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let version = item.versionString
+        Task { @MainActor in self.found(version) }
+    }
+
+    /// Up to date, or the newest release needs a newer macOS, or was skipped.
+    nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        Task { @MainActor in self.found(nil) }
+    }
+
+    nonisolated func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
+        guard choice == .skip else { return }
+        Task { @MainActor in self.found(nil) }
     }
 }
 

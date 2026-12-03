@@ -45,6 +45,7 @@ final class StatusBarController: NSObject {
     private let updatesItem = NSMenuItem(title: String(localized: "Check for Updates…"), action: #selector(updatesFromMenu), keyEquivalent: "")
     private let rebuildItem = NSMenuItem(title: "Rebuild", action: #selector(rebuildFromMenu), keyEquivalent: "")
     private var canCheckWatch: AnyCancellable?
+    private var updateWatch: AnyCancellable?
     private var buildProcess: Process?
     private var enabledWatch: NSKeyValueObservation?
     private var pressWatch: Any?
@@ -87,6 +88,11 @@ final class StatusBarController: NSObject {
         }
 
         canCheckWatch = Updater.shared.$canCheck.sink { [weak self] can in self?.updatesItem.isEnabled = can }
+        // The icon in the accent color, and Update… in the menus, while a new version waits.
+        updateWatch = Updater.shared.$foundVersion.sink { [weak self] version in
+            self?.icon?.setTinted(version != nil)
+            self?.updatesItem.title = StatusMenu.updatesTitle(waiting: version != nil)
+        }
         panel.onClose = { [weak self] window in self?.statusItem.endPresenting(window) }
 
         // A slash across the icon while the notch is off.
@@ -131,7 +137,7 @@ final class StatusBarController: NSObject {
     /// panel's own; with no row lit, Space is the switch's, if it has the focus.
     private func key(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return false }
-        let rows = StatusMenu.rows(state, canCheck: Updater.shared.canCheck)
+        let rows = StatusMenu.rows(state, canCheck: Updater.shared.canCheck, updateWaiting: Updater.shared.foundVersion != nil)
         let next: StatusMenu.Action?
         switch event.specialKey {
         case .downArrow?: next = StatusMenu.step(rows, from: state.lit, by: 1)
@@ -381,6 +387,9 @@ final class StatusIcon {
     private var swap: CGFloat = 1
     private var slash: CGFloat = 0
     private var slashTarget: CGFloat = 0
+    /// In the accent color, while a new version waits.
+    private var tinted = false
+    private var accentWatch: NSObjectProtocol?
     private var timer: Timer?
     /// The first time it's set, as Glance starts, it's drawn at once.
     private var started = false
@@ -389,6 +398,11 @@ final class StatusIcon {
         self.button = button
         self.symbol = symbol
         draw()
+        // A new accent color chosen in System Settings, taken at once.
+        accentWatch = NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main) {
+            [weak self] _ in
+            MainActor.assumeIsolated { if self?.tinted == true { self?.draw() } }
+        }
     }
 
     func setSymbol(_ image: NSImage) {
@@ -408,6 +422,14 @@ final class StatusIcon {
         } else {
             run()
         }
+    }
+
+    /// The icon in the accent color while a new version waits (the user, 2026-12-03: "i want the
+    /// menubar icon the accent color").
+    func setTinted(_ tinted: Bool) {
+        guard tinted != self.tinted else { return }
+        self.tinted = tinted
+        draw()
     }
 
     /// About a quarter of a second for either, eased.
@@ -433,6 +455,15 @@ final class StatusIcon {
     }
 
     private func draw() {
+        let image = Self.image(symbol: symbol, previous: previous, swap: swap, slash: slash, tint: tinted ? .controlAccentColor : nil)
+        image.accessibilityDescription =
+            slash > 0.5 ? String(localized: "Glance, off") : tinted ? String(localized: "Glance, update available") : "Glance"
+        button?.image = image
+    }
+
+    /// The icon as far as each change has come, 0 to 1: a template, which the menu bar colors as its
+    /// own icons, or painted in one color.
+    static func image(symbol: NSImage, previous: NSImage? = nil, swap: CGFloat = 1, slash: CGFloat = 0, tint: NSColor? = nil) -> NSImage {
         let size = NSSize(width: 20, height: 18)
         let swapEased = Self.ease(swap), slashEased = Self.ease(slash)
         let current = symbol, old = previous
@@ -463,11 +494,15 @@ final class StatusIcon {
                 line.lineWidth = 1.5
                 line.stroke()
             }
+            if let tint {
+                // Over what's drawn, and only there.
+                tint.setFill()
+                rect.fill(using: .sourceAtop)
+            }
             return true
         }
-        image.isTemplate = true
-        image.accessibilityDescription = slash > 0.5 ? String(localized: "Glance, off") : "Glance"
-        button?.image = image
+        image.isTemplate = tint == nil
+        return image
     }
 
     private static func ease(_ t: CGFloat) -> CGFloat { t * t * (3 - 2 * t) }
@@ -518,6 +553,8 @@ struct StatusMenu: View {
         let action: Action
         let title: String
         var enabled = true
+        /// A dot at its end, for a new version waiting.
+        var dot = false
     }
 
     let state: StatusMenuState
@@ -531,13 +568,21 @@ struct StatusMenu: View {
     static let shadowRoom: CGFloat = 40
 
     /// Every row, the switch's among them, with whether it can be chosen now. Rebuild is only in
-    /// builds made from source, which know where it is.
-    static func rows(_ state: StatusMenuState, canCheck: Bool) -> [Row] {
-        var rows = [Row(action: .toggle, title: "Glance"), Row(action: .checkForUpdates, title: String(localized: "Check for Updates…"), enabled: canCheck)]
+    /// builds made from source, which know where it is. With a new version waiting, Check for
+    /// Updates… reads Update…, with a dot.
+    static func rows(_ state: StatusMenuState, canCheck: Bool, updateWaiting: Bool = false) -> [Row] {
+        var rows = [
+            Row(action: .toggle, title: "Glance"),
+            Row(action: .checkForUpdates, title: updatesTitle(waiting: updateWaiting), enabled: canCheck, dot: updateWaiting),
+        ]
         if state.canRebuild {
             rows.append(Row(action: .rebuild, title: state.rebuilding ? "Rebuilding…" : "Rebuild", enabled: !state.rebuilding))
         }
         return rows + [Row(action: .settings, title: String(localized: "Glance Settings…")), Row(action: .quit, title: String(localized: "Quit Glance"))]
+    }
+
+    static func updatesTitle(waiting: Bool) -> String {
+        waiting ? String(localized: "Update…") : String(localized: "Check for Updates…")
     }
 
     /// Where an arrow key goes from the row lit: a row down or up, past dimmed ones, and round from
@@ -562,7 +607,7 @@ struct StatusMenu: View {
     }
 
     var body: some View {
-        let rows = Self.rows(state, canCheck: updater.canCheck)
+        let rows = Self.rows(state, canCheck: updater.canCheck, updateWaiting: updater.foundVersion != nil)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Glance")
@@ -619,13 +664,22 @@ private struct StatusMenuRow: View {
 
     var body: some View {
         Button(action: action) {
-            Text(row.title)
-                .font(.system(size: 13))
-                .foregroundStyle(row.enabled ? .primary : .tertiary)
-                .padding(.horizontal, 9)
-                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
-                .background { StatusMenuLight(lit: row.enabled && state.lit == row.action) }
-                .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                Text(row.title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(row.enabled ? .primary : .tertiary)
+                if row.dot {
+                    Spacer(minLength: 0)
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+            .background { StatusMenuLight(lit: row.enabled && state.lit == row.action) }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!row.enabled)

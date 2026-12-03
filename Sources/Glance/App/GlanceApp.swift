@@ -447,6 +447,8 @@ enum Preferences {
     static let musicTrackPop = "musicTrackPop"
     /// Off, there's no notch on any display until it's turned back on, from the menu bar.
     static let notchEnabled = "notchEnabled"
+    /// The version of a newer release found and not yet installed (see `Updater.foundVersion`).
+    static let updateFound = "updateFound"
     /// The trackpad gestures: two fingers down and up to open and close the notch, sideways to
     /// change songs.
     static let swipeToOpen = "swipeToOpen"
