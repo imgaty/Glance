@@ -506,6 +506,14 @@ final class NotchController {
             NotificationCenter.default.publisher(for: ActivityBench.closeNotch).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.close(holdUntilExit: false) }
             },
+            NotificationCenter.default.publisher(for: ActivityBench.turnPage).sink { [weak self] note in
+                MainActor.assumeIsolated {
+                    guard let self, let page = note.object as? NotchPage else { return }
+                    ActivityBench.log.notice("Turning to \(String(describing: page), privacy: .public), open: \(self.model.state == .open, privacy: .public)")
+                    guard self.model.state == .open else { return }
+                    self.model.turn(to: page)
+                }
+            },
             NotificationCenter.default.publisher(for: SoundOutputMenu.didOpen).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.model.soundMenuShown = true }
             },

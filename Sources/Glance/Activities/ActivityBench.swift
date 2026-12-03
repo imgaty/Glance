@@ -25,6 +25,9 @@ final class ActivityBench {
         case focus
         /// The made-up song, the player opened from it and closed again and again, as a click would.
         case musicOpened
+        /// The made-up song with its background, the player opened and turned to the tray and back
+        /// again and again, as a swipe turns it.
+        case musicPaging
         /// The player open, the Sound slider swept up and down as a drag moves it, timing how long the
         /// notch takes to keep up. Only ever the made-up player's volume: no app's is changed.
         case volumeSweep
@@ -56,7 +59,7 @@ final class ActivityBench {
         /// Low Battery made up, its button the real one: it changes the Mac's Low Power Mode.
         case lowBatteryReal
 
-        var playsMusic: Bool { self == .music || self == .musicOpened || self == .volumeSweep || self == .volumeSlider || self == .lyrics }
+        var playsMusic: Bool { self == .music || self == .musicOpened || self == .musicPaging || self == .volumeSweep || self == .volumeSlider || self == .lyrics }
 
         /// Said for a moment, with no view of its own to open to.
         var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus].contains(self) }
@@ -67,6 +70,7 @@ final class ActivityBench {
             case .focus: "Focus Change"
             case .music: "Music"
             case .musicOpened: "Music, Opened and Closed"
+            case .musicPaging: "Music, Player and Tray"
             case .volumeSweep: "Sound Slider, Swept"
             case .volumeSlider: "Sound Slider, Made-Up Player"
             case .lyrics: "Lyrics, With a Pause"
@@ -130,7 +134,7 @@ final class ActivityBench {
         static let groups: [(label: String, scenes: [Scene])] = [
             ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner]),
             ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
-            ("Music", [.music, .musicOpened, .volumeSweep, .volumeSlider, .lyrics]),
+            ("Music", [.music, .musicOpened, .musicPaging, .volumeSweep, .volumeSlider, .lyrics]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
             ("Clock", [.timer, .stopwatch, .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed]),
             (
@@ -198,6 +202,11 @@ final class ActivityBench {
         if Self.scenes.contains(.airdropReal) { off[Preferences.activityAirDrop] = true }
         if Self.playsMusic { off[Preferences.liveActivity] = true }
         if Self.scenes.contains(.lyrics) { off[Preferences.lyrics] = true }
+        if Self.scenes.contains(.musicPaging) {
+            off[Preferences.tray] = true
+            off[Preferences.sameLook] = true
+            off[Preferences.musicBackground] = MusicBackground.replaceGlass.rawValue
+        }
         let shortcutScenes: Set<Scene> = [
             .shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent,
         ]
@@ -247,6 +256,7 @@ final class ActivityBench {
         switch scene {
         case .airdropReal, .music: break
         case .musicOpened: await musicOpened()
+        case .musicPaging: await musicPaging()
         case .volumeSweep: await volumeSweep()
         case .lyrics:
             await wait(2)
@@ -594,6 +604,21 @@ final class ActivityBench {
         }
     }
 
+    /// The player opened, turned to the tray and back, a while on each, and closed, for the
+    /// background as the pages turn.
+    private func musicPaging() async {
+        while !Task.isCancelled {
+            await wait(2.5)
+            NotificationCenter.default.post(name: Self.openNotch, object: nil)
+            await wait(2)
+            NotificationCenter.default.post(name: Self.turnPage, object: NotchPage.tray)
+            await wait(2.5)
+            NotificationCenter.default.post(name: Self.turnPage, object: NotchPage.player)
+            await wait(2.5)
+            NotificationCenter.default.post(name: Self.closeNotch, object: nil)
+        }
+    }
+
     /// Moves the volume 60 times a second for three seconds, as a drag does, and writes in the log how
     /// far behind each move came: the notch redrawing for each holds up the next.
     private func volumeSweep() async {
@@ -635,6 +660,8 @@ final class ActivityBench {
     /// opened and closed.
     static let openNotch = Notification.Name("GlanceBenchOpenNotch")
     static let closeNotch = Notification.Name("GlanceBenchCloseNotch")
+    /// Asks the open notch to turn to the page sent, as a swipe would.
+    static let turnPage = Notification.Name("GlanceBenchTurnPage")
 
     /// A made-up cover: a soft diagonal of two colors.
     private static let exampleCover: NSImage = {
