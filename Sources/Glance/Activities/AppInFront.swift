@@ -1,0 +1,89 @@
+//
+//  AppInFront.swift
+//  Glance
+//
+//  Created by Gaty on 03/12/2026.
+//
+
+import AppKit
+
+/// A live activity steps aside while its own app is in front, as the iPhone's does, and on a display
+/// one of that app's windows covers, full screen or zoomed, even with another app in front (the user,
+/// 2026-12-03: "When the app transmitting a live activity to the notch is in focus, the notch should
+/// collapse that live activity, and only that one, and when it leaves focus it should return. Same if
+/// that app is maximized on a monitor"). The others stay as they are.
+enum AppInFront {
+    static let clock = "com.apple.clock"
+    static let voiceMemos = "com.apple.VoiceMemos"
+    static let shortcuts = "com.apple.shortcuts"
+    static let faceTime = "com.apple.FaceTime"
+
+    /// Each activity going on, by the app it comes from. A call that rings, an alarm, AirDrop, a song
+    /// search and a screen recording never step aside: a call or an alarm wants an answer, and the
+    /// rest come from no app with a window of its own.
+    nonisolated static func sources(
+        music: String?, call: CallShown?, timer: Bool, stopwatch: Bool, voiceMemo: Bool, shortcut: Bool
+    ) -> [NotchModel.Activity: String] {
+        var sources: [NotchModel.Activity: String] = [:]
+        if let music { sources[.music] = music }
+        if let call, !call.rings, let app = call.app, !app.isEmpty { sources[.call] = callApp(app) }
+        if timer { sources[.timer] = clock }
+        if stopwatch { sources[.stopwatch] = clock }
+        if voiceMemo { sources[.voiceMemo] = voiceMemos }
+        if shortcut { sources[.shortcut] = shortcuts }
+        return sources
+    }
+
+    /// The app a call shows in: FaceTime for Apple's calls, phone calls through the iPhone among
+    /// them, and the app itself for one of its helpers.
+    nonisolated static func callApp(_ app: String) -> String {
+        if app == CallAudio.phone || app == CallAudio.appleService || app.hasPrefix("com.apple.TelephonyUtilities") { return faceTime }
+        return CallAudio.appBundle(of: app)
+    }
+
+    /// The activities whose app is in front, or covers this display.
+    nonisolated static func hidden(sources: [NotchModel.Activity: String], frontmost: String?, covering: String?) -> Set<NotchModel.Activity> {
+        Set(sources.filter { $0.value == frontmost || $0.value == covering }.keys)
+    }
+
+    /// A window covers a display full screen, as large as the display, or zoomed or filling it, to
+    /// within a little of the room the menu bar and the Dock leave. Frames in the window server's
+    /// coordinates, from the top left.
+    nonisolated static func covers(_ window: CGRect, screen: CGRect, visible: CGRect) -> Bool {
+        if window.insetBy(dx: -1, dy: -1).contains(screen) { return true }
+        let slack: CGFloat = 16
+        return window.minX <= visible.minX + slack && window.maxX >= visible.maxX - slack
+            && window.minY <= visible.minY + slack && window.maxY >= visible.maxY - slack
+    }
+
+    /// The app whose window covers the display: the frontmost such window's, so one covered in turn
+    /// by another app's doesn't count. Windows front to back.
+    nonisolated static func covering(windows: [(app: String?, frame: CGRect)], screen: CGRect, visible: CGRect) -> String? {
+        guard let window = windows.first(where: { covers($0.frame, screen: screen, visible: visible) }) else { return nil }
+        return window.app
+    }
+
+    /// The ordinary windows on screen, front to back, with their apps. Their frames and owners need no
+    /// permission.
+    static func windows() -> [(app: String?, frame: CGRect)] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        var apps: [pid_t: String?] = [:]
+        return list.compactMap { window in
+            guard (window[kCGWindowLayer as String] as? Int) == 0, (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                let frame = CGRect(dictionaryRepresentation: bounds),
+                let pid = window[kCGWindowOwnerPID as String] as? pid_t
+            else { return nil }
+            if apps[pid] == nil { apps[pid] = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier }
+            return (apps[pid] ?? nil, frame)
+        }
+    }
+
+    /// A display's frame and the part the menu bar and the Dock leave, in the window server's
+    /// coordinates, from the top left of the main display.
+    static func frames(of screen: NSScreen) -> (screen: CGRect, visible: CGRect) {
+        let height = NSScreen.screens.first?.frame.height ?? screen.frame.height
+        func flipped(_ rect: CGRect) -> CGRect { CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height) }
+        return (flipped(screen.frame), flipped(screen.visibleFrame))
+    }
+}

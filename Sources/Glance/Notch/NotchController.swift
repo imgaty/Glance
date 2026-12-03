@@ -550,6 +550,7 @@ final class NotchController {
                     }
                 }
         }
+        watchAppsInFront()
         settingsWatch = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .map { _ in UserDefaults.standard.bool(forKey: Preferences.liveActivity) && LiveActivityPlace.allows(Preferences.liveActivity) }
             .removeDuplicates()
@@ -592,6 +593,8 @@ final class NotchController {
         presentTask?.cancel()
         model.cancelActivityTransition()
         returns.values.forEach { $0.cancel() }
+        appsInFrontTimer?.invalidate()
+        appsInFrontWatch = []
         [
             playingWatch, titleWatch, settingsWatch, songWatch, alertWatch, timerWatch,
             clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch,
@@ -2523,6 +2526,42 @@ final class NotchController {
             }
         }
     }
+
+    /// Each activity's app coming to the front or going, at once; windows filling or leaving the
+    /// display, which say nothing, within a second.
+    private func watchAppsInFront() {
+        let center = NSWorkspace.shared.notificationCenter
+        appsInFrontWatch = [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification].map { name in
+            center.publisher(for: name).sink { [weak self] _ in MainActor.assumeIsolated { self?.stepAsideForApps() } }
+        }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.stepAsideForApps() } }
+        timer.tolerance = 0.3
+        RunLoop.main.add(timer, forMode: .common)
+        appsInFrontTimer = timer
+    }
+
+    /// Steps each activity aside while its app is in front or covers this display, and brings it
+    /// back after, with the same motion as one swiped away. Not while the notch is open, whose page
+    /// stays as it is; it's done once it closes.
+    private func stepAsideForApps() {
+        let sources = AppInFront.sources(
+            music: model.activity ? nowPlaying.appBundleID : nil, call: model.call, timer: model.timer != nil,
+            stopwatch: model.stopwatch != nil, voiceMemo: model.voiceMemo != nil, shortcut: model.shortcut != nil)
+        var hidden: Set<NotchModel.Activity> = []
+        if !sources.isEmpty {
+            let frames = AppInFront.frames(of: screen)
+            hidden = AppInFront.hidden(
+                sources: sources, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+                covering: AppInFront.covering(windows: AppInFront.windows(), screen: frames.screen, visible: frames.visible))
+        }
+        guard hidden != model.appHidden, model.state != .open else { return }
+        NotchModel.log.notice("Stepped aside for their app: \(hidden.map(\.rawValue).sorted(), privacy: .public)")
+        let leaving = !hidden.subtracting(model.appHidden).isEmpty
+        model.changeActivityPresentation(animation: leaving ? IslandMotion.fold : IslandMotion.open) { model.appHidden = hidden }
+    }
+
+    private var appsInFrontWatch: [AnyCancellable] = []
+    private var appsInFrontTimer: Timer?
 
     /// How long a swiped away live activity stays away while it's still going.
     static let swipedAway: Duration = .seconds(2)

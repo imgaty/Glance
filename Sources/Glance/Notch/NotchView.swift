@@ -395,6 +395,8 @@ final class NotchModel: ObservableObject {
     /// Swiped away, each until it changes: Clock's timer or stopwatch, AirDrop. Music's
     /// goes with `activity`.
     @Published var dismissed: Set<Activity> = []
+    /// Stepped aside while their own app is in front, or covers this display (see `AppInFront`).
+    @Published var appHidden: Set<Activity> = []
 
     /// Those showing now, in the order they started: every one going on, whatever else is. The first
     /// has the notch, the second is detached beside it, and the rest wait their turn.
@@ -410,7 +412,7 @@ final class NotchModel: ObservableObject {
         if alarm != nil { shown.append(.alarm) }
         if recognition != nil { shown.append(.recognition) }
         if shortcut != nil { shown.append(.shortcut) }
-        let ordered = shown.filter { !dismissed.contains($0) }.enumerated()
+        let ordered = shown.filter { !dismissed.contains($0) && !appHidden.contains($0) }.enumerated()
             .sorted { (arrivals[$0.element] ?? .max, $0.offset) < (arrivals[$1.element] ?? .max, $1.offset) }.map(\.element)
         return Self.searchBeforeMusic(ordered)
     }

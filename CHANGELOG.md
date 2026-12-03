@@ -22,6 +22,13 @@
   the notch open, listening fades out, the notch takes the song's size and the
   song fades in, and closing it leaves the song beside the camera.
 
+- Added a live activity stepping aside while its own app is in front, as on
+  the iPhone, and on a display where one of that app's windows is full screen
+  or fills it: music for the app playing it, a call for its app, a timer or
+  the stopwatch for `Clock`, a voice memo for `Voice Memos` and a shortcut for
+  `Shortcuts`. It comes back once you switch away. A call that rings and an
+  alarm always show.
+
 - Fixed an AirPods case running low showing macOS's banner under the menu bar
   rather than in the notch, when its level came in just after the earbuds
   connected, as it often does after the Mac wakes.
