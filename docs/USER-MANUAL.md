@@ -512,10 +512,11 @@ sliding under the notch as it folds:
 
 Nothing else is announced: not other makers' headphones and speakers, nor
 keyboards, mice, trackpads or game controllers.
-Their native banners stay visible. An empty or unrelated connected-device
-report also leaves the native banner in place. For a supported device, Glance
-waits until the battery level and matching model are ready before replacing
-the banner. A low case needs its own case model ready.
+Their native banners stay visible, as do those of AirPods and Beats the notch
+doesn't show. For every other device, Glance keeps macOS's banner under the
+menu bar out of sight, even while the device's battery level or model is still
+being read, and the notch shows the device once they're ready. On macOS 27.3,
+macOS doesn't let Glance move that banner, so it shows beside the notch.
 With Reduce Motion, the device stays face-on at its final position from the
 moment it appears.
 
@@ -569,8 +570,9 @@ you can use the same button again. Without power control, clicking the button
 offers setup without changing the mode.
 macOS's own banner at the top of the screen for a device connecting or running
 low is hidden while the notch says the same. With `Accessibility` allowed, so
-is its banner under the menu bar for AirPods connecting or running low, and
-AirPods' own notification that they need charging is taken away.
+is its banner under the menu bar for AirPods connecting or running low, except
+on macOS 27.3, and AirPods' own notification that they need charging is taken
+away.
 With `Accessibility` allowed, macOS's own Low Battery notification and banner
 are taken away as it shows, since the notch says so. Low Battery stays while the
 pointer is on it, and with VoiceOver or Switch Control on, it stays until you

@@ -182,7 +182,13 @@ final class DeviceWatch {
     /// Connected devices' batteries, read every two minutes, and the moment macOS's own banner for a
     /// device shows; the first reading only counts them.
     private func watchBatteries() {
-        let timer = Timer(timeInterval: 120, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.readBatteries() } }
+        let timer = Timer(timeInterval: 120, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.readBatteries()
+                // The menu bar's app, should it have started again unseen.
+                MenuBarBanners.shared.follow()
+            }
+        }
         timer.tolerance = 20
         RunLoop.main.add(timer, forMode: .common)
         batteryTimer = timer

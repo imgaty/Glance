@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 17 November 2026`
+`Created: 11 October 2026` | `Last updated: 3 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -114,6 +114,10 @@ activity waits for the process to finish before reporting its outcome.
 automatic AirPods routing offers and forwarded iPhone activities remain with
 macOS. Their cross-app state or actions are not available through a verified
 integration. Glance does not hide them.
+
+**macOS 27.3's device banners.** On macOS 27.3, macOS's banner under the menu
+bar for AirPods and Beats connecting or running low shows beside the notch:
+macOS doesn't let Glance move it out of sight.
 
 <br>
 

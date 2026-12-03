@@ -8,65 +8,40 @@ struct DeviceBannerReplacementTests {
     private let unsupported = DeviceWatch.BluetoothInfo(product: 0x200F, vendor: 0x4C)
     private let otherMaker = DeviceWatch.BluetoothInfo(product: 0x2024, vendor: 0x1234)
 
-    @Test("Empty and unrelated reports preserve native announcements")
+    @Test("A slow, empty or unrelated report never brings macOS's banner back")
     func missingMatch() {
         let words = ["AirPods Pro", "88", "Connected"]
-        #expect(!MenuBarBanners.notchShows(words, connected: [:]))
-        #expect(!MenuBarBanners.notchShows(words, connected: ["Living Room": supported]))
-        #expect(!MenuBarBanners.notchShows(words, connected: ["Headphones": otherMaker]))
-        #expect(!MenuBarBanners.notchShows([], connected: ["AirPods Pro": supported]))
+        #expect(!MenuBarBanners.leftShowing(words, connected: [:]))
+        #expect(!MenuBarBanners.leftShowing(words, connected: ["Living Room": supported]))
+        #expect(!MenuBarBanners.leftShowing([], connected: ["AirPods Pro": supported]))
     }
 
-    @Test("An exact or owner-shortened name matches without relying on unrelated devices")
+    @Test("A device the notch shows keeps macOS's banner away, by its name or its owner's")
     func positiveMatch() {
         let connected = ["Sam’s AirPods Pro": supported, "Old AirPods": unsupported]
-        #expect(MenuBarBanners.notchShows(["AirPods Pro", "88"], connected: connected, canRender: { _ in true }))
-        #expect(MenuBarBanners.notchShows(["Sam’s AirPods Pro", "88"], connected: connected, canRender: { _ in true }))
-        #expect(!MenuBarBanners.notchShows(["Old AirPods", "88"], connected: connected))
+        #expect(!MenuBarBanners.leftShowing(["AirPods Pro", "88"], connected: connected))
+        #expect(!MenuBarBanners.leftShowing(["Sam’s AirPods Pro", "88"], connected: connected))
     }
 
-    @Test("Every device named by a combined announcement needs a supported replacement")
+    @Test("Only a device named without a maker's model keeps macOS's banner")
+    func withoutModel() {
+        let connected = ["Old AirPods": unsupported, "Headphones": otherMaker]
+        #expect(MenuBarBanners.leftShowing(["Old AirPods", "88"], connected: connected))
+        #expect(MenuBarBanners.leftShowing(["Headphones", "88"], connected: connected))
+    }
+
+    @Test("A banner naming a device the notch shows stays away, beside one it doesn't")
     func multipleNamedDevices() {
         let connected = ["AirPods Pro": supported, "Old AirPods": unsupported]
-        #expect(!MenuBarBanners.notchShows(["AirPods Pro", "Old AirPods", "88"], connected: connected, canRender: { _ in true }))
-        #expect(!MenuBarBanners.notchShows(["AirPods Pro", "88"], connected: ["AirPods Pro": otherMaker]))
+        #expect(!MenuBarBanners.leftShowing(["AirPods Pro", "Old AirPods", "88"], connected: connected))
     }
 
-    @Test("Cold or failed clips preserve native feedback even for a known device")
-    func unpreparedClip() {
-        var requested: [Headphones] = []
-        #expect(
-            !MenuBarBanners.notchShows(
-                ["AirPods Pro", "88"], connected: ["AirPods Pro": supported],
-                canRender: {
-                    requested.append($0)
-                    return false
-                }))
-        #expect(requested == [.airpodsPro2])
-    }
-
-    @Test("Missing or invalid battery data never promises a replacement")
-    func missingBattery() {
-        for levels in [DeviceWatch.Levels(), .init(chargingCase: 80), .init(main: -1), .init(main: 101)] {
+    @Test("Missing battery data or a case running low still keep macOS's banner away")
+    func batteryData() {
+        for levels in [DeviceWatch.Levels(), .init(chargingCase: 80), .init(main: -1), .init(chargingCase: 10), .init(left: 80, right: 74, chargingCase: 90)] {
             var info = supported
             info.levels = levels
-            #expect(!MenuBarBanners.notchShows(["AirPods Pro", "88"], connected: ["AirPods Pro": info], canRender: { _ in true }))
+            #expect(!MenuBarBanners.leftShowing(["AirPods Pro", "10"], connected: ["AirPods Pro": info]))
         }
-    }
-
-    @Test("A low case requires its own prepared clip, even when the earbuds are ready")
-    func selectedCase() {
-        var info = supported
-        info.levels = .init(chargingCase: 10)
-        let connected = ["AirPods Pro": info]
-        #expect(!MenuBarBanners.notchShows(["AirPods Pro", "10"], connected: connected, canRender: { $0 == .airpodsPro2 }))
-        #expect(MenuBarBanners.notchShows(["AirPods Pro", "10"], connected: connected, canRender: { $0 == .airpodsPro2Case }))
-    }
-
-    @Test("Separate earbuds provide a usable connection level without a main battery")
-    func earbudLevels() {
-        var info = supported
-        info.levels = .init(left: 80, right: 74, chargingCase: 90)
-        #expect(MenuBarBanners.notchShows(["AirPods Pro", "74"], connected: ["AirPods Pro": info], canRender: { $0 == .airpodsPro2 }))
     }
 }

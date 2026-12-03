@@ -1669,13 +1669,13 @@ struct SystemBannersTests {
         #expect(otherMaker.model == nil)
         #expect(DeviceWatch.Battery(withModel) != nil)
         #expect(DeviceWatch.Battery(withoutModel) == nil)
-        // Only a positively named supported device can replace the native banner.
+        // Only a device positively named without a model keeps macOS's banner.
         let connected = ["sam\u{2019}s airpods pro": withModel, "airpods": withoutModel]
-        #expect(MenuBarBanners.notchShows(["AirPods Pro", "88", "Connected"], connected: connected, canRender: { _ in true }))
-        #expect(!MenuBarBanners.notchShows(["AirPods", "88", "Connected"], connected: connected))
-        #expect(!MenuBarBanners.notchShows(["Other Name", "88"], connected: connected))
-        #expect(!MenuBarBanners.notchShows(["Other Name", "88"], connected: ["airpods pro": withModel]))
-        #expect(!MenuBarBanners.notchShows(["Other Name", "88"], connected: [:]))
+        #expect(!MenuBarBanners.leftShowing(["AirPods Pro", "88", "Connected"], connected: connected))
+        #expect(MenuBarBanners.leftShowing(["AirPods", "88", "Connected"], connected: connected))
+        #expect(!MenuBarBanners.leftShowing(["Other Name", "88"], connected: connected))
+        #expect(!MenuBarBanners.leftShowing(["Other Name", "88"], connected: ["airpods pro": withModel]))
+        #expect(!MenuBarBanners.leftShowing(["Other Name", "88"], connected: [:]))
     }
 
     @Test("AirPods connecting or running low show their level; a device's name or an offer doesn't count")

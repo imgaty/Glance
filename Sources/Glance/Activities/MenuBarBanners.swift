@@ -7,6 +7,7 @@
 
 import AppKit
 import ApplicationServices
+import os
 
 /// macOS's banners under the menu bar, for AirPods, other accessories and a low battery, which Control
 /// Center shows in windows of the menu bar's own app and no setting turns off. They're taken off the
@@ -20,6 +21,9 @@ final class MenuBarBanners: @unchecked Sendable {
 
     /// The menu bar's own app.
     private static let menuBarAgent = "com.apple.MenuBarAgent"
+    /// Each banner seen, what it said and whether it was kept away:
+    /// `log stream --predicate 'subsystem == "dev.vibe.Glance" AND category == "banners"'`.
+    private static let log = Logger(subsystem: "dev.vibe.Glance", category: "banners")
     /// What the notch does with a banner, by the name Accessibility knows it by.
     enum Banner: Equatable {
         /// AirPods or another accessory connecting, running low, or offering the sound back from
@@ -75,7 +79,26 @@ final class MenuBarBanners: @unchecked Sendable {
     /// taken away for the notch to say instead, and nil when it's left.
     func watch(shown: @escaping @MainActor @Sendable (_ taken: [String]?) -> Void) {
         lock.withLock { self.shown = shown }
+        followRestarts()
         follow()
+    }
+
+    private var followsRestarts = false
+
+    /// The menu bar's app started again, by launchd after it quit, say: its banners come from the new
+    /// one, which is followed at once, rather than when headphones next connect.
+    private func followRestarts() {
+        let first = lock.withLock {
+            defer { followsRestarts = true }
+            return !followsRestarts
+        }
+        guard first else { return }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: nil) {
+            note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard app?.bundleIdentifier == Self.menuBarAgent else { return }
+            MenuBarBanners.shared.follow()
+        }
     }
 
     /// Told when macOS says the battery's low, for the notch to say so if it hasn't.
@@ -88,7 +111,10 @@ final class MenuBarBanners: @unchecked Sendable {
     func follow() {
         guard AXIsProcessTrusted(),
             let agent = NSRunningApplication.runningApplications(withBundleIdentifier: Self.menuBarAgent).first?.processIdentifier
-        else { return }
+        else {
+            Self.log.notice("Not following the menu bar: Accessibility \(AXIsProcessTrusted(), privacy: .public)")
+            return
+        }
         CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) { [self] in attach(to: agent) }
         CFRunLoopWakeUp(runLoop)
     }
@@ -97,7 +123,10 @@ final class MenuBarBanners: @unchecked Sendable {
         guard agent != self.agent else { return }
         var made: AXObserver?
         let told: AXObserverCallback = { _, _, _, _ in MenuBarBanners.shared.changed() }
-        guard AXObserverCreate(agent, told, &made) == .success, let made else { return }
+        guard AXObserverCreate(agent, told, &made) == .success, let made else {
+            Self.log.error("Couldn't follow the menu bar, pid \(agent, privacy: .public)")
+            return
+        }
         if let observer { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), .defaultMode) }
         let app = AXUIElementCreateApplication(agent)
         AXUIElementSetMessagingTimeout(app, 0.25)
@@ -107,6 +136,7 @@ final class MenuBarBanners: @unchecked Sendable {
         self.agent = agent
         self.app = app
         observer = made
+        Self.log.notice("Following the menu bar, pid \(agent, privacy: .public)")
     }
 
     /// As few trips to the menu bar's app as can be, as each waits its turn while it's busy making
@@ -128,9 +158,11 @@ final class MenuBarBanners: @unchecked Sendable {
             }
             guard let banner = Banner(identifier: values[0] as? String) else { continue }
             last = window
+            Self.log.notice("Banner \(values[0] as? String ?? "", privacy: .public)")
             switch banner {
             case .device:
                 let taken = hides ? take(window, backTo: values[1]) : nil
+                if !hides { Self.log.notice("Device banner left: notch or Devices off") }
                 let shown = lock.withLock { self.shown }
                 DispatchQueue.main.async { MainActor.assumeIsolated { shown?(taken) } }
             case .lowBattery:
@@ -206,43 +238,43 @@ final class MenuBarBanners: @unchecked Sendable {
     /// the notch says too. What it says, when it stays away.
     private func take(_ banner: AXUIElement, backTo place: AnyObject) -> [String]? {
         var point = Self.away
-        guard let away = AXValueCreate(.cgPoint, &point),
-            AXUIElementSetAttributeValue(banner, kAXPositionAttribute as CFString, away) == .success
-        else { return nil }
+        guard let away = AXValueCreate(.cgPoint, &point) else { return nil }
+        let moved = AXUIElementSetAttributeValue(banner, kAXPositionAttribute as CFString, away)
+        guard moved == .success else {
+            Self.log.error("Device banner couldn't be moved: \(moved.rawValue, privacy: .public)")
+            return nil
+        }
+        var said: [String] = []
         for _ in 0..<25 {
             let words = SystemNotices.findAll(in: banner) { SystemNotices.value($0, kAXRoleAttribute) as? String == kAXStaticTextRole }
-            let said = words.compactMap { SystemNotices.value($0, kAXValueAttribute) as? String }
+            said = words.compactMap { SystemNotices.value($0, kAXValueAttribute) as? String }
             if Self.showsBattery(said) {
                 // This thread can wait: the banner's out of sight meanwhile.
-                if Self.notchShows(said, connected: DeviceWatch.readBluetoothReport(), canRender: { DeviceTurn.waitPrepared($0) }) { return said }
+                let report = DeviceWatch.readBluetoothReport()
+                if !Self.leftShowing(said, connected: report) {
+                    Self.log.notice("Device banner kept away: \(said, privacy: .public)")
+                    return said
+                }
+                Self.log.notice("Device banner left for a device the notch doesn't show: \(said, privacy: .public), report \(report.keys.sorted(), privacy: .public)")
                 break
             }
             usleep(20_000)
         }
+        if !Self.showsBattery(said) { Self.log.notice("Device banner left, no level in it: \(said, privacy: .public)") }
         AXUIElementSetAttributeValue(banner, kAXPositionAttribute as CFString, place)
         return nil
     }
 
-    /// A banner is replaced only for devices it positively names, with or without their owner's
-    /// name. An unavailable or unrelated report cannot establish a replacement.
-    static func notchShows(
-        _ words: [String], connected: [String: DeviceWatch.BluetoothInfo],
-        canRender: (Headphones) -> Bool = DeviceTurn.isPrepared
-    ) -> Bool {
+    /// Whether a device's banner is put back: only for one the report positively names that the
+    /// notch never shows, having no maker's model to show, as for AirPods 1 and 2, where macOS's
+    /// banner is all there is. Any other stays away, the notch saying the same, even while the
+    /// report is slow or unsure or the device's clip isn't ready yet, which the notch waits for:
+    /// macOS's banner never shows beside the notch (the user, 2026-12-03: "I also saw the banner
+    /// under the menubar. All are unwanted.").
+    static func leftShowing(_ words: [String], connected: [String: DeviceWatch.BluetoothInfo]) -> Bool {
         let said = Set(words.map { DeviceWatch.shortName($0).lowercased() })
         let named = connected.filter { said.contains(DeviceWatch.shortName($0.key).lowercased()) }.values
-        return !named.isEmpty
-            && named.allSatisfy { info in
-                guard let model = info.model else { return false }
-                // Match DeviceWatch.connection: a case at or below20% replaces the connection event.
-                if let percent = info.levels.chargingCase, percent <= 20, let chargingCase = model.chargingCase {
-                    return (0...100).contains(percent) && canRender(chargingCase)
-                }
-                guard let percent = [info.levels.left, info.levels.right].compactMap({ $0 }).min() ?? info.levels.main,
-                    (0...100).contains(percent)
-                else { return false }
-                return canRender(model)
-            }
+        return !named.isEmpty && named.allSatisfy { $0.model == nil }
     }
 
     /// AirPods connecting or running low show their level, which is what the notch says; offering
