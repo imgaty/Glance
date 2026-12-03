@@ -682,7 +682,7 @@ struct ExpandedCallView: View {
                                 out: out || closedWidth == nil && bubbleCenter == nil, scale: compactSize / NotchType.size, anchor: .leading,
                                 from: timeFrom)
                         )
-                        .modifier(GrownFade(shown: revealed, grows: closedWidth != nil || bubbleCenter != nil))
+                        .modifier(IslandReveal(hidden: !revealed))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .firstBaseline(nameBaseline + step)
                         .padding(.leading, side + CallLayout.wordsGap(h))
@@ -763,7 +763,7 @@ struct ExpandedCallView: View {
                             .modifier(
                                 GrowsOut(out: out || closedWidth == nil || !call.rings, scale: h * CallLook.avatar / side, anchor: .leading, from: avatarFrom)
                             )
-                            .modifier(GrownFade(shown: revealed, grows: closedWidth != nil && call.rings))
+                            .modifier(IslandReveal(hidden: !revealed))
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(call.line ?? call.over)

@@ -434,7 +434,7 @@ struct ExpandedAirDropView: View {
             .modifier(
                 GrowsOut(out: out || (closedWidth == nil || !trailingGrows) && bubbleCenter == nil, scale: h * AirDropLayout.ring / TimerLayout.circle(h), anchor: .trailing, from: ringFrom)
             )
-            .modifier(GrownFade(shown: revealed, grows: closedWidth != nil && trailingGrows || bubbleCenter != nil))
+            .modifier(IslandReveal(hidden: !revealed))
             .padding(.trailing, AirDropLayout.ringEdge(h))
         ZStack {
             left.modifier(IslandReveal(hidden: !revealed)).frame(maxWidth: .infinity, alignment: .leading)

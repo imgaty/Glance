@@ -312,7 +312,7 @@ struct ExpandedTimerView: View {
             Color.clear.frame(width: camera)
             time(h)
                 .modifier(GrowsOut(out: out || closedWidth == nil || !trailingGrows, scale: small, anchor: .trailing, from: timeFrom))
-                .modifier(GrownFade(shown: revealed, grows: closedWidth != nil && trailingGrows))
+                .modifier(IslandReveal(hidden: !revealed))
                 .padding(.trailing, Self.timeEdge(shown, h))
                 .frame(width: side, alignment: .trailing)
         }
@@ -502,29 +502,6 @@ extension EnvironmentValues {
     var activityBubbleCenter: CGFloat? {
         get { self[ActivityBubbleCenterKey.self] }
         set { self[ActivityBubbleCenterKey.self] = newValue }
-    }
-}
-
-/// What grows out of the notch takes over from what's beside the camera at once, as they're in the
-/// same place at the same size, and hands back only once it has shrunk there. What doesn't fades as
-/// the rest of the page does.
-struct GrownFade: ViewModifier {
-    let shown: Bool
-    let grows: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// When what grew hands back to what's beside the camera, once it has all but shrunk there: the
-    /// fold's spring is within half a point of its place by then, so the two are one.
-    static let handBack = 0.4
-
-    func body(content: Content) -> some View {
-        if grows && !reduceMotion {
-            content.animation((shown ? Animation.linear(duration: 0.01) : .linear(duration: 0.08).delay(Self.handBack)).paced) {
-                $0.opacity(shown ? 1 : 0)
-            }
-        } else {
-            content.modifier(IslandReveal(hidden: !shown))
-        }
     }
 }
 

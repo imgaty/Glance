@@ -838,7 +838,7 @@ struct ExpandedRecordingView: View {
             }
         }
         .modifier(GrowsOut(out: grows, scale: closed.pitch / open.pitch, anchor: .leading, from: waveFrom))
-        .modifier(GrownFade(shown: revealed, grows: closedWidth != nil || bubbleCenter != nil))
+        .modifier(IslandReveal(hidden: !revealed))
         .padding(.leading, edge)
         .frame(maxWidth: .infinity, alignment: .leading)
         RecordingTime(memo: memo)
@@ -846,7 +846,7 @@ struct ExpandedRecordingView: View {
             .foregroundStyle(RecordingLook.memoRed)
             .fixedSize()
             .modifier(GrowsOut(out: grows || !trailingGrows, scale: text / size, anchor: .trailing, from: timeFrom))
-            .modifier(GrownFade(shown: revealed, grows: closedWidth != nil && trailingGrows))
+            .modifier(IslandReveal(hidden: !revealed))
             .firstBaseline(baseline, alignment: .trailing)
             .padding(.trailing, Self.memoTimeEdge(h))
         StopRecordingButton(memo: true, h: h, canControl: canControl) {
@@ -895,7 +895,7 @@ struct ExpandedRecordingView: View {
                     Circle().fill(RecordingLook.screenRed)
                         .frame(width: dot, height: dot)
                         .modifier(GrowsOut(out: grows, scale: closedDot / dot, anchor: .leading, from: dotFrom))
-                        .modifier(GrownFade(shown: revealed, grows: closedWidth != nil || bubbleCenter != nil))
+                        .modifier(IslandReveal(hidden: !revealed))
                 }
                 .modifier(RecordingBlink(recording: screen.isRecording, faded: !screen.isRecording && !screen.isSaved, shown: revealed))
             Text(title)
@@ -924,7 +924,7 @@ struct ExpandedRecordingView: View {
                 out: grows || !screen.isSaving || !trailingGrows, scale: h * TimerLayout.ring / TimerLayout.content(h), anchor: .trailing,
                 from: ringFrom)
         )
-        .modifier(GrownFade(shown: revealed, grows: screen.isSaving && closedWidth != nil && trailingGrows))
+        .modifier(IslandReveal(hidden: !revealed))
         .padding(.trailing, TimerLayout.buttonEdge(h))
         .frame(maxWidth: .infinity, alignment: .trailing)
     }

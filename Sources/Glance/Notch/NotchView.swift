@@ -1188,9 +1188,9 @@ struct NotchView: View {
             .environment(\.pressedAlertButton, model.pressedAlertButton)
             .atNotchStep(width: m.bodyWidth, height: m.height)
             .allowsHitTesting(false)
-            // What grew out of it takes over and hands back on its own (see `GrownAway`): faded here
-            // too, it would dim for a moment as it hands back. AirDrop's symbol has nothing opened to
-            // hand back from, so it fades.
+            // What grew out of it fades on its own, as the Mac's island's does: gone at once as the
+            // notch opens, and back out of a blur as it closes. Faded here too, it would fade twice.
+            // AirDrop's symbol has nothing opened that grows out of it, so it fades here.
             .islandFade(!isOpen || (grownFrom != nil && model.expanded != .airdrop))
             // The notch at rest, sharp, over what the wings show, as the Dynamic Island keeps its own
             // shape over an activity coming or going: what rides in with the wings' ends as they fold

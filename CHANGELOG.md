@@ -374,10 +374,13 @@
 - Added **Settings > Live Activities** to choose what appears, including
   `Hide native Live Activities` and the option to hide Clock's timer in the
   menu bar.
-- Changed activities to share the notch's opening and closing motion, with
-  their pictures and times moving into place. Reduce Motion uses fades.
-  Clock digits change without rolling, timer rings update without sweeping,
-  and the stopwatch's decorative hand stays still.
+- Changed activities to share the notch's opening and closing motion. Reduce
+  Motion uses fades. Clock digits change without rolling, timer rings update
+  without sweeping, and the stopwatch's decorative hand stays still.
+- Fixed a timer's digits turning from thin to bold, a call's time changing color
+  and AirDrop's ring changing shape partway through the notch opening or
+  closing. What shows beside the camera now goes at once as the notch opens and
+  comes back out of a blur as it closes.
 
 ### Player
 

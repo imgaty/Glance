@@ -84,13 +84,13 @@ struct SystemActivityView: View {
                     .accessibilityLabel(alert.spoken)
             } else if shownAlert == nil, let call {
                 CallMark(call: call, restingHeight: restingHeight, leadingOnly: leadingOnly)
-                    .modifier(GrownAway(grown: grown))
+                    .islandFade(!grown)
                     .transition(IslandMotion.fade)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, open)
             } else if shownAlert == nil, let recording {
                 RecordingMark(recording: recording, restingHeight: restingHeight, leadingOnly: leadingOnly)
-                    .modifier(GrownAway(grown: grown))
+                    .islandFade(!grown)
                     .transition(IslandMotion.fade)
                     .modifier(RecordingOpenAction(recording: recording, open: open))
             } else if let alert = shownAlert, case .alarm = alert.content, let ringing = ringingAlarm ?? alarm ?? leavingAlarm {
@@ -215,35 +215,35 @@ struct SystemActivityView: View {
                     .padding(.trailing, Self.clockEdge(shown, restingHeight) - Self.readingTrail(shown, restingHeight))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .islandFade(!leadingOnly)
-                    .modifier(GrownAway(grown: grown))
+                    .islandFade(!grown)
                 }
                 .islandFade(self.clock != nil)
                 .transition(IslandMotion.fade)
                 .accessibilityElement(children: .combine)
             } else if let shownAirDrop {
                 AirDropMark(shown: shownAirDrop, restingHeight: restingHeight, leadingOnly: leadingOnly)
-                    .modifier(GrownAway(grown: grown))
+                    .islandFade(!grown)
                     .islandFade(airdrop != nil)
                     .transition(IslandMotion.fade)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, open)
             } else if let shownAlarm = alarm ?? leavingAlarm {
                 AlarmCompactView(shown: shownAlarm, leadingOnly: leadingOnly, restingHeight: restingHeight)
-                    .modifier(GrownAway(grown: grown))
+                    .islandFade(!grown)
                     .islandFade(alarm != nil)
                     .transition(IslandMotion.fade)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, open)
             } else if let shownShortcut = shortcut ?? leavingShortcut {
                 ShortcutRunMark(shown: shownShortcut, restingHeight: restingHeight, leadingOnly: leadingOnly)
-                    .modifier(GrownAway(grown: grown))
+                    .islandFade(!grown)
                     .islandFade(shortcut != nil)
                     .transition(IslandMotion.fade)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, open)
             } else if let state = recognition ?? leavingRecognition {
                 MusicRecognitionCompactView(state: state, leadingOnly: leadingOnly, restingHeight: restingHeight)
-                    .modifier(GrownAway(grown: grown))
+                    .islandFade(!grown)
                     .islandFade(recognition != nil)
                     .transition(IslandMotion.fade)
                     .accessibilityAddTraits(.isButton)
@@ -678,20 +678,6 @@ struct TurningDevice: View {
         .offset(x: (turn.canvas.width / 2 - turn.rest.midX) * scale, y: (turn.canvas.height / 2 - turn.rest.midY) * scale)
         .frame(width: Self.width(turn, height: height), height: height)
         .onAppear { start = .now }
-    }
-}
-
-/// Beside the camera, gone at once as it grows into the notch, and back once it has shrunk here.
-struct GrownAway: ViewModifier {
-    let grown: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        if reduceMotion {
-            content.islandFade(!grown)
-        } else {
-            content.animation((grown ? Animation.linear(duration: 0.01) : .linear(duration: 0.01).delay(GrownFade.handBack)).paced) { $0.opacity(grown ? 0 : 1) }
-        }
     }
 }
 
