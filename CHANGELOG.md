@@ -476,6 +476,10 @@
 
 ### Opening and displays
 
+- Fixed a device, its case or a Focus extending under the pointer with
+  **Open with** set to `Click`. Every live activity now follows the setting:
+  with `Click`, the pointer only swells the notch.
+
 - Fixed a click on the notch opening the player while the song was paused and
   no longer showed in the notch. It now opens the tray, with the player a swipe
   away, or the player with the tray off.

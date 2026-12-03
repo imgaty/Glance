@@ -1447,16 +1447,33 @@ final class NotchController {
     // MARK: Transitions
 
     private func peek() {
-        if let alert = model.alert, !model.collapsed, Self.extendedWing(for: alert, closed: model.closedSize) != nil { extend(alert) } else { model.peek() }
+        model.peek()
         startPolling()
-        // On an announcement, it only swells around it, or a device extends, and it opens once that's
-        // over (see `show`).
-        if model.alert != nil, !model.collapsed { return }
         let opening = Opening.current
-        // With the button held, something's being dragged: a window, which shouldn't open the
-        // notch, or something for the tray, which opens it as it comes over (see `dragEntered`).
-        // With two activities showing, it waits for the pointer to stop (see `openOnRest`).
-        if opening.onHover, model.detached == nil, NSEvent.pressedMouseButtons & 1 == 0 { scheduleOpen(after: opening.hoverDelay) }
+        let announcement = model.alert.flatMap { model.collapsed ? nil : $0 }
+        let outcome = Self.hoverOutcome(
+            onHover: opening.onHover, buttonHeld: NSEvent.pressedMouseButtons & 1 != 0, announcement: announcement != nil,
+            extendable: announcement.map { Self.extendedWing(for: $0, closed: model.closedSize) != nil } ?? false,
+            twoActivities: model.detached != nil)
+        // Opening extends an announcement that has an extended view (see `open`).
+        if outcome != .swell { scheduleOpen(after: opening.hoverDelay) }
+    }
+
+    /// What the pointer coming to rest on the closed notch leads to.
+    enum HoverOutcome: Equatable { case swell, open, extend }
+
+    /// What the pointer on the closed notch does, the same for every live activity, by **Open with**
+    /// (the user, 2026-12-03: "ANY live activity is click to open or hover to open, like the
+    /// settings"). With `Click`, it only swells, whatever shows. Otherwise, after the hover delay,
+    /// the notch opens, or an announcement with an extended view, a device or a Focus, extends; one
+    /// without stays as it is, and the notch opens once it's over (see `show`). With the button held,
+    /// something's being dragged: a window, which shouldn't open the notch, or something for the
+    /// tray, which opens it as it comes over (see `dragEntered`). With two activities showing, it
+    /// waits for the pointer to stop (see `openOnRest`).
+    nonisolated static func hoverOutcome(onHover: Bool, buttonHeld: Bool, announcement: Bool, extendable: Bool, twoActivities: Bool) -> HoverOutcome {
+        guard onHover, !buttonHeld else { return .swell }
+        if announcement { return extendable ? .extend : .swell }
+        return twoActivities ? .swell : .open
     }
 
     /// With two activities showing, either opens only once the pointer has stopped on it, so a pointer
@@ -1470,9 +1487,10 @@ final class NotchController {
     }
 
     /// How wide each wing is for an announcement's extended view, for one that has one: a device
-    /// arriving says what it is, a Focus changing its name. It extends only with the pointer on it or
-    /// clicked, as every live activity's extended view does, never by itself (the user, 2026-11-28:
-    /// the extended view "is a view for when the user clicks/hovers on the notch").
+    /// arriving says what it is, a Focus changing its name. It extends only clicked, or with the
+    /// pointer on it when the notch opens on hover, as every live activity's extended view does, never
+    /// by itself (the user, 2026-11-28: the extended view "is a view for when the user clicks/hovers
+    /// on the notch").
     static func extendedWing(for alert: NotchAlert, closed: CGSize) -> CGFloat? {
         switch alert.content {
         case .device: ExpandedDeviceLayout.wing(name: alert.name ?? "", restingHeight: closed.height, closedWidth: closed.width)
@@ -1481,8 +1499,8 @@ final class NotchController {
         }
     }
 
-    /// An announcement with an extended view extends, under the pointer or clicked, and stays as long
-    /// again.
+    /// An announcement with an extended view extends, clicked or under the pointer as **Open with**
+    /// allows, and stays as long again.
     private func extend(_ alert: NotchAlert) {
         guard let wing = Self.extendedWing(for: alert, closed: model.closedSize) else { return }
         model.alertExtendedWing = wing

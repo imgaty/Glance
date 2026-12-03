@@ -91,11 +91,13 @@ song. Times and percentages use the digits of your language and region.
 
 ## Opening and closing
 
-Click the notch to open it, or hover over it, depending on **Settings >
-Opening > Open with**: `Click` at first, `Hover`, or `Hover or click`. Opened
-with a click, the notch stays open with the pointer away, until you click
-outside it, press Escape (with `Accessibility` allowed) or swipe up. Opened by
-hovering, it closes when the pointer leaves it. With no song, playing or
+Click the notch to open it, or hover over it, depending on
+**Settings > Opening > Open with**: `Click` at first, `Hover`, or
+`Hover or click`. Opened with a click, the notch stays open with the pointer
+away, until you click outside it, press Escape (with `Accessibility` allowed) or
+swipe up. Opened by hovering, it closes when the pointer leaves it. The choice
+holds for every live activity: with `Click`, the pointer only swells the notch,
+and a device or a Focus extends only when clicked. With no song, playing or
 paused, and no live activity, there's no player to open: the notch opens to the
 tray, and with the tray off it stays as it is. The player's shortcut then does
 nothing, and swiping stays on the tray. A paused song leaves the notch after a
@@ -149,8 +151,8 @@ camera housing. Leaving full screen restores the compact activities and bubble.
 
 | Gesture | Operation |
 | --- | --- |
-| Hover | Swells the notch toward the pointer; with `Hover` or `Hover or click`, opens it after the hover delay, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
-| Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge; click and hold, if a hold time is set |
+| Hover | Swells the notch toward the pointer, and with `Click` does nothing more, whatever live activity shows; with `Hover` or `Hover or click`, opens it after the hover delay, or extends a device or a Focus showing, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
+| Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge, or extends a device or a Focus showing; click and hold, if a hold time is set |
 | Swipe down with two fingers | Opens the notch |
 | Swipe up with two fingers | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it |
@@ -576,11 +578,12 @@ press its button or choose **Hide Low Battery**.
 
 What's connected when Glance starts isn't announced. What reconnects as the Mac
 wakes is announced only if macOS shows its own banner for it, and then in the
-banner's place. With the pointer on the notch, an announcement stays, and the
-notch opens once it's over. A device extends
-instead, as tall as a timer: the device and its ring grow with the notch, and
-its name and its level in numbers show. Sliding down on it, or clicking it if
-**Open with** allows that, puts it away and opens the notch at once. With the
+banner's place. With the pointer on the notch, an announcement stays, and with
+`Hover` or `Hover or click` the notch opens once it's over. Clicked, or with the
+pointer on it when **Open with** includes hovering, a device extends instead, as
+tall as a timer: the device and its ring grow with the notch, and its name and
+its level in numbers show. With `Click`, the pointer only swells the notch
+around it. Sliding down on it puts it away and opens the notch at once. With the
 notch open, it closes to say what happened, and opens again after, if the
 pointer is still on it. Turn these off with `Battery`, `Devices` and `Calls` in
 **Settings > Live Activities**.
@@ -800,15 +803,16 @@ not a nonempty result you may still want to keep.
 
 A confirmed Focus change appears as the iPhone and Apple's MacBook Pro show it:
 the Focus's symbol at the left end and `On` or `Off` at the right, both in the
-Focus's color, or gray when it turned off. Hover over or click it and it
-extends: the symbol in a circle beside the Focus's name. It settles back as the
-pointer leaves, then goes. Apple's own Focuses keep their colors; a Focus of your own takes your
-Mac's accent color. Glance reads macOS's own Focus banner and what macOS
-records in its log as a Focus turns on or off, so a change made from Control
-Center, where macOS shows no banner, shows too. Reading the log needs an
-administrator account; without one, only changes macOS announces show. Glance
-does not infer Focus from preferences or show a persistent state that may be
-out of date. macOS keeps its own Focus controls.
+Focus's color, or gray when it turned off. Click it, or hover over it when
+**Opening > Open with** includes hovering, and it extends: the symbol in a
+circle beside the Focus's name. It settles back as the pointer leaves, then
+goes. Apple's own Focuses keep their colors; a Focus of your own takes your
+Mac's accent color. Glance reads macOS's own Focus banner and what macOS records
+in its log as a Focus turns on or off, so a change made from Control Center,
+where macOS shows no banner, shows too. Reading the log needs an administrator
+account; without one, only changes macOS announces show. Glance does not infer
+Focus from preferences or show a persistent state that may be out of date. macOS
+keeps its own Focus controls.
 
 ### AirDrop
 
