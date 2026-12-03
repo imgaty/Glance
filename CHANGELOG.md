@@ -564,6 +564,11 @@
 - Changed the tray's height, glass and text contrast to follow its contents
   and appearance settings. Scrolling past its end with Shift returns to the
   player.
+- Changed the empty tray to its symbol beside its words, in the middle of the
+  notch, with the title in white and the line under it in gray, as the
+  player's title and artist are.
+- Fixed the empty tray cutting off the message about allowing Glance to paste
+  from other apps.
 - Clarified clipboard privacy: Glance skips copies marked private and copies
   from known password managers.
 

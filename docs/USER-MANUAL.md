@@ -383,8 +383,9 @@ up, and the dots in a pause in the singing hold still.
 
 ## The tray
 
-When the Tray is empty, its instructions use white text to stay readable on
-clear glass. They describe what appears there with your current settings.
+When the tray is empty, it shows its symbol beside a few words on what appears
+there with your current settings. A dark edge around them keeps them readable
+on clear glass.
 
 The tray keeps the files you drop on the notch, what you copy, and your
 screenshots and screen recordings, newest first, as Finder shows files: each

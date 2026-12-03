@@ -59,6 +59,67 @@ enum Shelf {
     }
 }
 
+/// The empty tray's measures: its symbol beside its words, as one group in the middle of the notch.
+enum EmptyTray {
+    /// The symbol, as a font's size: about as tall as the title and two lines under it.
+    static let symbol: CGFloat = 32
+    static let besideSymbol: CGFloat = 16
+    /// The widest the line under the title gets.
+    static let lineLimit: CGFloat = 230
+    /// How far the words go up from the middle of their lines, so that what's drawn of them sits in
+    /// the middle: their lines have more room above the capitals than below the lowest letters. Half
+    /// that room.
+    static let inkLift: CGFloat = {
+        let font = NSFont.systemFont(ofSize: NotchType.size)
+        return ((font.ascender - font.capHeight) - (-font.descender - font.boundingRect(forGlyph: font.glyph(withName: "p")).minY.magnitude)) / 2
+    }()
+
+    /// As wide as the line under the title needs, up to `limit`, on as few lines as it takes there
+    /// but no wider than that, so they come out about as long as each other rather than a word left
+    /// alone on the last one.
+    static func lineWidth(_ text: String, limit: CGFloat = lineLimit) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NotchType.size)
+        func height(_ width: CGFloat) -> CGFloat {
+            (text as NSString).boundingRect(
+                with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: [.font: font]
+            ).height
+        }
+        let lines = height(limit)
+        var (narrow, wide) = (CGFloat(1), limit)
+        while wide - narrow > 0.5 {
+            let middle = (narrow + wide) / 2
+            if height(middle) > lines + 0.5 { narrow = middle } else { wide = middle }
+        }
+        // A point to spare for SwiftUI's own layout of the same words.
+        return min(ceil(wide) + 1, limit)
+    }
+}
+
+/// Its one view in the middle of its height, but never above `minTop`: the empty tray's words in
+/// the middle of the whole notch, which looks one black shape with the camera, never up beside it.
+struct MiddleBelow: Layout {
+    let minTop: CGFloat
+
+    /// Where the view's top goes, for a view `height` tall in a room `room` tall.
+    static func top(of height: CGFloat, in room: CGFloat, below minTop: CGFloat) -> CGFloat {
+        max((room - height) / 2, minTop)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews {
+            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            view.place(
+                at: CGPoint(x: bounds.midX, y: bounds.minY + Self.top(of: size.height, in: bounds.height, below: minTop)), anchor: .top,
+                proposal: ProposedViewSize(size))
+        }
+    }
+}
+
 /// The tray in the open notch, as Finder's icon view: each item's icon with its name under it. It's
 /// as wide as its items, up to a point (see `NotchModel.trayWidth`), and past that its row scrolls.
 /// A click selects, as in Finder; a drag takes the item, or every selected one, anywhere; a
@@ -124,9 +185,9 @@ struct TrayView: View {
                     .padding(.bottom, Self.zoneInset)
                     .transition(.opacity)
             } else if tray.items.isEmpty {
-                empty
-                    .padding(.top, top)
-                    .padding(.bottom, Self.bottomRoom)
+                // In the middle of the whole notch, which looks one black shape with the camera, and
+                // never up beside the camera.
+                MiddleBelow(minTop: top) { empty }
                     .transition(.opacity)
             } else {
                 row(width: proxy.size.width)
@@ -167,22 +228,29 @@ struct TrayView: View {
 
     // MARK: Empty
 
-    /// With nothing in it: what it's for, as an app says it has nothing to show.
+    /// With nothing in it: what it's for, its symbol beside its words, the title white and the line
+    /// under it gray, as the player's title and artist are.
     private var empty: some View {
-        VStack(spacing: 3) {
-            Image(systemName: "tray")
-                .font(.system(size: 26))
-                .foregroundStyle(PlayerLayout.secondary)
-                .padding(.bottom, 6)
-            Text("Tray Is Empty")
-                .font(NotchType.title)
-            Text(emptyLine)
-                .font(NotchType.detail)
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 260)
+        HStack(spacing: EmptyTray.besideSymbol) {
+            Image(systemName: "tray.and.arrow.down")
+                .font(.system(size: EmptyTray.symbol))
+                .foregroundStyle(NotchType.detailColor)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tray Is Empty")
+                    .font(NotchType.title)
+                Text(emptyLine)
+                    .font(NotchType.detail)
+                    .foregroundStyle(NotchType.detailColor)
+                    .frame(width: EmptyTray.lineWidth(emptyLine), alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .offset(y: -EmptyTray.inkLift)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Legible on clear glass over a light window, as the items' names are; on dark glass the edge
+        // doesn't show.
+        .modifier(TrayNameShadow(lit: false))
+        .accessibilityElement(children: .combine)
     }
 
     /// What shows up here besides what's dropped, as set in Settings.
