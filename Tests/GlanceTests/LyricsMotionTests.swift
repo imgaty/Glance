@@ -77,12 +77,34 @@ struct LyricsMotionTests {
         #expect(InterludeDots.lit(2, elapsed: 3.9, length: 4.4) > 0.99)
     }
 
-    @Test("Spotify's note lights through the same stretch as the dots, all at once")
+    @Test("The note while lyrics load lights through the same stretch as the dots, all at once")
     func noteLights() {
         let length = 10.0
         #expect(InterludeDots.lit(elapsed: 1, length: length) == 0)
         #expect(abs(InterludeDots.lit(elapsed: 4.6, length: length) - 0.5) < 0.001)
         #expect(InterludeDots.lit(elapsed: length - 1.8, length: length) == 1)
+    }
+
+    @Test("Before the song reaches a line, the first is as sharp as one being sung, though not lit")
+    func waitingLine() {
+        let motion = LyricsMotion()
+        motion.follow(current: -1, focus: 0, targets: [0: 60, 1: 110, 2: 160], still: false, at: at(0))
+        #expect(motion.distance(0, at: at(0)) == 0)
+        #expect(motion.distance(1, at: at(0)) == 1)
+        #expect(motion.light(0, at: at(0)) == 0)
+        // When it's sung, it lights and stays sharp.
+        motion.follow(current: 0, focus: 0, targets: [0: 60, 1: 110, 2: 160], still: false, at: at(1.5))
+        #expect(motion.distance(0, at: at(1.7)) == 0)
+        #expect(motion.light(0, at: at(1.7)) == 1)
+    }
+
+    @Test("The wait before the first line is there from 0:00; a pause later on fades in")
+    func dotsAtStart() {
+        #expect(InterludeDots.look(elapsed: 0, length: 10, appears: false).opacity == 1)
+        #expect(InterludeDots.look(elapsed: 0, length: 10).opacity == 0)
+        #expect(InterludeDots.look(elapsed: 0.3, length: 10).opacity == 1)
+        // Both still go as the first line comes.
+        #expect(InterludeDots.look(elapsed: 10, length: 10, appears: false).opacity == 0)
     }
 
     @Test("The dots breathe in whole breaths, swell to full before the end, and go as it ends")

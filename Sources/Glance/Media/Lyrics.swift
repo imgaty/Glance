@@ -405,8 +405,8 @@ struct LyricsView: View {
 
     var body: some View {
         let request = isVisible ? [nowPlaying.title, nowPlaying.artist] : []
-        // Spotify marks a break in the singing with a note; elsewhere it's Apple Music's dots.
-        let notes = nowPlaying.appBundleID == PlayerScripting.spotify
+        // Apple Music marks a break in the singing with its dots; every other player, with a note.
+        let notes = nowPlaying.appBundleID != PlayerScripting.music
         // Lyric content dims while paused; availability and error messages stay readable.
         let kept = nowPlaying.hasMedia && !nowPlaying.isPlaying ? PausedLook.kept : 1
         GeometryReader { proxy in
@@ -616,9 +616,11 @@ final class LyricsMotion {
             places[index] = Glide(to: target, from: still ? target : target + shift, start: now, delay: delay(index))
         }
         for index in places.keys where targets[index] == nil { places[index] = nil }
+        // Before the song reaches any, the first is as sharp as one being sung, though not lit.
+        let sharpest = current < 0 ? focus : current
         for index in targets.keys {
             let lit = index == current ? 1.0 : 0
-            let distance = Double(index - current)
+            let distance = Double(index - sharpest)
             if lights[index]?.to != lit {
                 let from = lights[index]?.value(at: now) ?? lit
                 lights[index] = Fade(to: lit, from: still ? lit : from, start: now, duration: LyricsStyle.lighting)
@@ -650,7 +652,7 @@ private struct TimedLyricsView: View {
     let height: CGFloat
     /// Where the line being sung is centered, from the top.
     let anchor: CGFloat
-    /// Breaks in the singing show as a note, as Spotify does, rather than as dots.
+    /// Breaks in the singing show as a line with a note rather than as dots.
     let notes: Bool
     @State private var heights: [Int: CGFloat] = [:]
     /// With Reduce Motion on, the lines don't glide up: the next ones fade in where they rest.
@@ -782,8 +784,14 @@ private struct TimedLyricsView: View {
                 .accessibilityAction { nowPlaying.seek(to: entry.start) }
         case .credits:
             CreditsView(credits: credits)
+        case .interlude where notes:
+            // A line of the lyrics like any other, lit while the singing waits.
+            line("♪", index: index, current: current, now: now)
+                .accessibilityHidden(true)
         case .interlude:
-            InterludeDots(elapsed: time - entry.start, length: entry.end - entry.start, isCurrent: index == current, note: notes)
+            // The wait before the first line is there from 0:00, rather than fading in as the song
+            // starts: paused at the very start, it would never show.
+            InterludeDots(elapsed: time - entry.start, length: entry.end - entry.start, isCurrent: index == current, appears: entry.start > 0)
         }
     }
 
@@ -791,7 +799,7 @@ private struct TimedLyricsView: View {
     /// and move, a touch smaller.
     private func line(_ text: String, index: Int, current: Int, now: Date) -> some View {
         let light = motion.light(index, at: now)
-        let distance = motion.distance(index, at: now) ?? Double(index - current)
+        let distance = motion.distance(index, at: now) ?? Double(index - (current < 0 ? focus(current) : current))
         return Text(text)
             .font(LyricsStyle.font)
             .foregroundStyle(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * light))
@@ -819,12 +827,12 @@ private struct TimedLyricsView: View {
         return focus
     }
 
-    /// A pause's dots, or Spotify's note, only take room while they're on.
+    /// A pause's dots only take room while they're on; the note keeps its place as a line does.
     /// A line's height is worked out from its text before it's ever drawn, so nothing jumps when it
     /// appears.
     private func size(_ k: Int, current: Int) -> CGFloat {
         switch entries[k].item {
-        case .interlude where notes: return k == current ? heights[k] ?? Self.measure("♪", width: width) : 0
+        case .interlude where notes: return heights[k] ?? Self.measure("♪", width: width)
         case .interlude: return k == current ? InterludeDots.height : 0
         case .credits: return heights[k] ?? 44
         case .line(let text): return heights[k] ?? Self.measure(text, width: width)
@@ -871,9 +879,10 @@ struct InterludeDots: View {
     let isCurrent: Bool
     /// While the lyrics load: breathing, none lit.
     var lights = true
-    /// Spotify's one note in place of the three dots, which lights through the pause as they do, and
-    /// otherwise moves as they do (the user, 2026-11-30).
+    /// One note in place of the three dots, while the lyrics load for a player other than Music.
     var note = false
+    /// Fading in as the pause comes; the wait before the first line is there from the start.
+    var appears = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Not lit before a second in, all lit 1.8 seconds before the end, each taking a moment to light.
@@ -888,7 +897,7 @@ struct InterludeDots: View {
     static let leaving = 0.25
 
     var body: some View {
-        let look = Self.look(elapsed: elapsed, length: length)
+        let look = Self.look(elapsed: elapsed, length: length, appears: appears)
         Group {
             if note {
                 Text(verbatim: "♪")
@@ -927,8 +936,8 @@ struct InterludeDots: View {
     }
 
     /// The three's size and opacity at a moment of the pause.
-    static func look(elapsed: Double, length: Double) -> (scale: CGFloat, opacity: Double) {
-        let appearing = min(max(elapsed / 0.3, 0), 1)
+    static func look(elapsed: Double, length: Double, appears: Bool = true) -> (scale: CGFloat, opacity: Double) {
+        let appearing = appears ? min(max(elapsed / 0.3, 0), 1) : 1
         let breathing = max(length - tail, 0)
         var scale: CGFloat
         if !length.isFinite || elapsed < breathing {
@@ -948,7 +957,7 @@ struct InterludeDots: View {
     private static func easeInOut(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 }
 
-/// The dots, or Spotify's note, breathing while the lyrics are found, by the clock.
+/// The dots, or the note for a player other than Music, breathing while the lyrics are found, by the clock.
 private struct LoadingDots: View {
     let breathing: Bool
     var note = false

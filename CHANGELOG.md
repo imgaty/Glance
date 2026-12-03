@@ -486,8 +486,9 @@
 - Changed the dots in a pause in the singing to breathe together, light one by
   one through the pause, swell before the singing starts again, then shrink and
   fade as the next line comes.
-- Changed Spotify's note in a pause in the singing to take room only during the
-  pause and move as the dots do, lighting through the pause.
+- Changed a pause in the singing, for players other than `Music`, to a line of
+  its own with a note, in place among the lines and lit while the singing
+  waits, without breathing.
 - Changed sung lines to stay above the current line, softly blurred as they
   scroll away, with spacing that follows the type. Reduce Motion uses fades.
 - Changed lyrics to load as each song starts, with shorter waits and retries
@@ -496,6 +497,9 @@
   from the selected line.
 - Changed the end of a song's lyrics to show only who wrote it, without naming
   where the lyrics and credits came from.
+- Fixed lyrics showing nothing at the start of a song. The wait before the
+  first line now shows from 0:00, and with no wait, the first line is sharp
+  until it's sung.
 
 ### Opening and displays
 
