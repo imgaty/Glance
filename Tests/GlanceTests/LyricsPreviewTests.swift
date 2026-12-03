@@ -12,7 +12,7 @@ struct LyricsPreviewTests {
 
     @Test("Preview content and credits remain local when a view requests a different song", arguments: states)
     func retainsSeededState(_ content: LyricsStore.Content) {
-        let credits = LyricsStore.Credits(writers: "Fixture writer", source: "Local fixture")
+        let credits = LyricsStore.Credits(writers: "Fixture writer")
         let store = LyricsStore(demoContent: content, credits: credits)
 
         store.load(title: "Changed fixture title", artist: "Changed fixture artist", album: "Changed fixture album", duration: 60, composer: "Different writer", app: nil)
@@ -27,7 +27,7 @@ struct LyricsPreviewTests {
 
     @Test("The existing timed demo initializer preserves lyrics and credits")
     func timedInitializer() {
-        let credits = LyricsStore.Credits(writers: "Fixture writer", source: "Local fixture")
+        let credits = LyricsStore.Credits(writers: "Fixture writer")
         let store = LyricsStore(demo: Self.lyrics, credits: credits)
         store.load(title: "", artist: "", album: "", duration: 0, composer: "", app: nil)
         #expect(store.content == .timed(Self.lyrics))

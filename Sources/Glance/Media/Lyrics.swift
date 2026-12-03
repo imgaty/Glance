@@ -177,14 +177,10 @@ final class LyricsStore: ObservableObject {
         case unreachable
     }
 
-    /// Who wrote the song, and where that came from, shown after the last line.
+    /// Who wrote the song, shown after the last line.
     struct Credits: Equatable {
         var writers: String?
-        var source: String?
     }
-
-    /// Where the lyrics come from.
-    static let lyricsSource = "LRCLIB"
 
     @Published private(set) var content = Content.none
     @Published private(set) var credits = Credits()
@@ -212,7 +208,7 @@ final class LyricsStore: ObservableObject {
         creditsTask?.cancel()
         let identifiable = !title.isEmpty && !artist.isEmpty
         if !composer.isEmpty {
-            credits = Credits(writers: composer, source: app == PlayerScripting.music ? "Apple Music" : nil)
+            credits = Credits(writers: composer)
         } else if let cached = creditsCache[track] {
             credits = cached
         } else {
@@ -221,7 +217,7 @@ final class LyricsStore: ObservableObject {
                 creditsTask = Task {
                     let writers = await MotionArtworkStore.songwriters(title: title, artist: artist, album: album)
                     guard !Task.isCancelled, self.track == track else { return }
-                    let found = Credits(writers: writers, source: writers == nil ? nil : "Apple Music")
+                    let found = Credits(writers: writers)
                     creditsCache[track] = found
                     credits = found
                 }
@@ -664,8 +660,10 @@ private struct TimedLyricsView: View {
     @State private var chosen: Int?
     @State private var motion = LyricsMotion()
 
-    /// The lines, then the credits a moment after the last one has been sung.
+    /// The lines, then who wrote the song a moment after the last one has been sung. Without
+    /// writers, the last line stays.
     private var entries: [TimedLyrics.Entry] {
+        guard credits.writers != nil else { return lyrics.entries }
         let end = (lyrics.entries.last?.end ?? 0) + 1.5
         return lyrics.entries + [TimedLyrics.Entry(start: end, end: .infinity, item: .credits)]
     }
@@ -964,27 +962,19 @@ private struct LoadingDots: View {
 }
 
 /// After the last line, as in Apple Music: "Written By:" in bold, the names after it in regular,
-/// a size below the lyrics in their gray; then, the same way, where the lyrics and credits came from,
-/// on one line.
+/// a size below the lyrics in their gray. Nothing when the writers aren't known.
 private struct CreditsView: View {
     let credits: LyricsStore.Credits
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            if let writers = credits.writers {
-                Text("\(Text("Written By:").fontWeight(.bold)) \(writers)")
-            }
-            Text("\(Text("Credits To:").fontWeight(.bold)) \(sources)")
+        if let writers = credits.writers {
+            Text("\(Text("Written By:").fontWeight(.bold)) \(writers)")
+                .font(NotchType.credits)
+                .foregroundStyle(.white.opacity(0.5))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
         }
-        .font(NotchType.credits)
-        .foregroundStyle(.white.opacity(0.5))
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 4)
-    }
-
-    private var sources: String {
-        [LyricsStore.lyricsSource, credits.source].compactMap { $0 }.formatted(.list(type: .and))
     }
 }
 

@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 30 November 2026`
+`Created: 11 October 2026` | `Last updated: 3 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -361,6 +361,7 @@ song is paused they dim, as the cover and the colors behind the player do. Lyric
 [LRCLIB](https://lrclib.net), found as
 each song starts so they're ready when you ask for them, and show only when a
 record matches the song's title, artist and length.
+After the last line, who wrote the song shows, when that's known.
 Messages about unavailable lyrics or a connection problem stay bright while
 paused. Only the lyrics themselves dim with the song. Closed lyrics stay out of
 VoiceOver and pointer navigation.

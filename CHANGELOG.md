@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 30 November 2026`
+`Created: 11 October 2026` | `Last updated: 3 December 2026`
 
 <br>
 
@@ -471,6 +471,8 @@
   when the service is unavailable. Pausing keeps the current line in place.
 - Added keyboard navigation between lyric lines and Space or Return to play
   from the selected line.
+- Changed the end of a song's lyrics to show only who wrote it, without naming
+  where the lyrics and credits came from.
 
 ### Opening and displays
 
