@@ -2549,7 +2549,7 @@ final class NotchController {
         appsInFrontTimer = timer
     }
 
-    /// Steps each activity aside while its app is in front or covers this display, and brings it
+    /// Steps each activity aside while its app is in front on this display or covers it, and brings it
     /// back after, with the same motion as one swiped away. Not while the notch is open, whose page
     /// stays as it is; it's done once it closes. An activity that starts while its app is in front
     /// is settled as it starts (see `NotchModel.settleAppHidden`), so it never comes in.
@@ -2561,7 +2561,7 @@ final class NotchController {
         model.changeActivityPresentation(animation: leaving ? IslandMotion.fold : IslandMotion.open) { model.appHidden = hidden }
     }
 
-    /// The activities going on whose app is in front, or has a window covering this display.
+    /// The activities going on whose app is in front on this display, or has a window covering it.
     private func activitiesForAppsInFront() -> Set<NotchModel.Activity> {
         let sources = AppInFront.sources(
             music: model.activity ? nowPlaying.appBundleID : nil, call: model.call, timer: model.timer != nil,
@@ -2571,12 +2571,16 @@ final class NotchController {
             return []
         }
         let frames = AppInFront.frames(of: screen)
+        let windows = AppInFront.windows()
         let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let covering = AppInFront.covering(windows: AppInFront.windows(), screen: frames.screen, visible: frames.visible)
-        let hidden = AppInFront.hidden(sources: sources, frontmost: frontmost, covering: covering)
+        // In front only on the display its window is on.
+        let screens = NSScreen.screens.map { AppInFront.frames(of: $0).screen }
+        let here = AppInFront.display(of: frontmost, windows: windows, screens: screens) == frames.screen
+        let covering = AppInFront.covering(windows: windows, screen: frames.screen, visible: frames.visible)
+        let hidden = AppInFront.hidden(sources: sources, frontmost: here ? frontmost : nil, covering: covering)
         if hidden != model.appHidden {
             NotchModel.log.notice(
-                "Stepped aside for their app: \(hidden.map(\.rawValue).sorted(), privacy: .public), front \(frontmost ?? "none", privacy: .public), covering \(covering ?? "none", privacy: .public)"
+                "Stepped aside for their app: \(hidden.map(\.rawValue).sorted(), privacy: .public), front \(frontmost ?? "none", privacy: .public) \(here ? "here" : "elsewhere", privacy: .public), covering \(covering ?? "none", privacy: .public)"
             )
         }
         return hidden

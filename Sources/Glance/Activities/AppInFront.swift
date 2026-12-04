@@ -11,7 +11,10 @@ import AppKit
 /// one of that app's windows covers, full screen or zoomed, even with another app in front (the user,
 /// 2026-12-03: "When the app transmitting a live activity to the notch is in focus, the notch should
 /// collapse that live activity, and only that one, and when it leaves focus it should return. Same if
-/// that app is maximized on a monitor"). The others stay as they are.
+/// that app is maximized on a monitor"). The others stay as they are. Only on the display the app's
+/// window is in front on: the notch on any other keeps showing it (the user, 2026-12-04: "if i have
+/// apple music on focus in monitor 1 and i am touching on it, monitor 1 shouldnt show but monitor 2
+/// should keep showing").
 enum AppInFront {
     static let clock = "com.apple.clock"
     static let voiceMemos = "com.apple.VoiceMemos"
@@ -61,6 +64,19 @@ enum AppInFront {
     nonisolated static func covering(windows: [(app: String?, frame: CGRect)], screen: CGRect, visible: CGRect) -> String? {
         guard let window = windows.first(where: { covers($0.frame, screen: screen, visible: visible) }) else { return nil }
         return window.app
+    }
+
+    /// The display the app in front is in front on: the one most of its frontmost window is on. None
+    /// for an app in front without a window on screen, which then steps nothing aside. Windows front
+    /// to back, displays and windows in the window server's coordinates.
+    nonisolated static func display(of app: String?, windows: [(app: String?, frame: CGRect)], screens: [CGRect]) -> CGRect? {
+        guard let app, let window = windows.first(where: { $0.app == app })?.frame else { return nil }
+        func area(_ screen: CGRect) -> CGFloat {
+            let part = screen.intersection(window)
+            return part.isNull ? 0 : part.width * part.height
+        }
+        guard let screen = screens.max(by: { area($0) < area($1) }), area(screen) > 0 else { return nil }
+        return screen
     }
 
     /// The ordinary windows on screen, front to back, with their apps. Their frames and owners need no

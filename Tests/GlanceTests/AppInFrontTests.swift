@@ -115,4 +115,41 @@ struct AppInFrontTests {
         model.changeActivityPresentation {}
         #expect(model.appHidden.isEmpty)
     }
+
+    /// Two displays side by side, as the user has them: the main one and one to its left.
+    private static let left = CGRect(x: -1512, y: 0, width: 1512, height: 982)
+    private static let main = CGRect(x: 0, y: 0, width: 2304, height: 1296)
+
+    @Test("The app in front is in front on the display its frontmost window is on, and no other")
+    func frontOnItsDisplay() {
+        let screens = [Self.main, Self.left]
+        let onMain: [(app: String?, frame: CGRect)] = [("com.apple.Music", CGRect(x: 300, y: 200, width: 1000, height: 700))]
+        #expect(AppInFront.display(of: "com.apple.Music", windows: onMain, screens: screens) == Self.main)
+        let onLeft: [(app: String?, frame: CGRect)] = [("com.apple.Music", CGRect(x: -1200, y: 100, width: 900, height: 600))]
+        #expect(AppInFront.display(of: "com.apple.Music", windows: onLeft, screens: screens) == Self.left)
+        // Across both, the one with most of it.
+        let across: [(app: String?, frame: CGRect)] = [("com.apple.Music", CGRect(x: -300, y: 100, width: 1000, height: 600))]
+        #expect(AppInFront.display(of: "com.apple.Music", windows: across, screens: screens) == Self.main)
+        // Its frontmost window counts, even behind another app's.
+        let behind: [(app: String?, frame: CGRect)] = [
+            ("com.apple.Safari", CGRect(x: 0, y: 30, width: 2304, height: 1176)),
+            ("com.apple.Music", CGRect(x: -1200, y: 100, width: 900, height: 600)),
+            ("com.apple.Music", CGRect(x: 300, y: 200, width: 1000, height: 700)),
+        ]
+        #expect(AppInFront.display(of: "com.apple.Music", windows: behind, screens: screens) == Self.left)
+        // With no window on screen it's in front nowhere, and so is nothing.
+        #expect(AppInFront.display(of: "com.apple.Music", windows: [], screens: screens) == nil)
+        #expect(AppInFront.display(of: nil, windows: onMain, screens: screens) == nil)
+    }
+
+    @Test("Music in front on one display steps aside there, and keeps showing on the other")
+    func perDisplay() {
+        let sources = AppInFront.sources(music: "com.apple.Music", call: nil, timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
+        let windows: [(app: String?, frame: CGRect)] = [("com.apple.Music", CGRect(x: 300, y: 200, width: 1000, height: 700))]
+        let front = AppInFront.display(of: "com.apple.Music", windows: windows, screens: [Self.main, Self.left])
+        for screen in [Self.main, Self.left] {
+            let hidden = AppInFront.hidden(sources: sources, frontmost: front == screen ? "com.apple.Music" : nil, covering: nil)
+            #expect(hidden == (screen == Self.main ? [.music] : []))
+        }
+    }
 }

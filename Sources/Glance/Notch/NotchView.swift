@@ -395,7 +395,7 @@ final class NotchModel: ObservableObject {
     /// Swiped away, each until it changes: Clock's timer or stopwatch, AirDrop. Music's
     /// goes with `activity`.
     @Published var dismissed: Set<Activity> = []
-    /// Stepped aside while their own app is in front, or covers this display (see `AppInFront`).
+    /// Stepped aside while their own app is in front on this display, or covers it (see `AppInFront`).
     @Published var appHidden: Set<Activity> = []
     /// The activities going on whose app is in front, or covers this display, worked out afresh.
     var appsInFront: (() -> Set<Activity>)?

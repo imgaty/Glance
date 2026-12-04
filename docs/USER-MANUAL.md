@@ -505,11 +505,13 @@ iPhone, and comes back once you switch away: music while the app playing it is
 in front, a call while you're in its app, a timer or the stopwatch while `Clock`
 is, a voice memo while `Voice Memos` is, and a shortcut while `Shortcuts` is.
 One that starts while its app is in front, such as a song you play in that app,
-doesn't show at all until you switch away. On a display where one of that app's
-windows is full screen or fills it, the activity stays aside even with another
-app in front, and comes back on that display once the window is smaller, covered
-by another app's or gone. Only that activity steps aside; anything else going on
-stays. A call that rings and an alarm always show.
+doesn't show at all until you switch away. It steps aside only on the display
+that app's frontmost window is on, and the notch on any other display keeps
+showing it. On a display where one of that app's windows is full screen or fills
+it, the activity stays aside even with another app in front, and comes back on
+that display once the window is smaller, covered by another app's or gone. Only
+that activity steps aside; anything else going on stays. A call that rings and
+an alarm always show.
 
 ### What the Mac announces
 

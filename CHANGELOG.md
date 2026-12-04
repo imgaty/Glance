@@ -23,12 +23,13 @@
   song fades in, and closing it leaves the song beside the camera.
 
 - Added a live activity stepping aside while its own app is in front, as on
-  the iPhone, and on a display where one of that app's windows is full screen
-  or fills it: music for the app playing it, a call for its app, a timer or
-  the stopwatch for `Clock`, a voice memo for `Voice Memos` and a shortcut for
-  `Shortcuts`. One that starts while its app is in front doesn't show at all,
-  and each comes back once you switch away. A call that rings and an alarm
-  always show.
+  the iPhone, on the display that app's frontmost window is on, and on a
+  display where one of that app's windows is full screen or fills it: music
+  for the app playing it, a call for its app, a timer or the stopwatch for
+  `Clock`, a voice memo for `Voice Memos` and a shortcut for `Shortcuts`. The
+  notch on any other display keeps showing it. One that starts while its app
+  is in front doesn't show at all, and each comes back once you switch away. A
+  call that rings and an alarm always show.
 
 - Changed `Background`, the song's colors behind the player, to sit in
   **Settings > Player** rather than **Settings > Appearance**, keeping the
