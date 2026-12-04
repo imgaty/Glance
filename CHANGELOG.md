@@ -31,6 +31,9 @@
   is in front doesn't show at all, and each comes back once you switch away. A
   call that rings and an alarm always show.
 
+- Fixed the notch widening with nothing in it as a new song started while the
+  music had stepped aside for its app or showed beside another activity.
+
 - Changed `Background`, the song's colors behind the player, to sit in
   **Settings > Player** rather than **Settings > Appearance**, keeping the
   background you chose.

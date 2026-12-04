@@ -472,7 +472,8 @@ are lightened and very bright covers are dimmed to keep the waveform clear
 against the black notch. While the music is paused, the bars settle into six
 still dots, and a moment later the notch folds; when the app playing quits, it
 folds at once, keeping the cover to the end. When something new starts
-playing, its name and artist appear beside the notch for a moment. Everything
+playing, its name and artist appear beside the notch for a moment, unless the
+music has stepped aside for its app or shows beside another activity. Everything
 here comes and goes as on the iPhone's Dynamic Island: the notch widens and
 folds, and what it shows rides in and out with its ends, fading in out of a blur
 and away into one. A new song's cover comes in the same way as the last one

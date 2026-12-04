@@ -613,7 +613,9 @@ final class NotchModel: ObservableObject {
         // a moment before it gains a digit (see `ahead`).
         if activities.first == .call, let call { return ahead { CallLayout.wing(for: call, restingHeight: h, at: $0) } }
         if let recording = activities.first.flatMap(recording(of:)) { return ahead { RecordingLook.wing(for: recording, restingHeight: h, at: $0) } }
-        if activity, pop { return max(popWing, resting) }
+        // Only while the song shows in the notch: stepped aside or beside another, the notch would
+        // widen with nothing in it.
+        if activity, pop, musicShown { return max(popWing, resting) }
         // A timer or the stopwatch with the notch. A timer with another activity detached keeps its
         // time beside its ring, squeezed.
         if case .timer(let timer)? = notchClock, detached != nil {

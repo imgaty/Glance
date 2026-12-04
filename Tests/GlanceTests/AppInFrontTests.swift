@@ -152,4 +152,23 @@ struct AppInFrontTests {
             #expect(hidden == (screen == Self.main ? [.music] : []))
         }
     }
+
+    @Test("A new song stepped aside, or beside another activity, never widens the notch with nothing in it")
+    @MainActor func announcementWithNothingShown() {
+        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
+        model.activity = true
+        model.popWing = 160
+        model.pop = true
+        #expect(model.wing == 160)
+        model.appHidden = [.music]
+        #expect(model.wing == 0)
+        // A timer with the notch and the song beside it: the notch stays as wide as the timer needs.
+        let beside = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
+        beside.changeActivityPresentation { beside.timer = .running(until: .now + 60, total: 60) }
+        beside.changeActivityPresentation { beside.activity = true }
+        beside.popWing = 160
+        beside.pop = true
+        #expect(beside.activities == [.timer, .music])
+        #expect(beside.wing != 160)
+    }
 }

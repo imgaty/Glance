@@ -1041,7 +1041,8 @@ final class NotchController {
         model.timerWing = model.ahead { SystemActivityView.wing(for: clock, restingHeight: model.closedSize.height, at: $0) }
     }
 
-    /// A new song: the closed notch's wings widen for a few seconds to show its title and artist.
+    /// A new song: the closed notch's wings widen for a few seconds to show its title and artist. Not
+    /// while the song has stepped aside for its app on this display, where it's in front already.
     private func announceTrack() {
         let defaults = UserDefaults.standard
         guard Date.now.timeIntervalSince(createdAt) > 2, defaults.bool(forKey: Preferences.liveActivity),
@@ -1052,7 +1053,7 @@ final class NotchController {
             // The title is announced before it's set, and the rest of the report follows it.
             try? await Task.sleep(for: .milliseconds(250))
             guard let model = self?.model, let nowPlaying = self?.nowPlaying, !Task.isCancelled,
-                nowPlaying.isPlaying, nowPlaying.hasMedia, model.state == .closed
+                nowPlaying.isPlaying, nowPlaying.hasMedia, model.state == .closed, !model.appHidden.contains(.music)
             else { return }
             model.changeActivityPresentation {
                 model.popWing = LiveActivityView.popWing(
