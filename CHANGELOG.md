@@ -594,6 +594,11 @@
   `Haptic feedback` as **Force Click and haptic feedback** is set in
   **System Settings > Trackpad**, and `Animated cover` off while
   **Reduce motion** is on. Updates keep every setting as it was.
+- Added bringing every setting from an earlier version or beta onto what this
+  version has, once, the first time it opens: a setting that's gone is cleared
+  away, a choice that's gone becomes the one that replaced it, so `Fullscreen`
+  becomes `Replace glass`, and a value Glance can't read goes back to its
+  default. Every choice Glance still has stays as it was.
 - Changed `Rebuild` in the menu bar to bring in what's new on Glance's branch
   on GitHub before it builds. It stops with the reason if this copy can't
   simply move forward to it.

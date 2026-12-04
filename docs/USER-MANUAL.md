@@ -1182,6 +1182,11 @@ Updates come from Glance's
 [releases](https://github.com/imgaty/Glance/releases), and are installed only if
 their signature matches the one built into Glance.
 
+An update keeps your settings. The first time a new version opens, it brings
+any setting an earlier version kept differently onto its own: a setting that's
+gone is cleared away, a choice that's gone becomes the one that replaced it,
+and a value it can't read goes back to its default.
+
 <br>
 
 ## Troubleshooting

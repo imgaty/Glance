@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 17 November 2026`
+`Created: 11 October 2026` | `Last updated: 4 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -125,8 +125,9 @@ Tools/sync-strings.sh
 
 3. Keep the look Apple's: SF Symbols, system controls, and Apple's spacing and
    wording.
-4. Don't rename a key in `Preferences` without moving its old value over, or
-   everyone loses that setting.
+4. Don't rename or remove a setting, or change the values it takes, without
+   adding the next change to `Preferences.settingsChanges`, which moves the
+   old value over once, or everyone loses that setting.
 5. Record your changes in `CHANGELOG.md`, under the next version.
 
 For anything larger than a bug fix, open an

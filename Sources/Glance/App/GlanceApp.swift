@@ -41,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         quitOnSignals()
         watchMainThread()
+        // Before anything reads a setting.
+        Preferences.migrateSettings()
         ActivityBench.shared.isolate()
         NSApp.mainMenu = makeMainMenu()
         nowPlaying.start()
