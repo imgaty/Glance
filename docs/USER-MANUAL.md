@@ -534,7 +534,11 @@ Their native banners stay visible, as do those of AirPods and Beats the notch
 doesn't show. For every other device, Glance keeps macOS's banner under the
 menu bar out of sight, even while the device's battery level or model is still
 being read, and the notch shows the device once they're ready. On macOS 27.3,
-macOS doesn't let Glance move that banner, so it shows beside the notch.
+macOS holds the banner in place as AirPods connect, so Glance covers it with a
+live picture of what's behind it, from just before it appears until it's gone,
+while clicks go through to whatever is underneath. This needs
+`Screen & System Audio Recording`; without it, the banner shows beside the
+notch.
 With Reduce Motion, the device stays face-on at its final position from the
 moment it appears.
 
@@ -1153,7 +1157,7 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
 | `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banner for AirPods under the menu bar; taking macOS's own timer out of the menu bar while the notch shows it; finding the button in the menu bar that stops a screen recording, and pressing it; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
-| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are. macOS also asks to let Glance skip its window picker: only that popup is read |
+| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banner for AirPods under the menu bar with what's behind it, for the few seconds it shows. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |
 | `Paste from Other Apps` (only if macOS asks) | Keeping what you copy in the tray |

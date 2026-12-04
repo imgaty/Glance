@@ -44,8 +44,12 @@
 
 - Fixed macOS's banner under the menu bar coming back after the menu bar
   restarted, and showing for AirPods or Beats whose battery level or model
-  wasn't read yet. On macOS 27.3, macOS doesn't let Glance move that banner, so
-  it shows beside the notch.
+  wasn't read yet.
+
+- Fixed macOS's banner under the menu bar showing beside the notch on macOS
+  27.3 as AirPods connect, as macOS holds it in place there. Glance now covers
+  it with a live picture of what's behind it, from just before it appears
+  until it's gone, once `Screen & System Audio Recording` is allowed.
 
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now

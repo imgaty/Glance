@@ -198,9 +198,11 @@ final class DeviceWatch {
             guard app?.bundleIdentifier == SystemNotices.bluetoothBanners else { return }
             MainActor.assumeIsolated { self?.readBatteries() }
         }
+        // On macOS 27.3 the menu bar holds the AirPods banner in place: it's covered instead.
+        BannerCover.shared.start()
         MenuBarBanners.shared.watch { [weak self] taken in
             self?.readBatteries()
-            if let taken { self?.bannerTaken(taken) }
+            if let taken { self?.bannerTaken(taken) } else { BannerCover.shared.release() }
         }
         readBatteries()
     }
