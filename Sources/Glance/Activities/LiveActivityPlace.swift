@@ -7,12 +7,15 @@
 
 import Foundation
 
-/// Where the Live Activities show that macOS 27.3 has a menu bar pill of its own for: in the notch,
-/// as Glance's, or left to macOS's menu bar. Those macOS has no pill for (calls, the battery,
-/// devices, Focus) and those started from the notch's own menu (Recognize Music, Run Shortcut)
-/// stay in the notch either way, as nothing else would show them.
+/// Where all Live Activities show: the notch, macOS's menu bar, none in the notch, not even the
+/// song's, or each where the user picks (the user, 2026-12-03: "either ALL on the notch or NONE on
+/// the notch... or custom, the user can pick which show where", named "show all in: notch,
+/// menubar, custom"). Any that don't show in the notch, macOS shows as it does without Glance: in
+/// the menu bar, or as its own banner. The choice works by each kind's own switch, which everything
+/// reads where it always did: Notch turns every one on, Menu Bar every one off, and Custom puts back
+/// the user's own (see `choose`).
 enum LiveActivityPlace: String, CaseIterable, Identifiable {
-    case notch, menuBar
+    case notch, menuBar, custom
 
     var id: Self { self }
 
@@ -20,47 +23,59 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
         switch self {
         case .notch: String(localized: "Notch")
         case .menuBar: String(localized: "Menu Bar")
+        case .custom: String(localized: "Custom")
         }
     }
 
-    /// What it includes, as the Live Activities page says under its choice, its name in bold.
-    var includes: String {
-        switch self {
-        case .notch: String(localized: "**Notch:** all Live Activities show beside the camera.")
-        case .menuBar:
-            String(
-                localized:
-                    "**Menu Bar:** Now Playing, Clock, recordings, AirDrop and shortcuts run elsewhere stay in the menu bar, as macOS shows them. The notch keeps calls, battery, devices, Focus, and what you start from its menu."
-            )
+    /// Every kind's switch: what `Notch` turns on, `Menu Bar` off, and `Custom` leaves to the user.
+    static var switches: [String] { [Preferences.liveActivity] + ActivitiesPage.previews.map(\.key) }
+    /// The user's own switches, kept apart for `Custom` while another choice holds.
+    static let customKey = "liveActivityCustom"
+
+    /// Makes the choice: saves it and sets every kind's switch to match, at once.
+    static func choose(_ place: LiveActivityPlace, in defaults: UserDefaults = .standard) {
+        defaults.set(place.rawValue, forKey: Preferences.liveActivityPlace)
+        apply(in: defaults)
+    }
+
+    /// Sets every kind's switch to what the choice says, should something else have changed one.
+    static func apply(in defaults: UserDefaults = .standard) {
+        let place = current(in: defaults)
+        let custom = defaults.dictionary(forKey: customKey) as? [String: Bool] ?? [:]
+        for key in switches {
+            let on: Bool
+            switch place {
+            case .notch: on = true
+            case .menuBar: on = false
+            case .custom: on = custom[key] ?? true
+            }
+            if defaults.object(forKey: key) as? Bool != on { defaults.set(on, forKey: key) }
         }
+    }
+
+    /// One of the user's own switches, turned on or off with `Custom` chosen: kept for when Custom
+    /// is chosen again.
+    static func setCustom(_ on: Bool, for keys: [String], in defaults: UserDefaults = .standard) {
+        var custom = defaults.dictionary(forKey: customKey) as? [String: Bool] ?? [:]
+        for key in keys {
+            custom[key] = on
+            defaults.set(on, forKey: key)
+        }
+        defaults.set(custom, forKey: customKey)
     }
 
     static func current(in defaults: UserDefaults = .standard) -> LiveActivityPlace {
         defaults.string(forKey: Preferences.liveActivityPlace).flatMap(Self.init(rawValue:)) ?? .notch
     }
 
-    /// The switches of the activities macOS shows in the menu bar itself: Now Playing and its
-    /// announcements, AirDrop, Clock's timers, stopwatch and alarms, and recordings.
-    static let menuBarKinds: Set<String> = [
-        Preferences.liveActivity, Preferences.musicTrackPop, Preferences.activityAirDrop, Preferences.activityClockTimers,
-        Preferences.activityStopwatch, Preferences.activityAlarms, Preferences.activityScreenRecording, Preferences.activityVoiceMemos,
-    ]
-
-    /// Whether the place lets the notch show a kind of activity, by its switch's key: anything with
-    /// Notch chosen; with Menu Bar, only what macOS has no pill of its own for. Its own switch is
-    /// read beside this, where it always was.
-    static func allows(_ key: String, in defaults: UserDefaults = .standard) -> Bool {
-        current(in: defaults) == .notch || !menuBarKinds.contains(key)
-    }
-
-    /// What the switch of one of `menuBarKinds` shows on the Live Activities page: off with Menu Bar
-    /// chosen, its saved value with Notch. The saved value itself never changes with the place.
-    static func shown(_ saved: Bool, place: LiveActivityPlace) -> Bool { place == .notch && saved }
+    /// Whether the choice lets the notch show a kind of activity, by its switch's key: its own
+    /// switch, read beside this, says the rest, as the choice sets it.
+    static func allows(_ key: String, in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) != .menuBar }
 
     /// Whether shortcuts run outside Glance show in the notch; those run from its menu always do.
-    static func allowsShortcutsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) == .notch }
+    static func allowsShortcutsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) != .menuBar }
 
     /// Whether song searches begun outside Glance, from Control Center, Siri or another app, show in
-    /// the notch; Menu Bar leaves them to macOS's own Music Recognition, as it leaves shortcuts.
-    static func allowsRecognitionsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) == .notch }
+    /// the notch, as shortcuts run elsewhere do.
+    static func allowsRecognitionsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) != .menuBar }
 }

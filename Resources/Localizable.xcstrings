@@ -4377,422 +4377,6 @@
         }
       }
     },
-    "**Menu Bar:** Now Playing, Clock, recordings, AirDrop and shortcuts run elsewhere stay in the menu bar, as macOS shows them. The notch keeps calls, battery, devices, Focus, and what you start from its menu.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**شريط القائمة:** يبقى «قيد التشغيل» والساعة والتسجيلات وAirDrop والاختصارات المشغّلة من مكان آخر في شريط القائمة كما يعرضها macOS. وتحتفظ النوتش بالمكالمات والبطارية والأجهزة والتركيز وما تبدؤه من قائمتها."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Barra de menús:** Ara sona, Rellotge, les gravacions, AirDrop i les dreceres executades des d’altres llocs es queden a la barra de menús, tal com les mostra el macOS. El notch conserva les trucades, la bateria, els dispositius, Concentració i el que inicies des del seu menú."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Řádek nabídek:** Právě hraje, Hodiny, záznamy, AirDrop a zkratky spuštěné jinde zůstávají na řádku nabídek, jak je zobrazuje macOS. Výřez si ponechá hovory, baterii, zařízení, Soustředění a to, co spustíte z jeho nabídky."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menulinje:** Afspiller nu, Ur, optagelser, AirDrop og genveje, der køres andre steder, bliver i menulinjen, som macOS viser dem. Notchen beholder opkald, batteri, enheder, Fokus og det, du starter fra dens menu."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menüleiste:** „Jetzt läuft“, Uhr, Aufnahmen, AirDrop und anderswo gestartete Kurzbefehle bleiben in der Menüleiste, wie macOS sie zeigt. Die Notch behält Anrufe, Batterie, Geräte, Fokus und was du über ihr Menü startest."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Γραμμή μενού:** Το «Παίζει τώρα», το Ρολόι, οι εγγραφές, το AirDrop και οι συντομεύσεις που εκτελούνται αλλού μένουν στη γραμμή μενού, όπως τα δείχνει το macOS. Η εγκοπή κρατά τις κλήσεις, την μπαταρία, τις συσκευές, την Εστίαση και ό,τι ξεκινάτε από το μενού της."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Barra de menús:** Ahora suena, Reloj, las grabaciones, AirDrop y los atajos ejecutados desde otros sitios se quedan en la barra de menús, como los muestra macOS. El notch conserva las llamadas, la batería, los dispositivos, Concentración y lo que inicias desde su menú."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Valikkorivi:** Toistossa nyt, Kello, tallenteet, AirDrop ja muualta käynnistetyt pikakomennot pysyvät valikkorivillä, kuten macOS ne näyttää. Lovi pitää puhelut, akun, laitteet, keskittymisen ja sen, minkä käynnistät sen valikosta."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Barre des menus :** À l’écoute, Horloge, les enregistrements, AirDrop et les raccourcis lancés ailleurs restent dans la barre des menus, comme macOS les affiche. L’encoche garde les appels, la batterie, les appareils, Concentration et ce que vous lancez depuis son menu."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**שורת התפריטים:** «מופעל כעת», שעון, הקלטות, AirDrop וקיצורים שמופעלים ממקום אחר נשארים בשורת התפריטים, כפי ש‑macOS מציג אותם. המגרעת שומרת את השיחות, הסוללה, המכשירים, הריכוז ומה שמפעילים מהתפריט שלה."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**मेनू बार:** अभी चल रहा है, घड़ी, रिकॉर्डिंग, AirDrop और कहीं और से चलाए गए शॉर्टकट मेनू बार में रहते हैं, जैसे macOS उन्हें दिखाता है। नॉच में कॉल, बैटरी, डिवाइस, फ़ोकस और उसके मेनू से शुरू की गई चीज़ें रहती हैं।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Traka s izbornicima:** Izvodi se, Sat, snimke, AirDrop i prečaci pokrenuti drugdje ostaju u traci s izbornicima, kako ih prikazuje macOS. Urez zadržava pozive, bateriju, uređaje, Fokus i ono što pokrenete iz njegova izbornika."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menüsor:** A Lejátszás alatt, az Óra, a felvételek, az AirDrop és a máshonnan futtatott parancsok a menüsoron maradnak, ahogy a macOS mutatja őket. A notch megtartja a hívásokat, az akkumulátort, az eszközöket, a Fókuszt és azt, amit a menüjéből indítasz."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Bar Menu:** Sedang Diputar, Jam, rekaman, AirDrop, dan pintasan yang dijalankan dari tempat lain tetap di bar menu, seperti yang ditampilkan macOS. Notch tetap menampilkan panggilan, baterai, perangkat, Fokus, dan apa yang Anda mulai dari menunya."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Barra dei menu:** In riproduzione, Orologio, le registrazioni, AirDrop e i comandi rapidi eseguiti altrove restano nella barra dei menu, come li mostra macOS. Il notch mantiene le chiamate, la batteria, i dispositivi, Full immersion e ciò che avvii dal suo menu."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**メニューバー:** 再生中、時計、録画と録音、AirDrop、ほかの場所から実行したショートカットは、macOSの表示どおりメニューバーに残ります。ノッチには通話、バッテリー、デバイス、集中モード、ノッチのメニューから始めたものが表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**메뉴 막대:** 지금 재생 중, 시계, 녹화 및 녹음, AirDrop, 다른 곳에서 실행한 단축어는 macOS가 보여주는 대로 메뉴 막대에 남습니다. 노치에는 통화, 배터리, 기기, 집중 모드와 노치 메뉴에서 시작한 항목이 남습니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Bar Menu:** Kini Dimainkan, Jam, rakaman, AirDrop dan pintasan yang dijalankan dari tempat lain kekal dalam bar menu, seperti yang ditunjukkan macOS. Notch mengekalkan panggilan, bateri, peranti, Fokus dan apa yang anda mulakan daripada menunya."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menylinje:** Spilles nå, Klokke, opptak, AirDrop og snarveier som kjøres andre steder, blir i menylinjen slik macOS viser dem. Notchen beholder anrop, batteri, enheter, Fokus og det du starter fra menyen dens."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menubalk:** Huidig onderdeel, Klok, opnamen, AirDrop en elders gestarte opdrachten blijven in de menubalk, zoals macOS ze toont. De notch houdt gesprekken, batterij, apparaten, Focus en wat je vanuit het menu ervan start."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Pasek menu:** Odtwarzane, Zegar, nagrania, AirDrop i skróty uruchomione gdzie indziej zostają na pasku menu, tak jak pokazuje je macOS. Wycięcie zachowuje połączenia, baterię, urządzenia, Skupienie i to, co uruchomisz z jego menu."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Barra de Menus:** Reproduzindo, Relógio, gravações, AirDrop e atalhos executados em outros lugares ficam na barra de menus, como o macOS os mostra. O notch mantém chamadas, bateria, dispositivos, Foco e o que você inicia pelo menu dele."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Barra de menus:** A reproduzir, Relógio, gravações, AirDrop e atalhos executados noutros sítios ficam na barra de menus, tal como o macOS os mostra. O entalhe mantém as chamadas, a bateria, os dispositivos, o Foco e o que inicia a partir do respetivo menu."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Bara de meniuri:** În redare, Ceas, înregistrările, AirDrop și scurtăturile rulate din altă parte rămân în bara de meniuri, așa cum le arată macOS. Notch-ul păstrează apelurile, bateria, dispozitivele, Concentrarea și ce pornești din meniul lui."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Строка меню:** «Исполняется», Часы, записи, AirDrop и команды, запущенные в другом месте, остаются в строке меню, как их показывает macOS. В вырезе остаются звонки, аккумулятор, устройства, фокусирование и то, что вы запускаете из его меню."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Lišta s ponukami:** Práve hrá, Hodiny, nahrávky, AirDrop a skratky spustené inde zostávajú na lište s ponukami, ako ich zobrazuje macOS. Výrez si ponechá hovory, batériu, zariadenia, Sústredenie a to, čo spustíte z jeho ponuky."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menijska vrstica:** Predvaja se, Ura, posnetki, AirDrop in bližnjice, zagnane drugje, ostanejo v menijski vrstici, kot jih prikaže macOS. Zareza obdrži klice, baterijo, naprave, Fokus in to, kar zaženete iz njenega menija."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menyrad:** Spelas nu, Klocka, inspelningar, AirDrop och genvägar som körs någon annanstans stannar i menyraden, så som macOS visar dem. Notchen behåller samtal, batteri, enheter, Fokus och det du startar från dess meny."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**แถบเมนู:** กำลังเล่นอยู่ นาฬิกา การบันทึก AirDrop และคำสั่งลัดที่เรียกใช้จากที่อื่นจะอยู่ในแถบเมนูตามที่ macOS แสดง รอยบากยังคงแสดงการโทร แบตเตอรี่ อุปกรณ์ โฟกัส และสิ่งที่คุณเริ่มจากเมนูของรอยบาก"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Menü Çubuğu:** Şu An Çalınan, Saat, kayıtlar, AirDrop ve başka yerden çalıştırılan kestirmeler, macOS’in gösterdiği gibi menü çubuğunda kalır. Çentik aramaları, pili, aygıtları, Odak’ı ve menüsünden başlattıklarınızı tutar."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Смуга меню:** «Зараз грає», Годинник, записи, AirDrop і команди, запущені деінде, лишаються на смузі меню, як їх показує macOS. Виріз зберігає дзвінки, акумулятор, пристрої, Зосередження і те, що ви запускаєте з його меню."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Thanh menu:** Đang phát, Đồng hồ, bản ghi, AirDrop và phím tắt chạy từ nơi khác vẫn ở thanh menu, như macOS hiển thị. Phần khuyết giữ cuộc gọi, pin, thiết bị, Tập trung và những gì bạn bắt đầu từ menu của nó."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**菜单栏：**播放中、时钟、录制、隔空投送和从其他地方运行的快捷指令会按 macOS 的方式留在菜单栏。刘海保留通话、电池、设备、专注模式，以及你从刘海菜单启动的内容。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**選單列：**播放中、時鐘、錄製、AirDrop 和從其他地方執行的捷徑會依 macOS 的方式留在選單列。瀏海保留通話、電池、裝置、專注模式，以及你從瀏海選單開始的項目。"
-          }
-        }
-      }
-    },
-    "**Notch:** all Live Activities show beside the camera.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**النوتش:** تظهر كل الأنشطة المباشرة بجانب الكاميرا."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** totes les activitats en directe es mostren al costat de la càmera."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Výřez:** všechny živé aktivity se zobrazují vedle kamery."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** alle liveaktiviteter vises ved siden af kameraet."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** Alle Live-Aktivitäten erscheinen neben der Kamera."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Εγκοπή:** όλες οι ζωντανές δραστηριότητες εμφανίζονται δίπλα στην κάμερα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** todas las actividades en directo se muestran junto a la cámara."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Lovi:** kaikki liveseuranta näkyy kameran vieressä."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Encoche :** toutes les activités en direct s’affichent à côté de la caméra."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**מגרעת:** כל הפעילויות בזמן אמת מוצגות ליד המצלמה."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**नॉच:** सारी लाइव ऐक्टिविटी कैमरा के पास दिखती हैं।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Urez:** sve aktivnosti uživo prikazuju se pored kamere."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** minden élő tevékenység a kamera mellett jelenik meg."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** semua Aktivitas Langsung tampil di samping kamera."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** tutte le attività in tempo reale appaiono accanto alla fotocamera."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**ノッチ:** すべてのライブアクティビティをカメラの横に表示します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**노치:** 모든 실시간 현황이 카메라 옆에 표시됩니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** semua Aktiviti Langsung ditunjukkan di sebelah kamera."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** alle løpende oppdateringer vises ved siden av kameraet."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** alle live activiteiten verschijnen naast de camera."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Wycięcie:** wszystkie wydarzenia na żywo pojawiają się obok kamery."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** todas as Atividades ao Vivo aparecem ao lado da câmera."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Entalhe:** todas as atividades em tempo real aparecem ao lado da câmara."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** toate activitățile live apar lângă cameră."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Вырез:** весь эфир активности показывается рядом с камерой."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Výrez:** všetky aktivity naživo sa zobrazujú vedľa kamery."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Zareza:** vse aktivnosti v živo so prikazane poleg kamere."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Notch:** alla liveaktiviteter visas bredvid kameran."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**รอยบาก:** กิจกรรมสดทั้งหมดแสดงข้างกล้อง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Çentik:** tüm Canlı Etkinlikler kameranın yanında gösterilir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Виріз:** усі дії наживо показуються поруч із камерою."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**Phần khuyết:** tất cả Hoạt động trực tiếp hiển thị bên cạnh camera."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**刘海：**所有实时活动都显示在相机旁。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**瀏海：**所有即時動態都顯示在相機旁。"
-          }
-        }
-      }
-    },
     ", paused": {
       "localizations": {
         "ar": {
@@ -9177,214 +8761,6 @@
         }
       }
     },
-    "Allow it in Privacy & Security, under Accessibility.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اسمح بذلك في الخصوصية والأمن، ضمن تسهيلات الاستخدام."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permet-ho a Privacitat i seguretat, a Accessibilitat."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Povolte v sekci Soukromí a zabezpečení, v části Zpřístupnění."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tillad det i Anonymitet & sikkerhed under Tilgængelighed."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erlaube es unter Datenschutz & Sicherheit in Bedienungshilfen."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Επιτρέψτε το στην ενότητα Απόρρητο και ασφάλεια, στο Προσβασιμότητα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permítelo en Privacidad y seguridad, en Accesibilidad."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salli se kohdassa Tietosuoja ja suojaus, Käyttöapu."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autorisez-le dans Confidentialité et sécurité, sous Accessibilité."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש לאשר בפרטיות ואבטחה, תחת נגישות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "गोपनीयता और सुरक्षा में, ऐक्सेसिबिलिटी के अंतर्गत अनुमति दें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dopustite u odjeljku Privatnost i sigurnost, pod Pristupačnost."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engedélyezze itt: Adatvédelem és biztonság > Kisegítő lehetőségek."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Izinkan di Privasi & Keamanan, pada Aksesibilitas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentilo in Privacy e sicurezza, sotto Accessibilità."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「プライバシーとセキュリティ」の「アクセシビリティ」で許可してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "개인정보 보호 및 보안의 손쉬운 사용에서 허용하십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Benarkan dalam Privasi & Keselamatan, di bawah Kebolehcapaian."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tillat det i Personvern og sikkerhet, under Tilgjengelighet."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sta het toe bij Privacy en beveiliging, onder Toegankelijkheid."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zezwól w sekcji Prywatność i ochrona, w części Dostępność."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permita em Privacidade e Segurança, em Acessibilidade."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autorize em Privacidade e segurança, em Acessibilidade."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permiteți în Intimitate și securitate, la Accesibilitate."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешите в разделе «Конфиденциальность и безопасность», пункт «Универсальный доступ»."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Povoľte v sekcii Súkromie a bezpečnosť, v časti Prístupnosť."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dovolite v razdelku Zasebnost in varnost, pod Dostopnost."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tillåt det i Integritet och säkerhet, under Hjälpmedel."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "อนุญาตใน ความเป็นส่วนตัวและความปลอดภัย ภายใต้ การช่วยการเข้าถึง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gizlilik ve Güvenlik bölümünde, Erişilebilirlik altında izin verin."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дозвольте в розділі «Приватність і безпека», пункт «Доступність»."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cho phép trong Quyền riêng tư & Bảo mật, tại Trợ năng."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在“隐私与安全”的“无障碍”中允许。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請在「隱私權與安全性」的「輔助使用」中允許。"
-          }
-        }
-      }
-    },
     "Allow it in Privacy & Security, under Paste from Other Apps.": {
       "localizations": {
         "ar": {
@@ -13559,214 +12935,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "書籤"
-          }
-        }
-      }
-    },
-    "Briefly shows a Focus turning on or off. Needs Accessibility.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض لفترة وجيزة تشغيل وضع تركيز أو إيقافه. يتطلب تسهيلات الاستخدام."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra breument una concentració que s’activa o es desactiva. Requereix Accessibilitat."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Krátce zobrazí zapnutí nebo vypnutí soustředění. Vyžaduje Zpřístupnění."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser kort, når en fokus slås til eller fra. Kræver Tilgængelighed."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt kurz, wenn ein Fokus ein- oder ausgeschaltet wird. Benötigt Bedienungshilfen."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει για λίγο μια Εστίαση που ενεργοποιείται ή απενεργοποιείται. Απαιτεί Προσβασιμότητα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra brevemente un modo de concentración al activarse o desactivarse. Requiere Accesibilidad."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää hetken, kun keskittyminen menee päälle tai pois. Vaatii: Käyttöapu."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche brièvement l’activation ou la désactivation d’un mode de concentration. Nécessite Accessibilité."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג לרגע מצב ריכוז שמופעל או מושבת. דורש נגישות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "फ़ोकस के चालू या बंद होने पर थोड़ी देर दिखाता है। ऐक्सेसिबिलिटी चाहिए।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kratko prikazuje uključivanje ili isključivanje fokusa. Traži Pristupačnost."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Röviden megjeleníti, ha egy fókusz be- vagy kikapcsol. Kisegítő lehetőségek szükséges."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan sebentar Fokus yang dinyalakan atau dimatikan. Memerlukan Aksesibilitas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra brevemente una modalità full immersion che si attiva o si disattiva. Richiede Accessibilità."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "集中モードのオン/オフを短く表示します。アクセシビリティが必要です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "집중 모드가 켜지거나 꺼질 때 잠시 보여줍니다. 손쉬운 사용 필요."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan seketika Fokus yang dihidupkan atau dimatikan. Memerlukan Kebolehcapaian."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser kort at en fokus slås på eller av. Krever Tilgjengelighet."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont kort dat een focus aan- of uitgaat. Vereist Toegankelijkheid."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Krótko pokazuje włączenie lub wyłączenie trybu skupienia. Wymaga Dostępność."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra brevemente um Foco ao ser ativado ou desativado. Requer Acessibilidade."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra brevemente um modo de Foco a ativar ou desativar. Requer Acessibilidade."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arată pentru scurt timp activarea sau dezactivarea unui mod de concentrare. Necesită Accesibilitate."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ненадолго показывает включение или выключение фокусирования. Нужен доступ «Универсальный доступ»."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Krátko zobrazí zapnutie alebo vypnutie sústredenia. Vyžaduje Prístupnosť."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na kratko prikaže vklop ali izklop fokusa. Zahteva Dostopnost."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar kort när en fokus slås på eller av. Kräver Hjälpmedel."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงสั้นๆ เมื่อโฟกัสเปิดหรือปิด ต้องใช้การช่วยการเข้าถึง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bir odak modu açılırken veya kapanırken kısa süre gösterir. Erişilebilirlik gerekir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ненадовго показує ввімкнення або вимкнення зосередження. Потрібен доступ «Доступність»."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiển thị nhanh khi một chế độ Tập trung bật hoặc tắt. Cần Trợ năng."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在专注模式打开或关闭时短暂显示。需要无障碍。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在專注模式開啟或關閉時短暫顯示。需要輔助使用。"
           }
         }
       }
@@ -24614,214 +23782,6 @@
         }
       }
     },
-    "Counts Clock's timers down and its stopwatch up beside the camera, and says when a timer is done.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعدّ مؤقتات الساعة تنازليًا وساعة الإيقاف تصاعديًا بجانب الكاميرا، ويخبرك عند انتهاء المؤقت."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fa el compte enrere dels temporitzadors del Rellotge i compta amb el cronòmetre al costat de la càmera, i avisa quan acaba un temporitzador."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odpočítává minutky z Hodin a počítá stopky vedle kamery a oznámí, když minutka skončí."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tæller Urs tidtagninger ned og stopuret op ved siden af kameraet og siger til, når en tidtagning er færdig."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zählt die Timer der Uhr herunter und ihre Stoppuhr hoch, neben der Kamera, und meldet, wenn ein Timer abgelaufen ist."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Μετρά αντίστροφα τους χρονοδιακόπτες του Ρολογιού και μετρά με το χρονόμετρο δίπλα στην κάμερα, και ειδοποιεί όταν τελειώνει ένας χρονοδιακόπτης."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hace la cuenta atrás de los temporizadores del Reloj y cuenta con el cronómetro junto a la cámara, y avisa cuando termina un temporizador."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Laskee Kellon ajastimia alaspäin ja ajanottoa ylöspäin kameran vieressä ja kertoo, kun ajastin päättyy."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fait le compte à rebours des minuteurs d’Horloge et compte le temps du chronomètre à côté de la caméra, et signale la fin d’un minuteur."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "סופר לאחור את ספירות הלאחור של השעון וסופר קדימה את שעון העצר ליד המצלמה, ומודיע כשספירה לאחור מסתיימת."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कैमरा के पास घड़ी के टाइमर का काउंटडाउन और विराम घड़ी का समय गिनता है, और टाइमर समाप्त होने पर बताता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odbrojava brojače iz Sata i broji vrijeme štoperice pored kamere te javlja kad brojač završi."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A kamera mellett visszaszámolja az Óra időzítőit, méri a stopperórát, és jelzi, ha egy időzítő lejárt."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menghitung mundur timer Jam dan menghitung naik stopwatch-nya di samping kamera, dan memberi tahu saat timer selesai."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fa il conto alla rovescia dei timer di Orologio e conta il tempo del cronometro accanto alla fotocamera, e avvisa quando un timer finisce."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カメラの横で時計のタイマーをカウントダウンし、ストップウォッチをカウントアップして、タイマーが終わるとお知らせします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카메라 옆에서 시계의 타이머를 카운트다운하고 스톱워치로 시간을 세며, 타이머가 끝나면 알려줍니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mengira detik pemasa Jam dan mengira naik jam randiknya di sebelah kamera, dan memberitahu apabila pemasa selesai."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Teller Klokkes nedtellinger ned og stoppeklokken opp ved siden av kameraet, og sier fra når en nedtelling er ferdig."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telt de timers van Klok af en de stopwatch op naast de camera, en meldt wanneer een timer klaar is."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odlicza minutniki z Zegara i mierzy czas stoperem obok kamery oraz informuje o końcu minutnika."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faz a contagem regressiva dos timers do Relógio e conta o tempo do cronômetro ao lado da câmera, e avisa quando um timer termina."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faz a contagem decrescente dos temporizadores do Relógio e conta o tempo do cronómetro ao lado da câmara, e avisa quando um temporizador termina."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Numără invers temporizatoarele din Ceas și numără cronometrul lângă cameră și anunță când s-a terminat un temporizator."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ведёт обратный отсчёт таймеров Часов и отсчёт секундомера рядом с камерой и сообщает, когда таймер закончился."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odpočítava časovače z Hodín a počíta stopky vedľa kamery a oznámi, keď časovač skončí."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odšteva časovnike Ure in šteje čas štoparice poleg kamere ter pove, ko časovnik konča."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Räknar ner Klockans timer och räknar upp dess tidtagarur bredvid kameran, och säger till när en timer är klar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "นับถอยหลังนาฬิกานับถอยหลังของนาฬิกาและนับเวลานาฬิกาจับเวลาข้างกล้อง และแจ้งเมื่อการนับถอยหลังเสร็จ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kameranın yanında Saat’in sayaçlarını geri, kronometresini ileri sayar ve bir sayaç bitince bildirir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Веде зворотний відлік таймерів Годинника і відлік секундоміра поруч із камерою та повідомляє, коли таймер завершено."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đếm ngược hẹn giờ của Đồng hồ và đếm lên bấm giờ bên cạnh camera, và báo khi hẹn giờ xong."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在相机旁为“时钟”的计时器倒计时、为秒表正计时，并在计时器结束时提醒。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在相機旁為「時鐘」的計時器倒數、為碼錶正向計時，並在計時器結束時提醒。"
-          }
-        }
-      }
-    },
     "Cover": {
       "localizations": {
         "ar": {
@@ -25650,6 +24610,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "封面在頂部"
+          }
+        }
+      }
+    },
+    "Custom": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مخصص"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalitzat"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vlastní"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilpasset"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Προσαρμογή"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizado"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muokattu"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnalisé"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מותאם אישית"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कस्टम"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prilagođeno"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Egyéni"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khusus"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizzato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자화"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tersuai"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilpasset"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aangepast"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Własne"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizado"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizado"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выборочно"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vlastné"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po meri"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anpassat"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กำหนดเอง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özel"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибірково"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tùy chỉnh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自訂"
           }
         }
       }
@@ -33390,422 +32558,6 @@
         }
       }
     },
-    "Glance can't take macOS's timer out": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يمكن لـ Glance إخراج مؤقت macOS"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El Glance no pot treure el temporitzador del macOS"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance nemůže odebrat minutku macOS"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan ikke fjerne macOS' timer"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kann den Timer von macOS nicht entfernen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Το Glance δεν μπορεί να αφαιρέσει τον χρονομέτρη του macOS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance no puede retirar el temporizador de macOS"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ei voi poistaa macOS:n ajastinta"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ne peut pas retirer le minuteur de macOS"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance לא יכול להוציא את הטיימר של macOS"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance macOS का टाइमर नहीं हटा सकता"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ne može maknuti timer sustava macOS"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A Glance nem tudja kivenni a macOS időzítőjét"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance tidak dapat mengeluarkan timer macOS"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance non può togliere il timer di macOS"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GlanceはmacOSのタイマーを取り除けません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance가 macOS 타이머를 뺄 수 없음"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance tidak dapat mengeluarkan pemasa macOS"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan ikke ta ut timeren til macOS"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan de timer van macOS niet weghalen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance nie może zabrać minutnika macOS"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Glance não consegue retirar o timer do macOS"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Glance não consegue retirar o temporizador do macOS"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance nu poate elimina temporizatorul macOS"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance не может убрать таймер macOS"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance nemôže odstrániť minútku macOS"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ne more umakniti časovnika macOS"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan inte ta bort macOS timer"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ไม่สามารถเอาตัวตั้งเวลาของ macOS ออกได้"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance, macOS zamanlayıcısını çıkaramıyor"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance не може прибрати таймер macOS"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance không thể đưa hẹn giờ của macOS ra ngoài"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance 无法移除 macOS 的定时器"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance 無法移除 macOS 的計時器"
-          }
-        }
-      }
-    },
-    "Glance can't turn them off": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يمكن لـ Glance إيقافها"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El Glance no les pot desactivar"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance je nemůže vypnout"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan ikke slå dem fra"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kann sie nicht ausschalten"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Το Glance δεν μπορεί να τις απενεργοποιήσει"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance no puede desactivarlas"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ei voi laittaa niitä pois"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ne peut pas les désactiver"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance לא יכול לכבות אותן"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance उन्हें बंद नहीं कर सकता"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ih ne može isključiti"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A Glance nem tudja kikapcsolni őket"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance tidak dapat mematikannya"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance non può disattivarle"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glanceはオフにできません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance가 끌 수 없음"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance tidak dapat mematikannya"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan ikke slå dem av"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan ze niet uitschakelen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance nie może ich wyłączyć"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Glance não pode desativá-las"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Glance não as pode desativar"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance nu le poate dezactiva"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance не может их отключить"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ich nemôže vypnúť"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance jih ne more izklopiti"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance kan inte stänga av dem"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance ปิดไม่ได้"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance bunları kapatamıyor"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance не може їх вимкнути"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance không thể tắt chúng"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance 无法将其关闭"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glance 無法將其關閉"
-          }
-        }
-      }
-    },
     "Glance, off": {
       "localizations": {
         "ar": {
@@ -38586,630 +37338,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "全螢幕時隱藏"
-          }
-        }
-      }
-    },
-    "Hide in menu bar": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إخفاء في شريط القوائم"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar a la barra de menús"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrývat v řádku nabídek"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skjul på menulinjen"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In der Menüleiste ausblenden"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Απόκρυψη στη γραμμή μενού"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar en la barra de menús"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kätke valikkorivillä"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masquer dans la barre des menus"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הסתרה בשורת התפריטים"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "मेनू बार में छिपाएँ"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sakrij u traci s izbornicima"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elrejtés a menüsoron"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sembunyikan di bar menu"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nascondi nella barra dei menu"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "メニューバーで隠す"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메뉴 막대에서 가리기"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sembunyikan dalam bar menu"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skjul i menylinjen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verberg in menubalk"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukrywaj na pasku menu"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar na barra de menus"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar na barra de menus"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ascunde în bara de meniu"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скрывать в строке меню"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrývať v lište menu"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrij v menijski vrstici"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Göm i menyraden"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ซ่อนในแถบเมนู"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menü çubuğunda gizle"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ховати на смузі меню"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ẩn trong thanh menu"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在菜单栏中隐藏"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在選單列中隱藏"
-          }
-        }
-      }
-    },
-    "Hide native Live Activities": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إخفاء الأنشطة المباشرة الأصلية"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amagar les activitats en directe natives"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrýt nativní živé aktivity"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skjul indbyggede liveaktiviteter"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Systemeigene Live-Aktivitäten ausblenden"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Απόκρυψη των εγγενών ζωντανών δραστηριοτήτων"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar las actividades en directo nativas"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Piilota järjestelmän liveseuranta"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masquer les activités en direct natives"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הסתרת הפעילויות בזמן אמת המובנות"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सिस्टम की लाइव ऐक्टिविटी छिपाएँ"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sakrij izvorne aktivnosti uživo"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A rendszer élő tevékenységeinek elrejtése"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sembunyikan Aktivitas Langsung bawaan"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nascondi le attività in tempo reale native"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "標準のライブアクティビティを隠す"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "기본 실시간 현황 가리기"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sembunyikan Aktiviti Langsung asli"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skjul innebygde løpende oppdateringer"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingebouwde live activiteiten verbergen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukryj systemowe wydarzenia na żywo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar Atividades ao Vivo nativas"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar as atividades em tempo real nativas"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ascunde activitățile live native"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скрывать эфир активности системы"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skryť natívne aktivity naživo"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrij izvorne aktivnosti v živo"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Göm inbyggda liveaktiviteter"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ซ่อนกิจกรรมสดของระบบ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yerleşik Canlı Etkinlikleri gizle"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ховати вбудовані дії наживо"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ẩn Hoạt động trực tiếp gốc"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隐藏系统自带的实时活动"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隱藏系統內建的即時動態"
-          }
-        }
-      }
-    },
-    "Hides every native Live Activity in the menu bar, other apps' too, while the notch shows Live Activities. macOS's own Music Recognition stays hidden. Clock stays, as its alarms show nowhere else.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "يخفي كل الأنشطة المباشرة الأصلية في شريط القائمة، ومنها أنشطة التطبيقات الأخرى، ما دامت النوتش تعرض الأنشطة المباشرة. يبقى «التعرّف على الموسيقى» الخاص بـ macOS مخفيًا. تبقى «الساعة»، لأن منبّهاتها لا تظهر في أي مكان آخر."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Amaga totes les activitats en directe natives de la barra de menús, també les d’altres apps, mentre el notch mostra activitats en directe. El Reconeixement de música propi del macOS es queda amagat. El Rellotge es queda, perquè les seves alarmes no es mostren enlloc més."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Skryje všechny nativní živé aktivity na řádku nabídek, i ty z jiných aplikací, dokud výřez zobrazuje živé aktivity. Vlastní Rozpoznávání hudby v macOS zůstane skryté. Hodiny zůstanou, protože jejich budíky se jinde nezobrazují."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Skjuler alle indbyggede liveaktiviteter i menulinjen, også andre apps’, mens notchen viser liveaktiviteter. macOS’ egen Musikgenkendelse forbliver skjult. Ur bliver, da dets alarmer ikke vises andre steder."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Blendet alle systemeigenen Live-Aktivitäten in der Menüleiste aus, auch die anderer Apps, solange die Notch Live-Aktivitäten zeigt. Die Musikerkennung von macOS bleibt ausgeblendet. Uhr bleibt, da ihre Wecker sonst nirgends erscheinen."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Αποκρύπτει όλες τις εγγενείς ζωντανές δραστηριότητες στη γραμμή μενού, και των άλλων εφαρμογών, όσο η εγκοπή δείχνει ζωντανές δραστηριότητες. Η Αναγνώριση μουσικής του macOS μένει κρυφή. Το Ρολόι μένει, καθώς οι αφυπνίσεις του δεν εμφανίζονται πουθενά αλλού."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Oculta todas las actividades en directo nativas de la barra de menús, también las de otras apps, mientras el notch muestra actividades en directo. El Reconocimiento de música de macOS se queda oculto. El Reloj se queda, porque sus alarmas no aparecen en ningún otro sitio."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Piilottaa kaiken järjestelmän liveseurannan valikkoriviltä, myös muiden appien, kun lovi näyttää liveseurantaa. macOS:n oma Musiikin tunnistus pysyy piilossa. Kello jää, koska sen herätykset eivät näy muualla."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Masque toutes les activités en direct natives de la barre des menus, y compris celles des autres apps, tant que l’encoche affiche des activités en direct. La Reconnaissance de musique de macOS reste masquée. Horloge reste, car ses alarmes ne s’affichent nulle part ailleurs."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "מסתיר את כל הפעילויות בזמן אמת המובנות בשורת התפריטים, גם של יישומים אחרים, כל עוד המגרעת מציגה פעילויות בזמן אמת. «זיהוי מוזיקה» של macOS נשאר מוסתר. «שעון» נשאר, כי השעונים המעוררים שלו לא מוצגים בשום מקום אחר."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "नॉच के लाइव ऐक्टिविटी दिखाने पर मेनू बार में सिस्टम की सभी लाइव ऐक्टिविटी छिपाता है, दूसरी ऐप्स की भी। macOS का अपना म्यूज़िक पहचान छिपा रहता है। घड़ी बनी रहती है, क्योंकि उसके अलार्म और कहीं नहीं दिखते।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Skriva sve izvorne aktivnosti uživo u traci s izbornicima, i one drugih aplikacija, dok urez prikazuje aktivnosti uživo. Prepoznavanje glazbe sustava macOS ostaje skriveno. Sat ostaje jer se njegovi alarmi ne prikazuju nigdje drugdje."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Elrejti a rendszer összes élő tevékenységét a menüsoron, más appokét is, amíg a notch élő tevékenységeket mutat. A macOS saját Zenefelismerése rejtve marad. Az Óra marad, mert az ébresztői máshol nem jelennek meg."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Menyembunyikan semua Aktivitas Langsung bawaan di bar menu, termasuk milik app lain, selama notch menampilkan Aktivitas Langsung. Pengenalan Musik milik macOS tetap tersembunyi. Jam tetap ada, karena alarmnya tidak muncul di tempat lain."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Nasconde tutte le attività in tempo reale native nella barra dei menu, anche quelle di altre app, mentre il notch mostra attività in tempo reale. Il Riconoscimento musica di macOS resta nascosto. Orologio resta, perché le sue sveglie non compaiono altrove."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "ノッチがライブアクティビティを表示している間、メニューバーの標準のライブアクティビティをすべて隠します。ほかのアプリのものも含みます。macOSの「ミュージック認識」も隠れたままです。「時計」は残ります。そのアラームはほかのどこにも表示されないためです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "노치가 실시간 현황을 표시하는 동안 메뉴 막대의 기본 실시간 현황을 모두 가립니다. 다른 앱의 것도 포함됩니다. macOS의 음악 인식도 계속 가려집니다. 시계는 남습니다. 시계의 알람은 다른 곳에 표시되지 않기 때문입니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Menyembunyikan semua Aktiviti Langsung asli dalam bar menu, termasuk milik app lain, semasa notch menunjukkan Aktiviti Langsung. Pengecaman Muzik macOS sendiri kekal tersembunyi. Jam kekal, kerana penggeranya tidak dipaparkan di tempat lain."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Skjuler alle innebygde løpende oppdateringer i menylinjen, også andre apper sine, mens notchen viser løpende oppdateringer. macOS sin egen Musikkgjenkjenning forblir skjult. Klokke blir, fordi alarmene der ikke vises noe annet sted."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Verbergt alle ingebouwde live activiteiten in de menubalk, ook die van andere apps, zolang de notch live activiteiten toont. De eigen muziekherkenning van macOS blijft verborgen. Klok blijft, want de wekkers ervan verschijnen nergens anders."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ukrywa wszystkie systemowe wydarzenia na żywo na pasku menu, także z innych aplikacji, gdy wycięcie pokazuje wydarzenia na żywo. Rozpoznawanie muzyki systemu macOS pozostaje ukryte. Zegar zostaje, bo jego alarmy nie pojawiają się nigdzie indziej."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Oculta todas as Atividades ao Vivo nativas da barra de menus, inclusive as de outros apps, enquanto o notch mostra Atividades ao Vivo. O Reconhecimento de Música do macOS fica oculto. O Relógio fica, pois seus alarmes não aparecem em nenhum outro lugar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Oculta todas as atividades em tempo real nativas da barra de menus, incluindo as de outras apps, enquanto o entalhe mostra atividades em tempo real. O Reconhecimento de música do macOS fica oculto. O Relógio fica, porque os seus alarmes não aparecem em mais lado nenhum."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ascunde toate activitățile live native din bara de meniuri, inclusiv ale altor aplicații, cât timp notch-ul arată activități live. Recunoașterea muzicii din macOS rămâne ascunsă. Ceas rămâne, deoarece alarmele sale nu apar în altă parte."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Скрывает все системные живые активности в строке меню, в том числе других приложений, пока вырез показывает живые активности. Собственное «Распознавание музыки» macOS остается скрытым. «Часы» остаются, потому что их будильники больше нигде не показываются."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Skryje všetky natívne aktivity naživo na lište s ponukami, aj tie z iných apiek, kým výrez zobrazuje aktivity naživo. Vlastné Rozpoznávanie hudby v macOS zostane skryté. Hodiny zostanú, pretože ich budíky sa inde nezobrazujú."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Skrije vse izvorne aktivnosti v živo v menijski vrstici, tudi tiste drugih aplikacij, dokler zareza prikazuje aktivnosti v živo. Prepoznavanje glasbe sistema macOS ostane skrito. Ura ostane, ker se njeni alarmi ne prikažejo nikjer drugje."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Gömmer alla inbyggda liveaktiviteter i menyraden, även andra appars, medan notchen visar liveaktiviteter. macOS egen musikigenkänning förblir gömd. Klocka stannar, eftersom dess alarm inte visas någon annanstans."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "ซ่อนกิจกรรมสดทั้งหมดของระบบในแถบเมนู รวมถึงของแอปอื่น ขณะที่รอยบากแสดงกิจกรรมสด การจดจำเพลงของ macOS ยังคงถูกซ่อน นาฬิกายังคงอยู่ เพราะการปลุกของนาฬิกาไม่แสดงที่อื่น"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Çentik Canlı Etkinlikler gösterirken menü çubuğundaki tüm yerleşik Canlı Etkinlikleri, diğer uygulamalarınkiler de dahil gizler. macOS’in kendi Müzik Tanıma’sı gizli kalır. Saat kalır, çünkü alarmları başka hiçbir yerde görünmez."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ховає всі вбудовані дії наживо на смузі меню, зокрема інших програм, поки виріз показує дії наживо. Власне «Розпізнавання музики» macOS лишається прихованим. «Годинник» лишається, бо його будильники більше ніде не показуються."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ẩn tất cả Hoạt động trực tiếp gốc trên thanh menu, kể cả của các ứng dụng khác, khi phần khuyết hiển thị Hoạt động trực tiếp. Nhận dạng nhạc của macOS vẫn bị ẩn. Đồng hồ vẫn ở lại, vì báo thức của nó không hiển thị ở nơi nào khác."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "在刘海显示实时活动时，隐藏菜单栏中所有系统自带的实时活动，包括其他 App 的。macOS 自带的“音乐识别”保持隐藏。“时钟”保留，因为它的闹钟不会在其他地方显示。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "在瀏海顯示即時動態時，隱藏選單列中所有系統內建的即時動態，包含其他 App 的。macOS 內建的「音樂辨識」保持隱藏。「時鐘」保留，因為它的鬧鐘不會在其他地方顯示。"
           }
         }
       }
@@ -63608,226 +61736,6 @@
         }
       }
     },
-    "Recognizes the song playing near you when you choose Recognize Music in the notch's menu. Glance listens only then.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتعرف على الأغنية التي تُشغَّل بالقرب منك عندما تختار «التعرف على الموسيقى» في قائمة النوتش. لا يستمع Glance إلا حينها."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconeix la cançó que sona a prop teu quan tries Reconèixer la música al menú del notch. El Glance només escolta llavors."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rozpozná skladbu, která hraje poblíž, když v nabídce výřezu zvolíte Rozpoznat hudbu. Glance poslouchá jen tehdy."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Genkender sangen, der spiller i nærheden, når du vælger Genkend musik i notchens menu. Glance lytter kun da."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erkennt den Song in deiner Nähe, wenn du im Menü der Notch „Musik erkennen“ wählst. Glance hört nur dann zu."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Αναγνωρίζει το τραγούδι που παίζει κοντά σας όταν επιλέγετε «Αναγνώριση μουσικής» στο μενού της εγκοπής. Το Glance ακούει μόνο τότε."
-          }
-        },
-        "en-AU": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recognises the song playing near you when you choose Recognize Music in the notch's menu. Glance listens only then."
-          }
-        },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recognises the song playing near you when you choose Recognize Music in the notch's menu. Glance listens only then."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconoce la canción que suena cerca cuando eliges Reconocer música en el menú del notch. Glance solo escucha entonces."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tunnistaa lähellä soivan kappaleen, kun valitset loven valikosta Tunnista musiikki. Glance kuuntelee vain silloin."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconnaît le morceau qui joue près de vous lorsque vous choisissez Reconnaître la musique dans le menu de l’encoche. Glance n’écoute qu’à ce moment-là."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מזהה את השיר שמתנגן לידך כשבוחרים «זיהוי מוזיקה» בתפריט של המגרעת. Glance מאזין רק אז."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच के मेनू में “संगीत पहचानें” चुनने पर आपके पास बज रहा गाना पहचानता है। Glance तभी सुनता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prepoznaje pjesmu koja svira u blizini kad u izborniku ureza odaberete Prepoznaj glazbu. Glance sluša samo tada."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Felismeri a közelben szóló dalt, ha a notch menüjében a Zene felismerése lehetőséget választod. A Glance csak ekkor figyel."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mengenali lagu yang diputar di dekat Anda saat Anda memilih Kenali Musik di menu notch. Glance hanya mendengarkan saat itu."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riconosce il brano che suona vicino a te quando scegli Riconosci musica nel menu del notch. Glance ascolta solo in quel momento."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチのメニューで「ミュージックを認識」を選ぶと、近くで流れている曲を認識します。Glanceが聞き取るのはそのときだけです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치 메뉴에서 음악 인식을 선택하면 근처에서 재생 중인 노래를 인식합니다. Glance는 그때만 듣습니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mengecam lagu yang dimainkan berdekatan anda apabila anda memilih Kenal Pasti Muzik dalam menu notch. Glance mendengar hanya pada masa itu."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gjenkjenner sangen som spilles i nærheten når du velger Gjenkjenn musikk i notchens meny. Glance lytter bare da."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Herkent het nummer dat in de buurt speelt als je ‘Herken muziek’ kiest in het menu van de notch. Glance luistert alleen dan."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rozpoznaje utwór grający w pobliżu, gdy wybierzesz Rozpoznaj muzykę w menu wycięcia. Glance słucha tylko wtedy."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconhece a música tocando perto de você quando você escolhe Reconhecer Música no menu do notch. O Glance só escuta nesse momento."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconhece a música a tocar perto de si quando escolhe Reconhecer música no menu do entalhe. O Glance só ouve nesse momento."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recunoaște melodia care se aude lângă tine când alegi Recunoaște muzica în meniul notch-ului. Glance ascultă doar atunci."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Распознает песню, которая играет рядом, когда вы выбираете «Распознать музыку» в меню выреза. Glance слушает только в этот момент."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rozpozná skladbu, ktorá hrá nablízku, keď v ponuke výrezu zvolíte Rozpoznať hudbu. Glance počúva len vtedy."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prepozna skladbo, ki se predvaja v bližini, ko v meniju zareze izberete Prepoznaj glasbo. Glance posluša le takrat."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Känner igen låten som spelas i närheten när du väljer Känn igen musik i notchens meny. Glance lyssnar bara då."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "จดจำเพลงที่กำลังเล่นใกล้คุณเมื่อคุณเลือก “จดจำเพลง” ในเมนูของรอยบาก โดย Glance จะฟังเฉพาะตอนนั้น"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Çentiğin menüsünde Müziği Tanı’yı seçtiğinizde yakınınızda çalan şarkıyı tanır. Glance yalnızca o zaman dinler."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Розпізнає пісню, що грає поруч, коли ви вибираєте «Розпізнати музику» в меню вирізу. Glance слухає лише тоді."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nhận dạng bài hát đang phát gần bạn khi bạn chọn Nhận dạng nhạc trong menu của phần khuyết. Glance chỉ nghe vào lúc đó."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在刘海菜单中选取“识别音乐”时识别你附近播放的歌曲。Glance 只在那时聆听。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在瀏海選單中選擇「辨識音樂」時辨識你附近播放的歌曲。Glance 只在那時聆聽。"
-          }
-        }
-      }
-    },
     "Recognizing Music…": {
       "localizations": {
         "ar": {
@@ -76950,6 +74858,214 @@
         }
       }
     },
+    "Show all in": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار الكل في"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra-ho tot a"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazit vše v"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis alle i"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle anzeigen in"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εμφάνιση όλων σε"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar todo en"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Näytä kaikki"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout afficher dans"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הצגת הכול ב־"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सभी यहाँ दिखाएँ"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikaži sve u"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Az összes megjelenítése itt"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tampilkan semua di"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra tutto in"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての表示先"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 표시할 위치"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tunjukkan semua dalam"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis alle i"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon alle in"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokazuj wszystkie w"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tudo em"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tudo em"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afișează tot în"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать все в"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobraziť všetko v"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikaži vse v"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visa alla i"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แสดงทั้งหมดใน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tümünü göster"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показувати все в"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị tất cả trong"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部显示在"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部顯示於"
+          }
+        }
+      }
+    },
     "Show app icon on cover": {
       "localizations": {
         "ar": {
@@ -77362,214 +75478,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示音訊的來源"
-          }
-        }
-      }
-    },
-    "Show in": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إظهار في"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra a"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazit v"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vis i"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anzeigen in"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφάνιση σε"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar en"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näytä kohteessa"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afficher dans"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הצגה ב"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "यहाँ दिखाएँ"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikaži u"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Megjelenítés itt"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tampilkan di"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra in"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "表示場所"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "표시 위치"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tunjukkan dalam"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vis i"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toon in"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuj w"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar em"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar em"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afișează în"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывать в"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobraziť v"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikaži v"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visa i"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงใน"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gösterme yeri"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показувати в"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiển thị trong"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示位置"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示位置"
           }
         }
       }
@@ -78620,838 +76528,6 @@
         }
       }
     },
-    "Shows AirPods and Beats as they connect.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض AirPods وBeats عند توصيلها."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra els AirPods i els Beats en connectar-se."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí AirPods a Beats při připojení."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser AirPods og Beats, når de tilsluttes."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt AirPods und Beats beim Verbinden."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει τα AirPods και Beats κατά τη σύνδεση."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra los AirPods y Beats al conectarse."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää AirPodsit ja Beatsit yhdistettäessä."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche les AirPods et les Beats à leur connexion."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג AirPods ו-Beats בזמן החיבור."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कनेक्ट होते समय AirPods और Beats दिखाता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje AirPods i Beats pri povezivanju."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutatja az AirPodsot és a Beatset csatlakozáskor."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan AirPods dan Beats saat tersambung."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra AirPods e Beats quando si connettono."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AirPodsとBeatsの接続時に表示します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AirPods 및 Beats가 연결될 때 표시합니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan AirPods dan Beats semasa disambungkan."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser AirPods og Beats når de kobles til."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont AirPods en Beats als ze verbinden."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje AirPods i Beats podczas łączenia."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra AirPods e Beats ao conectar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os AirPods e os Beats quando se ligam."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arată AirPods și Beats când se conectează."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает AirPods и Beats при подключении."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí AirPods a Beats pri pripojení."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokaže AirPods in Beats ob povezavi."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar AirPods och Beats när de ansluts."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดง AirPods และ Beats เมื่อเชื่อมต่อ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AirPods ve Beats’i bağlanırken gösterir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує AirPods і Beats під час під’єднання."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiện AirPods và Beats khi kết nối."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示连接时的 AirPods 和 Beats。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示連接時的 AirPods 和 Beats。"
-          }
-        }
-      }
-    },
-    "Shows Clock's alarms as they ring, with Snooze and Stop. Needs Accessibility.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض منبهات الساعة عند رنينها، مع غفوة وإيقاف. يتطلب تسهيلات الاستخدام."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra les alarmes del Rellotge quan sonen, amb Posposar i Atura. Requereix Accessibilitat."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí budíky z Hodin, když zvoní, s tlačítky Odložit a Stop. Vyžaduje Zpřístupnění."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser Urs alarmer, når de ringer, med Snooze og Stop. Kræver Tilgængelighed."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt Wecker der App „Uhr“, wenn sie klingeln, mit Schlummern und Stopp. Benötigt Bedienungshilfen."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει τα ξυπνητήρια του Ρολογιού όταν χτυπούν, με Αναβολή και Stop. Απαιτεί Προσβασιμότητα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra las alarmas de Reloj cuando suenan, con Posponer y Detener. Requiere Accesibilidad."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää Kellon herätykset niiden soidessa, ja Torkku ja Seis. Vaatii: Käyttöapu."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche les alarmes d’Horloge quand elles sonnent, avec Répéter et Arrêter. Nécessite Accessibilité."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג את ההתראות של «שעון» כשהן מצלצלות, עם נודניק ועצירה. דורש נגישות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "घड़ी के अलार्म बजने पर दिखाता है, स्नूज़ और रोकें के साथ। ऐक्सेसिबिलिटी चाहिए।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje alarme aplikacije Sat dok zvone, uz Odgodi i Zaustavi. Traži Pristupačnost."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Megjeleníti az Óra ébresztőit, amikor szólnak, Szundi és Leállítás gombbal. Kisegítő lehetőségek szükséges."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan alarm Jam saat berbunyi, dengan Tunda dan Berhenti. Memerlukan Aksesibilitas."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra le sveglie di Orologio quando suonano, con Posponi e Stop. Richiede Accessibilità."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「時計」のアラームが鳴ると、スヌーズとStopとともに表示します。アクセシビリティが必要です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "시계 알람이 울리면 다시 알림과 중단 버튼과 함께 보여줍니다. 손쉬운 사용 필요."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan penggera Jam semasa berbunyi, dengan Tunda dan Henti. Memerlukan Kebolehcapaian."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser alarmer fra Klokke når de ringer, med Slumre og Stopp. Krever Tilgjengelighet."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont wekkers van Klok als ze afgaan, met Snooze en Stop. Vereist Toegankelijkheid."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje alarmy z Zegara, gdy dzwonią, z przyciskami Drzemka i Zatrzymaj. Wymaga Dostępność."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os alarmes do Relógio quando tocam, com Adiar e Parar. Requer Acessibilidade."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os alarmes do Relógio quando tocam, com Adiar e Stop. Requer Acessibilidade."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arată alarmele din Ceas când sună, cu Amânare și Stop. Necesită Accesibilitate."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает будильники «Часов», когда они звонят, с кнопками «Отложить» и «Стоп». Нужен доступ «Универсальный доступ»."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí budíky z Hodín, keď zvonia, s tlačidlami Odložiť a Stop. Vyžaduje Prístupnosť."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikaže alarme aplikacije Ura, ko zvonijo, z Dremež in Ustavi. Zahteva Dostopnost."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar Klockans alarm när de ringer, med Snooza och Stopp. Kräver Hjälpmedel."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงนาฬิกาปลุกของนาฬิกาเมื่อดัง พร้อมเลื่อนปลุกและหยุด ต้องใช้การช่วยการเข้าถึง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saat’in alarmlarını çalarken Ertele ve Durdur ile gösterir. Erişilebilirlik gerekir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує будильники «Годинника», коли вони дзвонять, з кнопками «Відкласти» і «Stop». Потрібен доступ «Доступність»."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiển thị báo thức của Đồng hồ khi đổ chuông, với Báo lại và Dừng. Cần Trợ năng."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在“时钟”闹钟响起时显示，并提供稍后提醒和停止。需要无障碍。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在「時鐘」鬧鐘響起時顯示，並提供稍後提醒和停止。需要輔助使用。"
-          }
-        }
-      }
-    },
-    "Shows calls coming in and the call you're on, in place of macOS's popup.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض المكالمات الواردة والمكالمة الجارية بدلًا من نافذة macOS المنبثقة."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra les trucades entrants i la trucada en curs, en lloc de la finestra emergent de macOS."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazuje příchozí hovory a probíhající hovor místo vyskakovacího okna macOS."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser indgående opkald og det opkald, du er i, i stedet for pop op-vinduet i macOS."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt eingehende Anrufe und das laufende Gespräch anstelle des Pop-ups von macOS."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει τις εισερχόμενες κλήσεις και την τρέχουσα κλήση αντί για το αναδυόμενο του macOS."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra las llamadas entrantes y la llamada en curso, en lugar de la ventana emergente de macOS."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää saapuvat puhelut ja käynnissä olevan puhelun macOS:n ponnahdusikkunan sijaan."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche les appels entrants et l’appel en cours, à la place de la fenêtre de macOS."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג שיחות נכנסות ואת השיחה הנוכחית, במקום החלון הקופץ של macOS."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS के पॉपअप की जगह आने वाली कॉल और चल रही कॉल दिखाता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje dolazne pozive i poziv u tijeku umjesto skočnog prozora macOS-a."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A macOS felugró ablaka helyett megjeleníti a bejövő hívásokat és a folyamatban lévő hívást."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan panggilan masuk dan panggilan yang berlangsung, menggantikan pop-up macOS."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra le chiamate in arrivo e quella in corso, al posto del popup di macOS."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOSのポップアップの代わりに、着信と通話中の様子を表示します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS 팝업 대신 수신 전화와 진행 중인 통화를 표시합니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan panggilan masuk dan panggilan semasa, menggantikan pop timbul macOS."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser innkommende anrop og samtalen du er i, i stedet for hurtigvinduet i macOS."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont inkomende gesprekken en het huidige gesprek, in plaats van de pop-up van macOS."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje połączenia przychodzące i trwające połączenie zamiast okienka macOS."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra as chamadas recebidas e a chamada em curso, no lugar do pop-up do macOS."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra as chamadas recebidas e a chamada em curso, em vez do pop-up do macOS."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afișează apelurile primite și apelul în curs, în locul ferestrei macOS."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает входящие и текущий звонок вместо всплывающего окна macOS."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazuje prichádzajúce hovory a prebiehajúci hovor namiesto vyskakovacieho okna macOS."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje dohodne klice in trenutni klic namesto pojavnega okna macOS."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar inkommande samtal och pågående samtal i stället för popupfönstret i macOS."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงสายเรียกเข้าและสายที่กำลังคุยแทนป๊อปอัปของ macOS"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS açılır penceresi yerine gelen aramaları ve devam eden aramayı gösterir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує вхідні й поточний дзвінок замість спливного вікна macOS."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiển thị cuộc gọi đến và cuộc gọi đang diễn ra, thay cho cửa sổ bật lên của macOS."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示来电和正在进行的通话，取代 macOS 的弹窗。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示來電和進行中的通話，取代 macOS 的彈出視窗。"
-          }
-        }
-      }
-    },
-    "Shows files coming in and going out over AirDrop, as they go.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض الملفات الواردة والصادرة عبر AirDrop أثناء نقلها."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra els fitxers que entren i surten per AirDrop mentre avancen."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí příchozí a odchozí soubory přes AirDrop v průběhu přenosu."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser arkiver, der kommer ind og går ud via AirDrop, mens det sker."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt ein- und ausgehende Dateien über AirDrop, während sie übertragen werden."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει τα αρχεία που έρχονται και φεύγουν μέσω AirDrop, καθώς προχωρούν."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra los archivos que entran y salen por AirDrop mientras avanzan."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää AirDropilla tulevat ja lähtevät tiedostot niiden edetessä."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche les fichiers entrants et sortants par AirDrop, au fur et à mesure."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג קבצים נכנסים ויוצאים ב-AirDrop, תוך כדי ההעברה."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AirDrop से आने और जाने वाली फ़ाइलें प्रगति के साथ दिखाता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje datoteke koje dolaze i odlaze preko AirDropa dok se prenose."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutatja az AirDropon érkező és induló fájlokat menet közben."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan file yang masuk dan keluar lewat AirDrop, seiring berjalannya."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra i file in entrata e in uscita con AirDrop, mentre procedono."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AirDropで送受信中のファイルを進行に合わせて表示します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AirDrop으로 주고받는 파일을 진행에 맞춰 표시합니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan fail yang masuk dan keluar melalui AirDrop, semasa ia berjalan."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser filer som kommer inn og går ut via AirDrop, mens det skjer."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont bestanden die via AirDrop binnenkomen en uitgaan, terwijl dat gebeurt."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje pliki przychodzące i wychodzące przez AirDrop na bieżąco."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os arquivos entrando e saindo por AirDrop, enquanto avançam."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os ficheiros a entrar e a sair por AirDrop, à medida que avançam."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arată fișierele care vin și pleacă prin AirDrop, pe măsură ce avansează."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает входящие и исходящие файлы AirDrop по ходу передачи."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí prichádzajúce a odchádzajúce súbory cez AirDrop počas prenosu."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokaže datoteke, ki prihajajo in odhajajo prek AirDropa, med prenosom."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar filer som kommer in och går ut via AirDrop medan det pågår."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงไฟล์ที่เข้าและออกผ่าน AirDrop ขณะดำเนินการ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AirDrop ile gelen ve giden dosyaları ilerledikçe gösterir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує вхідні та вихідні файли AirDrop під час передавання."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiện tệp đến và đi qua AirDrop trong khi truyền."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示通过隔空投送传入和传出的文件及其进度。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示透過 AirDrop 傳入和傳出的檔案及其進度。"
-          }
-        }
-      }
-    },
     "Shows in the left button's place while Spotify's DJ plays, to get different picks.": {
       "localizations": {
         "ar": {
@@ -79656,838 +76732,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spotify 的 DJ 播放時顯示在左側按鈕的位置，可讓它換一批選曲。"
-          }
-        }
-      }
-    },
-    "Shows shortcuts as they run, wherever you start them, with a button to stop each.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض الاختصارات أثناء تشغيلها، أينما بدأتها، مع زر لإيقاف كل منها."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra les dreceres mentre s’executen, les iniciïs on les iniciïs, amb un botó per aturar-les."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí zkratky, když běží, ať je spustíte odkudkoli, s tlačítkem k zastavení každé z nich."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser genveje, mens de kører, uanset hvor du starter dem, med en knap til at stoppe hver."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt Kurzbefehle, während sie laufen, egal wo du sie startest, mit einer Taste zum Stoppen."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει τις συντομεύσεις όσο εκτελούνται, από όπου κι αν τις ξεκινάτε, με κουμπί διακοπής για την καθεμία."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra los atajos mientras se ejecutan, los inicies donde los inicies, con un botón para detener cada uno."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää pikakomennot niiden ollessa käynnissä, mistä tahansa ne käynnistät, ja painikkeen kunkin pysäyttämiseen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche les raccourcis pendant leur exécution, où que vous les lanciez, avec un bouton pour arrêter chacun."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג קיצורים בזמן שהם פועלים, מכל מקום שבו מפעילים אותם, עם כפתור לעצירת כל אחד."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "शॉर्टकट चलते समय दिखाता है, आप उन्हें कहीं से भी शुरू करें, हर एक को रोकने के बटन के साथ।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje prečace dok se izvode, odakle god ih pokrenete, uz tipku za zaustavljanje svakog."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Megjeleníti a parancsokat futás közben, bárhonnan indítod őket, mindegyikhez egy leállítás gombbal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan pintasan saat berjalan, dari mana pun Anda memulainya, dengan tombol untuk menghentikan masing-masing."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra i comandi rapidi mentre vengono eseguiti, ovunque tu li avvii, con un pulsante per interrompere ciascuno."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ショートカットを、どこから実行しても実行中に表示し、それぞれを停止するボタンを付けます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "단축어를 어디에서 실행하든 실행되는 동안 각각 중단하는 버튼과 함께 보여줍니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan pintasan semasa ia berjalan, dari mana-mana anda memulakannya, dengan butang untuk menghentikan setiap satu."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser snarveier mens de kjører, uansett hvor du starter dem, med en knapp for å stoppe hver av dem."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont opdrachten terwijl ze worden uitgevoerd, waar je ze ook start, met een knop om elke opdracht te stoppen."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje skróty podczas działania, skądkolwiek je uruchomisz, z przyciskiem zatrzymania każdego z nich."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os atalhos enquanto são executados, de onde quer que você os inicie, com um botão para parar cada um."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os atalhos enquanto são executados, onde quer que os inicie, com um botão para parar cada um."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arată scurtăturile cât timp rulează, oriunde le-ai porni, cu un buton pentru a o opri pe fiecare."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает команды во время выполнения, откуда бы вы их ни запустили, с кнопкой остановки для каждой."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí skratky počas behu, nech ich spustíte odkiaľkoľvek, s tlačidlom na zastavenie každej z nich."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikaže bližnjice med izvajanjem, od koder koli jih zaženete, z gumbom za zaustavitev vsake."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar genvägar medan de körs, var du än startar dem, med en knapp för att stoppa var och en."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงคำสั่งลัดขณะทำงาน ไม่ว่าคุณจะเริ่มจากที่ใด พร้อมปุ่มหยุดแต่ละคำสั่ง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kestirmeleri, nereden başlatırsanız başlatın çalışırken, her birini durdurmak için bir düğmeyle gösterir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує команди під час виконання, звідки б ви їх не запустили, з кнопкою зупинки для кожної."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiển thị các phím tắt khi đang chạy, dù bạn bắt đầu chúng từ đâu, với một nút để dừng từng phím tắt."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在快捷指令运行时显示它们，无论从哪里启动，每个都有停止按钮。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在捷徑執行時顯示它們，無論從哪裡啟動，每個都有停止按鈕。"
-          }
-        }
-      }
-    },
-    "Shows the battery's level when you plug in, and warns at 20% and again at 10%.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض مستوى البطارية عند التوصيل بالطاقة، وينبّه عند 20% ومرة أخرى عند 10%."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra el nivell de bateria en connectar al corrent, i avisa al 20% i de nou al 10%."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí stav baterie po připojení k napájení a upozorní při 20 % a znovu při 10 %."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser batteriniveauet, når du tilslutter, og advarer ved 20 % og igen ved 10 %."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt den Batteriestand beim Anschließen und warnt bei 20 % und nochmals bei 10 %."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει το επίπεδο μπαταρίας όταν συνδέετε το ρεύμα, και προειδοποιεί στο 20% και ξανά στο 10%."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra el nivel de batería al conectar a la corriente, y avisa al 20% y de nuevo al 10%."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää akun varaustason, kun liität virtalähteen, ja varoittaa 20 %:ssa ja uudelleen 10 %:ssa."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche le niveau de la batterie au branchement, et prévient à 20 % puis à 10 %."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג את רמת הסוללה בחיבור לחשמל, ומזהיר ב-20% ושוב ב-10%."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "प्लग इन करने पर बैटरी का स्तर दिखाता है, और 20% पर और फिर 10% पर चेतावनी देता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje razinu baterije kad priključite napajanje te upozorava na 20 % i ponovno na 10 %."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Csatlakoztatáskor mutatja az akkumulátor szintjét, és figyelmeztet 20%-nál és újra 10%-nál."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan tingkat baterai saat Anda menghubungkan daya, dan memperingatkan pada 20% dan lagi pada 10%."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra il livello della batteria quando colleghi l’alimentazione, e avvisa al 20% e di nuovo al 10%."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "電源接続時にバッテリー残量を表示し、20%と10%で警告します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "전원에 연결할 때 배터리 잔량을 표시하고, 20%와 10%에서 경고합니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan tahap bateri apabila anda memalamkan kuasa, dan memberi amaran pada 20% dan sekali lagi pada 10%."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser batterinivået når du kobler til, og varsler ved 20 % og igjen ved 10 %."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont het batterijniveau bij het aansluiten, en waarschuwt bij 20% en nogmaals bij 10%."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje poziom baterii po podłączeniu zasilania i ostrzega przy 20% i ponownie przy 10%."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra o nível da bateria ao conectar na energia, e avisa em 20% e novamente em 10%."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra o nível da bateria ao ligar à corrente, e avisa aos 20% e novamente aos 10%."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arată nivelul bateriei când conectați alimentarea și avertizează la 20% și din nou la 10%."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает уровень заряда при подключении к сети и предупреждает при 20% и снова при 10%."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí stav batérie po pripojení k napájaniu a upozorní pri 20 % a znova pri 10 %."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokaže raven baterije ob priklopu ter opozori pri 20 % in znova pri 10 %."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar batterinivån när du kopplar in, och varnar vid 20 % och igen vid 10 %."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงระดับแบตเตอรี่เมื่อคุณเสียบปลั๊ก และเตือนที่ 20% และอีกครั้งที่ 10%"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prize taktığınızda pil düzeyini gösterir, %20’de ve yeniden %10’da uyarır."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує рівень заряду під час під’єднання до живлення та попереджає на 20% і знову на 10%."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiện mức pin khi bạn cắm nguồn, và cảnh báo ở 20% và lại ở 10%."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接通电源时显示电池电量，并在 20% 和 10% 时提醒。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接上電源時顯示電池電量，並在 20% 和 10% 時提醒。"
-          }
-        }
-      }
-    },
-    "Shows the cover and a waveform beside the camera, and briefly shows what starts playing.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض الغلاف وموجة صوتية بجانب الكاميرا، ويعرض لفترة وجيزة ما يبدأ تشغيله."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra la portada i una forma d’ona al costat de la càmera, i mostra breument el que comença a sonar."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí obal a vlnu vedle kamery a krátce ukáže, co začíná hrát."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser coveret og en bølgeform ved siden af kameraet og viser kort, hvad der begynder at spille."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt das Cover und eine Wellenform neben der Kamera und kurz an, was gerade zu spielen beginnt."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει το εξώφυλλο και κυματομορφή δίπλα στην κάμερα, και δείχνει για λίγο τι αρχίζει να παίζει."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra la portada y una forma de onda junto a la cámara, y muestra brevemente lo que empieza a sonar."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää kannen ja aaltomuodon kameran vieressä ja hetken, mitä alkaa soida."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche la pochette et une forme d’onde à côté de la caméra, et brièvement ce qui commence à jouer."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג את העטיפה וצורת גל ליד המצלמה, ולרגע את מה שמתחיל לנגן."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कैमरा के पास कवर और वेवफ़ॉर्म दिखाता है, और जो चलना शुरू हो रहा है उसे कुछ देर दिखाता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje omot i valni oblik pored kamere te nakratko što počinje svirati."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A kamera mellett mutatja a borítót és egy hullámformát, és rövid ideig azt, ami elkezd szólni."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan sampul dan bentuk gelombang di samping kamera, dan sebentar menampilkan apa yang mulai diputar."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra la copertina e una forma d’onda accanto alla fotocamera, e per un attimo ciò che inizia a suonare."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カメラの横にカバーと波形を表示し、再生が始まったものを短く表示します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카메라 옆에 커버와 파형을 표시하고, 재생이 시작된 항목을 잠시 표시합니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan kulit dan bentuk gelombang di sebelah kamera, dan menunjukkan seketika apa yang mula dimainkan."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser omslaget og en bølgeform ved siden av kameraet, og viser kort hva som begynner å spille."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont de hoes en een golfvorm naast de camera, en even wat begint te spelen."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje okładkę i falę dźwiękową obok kamery oraz krótko to, co zaczyna grać."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra a capa e uma forma de onda ao lado da câmera, e mostra rapidamente o que começa a tocar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra a capa e uma forma de onda ao lado da câmara, e por breves instantes o que começa a tocar."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arată coperta și o formă de undă lângă cameră și, pe scurt, ce începe să se redea."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает обложку и волну рядом с камерой, а также ненадолго то, что начинает играть."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazí obal a vlnu vedľa kamery a krátko ukáže, čo začína hrať."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokaže naslovnico in valovno obliko poleg kamere ter na kratko, kaj se začne predvajati."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar omslaget och en vågform bredvid kameran, och kort vad som börjar spelas."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงปกและรูปคลื่นข้างกล้อง และแสดงสิ่งที่เริ่มเล่นชั่วครู่"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kameranın yanında kapağı ve dalga biçimini, kısa süreliğine de çalmaya başlayanı gösterir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує обкладинку і хвилю поруч із камерою та коротко показує, що починає грати."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiện bìa và dạng sóng bên cạnh camera, và hiển thị nhanh nội dung bắt đầu phát."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在相机旁显示封面和波形，并短暂显示开始播放的内容。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在相機旁顯示封面和波形，並短暫顯示開始播放的內容。"
-          }
-        }
-      }
-    },
-    "Shows the screen or a voice memo being recorded, with a button to stop it.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعرض الشاشة أو مذكرة صوتية أثناء تسجيلها، مع زر لإيقافها."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra la pantalla o una nota de veu mentre es grava, amb un botó per aturar-ho."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazuje nahrávání obrazovky nebo hlasového záznamu s tlačítkem k zastavení."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser skærmen eller et memo, mens det optages, med en knap til at stoppe det."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt die Bildschirmaufnahme oder ein Sprachmemo während der Aufnahme, mit einer Taste zum Stoppen."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφανίζει την εγγραφή οθόνης ή ενός φωνητικού μηνύματος, με ένα κουμπί για διακοπή."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra la pantalla o una nota de voz mientras se graba, con un botón para detenerla."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Näyttää tallennettavan näytön tai sanelun ja painikkeen tallennuksen lopettamiseen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche l’écran ou un mémo vocal en cours d’enregistrement, avec un bouton pour l’arrêter."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מציג את המסך או הקלטה קולית בזמן ההקלטה, עם כפתור לעצירה."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रिकॉर्ड हो रही स्क्रीन या वॉइस मेमो दिखाता है, और उसे रोकने का बटन भी।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje snimanje zaslona ili audio snimke, s tipkom za zaustavljanje."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Megjeleníti a felvétel alatt álló képernyőt vagy hangjegyzetet egy leállítógombbal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menampilkan layar atau memo suara yang sedang direkam, dengan tombol untuk menghentikannya."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra lo schermo o un memo vocale in registrazione, con un pulsante per interromperlo."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "収録中の画面またはボイスメモを、停止ボタンとともに表示します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "기록 중인 화면이나 녹음 중인 음성 메모를 중단 버튼과 함께 표시합니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menunjukkan skrin atau memo suara yang sedang dirakam, dengan butang untuk menghentikannya."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser skjermen eller et taleopptak mens det tas opp, med en knapp for å stoppe det."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toont het scherm of een gesproken memo terwijl het wordt opgenomen, met een knop om te stoppen."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje nagrywanie ekranu lub notatki głosowej z przyciskiem do zatrzymania."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra a tela ou uma gravação do Gravador em andamento, com um botão para pará-la."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra o ecrã ou uma gravação do Dictafone em curso, com um botão para a parar."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afișează ecranul sau un memo vocal în timp ce se înregistrează, cu un buton pentru a opri."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает запись экрана или голосовую запись и кнопку остановки."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobrazuje nahrávanie obrazovky alebo nahrávky v Diktafóne s tlačidlom na zastavenie."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikazuje snemanje zaslona ali glasovnega zapiska, z gumbom za ustavitev."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar skärmen eller ett röstmemo medan det spelas in, med en knapp för att stoppa det."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "แสดงหน้าจอหรือบันทึกเสียงที่กำลังบันทึก พร้อมปุ่มสำหรับหยุด"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kaydedilen ekranı veya sesli notu, durdurma düğmesiyle gösterir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показує записування екрана або голосової нотатки з кнопкою, щоб зупинити його."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiện màn hình hoặc bản ghi âm đang được ghi, với một nút để dừng."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示正在录制的屏幕或语音备忘录，并提供停止按钮。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示正在錄製的螢幕或語音備忘錄，並提供停止按鈕。"
           }
         }
       }
@@ -86944,214 +83188,6 @@
         }
       }
     },
-    "Takes macOS's timer out of the menu bar while the notch shows it.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يُخرج مؤقت macOS من شريط القوائم بينما يعرضه الشق."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Treu el temporitzador del macOS de la barra de menús mentre el notch el mostra."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odebere minutku macOS z řádku nabídek, když ji výřez zobrazuje."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fjerner macOS' timer fra menulinjen, mens notchen viser den."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nimmt den Timer von macOS aus der Menüleiste, solange die Notch ihn zeigt."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Βγάζει τον χρονομέτρη του macOS από τη γραμμή μενού όσο τον δείχνει η εγκοπή."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retira el temporizador de macOS de la barra de menús mientras el notch lo muestra."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Poistaa macOS:n ajastimen valikkoriviltä, kun lovi näyttää sen."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retire le minuteur de macOS de la barre des menus tant que l’encoche l’affiche."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מוציא את הטיימר של macOS משורת התפריטים בזמן שהמגרעת מציגה אותו."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच के दिखाने पर macOS का टाइमर मेनू बार से हटा देता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Miče timer sustava macOS iz trake s izbornicima dok ga zarez prikazuje."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kiveszi a macOS időzítőjét a menüsorból, amíg a notch mutatja."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mengeluarkan timer macOS dari bar menu saat takik menampilkannya."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toglie il timer di macOS dalla barra dei menu mentre il notch lo mostra."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチに表示している間、macOSのタイマーをメニューバーから取り除きます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치에 표시되는 동안 macOS 타이머를 메뉴 막대에서 뺍니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mengeluarkan pemasa macOS daripada bar menu semasa takuk menunjukkannya."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tar timeren til macOS ut av menylinjen mens notchen viser den."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haalt de timer van macOS uit de menubalk zolang de notch hem toont."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zabiera minutnik macOS z paska menu, gdy notch go pokazuje."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retira o timer do macOS da barra de menus enquanto o notch o mostra."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retira o temporizador do macOS da barra de menus enquanto o notch o mostra."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scoate temporizatorul macOS din bara de meniu cât timp notch-ul îl afișează."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Убирает таймер macOS из строки меню, пока вырез его показывает."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odstráni minútku macOS z lišty menu, keď ju výrez zobrazuje."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Umakne časovnik macOS iz menijske vrstice, ko ga kaže izrez."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tar bort macOS timer från menyraden medan notchen visar den."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เอาตัวตั้งเวลาของ macOS ออกจากแถบเมนูขณะที่รอยบากแสดงอยู่"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Çentik gösterirken macOS zamanlayıcısını menü çubuğundan çıkarır."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Прибирає таймер macOS зі смуги меню, поки виріз його показує."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đưa hẹn giờ của macOS ra khỏi thanh menu khi phần khuyết hiển thị nó."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在刘海显示时将 macOS 的定时器移出菜单栏。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在瀏海顯示時將 macOS 的計時器移出選單列。"
-          }
-        }
-      }
-    },
     "Talking": {
       "localizations": {
         "ar": {
@@ -89436,6 +85472,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌詞隨歌聲逐行亮起。"
+          }
+        }
+      }
+    },
+    "Those that don't show in the notch, macOS shows as it does without Glance.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما لا يظهر في النوتش يعرضه macOS كما يفعل بدون Glance."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les que no es mostren al notch, macOS les mostra com ho fa sense Glance."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ty, které se nezobrazí ve výřezu, zobrazí macOS jako bez Glance."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dem, der ikke vises i notch, viser macOS, som den gør uden Glance."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was nicht im Notch erscheint, zeigt macOS wie ohne Glance."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Όσες δεν εμφανίζονται στην εγκοπή, το macOS τις εμφανίζει όπως χωρίς το Glance."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las que no se muestran en el notch, macOS las muestra como lo hace sin Glance."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne, jotka eivät näy lovessa, macOS näyttää kuten ilman Glancea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celles qui ne s’affichent pas dans l’encoche, macOS les affiche comme sans Glance."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "את אלה שלא מוצגות במגרעת, macOS מציג כפי שהוא עושה בלי Glance."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जो नॉच में नहीं दिखतीं, उन्हें macOS वैसे ही दिखाता है जैसे Glance के बिना।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One koje se ne prikazuju u urezu macOS prikazuje kao i bez Glancea."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amelyek nem jelennek meg a notchban, azokat a macOS úgy mutatja, mint Glance nélkül."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yang tidak tampil di notch ditampilkan macOS seperti tanpa Glance."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle che non compaiono nel notch, macOS le mostra come fa senza Glance."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ノッチに表示されないものは、Glanceがないときと同じようにmacOSが表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노치에 표시되지 않는 항목은 Glance가 없을 때처럼 macOS가 표시합니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yang tidak ditunjukkan dalam notch, macOS menunjukkannya seperti tanpa Glance."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De som ikke vises i notch, viser macOS slik den gjør uten Glance."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat niet in de notch verschijnt, toont macOS zoals zonder Glance."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te, które nie pojawiają się w wycięciu, macOS pokazuje tak jak bez Glance."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As que não aparecem no notch, o macOS mostra como sem o Glance."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As que não aparecem no entalhe, o macOS mostra como sem o Glance."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pe cele care nu apar în notch, macOS le afișează ca fără Glance."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "То, что не показывается в вырезе, macOS показывает как без Glance."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tie, ktoré sa nezobrazia vo výreze, zobrazí macOS ako bez Glance."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiste, ki niso prikazane v zarezi, macOS prikaže kot brez Glance."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De som inte visas i notch visar macOS som utan Glance."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการที่ไม่แสดงในรอยบาก macOS จะแสดงเหมือนตอนไม่มี Glance"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çentikte görünmeyenleri macOS, Glance yokken olduğu gibi gösterir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Те, що не показується у вирізі, macOS показує як без Glance."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Những gì không hiển thị trong phần khuyết, macOS hiển thị như khi không có Glance."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在刘海中显示的，macOS 会像没有 Glance 时一样显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在瀏海中顯示的，macOS 會像沒有 Glance 時一樣顯示。"
           }
         }
       }
@@ -100092,214 +96336,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "look glass system black clear dark blur opaque liquid transparency accent colour cover artwork display preview"
-          }
-        }
-      }
-    },
-    "macOS keeps its timer out of the menu bar, even after this is turned off. To bring it back, choose Show When Active for Timer in [Menu Bar settings](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension).": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يبقي macOS مؤقته خارج شريط القوائم حتى بعد إيقاف هذا الخيار. لإعادته، اختر إظهار عندما يكون نشطًا لـ المؤقت في [إعدادات شريط القوائم](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El macOS manté el seu temporitzador fora de la barra de menús, fins i tot després de desactivar això. Per recuperar-lo, tria Mostra en activar‑se per a Temporitzador a la [configuració de Barra de menús](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS drží svou minutku mimo řádek nabídek, i když je tato volba vypnutá. Chcete-li ji vrátit, zvolte Zobrazovat, když je aktivní pro časovač v [nastavení Řádek nabídek](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS holder sin timer væk fra menulinjen, også efter dette er slået fra. Vælg Vis når aktiv til Tidtagning i [indstillingerne til Menulinje](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension) for at få den tilbage."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS hält seinen Timer aus der Menüleiste heraus, auch nachdem dies deaktiviert wurde. Um ihn zurückzuholen, wähle „Wenn aktiv anzeigen“ für „Timer“ in den [Einstellungen für die Menüleiste](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Το macOS κρατά τον χρονομέτρη του εκτός γραμμής μενού, ακόμη κι αν απενεργοποιηθεί αυτό. Για να τον επαναφέρετε, επιλέξτε Να εμφανίζεται όταν είναι ενεργό για Χρονοδιακόπτης στις [ρυθμίσεις Γραμμή μενού](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS mantiene su temporizador fuera de la barra de menús, incluso después de desactivar esto. Para recuperarlo, elige Mostrar cuando esté activo para Temporizador en los [ajustes de Barra de menús](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS pitää ajastimensa poissa valikkoriviltä, vaikka tämä laitetaan pois. Palauta se valitsemalla Näytä, kun aktiivinen kohteelle Ajastin [asetuksissa Valikkorivi](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS garde son minuteur hors de la barre des menus, même après la désactivation de cette option. Pour le faire revenir, choisissez Afficher si actif pour Minuteur dans les [réglages Barre des menus](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS שומר את הטיימר שלו מחוץ לשורת התפריטים, גם אחרי כיבוי אפשרות זו. כדי להחזיר אותו, יש לבחור הצגה בעת פעילות עבור ספירה לאחור ב[הגדרות שורת התפריטים](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इसे बंद करने के बाद भी macOS अपना टाइमर मेनू बार से बाहर रखता है। इसे वापस लाने के लिए, [मेन्यू बार सेटिंग्ज़](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension) में टाइमर के लिए सक्रिय होने पर दिखाएँ चुनें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS drži svoj timer izvan trake s izbornicima, čak i nakon isključivanja ovoga. Da biste ga vratili, odaberite Prikaži kad je aktivno za Brojač u [postavkama Traka s izbornicima](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A macOS a menüsoron kívül tartja az időzítőjét, még ennek kikapcsolása után is. A visszahozásához válassza a(z) Megjelenítés, amikor aktív lehetőséget a(z) Időzítő számára a [Menüsor beállításaiban](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS menjaga timernya di luar bar menu, bahkan setelah ini dimatikan. Untuk mengembalikannya, pilih Tampilkan Saat Aktif untuk Timer di [pengaturan Bar Menu](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS tiene il suo timer fuori dalla barra dei menu, anche dopo aver disattivato questa opzione. Per riaverlo, scegli Mostra quando è attivo per Timer nelle [impostazioni di Barra dei menu](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "これをオフにした後も、macOSはタイマーをメニューバーに表示しません。元に戻すには、[メニューバーの設定](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)でタイマーに「使用中に表示」を選択してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 옵션을 끈 후에도 macOS는 타이머를 메뉴 막대에 표시하지 않습니다. 되돌리려면 [메뉴 막대 설정](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)에서 타이머에 대해 활성화 상태일 때 표시을(를) 선택하십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS mengekalkan pemasanya di luar bar menu, walaupun selepas ini dimatikan. Untuk mengembalikannya, pilih Tunjukkan Apabila Aktif untuk Pemasa dalam [seting Bar Menu](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS holder timeren sin utenfor menylinjen, også etter at dette er slått av. For å få den tilbake, velg Vis når aktiv for Tidsinnstilling i [innstillingene for Menylinje](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS houdt zijn timer uit de menubalk, ook nadat dit is uitgeschakeld. Om hem terug te halen, kies je Toon indien actief voor Timer in de [instellingen voor Menubalk](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS trzyma swój minutnik poza paskiem menu, nawet po wyłączeniu tej opcji. Aby go przywrócić, wybierz Pokazuj, gdy aktywne dla Minutnik w [ustawieniach Pasek menu](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O macOS mantém o timer fora da barra de menus, mesmo depois de desativar esta opção. Para trazê-lo de volta, escolha Mostrar Quando Ativo para Timer nos [ajustes de Barra de Menus](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O macOS mantém o temporizador fora da barra de menus, mesmo depois de desativar esta opção. Para o repor, escolha Mostrar quando ativo para Temporizador nas [definições da Barra de menus](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS își ține temporizatorul în afara barei de meniu, chiar și după dezactivarea acestei opțiuni. Pentru a-l readuce, alegeți Afișați la activare pentru Temporizator în [configurările Bară de meniu](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS держит свой таймер вне строки меню, даже после выключения этого параметра. Чтобы вернуть его, выберите «Показывать во время использования» для «Таймер» в [настройках раздела «Строка меню»](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS drží svoju minútku mimo lišty menu, aj keď je táto voľba vypnutá. Ak ju chcete vrátiť, zvoľte Zobrazovať pri aktivite pre Časovač v [nastaveniach Lišta](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS drži svoj časovnik zunaj menijske vrstice, tudi ko je to izklopljeno. Če ga želite vrniti, izberite Prikaži, ko je aktivno za Časovnik v [nastavitvah Menijska vrstica](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS håller sin timer borta från menyraden, även efter att detta stängts av. Välj Visa när den är aktiv för Timer i [inställningarna för Menyrad](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension) för att få tillbaka den."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS เก็บตัวตั้งเวลาไว้นอกแถบเมนู แม้หลังจากปิดตัวเลือกนี้แล้ว หากต้องการนำกลับมา ให้เลือกแสดงเมื่อใช้งานอยู่สำหรับเวลานับถอยหลังใน[การตั้งค่าแถบเมนู](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu kapatıldıktan sonra bile macOS zamanlayıcısını menü çubuğunun dışında tutar. Geri getirmek için [Menü Çubuğu ayarlarında](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension) Sayaç için Etkinken Göster seçeneğini seçin."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS тримає свій таймер поза смугою меню, навіть після вимкнення цього параметра. Щоб повернути його, виберіть «Показувати, якщо активно» для «Таймер» у [параметрах розділу «Смуга меню»](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS giữ hẹn giờ của nó ngoài thanh menu, kể cả sau khi tắt mục này. Để đưa lại, hãy chọn Hiển thị khi đang hoạt động cho Hẹn giờ trong [cài đặt Thanh menu](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "即使关闭此项，macOS 也会将其定时器保持在菜单栏之外。要恢复，请在[菜单栏设置](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)中为计时器选择“启用时显示”。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "即使關閉此項，macOS 也會將其計時器保持在選單列之外。若要恢復，請在[選單列設定](x-apple.systempreferences:com.apple.ControlCenter-Settings.extension)中為計時器選擇「啟用時顯示」。"
           }
         }
       }

@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 3 December 2026`
+`Created: 11 October 2026` | `Last updated: 4 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -713,12 +713,8 @@ Without `Accessibility`, macOS's own alert and chime show beside the notch:
 **Repeat** and **✕** answer that alert too, which stops its chime, and stopped
 or repeated in macOS's alert, the timer goes from the notch as well.
 
-With **Hide in menu bar** on in **Settings > Live Activities**, off at first,
-and `Accessibility` allowed, Glance takes macOS's own timer out of the menu bar
-while a timer shows. macOS keeps that choice, even after the switch is turned
-off. To have it back in the menu bar, click **Menu Bar settings** under the
-switch and choose `Show When Active` for Timer. Turn off **Timers** or
-**Stopwatch** there to leave them out of the notch.
+macOS's own timer stays in the menu bar too, in Clock's Live Activity, which
+Glance never hides, as without it macOS shows ringing alarms nowhere.
 
 VoiceOver reads the timer as its name and the time left in words, and whether
 it's paused, and the stopwatch as its time. It reads each, in the notch or a
@@ -758,8 +754,9 @@ through it and the waveform at the right. Started elsewhere, from Control
 Center, Siri or another app, Glance listens along with a search of its own, once
 microphone access is allowed, and it stays beside the camera until you click it.
 It never asks for the microphone for a search started elsewhere, and with
-`Menu Bar` chosen, those stay macOS's own. Opened again later, it says
-`Working on it…`, then `Still trying…`.
+`Menu Bar` chosen, or Music Recognition turned off with `Custom`, those stay
+macOS's own. Opened again later, it says `Working on it…`, then
+`Still trying…`.
 
 A copy of Glance built from source on a Mac without a paid Apple developer
 account can't match songs, as ShazamKit needs that account. It says
@@ -845,8 +842,8 @@ When someone nearby asks to share a file with you, the notch opens by itself to
 the file's picture, who it's from, and two buttons: **Decline**, a cross, and
 **Accept**, a check on AirDrop's blue. Accepted, the file comes in as above.
 macOS's own request stays where it is, so it can be answered there too, even
-with `Hide native Live Activities` on: macOS's AirDrop Live Activity then comes
-back for the request, and goes once it's answered. An incoming request hasn't
+while the notch shows AirDrop: macOS's AirDrop Live Activity then comes back
+for the request, and goes once it's answered. An incoming request hasn't
 yet been tried with a real AirDrop, so if the notch's buttons don't answer it,
 use macOS's. On macOS 27.3 and later, Glance learns of a file only once it's
 accepted, so answer a request in macOS's own AirDrop Live Activity in the menu
@@ -900,9 +897,9 @@ for an instant as the recording stops. Turn it off, with voice memos, with
 `Recordings` in **Settings > Live Activities**.
 
 Screen recordings are detected while Screenshot runs in the background as well
-as while its controls are open. With `Hide native Live Activities` on, Glance
-turns Screenshot off in **System Settings > Menu Bar > Live Activities**, and
-macOS then shows the recording nowhere but in the notch. Glance still sees it
+as while its controls are open. While the notch shows recordings, Glance hides
+Screenshot's Live Activity in the menu bar, and macOS then shows the recording
+nowhere but in the notch. Glance still sees it
 start and stop, and its stop button opens Screenshot's own controls for an
 instant to press **Stop Screen Recording**. The countdown before a recording
 starts shows only while Screenshot's Live Activity is on.
@@ -1070,32 +1067,33 @@ The cycle waits while an activity is open. Its sample controls do not change
 real calls, recordings, timers, or sound routes. With Reduce Motion on, the
 preview stays on what's playing.
 
-`Show in` chooses where Live Activities go. `Notch`, the first value, shows
-every one beside the camera. `Menu Bar` leaves Now Playing, Clock's timers,
-stopwatch and alarms, recordings, AirDrop and shortcuts run elsewhere to macOS's
-own Live Activities in the menu bar, and keeps calls, the battery, devices,
-Focus and what you start from the notch's menu in the notch. With `Menu Bar`
-chosen, the switches of what's left to the menu bar, and `Hide native Live
-Activities`, show off and grayed out, and Glance turns macOS's Now Playing back
-on if it had hidden it. Each switch keeps its own value underneath, and shows it
-again when `Notch` is chosen.
+`Show all in` chooses where Live Activities show. `Notch`, the first value,
+shows every one beside the camera, and hides macOS's own in the menu bar, and
+other apps' too once `Accessibility` is allowed. Clock's stays, as without it
+macOS shows ringing alarms nowhere, not even as a notification. macOS's own
+AirDrop Live Activity shows only while a request someone sends you waits for an
+answer. `Menu Bar` shows none in the notch, not even the song's, and leaves them
+all to macOS, in the menu bar or as its own banners. `Custom` lists each kind
+with its switch, as in the table below, all on at first: those turned off stay
+macOS's. Each choice takes effect at once, even for an activity already
+showing. Turning the notch off or quitting Glance gives macOS back its own.
+Glance never turns anything off in **System Settings > Menu Bar > Live
+Activities**, and turns back on what earlier versions turned off there.
 
 | Setting | Operation |
 | --- | --- |
-| `Show in` | `Notch` or `Menu Bar`, as above |
-| `Hide native Live Activities` | Turns off every Live Activity in **System Settings > Menu Bar > Live Activities**, other apps' included and macOS's own Music Recognition, while the notch shows Live Activities, with `Accessibility` allowed. Clock stays on, as with it off macOS shows ringing alarms nowhere, not even as a notification. Now Playing and Screenshot stay on while `Now Playing` or `Recordings` is off. macOS's own AirDrop Live Activity, which isn't listed there, is hidden too while `AirDrop` is on, with or without `Accessibility`, and shows only while a request someone sends you waits for an answer. Turning this off, choosing `Menu Bar`, turning the notch off or quitting Glance turns back on everything Glance turned off, AirDrop's included; what you turned off yourself stays off |
+| `Show all in` | `Notch`, `Menu Bar` or `Custom`, as above |
 | `Now Playing` | What's playing beside the camera while the notch is closed, its cover and a waveform, and a moment's announcement of what starts playing |
+| `Calls` | Shows calls coming in and the call you're on, in place of macOS's popup, or its call banner and pill in the menu bar from macOS 27.3 |
 | `Battery` | Shows the battery's level when you plug in, and warns at 20% and again at 10% (MacBooks only) |
 | `Devices` | Shows AirPods and Beats as they connect |
-| `Calls` | Shows calls coming in and the call you're on, in place of macOS's popup, or its call banner and pill in the menu bar from macOS 27.3 |
 | `AirDrop` | Shows files coming in and going out over AirDrop, as they go |
 | `Recordings` | Shows the screen being recorded with macOS's Screenshot, until it's saved, and a voice memo being recorded, with its sound, each with a button to stop it |
 | `Clock` | Shows Clock's timers counting down beside the camera, saying when one rings, and its stopwatch counting up. Start them in the Clock app, in Control Center or with Siri |
 | `Alarms` | Shows identifiable ringing Clock alerts with their available actions |
-| `Focus Changes` | Announces confirmed Focus changes |
+| `Focus` | Announces confirmed Focus changes |
 | `Music Recognition` | Enables recognition started from Glance's menu, and follows song searches started from Control Center, Siri or another app |
 | `Shortcuts` | Shows shortcuts as they run, wherever you start them, with a button to stop each; turning this off does not interrupt them |
-| `Hide in menu bar` | Takes macOS's own timer out of the menu bar while the notch shows it, with `Accessibility` allowed (off at first). macOS keeps it out even after this is off; **Menu Bar settings**, under it, opens **System Settings > Menu Bar** to bring it back |
 
 ### Opening
 

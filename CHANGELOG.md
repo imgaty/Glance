@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 3 December 2026`
+`Created: 11 October 2026` | `Last updated: 4 December 2026`
 
 <br>
 
@@ -55,8 +55,8 @@
   `Not available in this build`, it shows them listening for as long as macOS
   listens, then the song macOS found, from your Shazam library, or
   `No song found.` A song search takes the notch ahead of music,
-  the music beside it in the bubble. With `Menu Bar` chosen, they stay
-  macOS's own.
+  the music beside it in the bubble. With `Menu Bar` chosen, or Music
+  Recognition turned off with `Custom`, they stay macOS's own.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.
@@ -91,21 +91,16 @@
   notch by itself with its picture, who it's from, and **Decline** and
   **Accept**. macOS's own request stays and can be answered there too.
 
-- Changed `Hide native Live Activities` to turn off every Live Activity macOS
-  lists in **System Settings > Menu Bar > Live Activities**, other apps' and
-  macOS's own Music Recognition included, and to turn them all back on when it
-  goes off or `Menu Bar` is chosen. Clock stays on, as macOS shows ringing
-  alarms nowhere without it. Screen recordings still show in the notch with
-  Screenshot's turned off. macOS's own AirDrop Live Activity, which isn't
-  listed there, is hidden too while `AirDrop` is on, and shows only while a
-  request someone sends you waits for an answer.
-
-- Added `Show in` to **Settings > Live Activities**, with `Notch` and
-  `Menu Bar`. `Menu Bar` leaves Now Playing, Clock, recordings, AirDrop and
-  shortcuts run elsewhere to macOS's own Live Activities in the menu bar, and
-  keeps calls, the battery, devices, Focus and what you start from the notch's
-  menu in the notch. Their switches, and `Hide native Live Activities`, show
-  off and grayed out, and come back as they were with `Notch`.
+- Added `Show all in` to **Settings > Live Activities**, with `Notch`,
+  `Menu Bar` and `Custom`. `Notch` shows every Live Activity in the notch and
+  hides macOS's own in the menu bar, other apps' included. `Menu Bar` shows
+  none in the notch, not even the song's, and leaves them all to macOS.
+  `Custom` lists each kind with its switch, and those turned off stay macOS's.
+  A change takes effect at once, even for an activity already showing.
+  Clock's stays in the menu bar, as macOS shows ringing alarms nowhere without
+  it. macOS's own AirDrop Live Activity shows only while a request someone
+  sends you waits for an answer. Glance no longer turns off Live Activities in
+  **System Settings > Menu Bar**, and turns back on those it turned off before.
 
 - Fixed the other person going silent on a call with AirPods in: Glance
   switched the AirPods to their headset mode for the call's waveform. It now
@@ -120,9 +115,8 @@
   macOS 27.3 no longer tells other apps who sent it.
 
 - Fixed quitting Glance sometimes leaving System Settings open, and macOS's own
-  Live Activities turned off while Glance wasn't running. Glance now turns back
-  on what `Hide native Live Activities` turned off before it quits, which can
-  take a couple of seconds.
+  Live Activities hidden while Glance wasn't running. Glance now gives them
+  back to macOS as it quits.
 
 - Changed a ringing Clock alarm to come in as the iPhone's does in the Dynamic
   Island, as tall as the notch's alerts: Clock's own alarm clock in its orange,

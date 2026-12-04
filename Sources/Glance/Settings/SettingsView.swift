@@ -546,10 +546,12 @@ private enum SystemIcons {
 
 /// A symbol on a small square in the icon style chosen in Appearance settings, for when macOS
 /// can't draw a page's icon itself.
-private struct SettingsIcon: View {
+struct SettingsIcon: View {
     let symbol: String
     let color: Color
     var size: CGFloat = 20
+    /// A glyph that isn't a public symbol, such as AirDrop's, in place of `symbol`.
+    var image: NSImage? = nil
 
     private enum Style {
         case regular, dark, clear, tinted
@@ -564,9 +566,15 @@ private struct SettingsIcon: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-        let glyph = Image(systemName: symbol)
-            .font(.system(size: size * 0.55, weight: .medium))
-            .frame(width: size, height: size)
+        let glyph = Group {
+            if let image {
+                Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: size * 0.58, height: size * 0.58)
+            } else {
+                Image(systemName: symbol).font(.system(size: size * 0.55, weight: .medium))
+            }
+        }
+        .frame(width: size, height: size)
         Group {
             switch Style.current {
             case .regular:

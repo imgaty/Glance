@@ -7,17 +7,18 @@
 
 import Foundation
 
-/// Keeps out of the menu bar macOS's own Live Activities that no switch in System Settings lists:
-/// AirDrop's. MenuBarAgent leaves out the Live Activities of every app on a list it reads,
-/// `MenuBarDeniedLiveActivityBundleIDs`, from its own preferences, which fall back on the global
-/// domain, the one place another app can write it. Glance adds those apps to the list there while
-/// they should be hidden, and later takes out only the ones it added, so a list the user keeps
-/// stays as it was. What it added is remembered, so a Glance that didn't quit cleanly takes them
-/// out at its next launch. No Accessibility is needed, and no System Settings opens.
+/// Keeps macOS's own Live Activities out of the menu bar. MenuBarAgent leaves out the Live
+/// Activities of every app on a list it reads, `MenuBarDeniedLiveActivityBundleIDs`, from its own
+/// preferences, which fall back on the global domain, the one place another app can write it, and
+/// it follows the list at once, both ways: a pill goes the moment its app goes on, and one under way
+/// comes back the moment it comes off. Glance adds apps to the list there while they should be
+/// hidden, and later takes out only the ones it added, so a list the user keeps stays as it was.
+/// What it added is remembered, so a Glance that didn't quit cleanly takes them out at its next
+/// launch. No Accessibility is needed, and no System Settings opens.
 ///
-/// Hidden this way, AirDrop's Live Activity is gone altogether, the request someone nearby sends
-/// included, so it's hidden only while the notch shows AirDrop itself, and a request brings it
-/// back until it's answered (see `AirDropRequests`).
+/// Hidden this way, an app's Live Activity is gone from the menu bar altogether: AirDrop's, the
+/// request someone nearby sends included, so a request brings it back until it's answered (see
+/// `AirDropRequests`), and a call's, so it's hidden only while the notch shows the call itself.
 @MainActor
 struct MenuBarDenyList {
     /// MenuBarAgent's key, as its tuning keys are named: the group, then the setting.
@@ -25,11 +26,11 @@ struct MenuBarDenyList {
     /// The apps Glance added to the list, in Glance's own preferences.
     nonisolated static let addedKey = "menuBarDeniedLiveActivities"
 
-    /// The apps that are hidden this way: those no switch takes away.
+    /// The apps this one puts on the list and takes off it, apart from the others'.
     let apps: Set<String>
     let store: Store
 
-    init(apps: Set<String> = MenuBarLiveActivities.unswitchable, store: Store = .system) {
+    init(apps: Set<String>, store: Store = .system) {
         self.apps = apps
         self.store = store
     }
@@ -77,22 +78,25 @@ struct MenuBarDenyList {
 
     /// Puts the apps on the list, or takes off those Glance put there. Only writes when something
     /// changes, so it can run as often as the settings are looked at.
-    func apply(hiding: Bool) {
+    func apply(hiding: Bool) { apply(hidden: hiding ? apps : []) }
+
+    /// Puts on the list those of its apps that should be hidden, and takes off those Glance put
+    /// there that no longer should be. Other apps Glance put there, AirDrop's and a call's, come and
+    /// go apart, and stay as they are.
+    func apply(hidden: Set<String>) {
+        let wanted = hidden.intersection(apps)
         let list = store.list() ?? []
-        let added = store.added()
-        if hiding {
-            let missing = apps.subtracting(list).sorted()
-            guard !missing.isEmpty else { return }
-            // Remembered first: should Glance stop between the two, it still takes them out later.
-            store.setAdded(added + missing.filter { !added.contains($0) })
-            store.setList(list + missing)
-        } else {
-            // Only its own apps: AirDrop's and a call's come and go apart.
-            let ours = added.filter { apps.contains($0) }
-            guard !ours.isEmpty else { return }
-            let kept = list.filter { !ours.contains($0) }
-            if kept != list { store.setList(kept.isEmpty ? nil : kept) }
-            store.setAdded(added.filter { !apps.contains($0) })
+        var added = store.added()
+        let missing = wanted.subtracting(list).sorted()
+        let stale = added.filter { apps.contains($0) && !wanted.contains($0) }
+        guard !missing.isEmpty || !stale.isEmpty else { return }
+        // Remembered first: should Glance stop between the two, it still takes them out later.
+        if missing.contains(where: { !added.contains($0) }) {
+            added += missing.filter { !added.contains($0) }
+            store.setAdded(added)
         }
+        let kept = list.filter { !stale.contains($0) } + missing
+        if kept != list { store.setList(kept.isEmpty ? nil : kept) }
+        if !stale.isEmpty { store.setAdded(added.filter { !stale.contains($0) }) }
     }
 }

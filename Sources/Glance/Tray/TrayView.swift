@@ -389,6 +389,9 @@ enum AirDropSymbol {
         }
     }
 
+    /// macOS's own AirDrop symbol, when it can be had.
+    static var image: NSImage? { symbol }
+
     private static let symbol: NSImage? = {
         let selector = NSSelectorFromString("imageWithPrivateSystemSymbolName:accessibilityDescription:")
         let images = NSImage.self as AnyObject

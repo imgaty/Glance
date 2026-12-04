@@ -8,12 +8,19 @@
 import AppKit
 import ApplicationServices
 
-/// Hides macOS's own Live Activities in the menu bar while the notch shows Live Activities: every
-/// switch System Settings lists under Menu Bar > Live Activities, read as it is, so apps' own are
-/// included, but those that would leave something showing nowhere (see `kept`). What it turned off
-/// is remembered, and only that is turned back on: when the switch goes off, Menu Bar is chosen or
-/// the notch is turned off. AirDrop's, which no switch lists, goes on MenuBarAgent's own list of
-/// apps it leaves out instead, at the same times (see `MenuBarDenyList`).
+/// Hides macOS's own Live Activities in the menu bar while the notch shows Live Activities, and
+/// brings them back the moment it no longer does: Menu Bar chosen, the notch turned off, or Glance
+/// quitting. Their apps go on MenuBarAgent's list of apps it leaves out (see `MenuBarDenyList`),
+/// which it follows at once, both ways, a Live Activity already under way included: the apps Glance
+/// knows, and any other whose pill shows while hiding, remembered from then on, but those that
+/// would leave something showing nowhere (see `kept`). AirDrop's comes back while a request waits
+/// for an answer (see `AirDropRequests`).
+///
+/// Earlier versions turned off the apps' switches in System Settings > Menu Bar > Live Activities
+/// instead. macOS stops a Live Activity whose switch is off, and a switch turned back on brings it
+/// back only once the app starts a new one, so a song already playing stayed out of the menu bar
+/// after Menu Bar was chosen. The switches they turned off are turned back on through a hidden
+/// System Settings, and none is turned off again.
 @MainActor
 final class MenuBarLiveActivities {
     static let shared = MenuBarLiveActivities()
@@ -22,7 +29,6 @@ final class MenuBarLiveActivities {
     var active: () -> Bool = { false }
     private let dependencies: Dependencies
     private var intent: Intent?
-    private var generation: UInt64 = 0
     private var retries = RetrySchedule()
 
     init(dependencies: Dependencies? = nil) {
@@ -31,8 +37,10 @@ final class MenuBarLiveActivities {
 
     private static let pane = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!
     private static let settingsApp = "com.apple.systempreferences"
-    /// The switches Glance turned off, by the names System Settings shows them by.
+    /// The switches an earlier version turned off, by the names System Settings shows them by.
     static let turnedOffKey = "menuBarLiveActivitiesTurnedOff"
+    /// The apps whose pills showed while hiding, other than those Glance knows.
+    static let seenKey = "menuBarLiveActivityApps"
 
     private var timer: Timer?
     private var working = false
@@ -41,7 +49,7 @@ final class MenuBarLiveActivities {
     /// Openings of System Settings asked for that haven't come back yet: until one does, nothing
     /// can quit it.
     private static var launching = 0
-    /// Set once Glance starts quitting: no pass starts on its own after that (see `finish`).
+    /// Set once Glance starts quitting: nothing goes back on the list after that (see `finish`).
     private var stopping = false
     /// Calls of `reconcile` that have returned, to tell when one asked for is over.
     private var passes = 0
@@ -50,63 +58,62 @@ final class MenuBarLiveActivities {
     /// How long System Settings' switches are waited for.
     private nonisolated static let patience: Duration = .seconds(20)
 
+    /// Now Playing's pill's app.
+    nonisolated static let nowPlayingPill = "com.apple.MediaRemoteUIService"
     /// Screenshot's pill's app.
     nonisolated static let capture = "com.apple.screencaptureui"
-    /// Screenshot's name, as System Settings lists it.
-    nonisolated static var screenshotName: String { appName("/System/Applications/Utilities/Screenshot.app") }
-    /// Clock's pill's app, and its name as System Settings lists it.
+    /// Clock's pill's app.
     nonisolated static let clockPill = "com.apple.ClockAngel"
-    nonisolated static var clockName: String { appName("/System/Applications/Clock.app") }
-    nonisolated private static func appName(_ path: String) -> String {
-        FileManager.default.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")
-    }
+    nonisolated static let voiceMemos = "com.apple.VoiceMemos"
+    nonisolated static let musicRecognition = "com.apple.musicrecognition.mac"
+    nonisolated static let shortcutsPill = "com.apple.WorkflowKit.ShortcutsViewService"
+    nonisolated static let airDrop = "com.apple.Sharing.AirDropUI"
 
-    /// Now Playing's name, as System Settings lists it, and its pill's app.
-    nonisolated static var nowPlayingName: String {
-        let bundle = Bundle(path: "/System/Library/ExtensionKit/Extensions/ControlCenterSettings.appex")
-        return bundle?.localizedString(forKey: "Now Playing", value: "Now Playing", table: "Localizable") ?? "Now Playing"
-    }
-    nonisolated static let nowPlayingPill = "com.apple.MediaRemoteUIService"
+    /// macOS's own apps whose Live Activities the notch shows, or follows when they're begun
+    /// elsewhere: on the list from the start, before any pill of theirs has shown.
+    nonisolated static let known: Set<String> = [nowPlayingPill, capture, voiceMemos, musicRecognition, shortcutsPill]
 
-    /// A switch System Settings lists for one of macOS's own, by its name, with its pill's app.
-    struct Row: Equatable, Sendable {
-        let name: String
-        let pill: String
-    }
+    /// Pills this never hides: Clock's (see `kept`), and AirDrop's and a call's, which go on the list
+    /// and come off it apart.
+    nonisolated static let apart: Set<String> = [clockPill, airDrop, CallLiveActivity.bundle]
 
-    nonisolated static var known: [Row] {
-        [Row(name: nowPlayingName, pill: nowPlayingPill), Row(name: screenshotName, pill: capture), Row(name: clockName, pill: clockPill)]
-    }
-
-    /// The switches left on. Clock's always: with it off, macOS shows a ringing alarm nowhere, not
-    /// even as a notification (it skips one, seeing Live Activities turned on), and Glance reads
-    /// alarms from its pill alone. Now Playing's and Screenshot's while Glance's own switch for
-    /// what they show is off, so what's playing, or being recorded, still shows somewhere.
+    /// The pills left showing. Clock's always: Glance reads a ringing alarm from its pill alone, and
+    /// with it hidden the alarm would show nowhere, not even as a notification. The others while
+    /// the notch doesn't show what they show, as `Menu Bar` or `Custom` says, so it shows in the menu bar.
     nonisolated static func kept(in defaults: UserDefaults = .standard) -> Set<String> {
-        var kept: Set<String> = [clockName]
-        if !defaults.bool(forKey: Preferences.liveActivity) { kept.insert(nowPlayingName) }
-        if !defaults.bool(forKey: Preferences.activityScreenRecording) { kept.insert(screenshotName) }
+        var kept: Set<String> = [clockPill]
+        let switches = [
+            nowPlayingPill: Preferences.liveActivity, capture: Preferences.activityScreenRecording, voiceMemos: Preferences.activityVoiceMemos,
+            musicRecognition: Preferences.activityRecognition, shortcutsPill: Preferences.activityShortcuts,
+        ]
+        for (pill, key) in switches where !defaults.bool(forKey: key) { kept.insert(pill) }
         return kept
     }
 
-    /// Pills no switch takes away, so showing never calls for another pass: AirDrop's, which
-    /// `MenuBarDenyList` hides instead.
-    nonisolated static let unswitchable: Set<String> = ["com.apple.Sharing.AirDropUI"]
+    /// The apps hidden while the notch shows Live Activities: those Glance knows, but those kept;
+    /// those whose pills have shown with `Notch` chosen, as no switch is theirs; and AirDrop's while
+    /// the notch shows AirDrop.
+    nonisolated static func hidden(seen: Set<String>, in defaults: UserDefaults = .standard) -> Set<String> {
+        let others = LiveActivityPlace.current(in: defaults) == .notch ? seen : []
+        var apps = known.union(others).subtracting(apart).subtracting(kept(in: defaults))
+        if MenuBarDenyList.hides(true, in: defaults) { apps.insert(airDrop) }
+        return apps
+    }
 
     func start() {
         guard ActivityBench.scene == nil, timer == nil else { return }
-        // A pill can show at any moment; looking for one is a handful of Accessibility calls.
+        // A new app's pill can show at any moment; looking for one is a handful of Accessibility calls.
         let timer = Timer(timeInterval: 3, repeats: true) { _ in
             MainActor.assumeIsolated { MenuBarLiveActivities.shared.check() }
         }
         timer.tolerance = 1
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        // Choosing Notch or Menu Bar, or turning the notch off or on, shows or hides them at once.
         settingObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let shared = MenuBarLiveActivities.shared
-                let on = UserDefaults.standard.bool(forKey: Preferences.hideMenuBarLiveActivities)
-                guard on != shared.intent?.hiding || shared.active() != shared.intent?.active else { return }
+                guard shared.currentIntent() != shared.intent else { return }
                 shared.check()
             }
         }
@@ -126,77 +133,79 @@ final class MenuBarLiveActivities {
         check()
     }
 
-    /// Hides any that show, or, turned off, shows again what Glance hid. Nothing here waits on the
-    /// thread that draws the notch.
+    /// Puts on the list or takes off it what should be now, at once, then looks for a new app's pill
+    /// and switches still to turn back on. Nothing here waits on the thread that draws the notch.
     private func check() {
         guard !stopping else { return }
-        // Refresh even during an in-flight Settings request, invalidating its queued writes.
         refreshIntent()
         guard !working else { return }
         Task { await reconcile() }
     }
 
+    private func currentIntent() -> Intent {
+        Intent(hiding: dependencies.hiding(), active: active(), apps: dependencies.apps())
+    }
+
     @discardableResult
     private func refreshIntent() -> Intent {
-        let latest = Intent(hiding: dependencies.hiding(), active: active(), kept: dependencies.kept())
-        if latest != intent {
-            retries.changed(from: intent, to: latest)
-            intent = latest
-            generation &+= 1
-        }
-        retries.retainRestorations(for: latest, owned: dependencies.owned())
-        // Needs neither Accessibility nor System Settings, so it never waits on a pass. Once Glance
-        // is quitting, a pass still under way can't put AirDrop back on the list.
-        dependencies.denyList(latest.hidesAny && !stopping)
+        let latest = currentIntent()
+        intent = latest
+        // Needs neither Accessibility nor System Settings, so it never waits on a pass, and every
+        // check puts back what someone else took off. Once Glance is quitting, nothing goes back on.
+        dependencies.denyList(stopping ? [] : latest.hidden)
         return latest
     }
 
-    /// The same bounded reconciliation is used by production and fake Settings dependencies.
-    /// A change during a write gets one immediate corrective pass, then the ordinary timer.
+    /// One pass: a pill showing while hiding puts its app on the list too, and the switches an
+    /// earlier version turned off are turned back on, waiting longer after each failure.
     func reconcile() async {
         defer { passes &+= 1 }
         refreshIntent()
         guard !working, dependencies.isTrusted() else { return }
         working = true
         defer { working = false }
-        for _ in 0..<2 {
-            var latest = refreshIntent()
-            // A pill showing calls for another pass, unless it stayed after the last one.
-            var showing = false
-            if latest.hidesAny, dependencies.now() >= retries.hideAfter {
-                let pills = await dependencies.pills()
-                retries.settled.formIntersection(pills)
-                showing = !pills.subtracting(retries.settled).isEmpty
-            }
-            latest = refreshIntent()
-            guard let plan = retries.plan(intent: latest, owned: dependencies.owned(), showing: showing, now: dependencies.now()) else { return }
-            let started = generation
-            guard let session = await dependencies.openSettings() else {
-                refreshIntent()
-                if generation != started { continue }
-                retries.finished(plan, remaining: dependencies.owned(), failed: true, now: dependencies.now())
-                return
-            }
-            let result = await reconcileRows(session.rows, plan: plan, generation: started)
-            await session.close()
-            refreshIntent()
-            if generation != started { continue }
-            retries.finished(plan, remaining: result.hidden, failed: result.failed, now: dependencies.now())
-            // What still shows once everything is off isn't any switch's to take away.
-            if plan.hiding, !result.failed { retries.settled = await dependencies.pills() }
-            return
-        }
+        if refreshIntent().hidesAny, !stopping { await lookForNewApps() }
+        await restoreSwitches()
     }
 
-    /// Whether quitting has anything to wait for: switches Glance turned off, or a System Settings
-    /// it's opening or has open.
+    /// A pill that shows while hiding, other than those meant to, is an app's Glance didn't know: it
+    /// goes on the list at once, and stays known, so it's hidden from the start next time.
+    private func lookForNewApps() async {
+        let seen = dependencies.seen()
+        let new = await dependencies.pills().subtracting(Self.known).subtracting(Self.apart).subtracting(seen)
+        guard !new.isEmpty, !stopping else { return }
+        dependencies.saveSeen(seen.union(new))
+        refreshIntent()
+    }
+
+    /// Turns back on, in a hidden System Settings, the switches an earlier version turned off. One
+    /// the user turned off stays as it is, as it was never Glance's.
+    private func restoreSwitches() async {
+        let restoring = retries.due(dependencies.owned(), now: dependencies.now())
+        guard !restoring.isEmpty else { return }
+        guard let session = await dependencies.openSettings() else {
+            retries.finished(restoring, remaining: dependencies.owned(), failed: true, now: dependencies.now())
+            return
+        }
+        var result = SwitchResult(hidden: dependencies.owned())
+        for row in session.rows where restoring.contains(row.name) {
+            result.record(name: row.name, outcome: await row.turnOn())
+            dependencies.saveOwned(result.hidden)
+        }
+        await session.close()
+        retries.finished(restoring, remaining: result.hidden, failed: result.failed, now: dependencies.now())
+    }
+
+    /// Whether quitting has anything to wait for: switches still to turn back on, or a System
+    /// Settings Glance is opening or has open.
     var unfinished: Bool {
         working || Self.launching > 0 || Self.opened != nil
             || (timer != nil && !dependencies.owned().isEmpty && dependencies.isTrusted())
     }
 
-    /// Glance is quitting: no pass starts on its own any more, as one started now would open System
-    /// Settings after Glance had gone, and leave it open, with nothing left to quit it.
+    /// Glance is quitting: everything comes off the list at once, so macOS's own show again even
+    /// if Glance is made to quit straight away, and no pass starts on its own any more, as one
+    /// started now would open System Settings after Glance had gone, with nothing left to quit it.
     func stop() {
         guard !stopping else { return }
         stopping = true
@@ -208,19 +217,17 @@ final class MenuBarLiveActivities {
         spaceObserver = nil
         // Quitting doesn't wait out a failure's backoff.
         retries = RetrySchedule()
-        // Instant, so macOS's AirDrop shows again even if Glance is made to quit at once.
-        dependencies.denyList(false)
+        dependencies.denyList([])
     }
 
-    /// Glance is quitting, the notch gone: turns back on what Glance turned off, as with the notch
-    /// turned off, so macOS's own show while Glance doesn't run, then makes sure the System
-    /// Settings that took is gone. Gives up after `time`; past it, an opening already asked for
-    /// still gets `launchTime` to come back, as only then can it be quit.
+    /// Glance is quitting, the notch gone: turns back on any switch an earlier version turned off,
+    /// then makes sure the System Settings that took is gone. Gives up after `time`; past it, an
+    /// opening already asked for still gets `launchTime` to come back, as only then can it be quit.
     func finish(within time: Duration = .seconds(3), launchTime: Duration = .seconds(2)) async {
         stop()
         let clock = ContinuousClock()
         let deadline = clock.now + time
-        // Twice: a pass under way may already have used its corrective pass on something else.
+        // Twice: a pass under way may have begun before the switches were due again.
         for _ in 0..<2 where clock.now < deadline {
             let before = passes
             Task { await reconcile() }
@@ -234,46 +241,6 @@ final class MenuBarLiveActivities {
             try? await Task.sleep(for: .milliseconds(20))
         }
         Self.opened?.forceTerminate()
-    }
-
-    private func reconcileRows(_ rows: [SettingsRow], plan: RetrySchedule.Plan, generation started: UInt64) async -> SwitchResult {
-        var result = SwitchResult(hidden: dependencies.owned())
-        for row in rows {
-            let latest = refreshIntent()
-            let policy = SwitchPolicy(intent: latest, hidden: result.hidden)
-            guard let target = policy.target(for: row.name) else { continue }
-            if target {
-                guard retries.canRestore(row.name, now: dependencies.now()) else { continue }
-            } else {
-                // A newer intent gets its own pass; this session may only restore it.
-                guard plan.hiding, generation == started else { continue }
-            }
-            let authorizedGeneration = generation
-            let authorization = WriteAuthorization { [weak self] in
-                guard let self else { return false }
-                let currentPolicy = SwitchPolicy(intent: self.refreshIntent(), hidden: self.dependencies.owned())
-                return self.generation == authorizedGeneration && currentPolicy.target(for: row.name) == target
-            }
-            let outcome = await row.apply(target, authorization)
-            switch outcome {
-            case .unchanged:
-                result.record(name: row.name, off: !target, changed: false, confirmed: true)
-            case .submitted(let confirmed):
-                // A successful press with a failed readback still belongs to Glance. Keep
-                // ownership so a late native update can be restored instead of lost.
-                result.record(name: row.name, off: !target, changed: true, confirmed: confirmed, submitted: true)
-            case .failed:
-                result.failed = true
-            case .stale:
-                break
-            }
-            dependencies.saveOwned(result.hidden)
-            refreshIntent()
-            if generation != authorizedGeneration { break }
-        }
-        let policy = SwitchPolicy(intent: refreshIntent(), hidden: result.hidden)
-        if !policy.isComplete(result) { result.failed = true }
-        return result
     }
 
     /// The apps whose pills show, in either native menu bar tree.
@@ -356,22 +323,17 @@ final class MenuBarLiveActivities {
     }
 
     private nonisolated static func settingRow(name: String, box: AXUIElement) -> SettingsRow {
-        SettingsRow(name: name) { target, authorization in
+        SettingsRow(name: name) {
             await Task.detached {
-                let desired = target ? 1 : 0
                 var state = SystemNotices.value(box, kAXValueAttribute) as? Int
-                if state == desired { return WriteOutcome.unchanged }
-                guard state == (target ? 0 : 1) else { return .failed }
-                // Re-read the actual MainActor intent after the AX read and immediately before
-                // the press. A request invalidated while discovery or this read waited is inert.
-                guard await authorization.isCurrent() else { return .stale }
-                guard AXUIElementPerformAction(box, kAXPressAction as CFString) == .success else { return .failed }
+                if state == 1 { return WriteOutcome.unchanged }
+                guard state == 0, AXUIElementPerformAction(box, kAXPressAction as CFString) == .success else { return .failed }
                 for _ in 0..<20 {
                     try? await Task.sleep(for: .milliseconds(75))
                     state = SystemNotices.value(box, kAXValueAttribute) as? Int
-                    if state == desired { break }
+                    if state == 1 { break }
                 }
-                return .submitted(confirmed: state == desired)
+                return .submitted(confirmed: state == 1)
             }.value
         }
     }
@@ -381,77 +343,41 @@ final class MenuBarLiveActivities {
         var hiding: Bool
         /// Whether the notch shows Live Activities.
         var active: Bool
-        /// Switches left on whatever the switch says (see `sources`).
-        var kept: Set<String>
+        /// The apps hidden while hiding (see `hidden(seen:in:)`).
+        var apps: Set<String>
         var hidesAny: Bool { hiding && active }
-        func hides(_ name: String) -> Bool { hidesAny && !kept.contains(name) }
+        /// The apps on MenuBarAgent's list now.
+        var hidden: Set<String> { hidesAny ? apps : [] }
     }
 
-    /// A failed Clock migration must never postpone restoring a newly absent music replacement.
+    /// When each switch still to turn back on may be tried again: a failed pass waits twice as long
+    /// as the last before the next, from a minute up to half an hour, so System Settings isn't
+    /// opened again and again for nothing.
     struct RetrySchedule {
-        struct Plan {
-            /// Whether this pass turns off every switch that should be.
-            let hiding: Bool
-            let restoring: Set<String>
-        }
-
-        var hideAfter = Date.distantPast
-        /// Pills still showing right after every switch was turned off: none of them is a switch's,
-        /// so they never call for another pass while they show.
-        var settled = Set<String>()
         private var restoreAfter: [String: Date] = [:]
-        private var allPending = true
-        /// Passes that failed in a row: each waits twice as long as the last before the next, from a
-        /// minute up to half an hour, so System Settings isn't opened again and again for nothing.
         private var failures = 0
         private var delay: TimeInterval { min(60 * pow(2, Double(max(failures - 1, 0))), 30 * 60) }
 
-        mutating func changed(from previous: Intent?, to current: Intent) {
-            allPending = true
-            hideAfter = .distantPast
-            settled = []
-            if previous?.hiding != current.hiding { restoreAfter.removeAll() }
+        func due(_ owned: [String], now: Date) -> Set<String> {
+            Set(owned.filter { now >= (restoreAfter[$0] ?? .distantPast) })
         }
 
-        mutating func retainRestorations(for intent: Intent, owned: [String]) {
-            let needed = Set(owned.filter { !intent.hides($0) })
-            restoreAfter = restoreAfter.filter { needed.contains($0.key) }
-        }
-
-        func canRestore(_ name: String, now: Date) -> Bool { now >= (restoreAfter[name] ?? .distantPast) }
-
-        func plan(intent: Intent, owned: [String], showing: Bool, now: Date) -> Plan? {
-            let restoring = Set(owned.filter { !intent.hides($0) && canRestore($0, now: now) })
-            let hiding = intent.hidesAny && now >= hideAfter && (allPending || showing)
-            guard !restoring.isEmpty || hiding else { return nil }
-            return Plan(hiding: hiding, restoring: restoring)
-        }
-
-        mutating func finished(_ plan: Plan, remaining: [String], failed: Bool, now: Date) {
-            let unrestored = plan.restoring.contains { remaining.contains($0) }
+        mutating func finished(_ restoring: Set<String>, remaining: [String], failed: Bool, now: Date) {
+            let unrestored = restoring.contains { remaining.contains($0) }
             failures = failed || unrestored ? failures + 1 : 0
-            for name in plan.restoring {
+            for name in restoring {
                 restoreAfter[name] = remaining.contains(name) ? now + delay : nil
             }
-            if plan.hiding {
-                allPending = failed
-                hideAfter = failed ? now + delay : .distantPast
-            }
         }
-    }
-
-    struct WriteAuthorization: Sendable {
-        let validate: @MainActor @Sendable () -> Bool
-        func isCurrent() async -> Bool { await validate() }
     }
 
     enum WriteOutcome: Sendable {
-        case unchanged, submitted(confirmed: Bool), failed, stale
+        case unchanged, submitted(confirmed: Bool), failed
     }
 
     struct SettingsRow: Sendable {
         let name: String
-        let apply: @Sendable (Bool, WriteAuthorization) async -> WriteOutcome
+        let turnOn: @Sendable () async -> WriteOutcome
     }
 
     struct SettingsSession {
@@ -465,66 +391,59 @@ final class MenuBarLiveActivities {
         var owned: @MainActor () -> [String]
         var saveOwned: @MainActor ([String]) -> Void
         var isTrusted: @MainActor () -> Bool
-        var kept: @MainActor () -> Set<String>
-        /// The apps whose pills show, other than those that are meant to.
+        /// The apps hidden while hiding.
+        var apps: @MainActor () -> Set<String>
+        /// The apps whose pills showed while hiding, other than those Glance knows.
+        var seen: @MainActor () -> Set<String>
+        var saveSeen: @MainActor (Set<String>) -> Void
+        /// The apps whose pills show.
         var pills: @MainActor () async -> Set<String>
         var openSettings: @MainActor () async -> SettingsSession?
-        /// Puts the apps no switch hides on MenuBarAgent's list, or takes them off.
-        var denyList: @MainActor (_ hiding: Bool) -> Void = { _ in }
+        /// Puts these apps on MenuBarAgent's list, and takes off it those Glance put there that
+        /// aren't among them.
+        var denyList: @MainActor (_ hidden: Set<String>) -> Void = { _ in }
 
         @MainActor static var system: Self {
-            Self(
+            let seen = { Set(UserDefaults.standard.stringArray(forKey: MenuBarLiveActivities.seenKey) ?? []) }
+            return Self(
                 now: { .now },
                 hiding: { UserDefaults.standard.bool(forKey: Preferences.hideMenuBarLiveActivities) },
                 owned: { UserDefaults.standard.stringArray(forKey: MenuBarLiveActivities.turnedOffKey) ?? [] },
-                saveOwned: { UserDefaults.standard.set($0, forKey: MenuBarLiveActivities.turnedOffKey) },
-                isTrusted: { AXIsProcessTrusted() },
-                kept: { MenuBarLiveActivities.kept() },
-                pills: {
-                    // A kept switch's pill is meant to show, as AirDrop's always does.
-                    let kept = MenuBarLiveActivities.kept()
-                    let ignored = Set(MenuBarLiveActivities.known.filter { kept.contains($0.name) }.map(\.pill)).union(MenuBarLiveActivities.unswitchable)
-                    return await Task.detached { MenuBarLiveActivities.pills().subtracting(ignored) }.value
+                saveOwned: { owned in
+                    if owned.isEmpty {
+                        UserDefaults.standard.removeObject(forKey: MenuBarLiveActivities.turnedOffKey)
+                    } else {
+                        UserDefaults.standard.set(owned, forKey: MenuBarLiveActivities.turnedOffKey)
+                    }
                 },
+                isTrusted: { AXIsProcessTrusted() },
+                apps: { MenuBarLiveActivities.hidden(seen: seen()) },
+                seen: seen,
+                saveSeen: { UserDefaults.standard.set($0.sorted(), forKey: MenuBarLiveActivities.seenKey) },
+                pills: { await Task.detached { MenuBarLiveActivities.pills() }.value },
                 openSettings: { await MenuBarLiveActivities.openSettings() },
-                denyList: { hiding in
-                    // Hidden only while a request would be seen, and none waits for an answer.
-                    let wanted = MenuBarDenyList.hides(hiding), requests = AirDropRequests.shared
+                denyList: { hidden in
+                    // AirDrop's is hidden only while a request would be seen, and none waits for an answer.
+                    let wanted = hidden.contains(MenuBarLiveActivities.airDrop), requests = AirDropRequests.shared
                     requests.follow(wanted)
-                    MenuBarDenyList().apply(hiding: MenuBarDenyList.hides(wanted: wanted, requestsSeen: requests.ready, asking: requests.asking))
+                    MenuBarDenyList(apps: [MenuBarLiveActivities.airDrop])
+                        .apply(hiding: MenuBarDenyList.hides(wanted: wanted, requestsSeen: requests.ready, asking: requests.asking))
+                    MenuBarDenyList(apps: MenuBarLiveActivities.known.union(seen())).apply(hidden: hidden)
                 })
         }
     }
 
-    /// Pure policy shared by migration and ordinary reconciliation, without changing settings.
-    struct SwitchPolicy {
-        let intent: Intent
-        let hidden: [String]
-
-        /// Off for every switch that hides; back on for one Glance turned off that no longer does.
-        /// Nil leaves the user's own setting untouched, a kept switch they turned off included.
-        func target(for name: String) -> Bool? {
-            if intent.hides(name) { return false }
-            return hidden.contains(name) ? true : nil
-        }
-
-        func isComplete(_ result: SwitchResult) -> Bool {
-            !result.failed && result.hidden.allSatisfy(intent.hides)
-        }
-    }
-
+    /// The switches still to turn back on after a pass: one turned on, or found on, is done; one
+    /// that failed, or that System Settings didn't list, stays for the next.
     struct SwitchResult {
         var hidden: [String]
         var failed = false
 
-        mutating func record(name: String, off: Bool, changed: Bool, confirmed: Bool, submitted: Bool = false) {
-            if off, submitted, !hidden.contains(name) { hidden.append(name) }
-            guard confirmed else {
-                failed = true
-                return
+        mutating func record(name: String, outcome: WriteOutcome) {
+            switch outcome {
+            case .unchanged, .submitted(confirmed: true): hidden.removeAll { $0 == name }
+            case .submitted(confirmed: false), .failed: failed = true
             }
-            if off, changed, !hidden.contains(name) { hidden.append(name) }
-            if !off { hidden.removeAll { $0 == name } }
         }
     }
 
@@ -574,7 +493,7 @@ final class MenuBarLiveActivities {
                 pending += (SystemNotices.value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).reversed().map { ($0, depth + 1) }
             }
         }
-        // A partial tree must not silently count as a complete restore or hide operation.
+        // A partial tree must not silently count as a complete restore.
         return section.finished ? rows : []
     }
 }

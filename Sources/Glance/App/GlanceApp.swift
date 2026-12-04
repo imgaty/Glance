@@ -323,6 +323,16 @@ enum Preferences {
         defaults.set(latest, forKey: defaultsVersion)
     }
 
+    /// Every kind of Live Activity on, and macOS's own hidden while the notch shows them, once: the
+    /// Live Activities page has only where they show now, so a switch left off couldn't be turned
+    /// back on (the user, 2026-11-30).
+    static let everyLiveActivityShown = "everyLiveActivityShown"
+    static func showEveryLiveActivity(_ defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: everyLiveActivityShown) else { return }
+        for key in [liveActivity, hideMenuBarLiveActivities] + ActivitiesPage.previews.map(\.key) { defaults.set(true, forKey: key) }
+        defaults.set(true, forKey: everyLiveActivityShown)
+    }
+
     /// The removed master switch becomes an individual choice for each connected external
     /// display. Once migrated, a display's own switch is the only authority.
     static func migrateExternalDisplays(_ displays: [String], defaults: UserDefaults = .standard) {
@@ -564,6 +574,8 @@ final class NotchManager {
 
     func start() {
         Preferences.keepEarlierDefaults()
+        Preferences.showEveryLiveActivity()
+        LiveActivityPlace.apply()
         Preferences.registerDefaults()
         reload()
         Activities.shared.holding = { [weak self] in self?.controllers.contains(where: \.holdsAlert) == true }
@@ -801,7 +813,7 @@ final class NotchManager {
     /// Settings opened, hidden, to switch the pills back on or off.
     var showsLiveActivities: Bool {
         let defaults = UserDefaults.standard
-        return !controllers.isEmpty && defaults.bool(forKey: Preferences.notchEnabled) && LiveActivityPlace.current(in: defaults) == .notch
+        return !controllers.isEmpty && defaults.bool(forKey: Preferences.notchEnabled) && LiveActivityPlace.current(in: defaults) != .menuBar
     }
 
     func perform(_ action: Shortcuts.Action) {

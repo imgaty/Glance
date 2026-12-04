@@ -81,6 +81,29 @@ struct MenuBarDenyListTests {
         #expect(store.added.isEmpty)
     }
 
+    @Test("Setting which apps are hidden takes off only those Glance put there that no longer are")
+    func setsExactly() {
+        let store = FakeDenyStore()
+        store.list = ["com.example.app"]
+        let others = MenuBarDenyList(apps: [Self.airDrop], store: store.store)
+        others.apply(hiding: true)
+        let apps: Set<String> = [MenuBarLiveActivities.nowPlayingPill, MenuBarLiveActivities.capture, "com.example.timer"]
+        let list = MenuBarDenyList(apps: apps, store: store.store)
+        list.apply(hidden: apps)
+        #expect(Set(store.list ?? []) == apps.union(["com.example.app", Self.airDrop]))
+        // Glance's own Now Playing switch turned off: macOS's Now Playing comes back, the rest stay.
+        list.apply(hidden: apps.subtracting([MenuBarLiveActivities.nowPlayingPill]))
+        #expect(!(store.list ?? []).contains(MenuBarLiveActivities.nowPlayingPill))
+        #expect(Set(store.added) == [Self.airDrop, MenuBarLiveActivities.capture, "com.example.timer"])
+        // Apps it doesn't look after are never put on the list by it.
+        list.apply(hidden: ["com.example.other"])
+        #expect(store.list == ["com.example.app", Self.airDrop])
+        #expect(store.added == [Self.airDrop])
+        let writes = store.listWrites
+        list.apply(hidden: [])
+        #expect(store.listWrites == writes)
+    }
+
     @Test("AirDrop's stays while Glance's own AirDrop switch is off, so a request still shows somewhere")
     func keptWithoutGlancesAirDrop() {
         let suite = "dev.vibe.Glance.tests.deny-list"
@@ -162,12 +185,13 @@ private final class DenyListSettings {
         let manager = MenuBarLiveActivities(
             dependencies: .init(
                 now: { Date(timeIntervalSince1970: 1000) }, hiding: { self.hiding }, owned: { [] }, saveOwned: { _ in },
-                isTrusted: { self.trusted }, kept: { ["Clock"] }, pills: { [] },
+                isTrusted: { self.trusted }, apps: { [MenuBarLiveActivities.airDrop] }, seen: { [] }, saveSeen: { _ in },
+                pills: { [] },
                 openSettings: {
                     self.opens += 1
                     return .init(rows: [], close: {})
                 },
-                denyList: { self.calls.append($0) }))
+                denyList: { self.calls.append($0.contains(MenuBarLiveActivities.airDrop)) }))
         manager.active = { self.active }
         return manager
     }
