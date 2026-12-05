@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 4 December 2026`
+`Created: 11 October 2026` | `Last updated: 5 December 2026`
 
 <br>
 
@@ -588,6 +588,9 @@
   renamed the Music page to Player.
 - Changed the `Liquid Glass` slider to run from black on the left to clear
   glass on the right. A look already chosen stays as it was.
+- Added `Fade from black` to **Settings > Appearance**: glass that is black at
+  the top and turns evenly to glass toward the bottom, with its own darkness
+  and blur in place of the `Liquid Glass` and `Blur` sliders.
 - Moved what the gestures do out of the `Gestures` box in
   **Settings > Opening**, to a note under it.
 - Added keyboard selection and removal to **Customize Controls**, alongside

@@ -54,6 +54,49 @@ enum GlassLook {
     static func black(_ darkness: Double) -> Double { floor + (1 - floor) * darkness * darkness }
 }
 
+/// Spotlight's search field glass on macOS 27: SwiftUI's private `_Glass.siri` with the subvariant
+/// "spotlightField", one of the subvariants DesignLibrary resolves, beside "searchResults" for the
+/// results under the field. For it, DesignLibrary puts one more layer between the glass and its
+/// foreground: the shape filled with black, opaque at the top and at half at the bottom, evenly over
+/// its whole height (a gradient contour at an angle of pi). The glass under it blurs lightly (5
+/// points), adds no fill and refracts strongly at its edge (-80 over 16.7 points), so what's behind
+/// shows faintly low down and bends round the bottom edge. All read from macOS 27.3. Drawn active,
+/// as Spotlight's own is while it has focus. Not public, so linked weakly and used only where it's
+/// there; nil elsewhere, where the notch keeps its glass.
+enum FadingGlass {
+    static let glass: Glass? = {
+        let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+        let parts = ["$s7SwiftUI6_GlassV4siriACvgZ", "$s7SwiftUI6_GlassV10subvariantyACSSSgF", "$s7SwiftUI6_GlassV21forceActiveAppearanceyACSbF"]
+        guard parts.allSatisfy({ dlsym(all, $0) != nil }), let type = dlsym(all, "$s7SwiftUI6_GlassVMa") else { return nil }
+        // `_Glass` is laid out as `Glass` is; checked, since one of another size would corrupt memory.
+        let metadata = unsafeBitCast(type, to: (@convention(c) (Int) -> UnsafeRawPointer).self)(0)
+        let witnesses = metadata.load(fromByteOffset: -8, as: UnsafeRawPointer.self)
+        guard witnesses.load(fromByteOffset: 8 * 8, as: Int.self) == MemoryLayout<Glass>.size else { return nil }
+        return Glass.privateSiri().privateSubvariant("spotlightField").privateForceActive(true)
+    }()
+
+    /// The black layer's opacity at the top and at the bottom, as DesignLibrary sets it.
+    static let topBlack = 1.0
+    static let bottomBlack = 0.5
+
+    /// For Settings' small pictures, which can't draw Liquid Glass: its glass maps what's behind it
+    /// from black and white to 0.1 and 1, no brighter than 0.75 (the face of its `glassBackground`
+    /// filter), which is close to a white veil at a tenth under a black one at a quarter.
+    static let veilWhite = 0.1
+    static let veilBlack = 0.25
+}
+
+/// SwiftUI's own, for `FadingGlass`. Public only because a weak link needs it, so that a macOS
+/// without them still opens Glance; `FadingGlass` checks they're there before calling them.
+extension Glass {
+    @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV4siriACvgZ")
+    public static func privateSiri() -> Glass
+    @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV10subvariantyACSSSgF")
+    public func privateSubvariant(_ name: String?) -> Glass
+    @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV21forceActiveAppearanceyACSbF")
+    public func privateForceActive(_ on: Bool) -> Glass
+}
+
 /// The notch's corners follow its height. Closed, it matches the hardware notch: small flares out
 /// into the screen's edge at the top and small rounded corners at the bottom.
 /// Opening, both grow to the player's radius, easing in and out, so all four
@@ -1077,20 +1120,24 @@ private struct DisplayLook: DynamicProperty {
     @AppStorage(Preferences.glassFollowsSystem) private var sharedSystem = false
     @AppStorage(Preferences.glassDarkness) private var sharedDarkness = 0.0
     @AppStorage(Preferences.glassBlur) private var sharedBlur = 0.0
+    @AppStorage(Preferences.glassFades) private var sharedFades = false
     @AppStorage(Preferences.musicBackground) private var sharedBackground = MusicBackground.none
     @AppStorage private var ownSystem: Bool
     @AppStorage private var ownDarkness: Double
     @AppStorage private var ownBlur: Double
+    @AppStorage private var ownFades: Bool
     @AppStorage private var ownBackground: MusicBackground
 
     init(display: String) {
         _ownSystem = AppStorage(wrappedValue: false, Preferences.key(Preferences.glassFollowsSystem, for: display))
         _ownDarkness = AppStorage(wrappedValue: 0, Preferences.key(Preferences.glassDarkness, for: display))
         _ownBlur = AppStorage(wrappedValue: 0, Preferences.key(Preferences.glassBlur, for: display))
+        _ownFades = AppStorage(wrappedValue: false, Preferences.key(Preferences.glassFades, for: display))
         _ownBackground = AppStorage(wrappedValue: .none, Preferences.key(Preferences.musicBackground, for: display))
     }
 
     var followsSystem: Bool { shared ? sharedSystem : ownSystem }
+    var fades: Bool { shared ? sharedFades : ownFades }
     var darkness: Double { shared ? sharedDarkness : ownDarkness }
     var blur: Double { shared ? sharedBlur : ownBlur }
     var background: MusicBackground { shared ? sharedBackground : ownBackground }
@@ -1139,6 +1186,11 @@ struct NotchView: View {
     /// With the system's Liquid Glass, the glass itself is as dark as macOS makes it.
     private var darkness: Double {
         accessibility.opaque ? 1 : followsSystem ? 0 : min(max(chosenDarkness, 0), 1)
+    }
+    /// Spotlight's black-to-glass in place of the darkness and blur, where this macOS has it. The
+    /// system's Liquid Glass and an opaque notch come first.
+    private var fades: Bool {
+        look.fades && !followsSystem && !accessibility.opaque && FadingGlass.glass != nil
     }
 
     var body: some View {
@@ -1335,7 +1387,8 @@ struct NotchView: View {
         .coordinateSpace(.named(Self.bodySpace))
         // Swollen under the pointer, the outline reaches past what's in it, which stays where it is.
         .modifier(SteppedOutline(swell: outline))
-        .background(alignment: .top) { shade }
+        // Spotlight's glass brings its own black layer, so this one would darken it twice.
+        .background(alignment: .top) { shade.opacity(fades ? 0 : 1) }
         .environment(\.demoPointer, model.demoPointer)
         // Stretched sideways, what's in it stretches with it, staying where it is.
         // Pulled down, too, what's in it stretches with it.
@@ -1348,7 +1401,14 @@ struct NotchView: View {
         .background(alignment: .top) { bubble(m).offset(x: -reach / 2 - (outline.trailing - outline.leading) / 2 + model.bubblePush) }
         .background {
             ZStack {
-                if thumbnail {
+                if thumbnail && fades {
+                    // Spotlight's glass from afar: its glass as a veil, under its black layer.
+                    shape.fill(.white.opacity(FadingGlass.veilWhite * visible))
+                    shape.fill(.black.opacity(FadingGlass.veilBlack * visible))
+                    shape.fill(LinearGradient(
+                        colors: [.black.opacity(FadingGlass.topBlack * visible), .black.opacity(FadingGlass.bottomBlack * visible)],
+                        startPoint: .top, endPoint: .bottom))
+                } else if thumbnail {
                     // Liquid Glass can't be drawn this small: its rim and refraction stay their full
                     // size and smear. So it's drawn as it looks from afar, a veil with a bright rim.
                     let system = followsSystem && !accessibility.opaque
@@ -1363,6 +1423,18 @@ struct NotchView: View {
                         .mask { WithoutFlares(flare: m.flare) }
                         .mask { shape }
                         .opacity(visible)
+                } else if fades, let glass = FadingGlass.glass {
+                    // Spotlight's search field glass: black at the top, turning to glass downward,
+                    // half black at the bottom.
+                    Color.clear
+                        .glassEffect(glass, in: shape)
+                        .mask { WithoutFlares(flare: m.flare) }
+                        .mask { shape }
+                        .opacity(visible)
+                    // Where the glass leaves off, the flares and the top edge are black, as the
+                    // screen's edge is; with the other looks, their black layer covers them.
+                    shape.fill(.black.opacity(visible))
+                        .mask { WithoutFlares(flare: m.flare, inverted: true) }
                 } else {
                     // Clear Liquid Glass under black, as dark as set, blurring what's behind it as much as set.
                     Color.clear
@@ -1394,6 +1466,7 @@ struct NotchView: View {
         // A change in Settings eases in rather than snapping.
         .animation(.easeInOut(duration: 0.45), value: darkness)
         .animation(.easeInOut(duration: 0.45), value: followsSystem)
+        .animation(.easeInOut(duration: 0.45), value: fades)
         .animation(.easeInOut(duration: 0.45), value: blur)
         .environment(\.islandExpansionMotion, model.activityRevealMotion)
         .disabled(model.activityControlsHidden)
@@ -2131,6 +2204,8 @@ private struct AtNotchStep: ViewModifier, Animatable {
 /// they're the notch's black alone.
 struct WithoutFlares: View {
     let flare: CGFloat
+    /// Only what's left out instead: the flares and the top edge.
+    var inverted = false
     /// The glass's own bright rim along the top edge would show as a line across the top of the
     /// screen; the notch comes out of the edge of the display, with no edge of its own there.
     private static let top: CGFloat = 1.5
@@ -2139,6 +2214,7 @@ struct WithoutFlares: View {
         GeometryReader { proxy in
             Path { path in
                 let size = proxy.size, corner = flare + 1, top = Self.top
+                if inverted { path.addRect(CGRect(origin: .zero, size: size)) }
                 path.move(to: CGPoint(x: corner, y: top))
                 path.addLine(to: CGPoint(x: size.width - corner, y: top))
                 path.addLine(to: CGPoint(x: size.width - corner, y: max(corner, top)))
@@ -2149,7 +2225,7 @@ struct WithoutFlares: View {
                 path.addLine(to: CGPoint(x: corner, y: max(corner, top)))
                 path.closeSubpath()
             }
-            .fill()
+            .fill(style: FillStyle(eoFill: inverted))
         }
     }
 }

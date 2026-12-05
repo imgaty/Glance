@@ -9,9 +9,10 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// How the notch looks: Liquid Glass from black to clear, how much it blurs what's behind it, and the
-/// accent color. With more than one display, each keeps its own look unless they share one; the
-/// preview above shows the display being edited. The background behind the player is in Player.
+/// How the notch looks: Liquid Glass from black to clear, how much it blurs what's behind it, or
+/// Spotlight's black fading to glass, and the accent color. With more than one display, each keeps
+/// its own look unless they share one; the preview above shows the display being edited. The
+/// background behind the player is in Player.
 struct AppearancePage: View {
     @EnvironmentObject private var preview: SettingsPreview
     @AppStorage(Preferences.sameLook) private var sameLook = false
@@ -69,6 +70,7 @@ private struct LookEditor: View {
     @AppStorage private var followsSystem: Bool
     @AppStorage private var darkness: Double
     @AppStorage private var blur: Double
+    @AppStorage private var fades: Bool
     @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
 
     init(display: String, shared: Bool) {
@@ -77,6 +79,7 @@ private struct LookEditor: View {
         _followsSystem = AppStorage(wrappedValue: false, key(Preferences.glassFollowsSystem))
         _darkness = AppStorage(wrappedValue: 0, key(Preferences.glassDarkness))
         _blur = AppStorage(wrappedValue: 0, key(Preferences.glassBlur))
+        _fades = AppStorage(wrappedValue: false, key(Preferences.glassFades))
     }
 
     var body: some View {
@@ -85,7 +88,14 @@ private struct LookEditor: View {
                 Text("Match system Liquid Glass")
                 Text("Uses the style set in Appearance settings.")
             }
-            if !followsSystem {
+            // Spotlight's glass comes with its own darkness and blur, so the sliders step aside.
+            if !followsSystem && FadingGlass.glass != nil {
+                Toggle(isOn: $fades.animation(.easeInOut(duration: 0.25))) {
+                    Text("Fade from black")
+                    Text("Black at the top, turning to glass toward the bottom, like Spotlight.")
+                }
+            }
+            if !followsSystem && !(fades && FadingGlass.glass != nil) {
                 // More glass to the right; what's kept is still how dark it is.
                 slider(
                     Binding(get: { GlassSlider.position(darkness: darkness) }, set: { darkness = GlassSlider.darkness(position: $0) }),

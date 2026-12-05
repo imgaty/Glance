@@ -78,7 +78,8 @@ struct PreferencesTests {
     func perDisplayKeys() {
         #expect(
             Preferences.perDisplay == [
-                Preferences.glassFollowsSystem, Preferences.glassDarkness, Preferences.glassBlur, Preferences.musicBackground,
+                Preferences.glassFollowsSystem, Preferences.glassDarkness, Preferences.glassBlur, Preferences.glassFades,
+                Preferences.musicBackground,
             ])
     }
 

@@ -406,6 +406,9 @@ enum Preferences {
     static let glassDarkness = "glassDarkness"
     /// How much the glass blurs what's behind it, from none (0) to fully (1).
     static let glassBlur = "glassBlur"
+    /// Whether the notch fades from black to glass, as Spotlight's search field does, in place of
+    /// the darkness and blur.
+    static let glassFades = "glassFades"
     static let musicAccentTimeline = "musicAccentTimeline"
     static let musicLayout = "musicLayout"
     static let musicAccentSource = "musicAccentSource"
@@ -427,7 +430,7 @@ enum Preferences {
     static let musicAppBadge = "musicAppBadge"
 
     /// The settings each display keeps its own of: how its notch looks.
-    static let perDisplay = [glassFollowsSystem, glassDarkness, glassBlur, musicBackground]
+    static let perDisplay = [glassFollowsSystem, glassDarkness, glassBlur, glassFades, musicBackground]
 
     /// No dots: key-value observing reads a dot as a path, so a change to a dotted key can go
     /// unseen by the notch.
