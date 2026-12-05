@@ -26,6 +26,10 @@
   bar, with the call missing from the notch, when macOS put the banner back as
   it opened.
 
+- Fixed a phone call through your iPhone not stepping aside while `Phone` is in
+  front, where macOS 27.3 places calls. It now steps aside for `Phone` and for
+  `FaceTime`.
+
 - Changed music recognition's waveform to show what it hears as the player's
   waveform shows music, bass to treble, in Shazam's blue, and a song it finds
   to come in with its cover already loaded, the waveform fading into it. With

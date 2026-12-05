@@ -24,24 +24,40 @@ struct AppInFrontTests {
         let all = AppInFront.sources(
             music: "com.spotify.client", call: call("com.apple.mobilephone", .connected(since: .now)), timer: true, stopwatch: true,
             voiceMemo: true, shortcut: true)
-        #expect(all[.music] == "com.spotify.client")
-        #expect(all[.call] == AppInFront.faceTime)
-        #expect(all[.timer] == AppInFront.clock)
-        #expect(all[.stopwatch] == AppInFront.clock)
-        #expect(all[.voiceMemo] == AppInFront.voiceMemos)
-        #expect(all[.shortcut] == AppInFront.shortcuts)
+        #expect(all[.music] == ["com.spotify.client"])
+        #expect(all[.call] == [AppInFront.phone, AppInFront.faceTime])
+        #expect(all[.timer] == [AppInFront.clock])
+        #expect(all[.stopwatch] == [AppInFront.clock])
+        #expect(all[.voiceMemo] == [AppInFront.voiceMemos])
+        #expect(all[.shortcut] == [AppInFront.shortcuts])
         // A call that rings wants an answer; one without an app has nowhere to be.
         let ringing = AppInFront.sources(music: nil, call: call("com.apple.FaceTime", .ringing), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
         #expect(ringing.isEmpty)
         let nowhere = AppInFront.sources(music: nil, call: call(nil, .calling), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
         #expect(nowhere.isEmpty)
         // A helper's call shows in its app.
-        #expect(AppInFront.callApp("com.hnc.Discord.helper.Renderer") == "com.hnc.Discord")
+        #expect(AppInFront.callApps("com.hnc.Discord.helper.Renderer") == ["com.hnc.Discord"])
+        // A FaceTime call shows in FaceTime alone.
+        #expect(AppInFront.callApps("com.apple.FaceTime") == [AppInFront.faceTime])
+    }
+
+    @Test("A phone call steps aside with the Phone app in front, where macOS 27.3 places it, or FaceTime")
+    func phoneCall() {
+        let sources = AppInFront.sources(
+            music: nil, call: call("com.apple.mobilephone", .calling), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
+        #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.mobilephone", covering: nil) == [.call])
+        #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.FaceTime", covering: nil) == [.call])
+        #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: "com.apple.mobilephone") == [.call])
+        #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: nil).isEmpty)
+        // A FaceTime call doesn't step aside for the Phone app.
+        let faceTime = AppInFront.sources(
+            music: nil, call: call("com.apple.FaceTime", .connected(since: .now)), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
+        #expect(AppInFront.hidden(sources: faceTime, frontmost: "com.apple.mobilephone", covering: nil).isEmpty)
     }
 
     @Test("Only the activity whose app is in front, or covers the display, steps aside")
     func hidden() {
-        let sources: [NotchModel.Activity: String] = [.music: "com.apple.Music", .timer: AppInFront.clock, .stopwatch: AppInFront.clock]
+        let sources: [NotchModel.Activity: Set<String>] = [.music: ["com.apple.Music"], .timer: [AppInFront.clock], .stopwatch: [AppInFront.clock]]
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.Music", covering: nil) == [.music])
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: AppInFront.clock) == [.timer, .stopwatch])
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: "com.apple.Safari").isEmpty)
@@ -91,7 +107,7 @@ struct AppInFrontTests {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         var front: String? = "com.spotify.client"
         model.appsInFront = {
-            AppInFront.hidden(sources: model.activity ? [.music: "com.spotify.client"] : [:], frontmost: front, covering: nil)
+            AppInFront.hidden(sources: model.activity ? [.music: ["com.spotify.client"]] : [:], frontmost: front, covering: nil)
         }
         model.changeActivityPresentation { model.activity = true }
         #expect(model.activities.isEmpty)

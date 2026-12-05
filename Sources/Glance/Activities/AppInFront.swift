@@ -20,33 +20,36 @@ enum AppInFront {
     static let voiceMemos = "com.apple.VoiceMemos"
     static let shortcuts = "com.apple.shortcuts"
     static let faceTime = "com.apple.FaceTime"
+    static let phone = "com.apple.mobilephone"
 
-    /// Each activity going on, by the app it comes from. A call that rings, an alarm, AirDrop, a song
+    /// Each activity going on, by the apps it shows in. A call that rings, an alarm, AirDrop, a song
     /// search and a screen recording never step aside: a call or an alarm wants an answer, and the
     /// rest come from no app with a window of its own.
     nonisolated static func sources(
         music: String?, call: CallShown?, timer: Bool, stopwatch: Bool, voiceMemo: Bool, shortcut: Bool
-    ) -> [NotchModel.Activity: String] {
-        var sources: [NotchModel.Activity: String] = [:]
-        if let music { sources[.music] = music }
-        if let call, !call.rings, let app = call.app, !app.isEmpty { sources[.call] = callApp(app) }
-        if timer { sources[.timer] = clock }
-        if stopwatch { sources[.stopwatch] = clock }
-        if voiceMemo { sources[.voiceMemo] = voiceMemos }
-        if shortcut { sources[.shortcut] = shortcuts }
+    ) -> [NotchModel.Activity: Set<String>] {
+        var sources: [NotchModel.Activity: Set<String>] = [:]
+        if let music { sources[.music] = [music] }
+        if let call, !call.rings, let app = call.app, !app.isEmpty { sources[.call] = callApps(app) }
+        if timer { sources[.timer] = [clock] }
+        if stopwatch { sources[.stopwatch] = [clock] }
+        if voiceMemo { sources[.voiceMemo] = [voiceMemos] }
+        if shortcut { sources[.shortcut] = [shortcuts] }
         return sources
     }
 
-    /// The app a call shows in: FaceTime for Apple's calls, phone calls through the iPhone among
-    /// them, and the app itself for one of its helpers.
-    nonisolated static func callApp(_ app: String) -> String {
-        if app == CallAudio.phone || app == CallAudio.appleService || app.hasPrefix("com.apple.TelephonyUtilities") { return faceTime }
-        return CallAudio.appBundle(of: app)
+    /// The apps a call shows in: a phone call through the iPhone in the Phone app, where macOS 27.3
+    /// places it, and in FaceTime, which shows it too; a FaceTime call in FaceTime; any other in its
+    /// own app, a helper's in the app it helps.
+    nonisolated static func callApps(_ app: String) -> Set<String> {
+        if app == CallAudio.faceTime { return [faceTime] }
+        if app == CallAudio.phone || app == CallAudio.appleService || app.hasPrefix("com.apple.TelephonyUtilities") { return [phone, faceTime] }
+        return [CallAudio.appBundle(of: app)]
     }
 
-    /// The activities whose app is in front, or covers this display.
-    nonisolated static func hidden(sources: [NotchModel.Activity: String], frontmost: String?, covering: String?) -> Set<NotchModel.Activity> {
-        Set(sources.filter { $0.value == frontmost || $0.value == covering }.keys)
+    /// The activities one of whose apps is in front, or covers this display.
+    nonisolated static func hidden(sources: [NotchModel.Activity: Set<String>], frontmost: String?, covering: String?) -> Set<NotchModel.Activity> {
+        Set(sources.filter { apps in [frontmost, covering].contains { $0.map(apps.value.contains) == true } }.keys)
     }
 
     /// A window covers a display full screen, as large as the display, or zoomed or filling it, to
