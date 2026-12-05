@@ -45,13 +45,18 @@ struct Opening {
     /// dragged or swiped into its place; generic for anything else.
     static func tap(_ pattern: NSHapticFeedbackManager.FeedbackPattern = .generic) {
         guard current.haptics else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
+        perform(pattern)
     }
 
     /// A discrete opening beat, separate from pressure-level and gesture feedback.
     static func openingTap() {
         guard current.haptics else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        perform(.generic)
+    }
+
+    /// Where a tap goes: the trackpad, or a test's count.
+    nonisolated(unsafe) static var perform: (NSHapticFeedbackManager.FeedbackPattern) -> Void = {
+        NSHapticFeedbackManager.defaultPerformer.perform($0, performanceTime: .now)
     }
 }
 
@@ -1238,6 +1243,7 @@ final class NotchController {
         restPoint = nil
         model.bubbleHovered = on
         if on {
+            Self.arrivalTap()
             startPolling()
         } else if model.state == .closed {
             stopPolling()
@@ -1461,6 +1467,7 @@ final class NotchController {
 
     private func peek() {
         model.peek()
+        Self.arrivalTap()
         startPolling()
         let opening = Opening.current
         let announcement = model.alert.flatMap { model.collapsed ? nil : $0 }
@@ -1470,6 +1477,15 @@ final class NotchController {
             twoActivities: model.detached != nil)
         // Opening extends an announcement that has an extended view (see `open`).
         if outcome != .swell { scheduleOpen(after: opening.hoverDelay) }
+    }
+
+    /// The pointer coming onto the closed notch or its bubble, with `Haptic feedback` on: one light
+    /// tap, as it swells, whether hovering opens it or not. Not with a button held, which is a
+    /// window or a file being dragged past. AppKit hands it to the window server with no check of
+    /// which app is in front; the trackpad drops it only without a finger on it.
+    private static func arrivalTap() {
+        guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
+        Opening.tap()
     }
 
     /// What the pointer coming to rest on the closed notch leads to.

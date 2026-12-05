@@ -522,6 +522,10 @@
 
 ### Opening and displays
 
+- Fixed `Haptic feedback` giving no tap as the pointer came onto the notch. It
+  now taps once as the notch or its bubble swells under the pointer, whether
+  hovering opens it or not.
+
 - Fixed a device, its case or a Focus extending under the pointer with
   **Open with** set to `Click`. Every live activity now follows the setting:
   with `Click`, the pointer only swells the notch.

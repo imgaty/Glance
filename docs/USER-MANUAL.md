@@ -140,8 +140,9 @@ slide.
 
 Activity controls become available as they appear. Escape can close an opening
 activity, and the activity navigation keys can change its destination during the
-animation. With `Haptic feedback` on in **Settings > Opening**, opening an
-activity gives one light tap when the notch reaches the housing, just before
+animation. With `Haptic feedback` on in **Settings > Opening**, the pointer
+coming onto the notch or its bubble gives one light tap as it swells, and
+opening an activity gives one when the notch reaches the housing, just before
 expanding. Tools give their tap when opening starts. Canceling before a delayed
 activity tap prevents it; automatic activity updates stay silent. Reduce Motion
 gives the tap immediately. Releasing a hold before its delay ends cancels
@@ -1112,7 +1113,7 @@ Activities**, and turns back on what earlier versions turned off there.
 | `Open with` | `Click` at first, `Hover`, or `Hover or click`; opened with a click, the notch stays open until you click outside it |
 | `Hover delay` | How long the pointer rests on the notch before it opens |
 | `Click and hold` | How long a click is held before it opens |
-| `Haptic feedback` | A light tap as the player starts opening, or when another activity reaches the housing before expanding (at first, as **Force Click and haptic feedback** in **System Settings > Trackpad**); with Reduce Motion, the tap is immediate |
+| `Haptic feedback` | A light tap as the pointer comes onto the notch or its bubble, as the player starts opening, or when another activity reaches the housing before expanding (at first, as **Force Click and haptic feedback** in **System Settings > Trackpad**); with Reduce Motion, the tap is immediate |
 | `Gestures` | Two-finger swipes down to open and up to close, and left and right to change songs; three-finger swipes on the open notch and scrolling sideways with Shift held to go between tools; and the same drags on a display with Touch, two fingers sideways for the tools. Scrolling goes the way your Mac scrolls |
 | `Open the player` | The keyboard shortcut, ⌥⇧1 at first; click it and type another, or Control-click it to restore ⌥⇧1 |
 | `Open the tray` | The tray's shortcut, ⌥⇧2 at first, changed the same way |
