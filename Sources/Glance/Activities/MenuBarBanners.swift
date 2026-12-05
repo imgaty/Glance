@@ -190,6 +190,12 @@ final class MenuBarBanners: @unchecked Sendable {
     /// A Live Activity's banner, taken out of sight at once, as a device's is, and put back unless
     /// it's a call's: kept only its bottom point on the screen, where it shows nothing, so it can
     /// still be pictured. One brought back to be pressed is left where it is.
+    ///
+    /// The menu bar lays the banner out as it opens, which can undo the move: on 2026-12-03 the
+    /// window was still where it opened 23 ms after it was moved, so the call's part, worked out from
+    /// where the window was meant to be, fell outside it and couldn't be pictured. So the call's part
+    /// is found from where the window really is, read at the same time, and the window is moved again
+    /// should the menu bar put it back while it opens.
     private func takeCall(_ window: AXUIElement, backTo place: AnyObject) {
         var origin = CGPoint.zero
         var size = CGSize.zero
@@ -199,24 +205,68 @@ final class MenuBarBanners: @unchecked Sendable {
         else { return }
         let leaves = CallLiveActivity.leavesBanner
         let hides = !leaves && hidesCalls
-        if hides {
-            var point = CGPoint(x: origin.x, y: 1 - size.height)
-            if let away = AXValueCreate(.cgPoint, &point) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, away) }
-        }
-        let now = hides ? CGPoint(x: origin.x, y: 1 - size.height) : origin
+        let away = CGPoint(x: origin.x, y: 1 - size.height)
+        if hides, !Self.move(window, to: away) { Self.log.error("Call banner couldn't be moved") }
         for _ in 0..<15 {
-            if let content = Self.callContent(in: window) {
-                let inWindow = CGRect(x: content.minX - now.x, y: content.minY - now.y, width: content.width, height: content.height)
+            if let content = Self.callContent(in: window), let now = Self.position(of: window),
+                let inWindow = Self.part(content, of: CGRect(origin: now, size: size))
+            {
                 let onScreen = leaves ? content : nil
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { CallLiveActivity.shared.bannerShown(inWindow: inWindow, windowSize: size, onScreen: onScreen) }
                 }
+                if hides { Self.keepAway(window, at: away) }
                 return
             }
             usleep(20_000)
         }
         // Not a call's: back where it was.
         if hides { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, place) }
+    }
+
+    /// Where the call's part is in its window, from where both are on the screen; nil when it isn't
+    /// inside it, as when one was read before the window moved and the other after.
+    static func part(_ content: CGRect, of window: CGRect) -> CGRect? {
+        let part = content.offsetBy(dx: -window.minX, dy: -window.minY)
+        return CGRect(origin: .zero, size: window.size).insetBy(dx: -1, dy: -1).contains(part) ? part : nil
+    }
+
+    /// Moves a window, and says whether Accessibility took it.
+    private static func move(_ window: AXUIElement, to point: CGPoint) -> Bool {
+        var point = point
+        guard let value = AXValueCreate(.cgPoint, &point) else { return false }
+        return AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, value) == .success
+    }
+
+    /// Where a window is on the screen now.
+    private static func position(of window: AXUIElement) -> CGPoint? {
+        var point = CGPoint.zero
+        guard let value = SystemNotices.value(window, kAXPositionAttribute), CFGetTypeID(value) == AXValueGetTypeID(),
+            AXValueGetValue(value as! AXValue, .cgPoint, &point)
+        else { return nil }
+        return point
+    }
+
+    /// Whether a window stands where it was moved, to within a point.
+    static func stands(_ position: CGPoint, at point: CGPoint) -> Bool {
+        abs(position.x - point.x) < 1 && abs(position.y - point.y) < 1
+    }
+
+    /// While the menu bar finishes opening a call's banner, it's moved out of sight again whenever
+    /// it's put back, off the banners' thread, which other banners may need meanwhile. The menu bar
+    /// opened it in 30 to 45 ms on 2026-12-03; this watches for well over that.
+    private static func keepAway(_ window: AXUIElement, at away: CGPoint) {
+        nonisolated(unsafe) let window = window
+        DispatchQueue.global(qos: .userInteractive).async {
+            var movedAgain = 0
+            for _ in 0..<30 {
+                // Gone, or brought back to be pressed: left alone.
+                guard let now = position(of: window), !CallLiveActivity.leavesBanner else { break }
+                if !stands(now, at: away), move(window, to: away) { movedAgain += 1 }
+                usleep(20_000)
+            }
+            if movedAgain > 0 { log.notice("Call banner put back as it opened: moved out of sight again \(movedAgain, privacy: .public) times") }
+        }
     }
 
     /// Where the call's part of a banner is, by the name Accessibility gives it.

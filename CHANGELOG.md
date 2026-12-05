@@ -22,6 +22,10 @@
   answer. macOS's pill, and its banner saying the call ended, stay out of
   sight.
 
+- Fixed macOS's banner for a call coming in sometimes staying under the menu
+  bar, with the call missing from the notch, when macOS put the banner back as
+  it opened.
+
 - Changed music recognition's waveform to show what it hears as the player's
   waveform shows music, bass to treble, in Shazam's blue, and a song it finds
   to come in with its cover already loaded, the waveform fading into it. With

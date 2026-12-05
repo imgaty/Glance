@@ -104,6 +104,20 @@ struct CallLiveActivityTests {
         #expect(CallWatch.connected(answered, microphone: false, dialling: true))
     }
 
+    @Test("The call's part of its banner is found from where the window really is")
+    func part() {
+        let size = CGSize(width: 408, height: 960)
+        let content = CGRect(x: 923.5, y: 34, width: 285, height: 70)
+        // As on 2026-12-03: moved, but still where it opened when it was read.
+        let opened = CGRect(origin: CGPoint(x: 903, y: 34), size: size)
+        #expect(MenuBarBanners.part(content, of: opened) == CGRect(x: 20.5, y: 0, width: 285, height: 70))
+        // Out of sight, with only its bottom point on the screen.
+        let away = CGRect(origin: CGPoint(x: 903, y: -959), size: size)
+        #expect(MenuBarBanners.part(content.offsetBy(dx: 0, dy: -993), of: away) == CGRect(x: 20.5, y: 0, width: 285, height: 70))
+        // Where it was meant to be, read before it got there: not inside it.
+        #expect(MenuBarBanners.part(content, of: away) == nil)
+    }
+
     @Test("Its banner shows no time: answered, it's connected from then")
     func answered() {
         var popup = CallPopup(name: "Sam", detail: "From Your iPhone", red: CGPoint(x: 0.71, y: 0.5), green: CGPoint(x: 0.88, y: 0.5))
