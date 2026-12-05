@@ -85,6 +85,18 @@ struct TimedLyrics: Hashable {
         guard parts.count == 2, let minutes = Double(parts[0]), let seconds = Double(parts[1]) else { return nil }
         return minutes * 60 + seconds
     }
+
+    /// How far ahead of the song the lyrics run, in seconds: a line becomes the one being sung a
+    /// tenth before its time, so it lights and starts moving up just ahead of the singing
+    /// (`animationHeadstart`, read from macOS 27.3's player code, which finds the line at the song's
+    /// time plus 0.1). A quarter ran visibly early; none, a moment late.
+    static let lead = 0.1
+
+    /// The entry being sung at a moment of the song, `lead` ahead: the last to have started, or -1
+    /// before the first. A pause shows until the singing starts again.
+    static func current(in entries: [Entry], at position: Double) -> Int {
+        entries.lastIndex { $0.start <= position + lead } ?? -1
+    }
 }
 
 /// Whether a lyrics record is for the song playing. Another song's lyrics are worse than none, so
@@ -479,9 +491,6 @@ extension NowPlaying {
 }
 
 private enum LyricsStyle {
-    /// How far ahead of the song the lyrics run, in seconds: none, so a line lights as it starts to
-    /// be sung, as its time says. Spotify's and Music's positions are exact to a hundredth or so.
-    static let lead = 0.0
     static let size = NotchType.lyricSize
     static let font = NotchType.lyric
     /// A 100-pixel gap between entries at the recording's 72-pixel cap height. The renderer fits
@@ -672,8 +681,9 @@ private struct TimedLyricsView: View {
 
     var body: some View {
         TimelineView(.animation(paused: !isVisible)) { context in
-            let time = nowPlaying.position(at: context.date) + LyricsStyle.lead
-            let current = current(at: time)
+            let position = nowPlaying.position(at: context.date)
+            let time = position + TimedLyrics.lead
+            let current = TimedLyrics.current(in: entries, at: position)
             let focus = focus(current)
             let shown = max(focus - 3, 0)..<min(focus + 9, entries.count)
             let now = context.date
@@ -715,7 +725,7 @@ private struct TimedLyricsView: View {
         .onChange(of: keys?.focus) { if keys?.focus != .line { chosen = nil } }
     }
 
-    private var nowCurrent: Int { current(at: nowPlaying.position(at: .now) + LyricsStyle.lead) }
+    private var nowCurrent: Int { TimedLyrics.current(in: entries, at: nowPlaying.position(at: .now)) }
 
     private func isLine(_ index: Int) -> Bool {
         if case .line = entries[index].item { return true }
@@ -748,16 +758,10 @@ private struct TimedLyricsView: View {
     }
 
     private var showsCredits: Bool {
-        let current = current(at: nowPlaying.position(at: .now) + LyricsStyle.lead)
+        let current = TimedLyrics.current(in: entries, at: nowPlaying.position(at: .now))
         guard current >= 0 else { return false }
         if case .credits = entries[current].item { return true }
         return false
-    }
-
-    /// The entry being sung, a moment ahead (`LyricsStyle.lead`). A pause shows until the singing
-    /// starts again.
-    private func current(at time: Double) -> Int {
-        entries.lastIndex { $0.start <= time } ?? -1
     }
 
     /// The line being sung bright white, the lines around it dimmed and softened. Sung lines stay

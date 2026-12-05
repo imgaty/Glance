@@ -257,4 +257,15 @@ struct TimedLyricsTests {
                 .line("Last line"),
             ])
     }
+
+    // MARK: - Which line is sung
+
+    @Test("A line is sung a tenth of a second before its time")
+    func lineLead() throws {
+        let lyrics = try #require(TimedLyrics(lrc: "[00:01.00]First\n[00:04.00]Second", duration: 60))
+        let second = try #require(lyrics.entries.firstIndex { $0.item == .line("Second") })
+        #expect(TimedLyrics.current(in: lyrics.entries, at: 3.85) == second - 1)
+        #expect(TimedLyrics.current(in: lyrics.entries, at: 3.9) == second)
+        #expect(TimedLyrics.current(in: lyrics.entries, at: 4.0) == second)
+    }
 }
