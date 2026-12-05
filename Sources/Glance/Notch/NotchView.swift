@@ -1398,11 +1398,17 @@ struct NotchView: View {
         .background {
             ZStack {
                 if thumbnail && fades {
-                    // Spotlight's glass from afar: its glass as a veil, under its black layer.
+                    // Spotlight's glass from afar: its glass as a veil, under its black layer, which
+                    // is opaque down to the bottom of the camera's cutout, as the notch's is.
+                    let cutout = min(model.closedSize.height / max(m.height, 1), 1)
                     shape.fill(.white.opacity(FadingGlass.veilWhite * visible))
                     shape.fill(.black.opacity(FadingGlass.veilBlack * visible))
                     shape.fill(LinearGradient(
-                        colors: [.black.opacity(FadingGlass.topBlack * visible), .black.opacity(FadingGlass.bottomBlack * visible)],
+                        stops: [
+                            .init(color: .black.opacity(FadingGlass.topBlack * visible), location: 0),
+                            .init(color: .black.opacity(FadingGlass.topBlack * visible), location: cutout),
+                            .init(color: .black.opacity(FadingGlass.bottomBlack * visible), location: 1),
+                        ],
                         startPoint: .top, endPoint: .bottom))
                 } else if thumbnail {
                     // Liquid Glass can't be drawn this small: its rim and refraction stay their full
@@ -1411,29 +1417,32 @@ struct NotchView: View {
                     shape.fill(.black.opacity(GlassLook.black(darkness) * visible))
                     shape.stroke(.white.opacity(0.3 * (1 - GlassLook.black(darkness)) * visible), lineWidth: 3)
                         .mask { WithoutFlares(flare: m.flare) }
-                } else if fades, let glass = FadingGlass.glass {
-                    // Spotlight's search field glass: black at the top, turning to glass downward,
-                    // half black at the bottom.
-                    GlassShown(shown: visible, whole: true) {
+                } else {
+                    // Clear Liquid Glass under black, as dark as set, blurring what's behind it as
+                    // much as set; or Spotlight's search field glass, black at the top, turning to
+                    // glass downward, half black at the bottom. One glass, whose look changes when
+                    // Fade from black is switched: glass faded part way isn't drawn at all, so two
+                    // fading into each other left the notch clear in between.
+                    let spotlight = fades ? FadingGlass.glass : nil
+                    GlassShown(shown: visible, whole: spotlight != nil) {
                         Color.clear
-                            .glassEffect(glass, in: shape)
+                            .glassEffect(spotlight ?? .clear, in: shape)
+                            .background(GlassBlur(radius: GlassLook.blur(blur)).opacity(spotlight == nil ? 1 : 0))
                             .mask { WithoutFlares(flare: m.flare) }
                             .mask { shape }
-                        // Where the glass leaves off, the flares and the top edge are black, as the
-                        // screen's edge is, for as long as the glass shows; with the other looks,
-                        // their black layer covers them.
-                        shape.fill(.black)
+                        // Where Spotlight's glass leaves off, the flares and the top edge are black,
+                        // as the screen's edge is, for as long as the glass shows; with the other
+                        // looks, their black layer covers them.
+                        shape.fill(.black.opacity(spotlight == nil ? 0 : 1))
                             .mask { WithoutFlares(flare: m.flare, inverted: true) }
+                        // Down to the bottom of the camera's cutout it's black, as the cutout is,
+                        // so the cutout can't be told apart from it: Spotlight's glass turns from
+                        // black from there down, rather than from the top of the screen.
+                        FadeStart(top: model.closedSize.height)
+                            .opacity(spotlight == nil ? 0 : 1)
+                            .mask { shape }
                     }
-                } else {
-                    // Clear Liquid Glass under black, as dark as set, blurring what's behind it as much as set.
-                    Color.clear
-                        .glassEffect(.clear, in: shape)
-                        .background(GlassBlur(radius: GlassLook.blur(blur)))
-                        .mask { WithoutFlares(flare: m.flare) }
-                        .mask { shape }
-                        .opacity(visible)
-                    shape.fill(.black.opacity(GlassLook.black(darkness) * visible))
+                    shape.fill(.black.opacity(spotlight == nil ? GlassLook.black(darkness) * visible : 0))
                 }
                 // The song's colors take the glass's place: under them, and under the black above
                 // them, it's black rather than glass, so none of the glass shows through.
@@ -1459,7 +1468,7 @@ struct NotchView: View {
         .onPreferenceChange(AlertButtonFrames.self) { model.alertButtons = $0 }
         // A change in Settings eases in rather than snapping.
         .animation(.easeInOut(duration: 0.45), value: darkness)
-        .animation(.easeInOut(duration: 0.45), value: fades)
+        .animation(Animation.easeInOut(duration: 0.45).paced, value: fades)
         .animation(.easeInOut(duration: 0.45), value: blur)
         .environment(\.islandExpansionMotion, model.activityRevealMotion)
         .disabled(model.activityControlsHidden)
@@ -2214,6 +2223,31 @@ private struct GlassShown<Content: View>: View, Animatable {
 
     var body: some View {
         content.opacity(whole ? (shown > 0 ? 1 : 0) : shown)
+    }
+}
+
+/// Black over Spotlight's glass that moves the start of its fade down to `top`, the bottom of the
+/// camera's cutout. The glass's own black runs evenly from opaque at the top to half at the bottom,
+/// so at `y` of `height` it lets through half of `y / height` of the glass; this keeps back enough
+/// of that to let through half of `(y - top) / (height - top)` instead: opaque down to `top`, then
+/// the glass's own turn from black, over what's left of the notch.
+private struct FadeStart: View {
+    let top: CGFloat
+    private static let steps = 16
+
+    var body: some View {
+        GeometryReader { proxy in
+            LinearGradient(stops: Self.stops(top: top, height: proxy.size.height), startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    static func stops(top: CGFloat, height: CGFloat) -> [Gradient.Stop] {
+        guard height > top + 1 else { return [.init(color: .black, location: 0), .init(color: .black, location: 1)] }
+        return [.init(color: .black, location: 0)] + (0...steps).map { step in
+            let y = top + (height - top) * CGFloat(step) / CGFloat(steps)
+            let through = (y - top) * height / ((height - top) * y)
+            return .init(color: .black.opacity(1 - through), location: y / height)
+        }
     }
 }
 
