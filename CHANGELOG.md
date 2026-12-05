@@ -16,6 +16,12 @@
   name the banner cuts off is completed from your contacts, once Glance may
   read them.
 
+- Fixed a call you place from your Mac showing in the menu bar rather than the
+  notch. The notch now shows it from the moment you place it, with who you're
+  calling and a red button to end it, and counts its time only once they
+  answer. macOS's pill, and its banner saying the call ended, stay out of
+  sight.
+
 - Changed music recognition's waveform to show what it hears as the player's
   waveform shows music, bass to treble, in Shazam's blue, and a song it finds
   to come in with its cover already loaded, the waveform fading into it. With

@@ -45,6 +45,9 @@ final class ActivityBench {
         /// A call through the iPhone as macOS 27.3 shows it, read off a stand-in for its banner and
         /// followed through the lines Control Center writes in the log: ringing, answered, over.
         case callBanner
+        /// A call placed on the Mac, followed through the lines the call service and Control Center
+        /// write in the log: dialled to a made-up contact, answered, over.
+        case callPlaced
         /// The screen recorded: counting down, recording until it's stopped, saved; and each state held
         /// for the round.
         case screenRecording, screenCountdown, screenSaving, screenSaved
@@ -77,6 +80,7 @@ final class ActivityBench {
             case .call: "Whole Call"
             case .callRinging: "Ringing"
             case .callBanner: "From the Menu Bar Banner"
+            case .callPlaced: "Placed on the Mac"
             case .callSwiped: "Ringing, Swiped Away"
             case .callOutgoing: "Calling"
             case .callOngoing: "On a Call"
@@ -132,7 +136,7 @@ final class ActivityBench {
 
         /// The menu's groups, each under its label, in the order the notch takes them.
         static let groups: [(label: String, scenes: [Scene])] = [
-            ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner]),
+            ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner, .callPlaced]),
             ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
             ("Music", [.music, .musicOpened, .musicPaging, .volumeSweep, .volumeSlider, .lyrics]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
@@ -278,6 +282,7 @@ final class ActivityBench {
         case .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed: await alarm(scene)
         case .call: await call()
         case .callBanner: await callBanner()
+        case .callPlaced: await callPlaced()
         case .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread: await callState(scene)
         case .screenRecording: await screenRecording()
         case .screenCountdown, .screenSaving: await screenState(scene)
@@ -299,6 +304,12 @@ final class ActivityBench {
 
     private func wait(_ seconds: Double) async {
         try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    /// Waits, or less once the notch's own buttons answer or end the made-up call.
+    private func callWait(_ seconds: Double, until done: () -> Bool) async {
+        let end = Date.now + seconds
+        while !done(), Date.now < end, !Task.isCancelled { await wait(0.2) }
     }
 
     /// Waits out a round, or until it's stopped.
@@ -552,16 +563,42 @@ final class ActivityBench {
     }
 
     /// A call read off a stand-in for macOS 27.3's call banner, as `CallLiveActivity` reads the real
-    /// one, then told answered and over by the lines Control Center writes in the log.
+    /// one, then told answered and over by the lines Control Center writes in the log. Accept answers
+    /// it, Decline or End ends it; otherwise it's answered after a while and over a while later.
     private func callBanner() async {
         CallWatch.shared.benchFromBanner()
         while !Task.isCancelled {
             guard let banner = Self.standInBanner() else { return }
+            ended.remove(.call)
+            callAnswered = false
+            CallLiveActivity.shared.simulateLog(#"{"eventMessage":"resolvedStatusChangedForCall <TUProxyCall p=com.apple.coretelephony svc=Telephony> isoCC=pt stat=Ringing tStat=0"}"#)
             CallLiveActivity.shared.simulate(banner: banner)
-            await wait(5)
-            CallLiveActivity.shared.simulateLog(#"{"eventMessage":"resolvedStatusChangedForCall <TUProxyCall p=com.apple.coretelephony> isoCC=pt stat=Active tStat=0"}"#)
-            await wait(8)
+            await callWait(8) { callAnswered || ended.contains(.call) }
+            if !ended.contains(.call) {
+                CallLiveActivity.shared.simulateLog(#"{"eventMessage":"resolvedStatusChangedForCall <TUProxyCall p=com.apple.coretelephony svc=Telephony> isoCC=pt stat=Active tStat=0"}"#)
+                await callWait(12) { ended.contains(.call) }
+            }
             CallLiveActivity.shared.simulateLog(#"{"eventMessage":"Incoming message of type CallDisconnected from destination"}"#)
+            await wait(Self.rest)
+        }
+    }
+
+    /// A call placed on the Mac, as `CallLiveActivity` follows a real one: the call service names who
+    /// it's to, Control Center says it's being placed, answered, then over. End ends it; otherwise
+    /// it's answered after a while and over a while later.
+    private func callPlaced() async {
+        CallWatch.shared.benchFromBanner()
+        while !Task.isCancelled {
+            ended.remove(.call)
+            CallLiveActivity.shared.simulateLog(
+                #"{"eventMessage":"dialRequest: <TUDialRequest dialType=Normal> displayContext: <TUCallDisplayContext 0x1 name=Sam Taylor personNameComponents=<NSPersonNameComponents: 0x2> {givenName = Sam} label=mobile> stat=Idle"}"#)
+            CallLiveActivity.shared.simulateLog(#"{"eventMessage":"resolvedStatusChangedForCall <TUProxyCall p=com.apple.coretelephony svc=Telephony> isoCC=pt stat=Sending tStat=0"}"#)
+            await callWait(8) { ended.contains(.call) }
+            if !ended.contains(.call) {
+                CallLiveActivity.shared.simulateLog(#"{"eventMessage":"resolvedStatusChangedForCall <TUProxyCall p=com.apple.coretelephony svc=Telephony> isoCC=pt stat=Active tStat=0"}"#)
+                await callWait(12) { ended.contains(.call) }
+            }
+            CallLiveActivity.shared.simulateLog(#"{"eventMessage":"resolvedStatusChangedForCall <TUProxyCall p=com.apple.coretelephony svc=Telephony> isoCC=pt stat=Disconnected tStat=0"}"#)
             await wait(Self.rest)
         }
     }

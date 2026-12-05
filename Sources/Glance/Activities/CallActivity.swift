@@ -1468,23 +1468,37 @@ final class CallWatch: ObservableObject {
 
     private func refresh() {
         CallBanners.shared.hides = turnedOn
+        if !benchesBanner { CallLiveActivity.shared.follow(turnedOn) }
         guard turnedOn || benchesBanner else { return show(nil) }
+        // Not yet answered, as Control Center says in the log: Apple's call service has the
+        // microphone from the moment a call is placed, long before anyone picks up.
+        let dialling = CallLiveActivity.shared.status?.dialling == true
         if let popup = popup ?? pillPopup {
-            let app = Self.appleApp(detail: popup.detail, phoneRunning: Self.phoneRunning)
+            // Off the menu bar's Live Activity, whose own buttons are pressed in its banner, the log
+            // says when it's answered, not the microphone.
+            let fromPill = self.popup == nil
+            // One placed on the Mac is a phone call by Control Center's word, even before Phone runs.
+            let phone = Self.phoneRunning || (fromPill && CallLiveActivity.shared.placedOnMac)
+            let app = Self.appleApp(detail: popup.detail, phoneRunning: phone)
             let name = popup.name ?? who ?? app.name
-            if Self.connected(popup, microphone: microphone != nil) {
+            let canEnd = popup.red != nil || fromPill
+            if Self.connected(popup, microphone: microphone != nil && !fromPill, dialling: dialling) {
                 // Until its popup's time is settled, as near as can be known.
                 let started = popup.started ?? since ?? popup.elapsed.map { .now - TimeInterval($0) } ?? .now
                 since = started
-                show(CallShown(name: name, over: app.name, app: app.bundle, phase: .connected(since: started), canEnd: popup.red != nil))
+                show(CallShown(name: name, over: app.name, app: app.bundle, phase: .connected(since: started), canEnd: canEnd))
             } else if popup.readable, popup.green != nil {
                 show(CallShown(name: name, over: app.name, app: app.bundle, phase: .ringing, line: popup.detail))
             } else {
-                show(CallShown(name: name, over: app.name, app: app.bundle, phase: .calling, canEnd: popup.red != nil))
+                show(CallShown(name: name, over: app.name, app: app.bundle, phase: .calling, canEnd: canEnd))
             }
         } else if let ringing = DiscordCall.ringing(), microphone == nil {
             // Discord tells of a call coming in only in its own window.
             show(CallShown(name: ringing.name, over: "Discord", app: DiscordCall.bundle, phase: .ringing, canDecline: false))
+        } else if let microphone, microphone.bundle == CallAudio.appleService, dialling {
+            // Apple's call service before the call's answered, with no banner read to answer it from.
+            let app = Self.appleApp(detail: nil, phoneRunning: Self.phoneRunning)
+            show(CallShown(name: who ?? app.name, over: app.name, app: app.bundle, phase: .calling))
         } else if let microphone {
             let apple = microphone.bundle == CallAudio.appleService
             let app = apple ? Self.appleApp(detail: nil, phoneRunning: Self.phoneRunning) : (name: microphone.name, bundle: microphone.bundle)
@@ -1508,10 +1522,11 @@ final class CallWatch: ObservableObject {
     }
 
     /// It's connected once it shows a time. Before it can be read, a call service using the
-    /// microphone says so, as long as there's no button to accept it.
-    nonisolated static func connected(_ popup: CallPopup, microphone: Bool) -> Bool {
+    /// microphone says so, as long as there's no button to accept it, and the log doesn't say it's
+    /// still being dialled or ringing.
+    nonisolated static func connected(_ popup: CallPopup, microphone: Bool, dialling: Bool = false) -> Bool {
         // A Live Activity's banner shows no time: it's connected once answered, from then.
-        popup.elapsed != nil || (popup.started != nil && popup.green == nil) || (microphone && popup.green == nil)
+        popup.elapsed != nil || (popup.started != nil && popup.green == nil) || (microphone && !dialling && popup.green == nil)
     }
 
     private static var phoneRunning: Bool {
