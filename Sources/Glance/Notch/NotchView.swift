@@ -1117,26 +1117,22 @@ enum Hero: Hashable {
 /// Both preference scopes stay subscribed while the view keeps its animation state.
 private struct DisplayLook: DynamicProperty {
     @AppStorage(Preferences.sameLook) private var shared = false
-    @AppStorage(Preferences.glassFollowsSystem) private var sharedSystem = false
     @AppStorage(Preferences.glassDarkness) private var sharedDarkness = 0.0
     @AppStorage(Preferences.glassBlur) private var sharedBlur = 0.0
     @AppStorage(Preferences.glassFades) private var sharedFades = false
     @AppStorage(Preferences.musicBackground) private var sharedBackground = MusicBackground.none
-    @AppStorage private var ownSystem: Bool
     @AppStorage private var ownDarkness: Double
     @AppStorage private var ownBlur: Double
     @AppStorage private var ownFades: Bool
     @AppStorage private var ownBackground: MusicBackground
 
     init(display: String) {
-        _ownSystem = AppStorage(wrappedValue: false, Preferences.key(Preferences.glassFollowsSystem, for: display))
         _ownDarkness = AppStorage(wrappedValue: 0, Preferences.key(Preferences.glassDarkness, for: display))
         _ownBlur = AppStorage(wrappedValue: 0, Preferences.key(Preferences.glassBlur, for: display))
         _ownFades = AppStorage(wrappedValue: false, Preferences.key(Preferences.glassFades, for: display))
         _ownBackground = AppStorage(wrappedValue: .none, Preferences.key(Preferences.musicBackground, for: display))
     }
 
-    var followsSystem: Bool { shared ? sharedSystem : ownSystem }
     var fades: Bool { shared ? sharedFades : ownFades }
     var darkness: Double { shared ? sharedDarkness : ownDarkness }
     var blur: Double { shared ? sharedBlur : ownBlur }
@@ -1149,7 +1145,6 @@ struct NotchView: View {
     @ObservedObject private var accessibility = SystemAccessibility.shared
     // Each display's own look.
     private var look: DisplayLook
-    private var followsSystem: Bool { look.followsSystem }
     private var chosenDarkness: Double { look.darkness }
     private var blur: Double { look.blur }
     /// Shown instead of the display's own background, for Settings' pictures of each one.
@@ -1183,14 +1178,13 @@ struct NotchView: View {
     }
 
     /// With Reduce Transparency or Increase Contrast on, the notch is opaque whatever its setting.
-    /// With the system's Liquid Glass, the glass itself is as dark as macOS makes it.
     private var darkness: Double {
-        accessibility.opaque ? 1 : followsSystem ? 0 : min(max(chosenDarkness, 0), 1)
+        accessibility.opaque ? 1 : min(max(chosenDarkness, 0), 1)
     }
-    /// Spotlight's black-to-glass in place of the darkness and blur, where this macOS has it. The
-    /// system's Liquid Glass and an opaque notch come first.
+    /// Spotlight's black-to-glass in place of the darkness and blur, where this macOS has it. An
+    /// opaque notch comes first.
     private var fades: Bool {
-        look.fades && !followsSystem && !accessibility.opaque && FadingGlass.glass != nil
+        look.fades && !accessibility.opaque && FadingGlass.glass != nil
     }
 
     var body: some View {
@@ -1413,30 +1407,24 @@ struct NotchView: View {
                 } else if thumbnail {
                     // Liquid Glass can't be drawn this small: its rim and refraction stay their full
                     // size and smear. So it's drawn as it looks from afar, a veil with a bright rim.
-                    let system = followsSystem && !accessibility.opaque
-                    shape.fill(.white.opacity((system ? 0.14 : 0.06) * (1 - GlassLook.black(darkness)) * visible))
-                    shape.fill(.black.opacity((system ? 0.2 : GlassLook.black(darkness)) * visible))
+                    shape.fill(.white.opacity(0.06 * (1 - GlassLook.black(darkness)) * visible))
+                    shape.fill(.black.opacity(GlassLook.black(darkness) * visible))
                     shape.stroke(.white.opacity(0.3 * (1 - GlassLook.black(darkness)) * visible), lineWidth: 3)
                         .mask { WithoutFlares(flare: m.flare) }
-                } else if followsSystem && !accessibility.opaque {
-                    // Liquid Glass as macOS draws it everywhere, as set in Appearance settings.
-                    Color.clear
-                        .glassEffect(.regular, in: shape)
-                        .mask { WithoutFlares(flare: m.flare) }
-                        .mask { shape }
-                        .opacity(visible)
                 } else if fades, let glass = FadingGlass.glass {
                     // Spotlight's search field glass: black at the top, turning to glass downward,
                     // half black at the bottom.
-                    Color.clear
-                        .glassEffect(glass, in: shape)
-                        .mask { WithoutFlares(flare: m.flare) }
-                        .mask { shape }
-                        .opacity(visible)
-                    // Where the glass leaves off, the flares and the top edge are black, as the
-                    // screen's edge is; with the other looks, their black layer covers them.
-                    shape.fill(.black.opacity(visible))
-                        .mask { WithoutFlares(flare: m.flare, inverted: true) }
+                    GlassShown(shown: visible, whole: true) {
+                        Color.clear
+                            .glassEffect(glass, in: shape)
+                            .mask { WithoutFlares(flare: m.flare) }
+                            .mask { shape }
+                        // Where the glass leaves off, the flares and the top edge are black, as the
+                        // screen's edge is, for as long as the glass shows; with the other looks,
+                        // their black layer covers them.
+                        shape.fill(.black)
+                            .mask { WithoutFlares(flare: m.flare, inverted: true) }
+                    }
                 } else {
                     // Clear Liquid Glass under black, as dark as set, blurring what's behind it as much as set.
                     Color.clear
@@ -1471,7 +1459,6 @@ struct NotchView: View {
         .onPreferenceChange(AlertButtonFrames.self) { model.alertButtons = $0 }
         // A change in Settings eases in rather than snapping.
         .animation(.easeInOut(duration: 0.45), value: darkness)
-        .animation(.easeInOut(duration: 0.45), value: followsSystem)
         .animation(.easeInOut(duration: 0.45), value: fades)
         .animation(.easeInOut(duration: 0.45), value: blur)
         .environment(\.islandExpansionMotion, model.activityRevealMotion)
@@ -2202,6 +2189,31 @@ private struct AtNotchStep: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.frame(width: width, height: height)
+    }
+}
+
+/// The notch's glass, showing as much as `shown`, which runs from nothing closed to all of it open.
+/// `whole`: all of it whenever any shows, even part way through opening or closing, the black over it
+/// fading instead. Glass faded part way isn't drawn at all, so Fade from black's, which has no black
+/// over it to hide that, went clear as the notch opened and closed, before it went black.
+private struct GlassShown<Content: View>: View, Animatable {
+    var shown: Double
+    let whole: Bool
+    let content: Content
+
+    init(shown: Double, whole: Bool, @ViewBuilder content: () -> Content) {
+        self.shown = shown
+        self.whole = whole
+        self.content = content()
+    }
+
+    var animatableData: Double {
+        get { shown }
+        set { shown = newValue }
+    }
+
+    var body: some View {
+        content.opacity(whole ? (shown > 0 ? 1 : 0) : shown)
     }
 }
 
