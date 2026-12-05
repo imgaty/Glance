@@ -1214,6 +1214,7 @@ struct NotchView: View {
         let outline = model.outline
         // With Increase Contrast on, the colors stay, darker (see `contrastDim`).
         let lit = playerShown && nowPlaying.artwork != nil && background != .none
+        let replacesGlass = lit && background == .replaceGlass
         let lyricsShown = heroOpen && model.showsLyrics
         // Contents follow the shell during a press or drag.
         let swell = isOpen ? 1 : m.height / model.restingHeight
@@ -1387,8 +1388,9 @@ struct NotchView: View {
         .coordinateSpace(.named(Self.bodySpace))
         // Swollen under the pointer, the outline reaches past what's in it, which stays where it is.
         .modifier(SteppedOutline(swell: outline))
-        // Spotlight's glass brings its own black layer, so this one would darken it twice.
-        .background(alignment: .top) { shade.opacity(fades ? 0 : 1) }
+        // Spotlight's glass brings its own black layer, so this one would darken it twice; closed,
+        // with no glass, it's what keeps the notch black.
+        .background(alignment: .top) { shade.opacity(fades ? 1 - visible : 1) }
         .environment(\.demoPointer, model.demoPointer)
         // Stretched sideways, what's in it stretches with it, staying where it is.
         // Pulled down, too, what's in it stretches with it.
@@ -1445,6 +1447,10 @@ struct NotchView: View {
                         .opacity(visible)
                     shape.fill(.black.opacity(GlassLook.black(darkness) * visible))
                 }
+                // The song's colors take the glass's place: under them, and under the black above
+                // them, it's black rather than glass, so none of the glass shows through.
+                shape.fill(.black.opacity(replacesGlass ? visible : 0))
+                    .animation(Self.fade(in: replacesGlass), value: replacesGlass)
             }
         }
         // Open, it casts a soft shadow, as the Mac's island's open views do; closed, none.

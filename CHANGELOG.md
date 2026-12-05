@@ -479,6 +479,8 @@
   stay as they were. Removed `Fullscreen`, replacing it with `Replace glass`.
 - Fixed background reads reopening Music or Spotify after they were quit,
   and improved Music favorites and volume control for other apps.
+- Fixed `Replace glass` letting the glass, and what's behind the notch, show
+  through the cover's colors and the black above them.
 
 ### Lyrics
 
