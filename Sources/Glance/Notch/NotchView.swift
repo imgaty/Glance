@@ -1164,7 +1164,7 @@ struct NotchView: View {
     /// The tray shown: Glance's own, or the welcome tour's made-up one.
     @Environment(\.tray) private var trayStore
     @Namespace private var hero
-    @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
+    private let accentSource = AccentSource.artwork
 
     init(model: NotchModel, display: String, background: MusicBackground? = nil) {
         self.model = model

@@ -1017,11 +1017,9 @@ shows a sharp circle at one end and the same circle blurred at the other.
 | Setting | Operation |
 | --- | --- |
 | `Use the same appearance on all displays` | One look for every display, or a separate one for each (with more than one display) |
-| `Match system Liquid Glass` | Follows the Liquid Glass style chosen in System Settings > Appearance |
-| `Fade from black` | Glass that is black at the top and turns evenly to glass toward the bottom. It has its own darkness and blur, so the `Liquid Glass` and `Blur` sliders are hidden while it's on |
+| `Gradient glass` | Glass that is black at the top and turns evenly to glass toward the bottom. It has its own darkness and blur, so the `Liquid Glass` and `Blur` sliders are hidden while it's on |
 | `Liquid Glass` | From black on the left to clear glass on the right |
 | `Blur` | How much the glass blurs what's behind it |
-| `Use cover colors` | Tints the notch with the cover's colors; off, with your Mac's accent color |
 
 With **Reduce transparency** or **Increase contrast** on in **System Settings >
 Accessibility > Display**, the notch is opaque, and with **Increase contrast**

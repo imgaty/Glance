@@ -308,7 +308,7 @@ struct ArtworkShape: Shape {
 /// glow in a corner.
 struct ArtworkLight: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
-    @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
+    private let accentSource = AccentSource.artwork
     let dim: Double
     let active: Bool
     /// How much room the colors spread across.

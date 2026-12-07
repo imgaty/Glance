@@ -19,12 +19,10 @@ struct PreferencesTests {
         arguments: [
             (Preferences.showOnExternalDisplays, "showOnDisplaysWithoutNotch"),
             (Preferences.notchHiddenDisplays, "notchHiddenDisplays"),
-            (Preferences.glassFollowsSystem, "glassFollowsSystem"),
             (Preferences.glassDarkness, "glassDarkness"),
             (Preferences.glassBlur, "glassBlur"),
             (Preferences.musicAccentTimeline, "musicAccentTimeline"),
             (Preferences.musicLayout, "musicLayout"),
-            (Preferences.musicAccentSource, "musicAccentSource"),
             (Preferences.musicLeftButton, "musicLeftButton"),
             (Preferences.musicRightButton, "musicRightButton"),
             (Preferences.lyrics, "lyrics"),
@@ -78,8 +76,7 @@ struct PreferencesTests {
     func perDisplayKeys() {
         #expect(
             Preferences.perDisplay == [
-                Preferences.glassFollowsSystem, Preferences.glassDarkness, Preferences.glassBlur, Preferences.glassFades,
-                Preferences.musicBackground,
+                Preferences.glassDarkness, Preferences.glassBlur, Preferences.glassFades, Preferences.musicBackground,
             ])
     }
 

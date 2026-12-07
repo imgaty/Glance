@@ -28994,214 +28994,6 @@
         }
       }
     },
-    "Fade from black": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تدرج من الأسود"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Degradat des del negre"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přechod z černé"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overgang fra sort"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf aus Schwarz"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Διαβάθμιση από μαύρο"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Degradado desde negro"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liukuvärjäys mustasta"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fondu depuis le noir"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מעבר משחור"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "काले से फ़ेड"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prijelaz iz crne"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Átmenet feketéből"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gradasi dari hitam"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sfumatura dal nero"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "黒からフェード"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "검은색에서 페이드"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pudar daripada hitam"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overgang fra svart"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overgang vanuit zwart"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przejście od czerni"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Degradê a partir do preto"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gradiente a partir do preto"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tranziție din negru"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Переход от черного"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prechod z čiernej"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prehod iz črne"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Övergång från svart"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ไล่จากสีดำ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Siyahtan geçiş"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перехід від чорного"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chuyển từ đen"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从黑色渐变"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從黑色漸變"
-          }
-        }
-      }
-    },
     "Favorite": {
       "localizations": {
         "ar": {
@@ -34218,6 +34010,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "前往此行"
+          }
+        }
+      }
+    },
+    "Gradient glass": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زجاج متدرج"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidre degradat"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přechodové sklo"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gradientglas"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlaufsglas"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Διαβαθμισμένο γυαλί"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidrio degradado"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liukuvärilasi"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verre dégradé"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "זכוכית מדורגת"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ग्रेडिएंट ग्लास"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Staklo s prijelazom"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Színátmenetes üveg"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaca gradien"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vetro sfumato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グラデーションガラス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그라디언트 유리"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaca gradien"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glass med overgang"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verloopglas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szkło z gradientem"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidro degradê"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidro em gradiente"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sticlă în degrade"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Градиентное стекло"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prechodové sklo"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steklo s prelivom"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Övertoningsglas"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กระจกไล่ระดับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Degrade cam"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Градієнтне скло"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kính chuyển màu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "渐变玻璃"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漸層玻璃"
           }
         }
       }
@@ -43994,214 +43994,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "個人化設定"
-          }
-        }
-      }
-    },
-    "Match system Liquid Glass": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مطابقة Liquid Glass في النظام"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seguir el Liquid Glass del sistema"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podle systémového Liquid Glass"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Følg systemets Liquid Glass"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liquid Glass des Systems übernehmen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ακολουθεί το Liquid Glass του συστήματος"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Igualar el Liquid Glass del sistema"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seuraa järjestelmän Liquid Glassia"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suivre le Liquid Glass du système"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "התאמה ל-Liquid Glass של המערכת"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सिस्टम के Liquid Glass से मिलाएँ"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prati Liquid Glass sustava"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A rendszer Liquid Glass stílusát követi"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cocokkan Liquid Glass sistem"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segui Liquid Glass di sistema"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "システムのLiquid Glassに合わせる"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "시스템 Liquid Glass에 맞추기"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Padankan Liquid Glass sistem"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Følg systemets Liquid Glass"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liquid Glass van systeem volgen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dopasuj do Liquid Glass systemu"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seguir o Liquid Glass do sistema"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Igualar o Liquid Glass do sistema"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Urmează Liquid Glass din sistem"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Как Liquid Glass в системе"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podľa systémového Liquid Glass"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sledi sistemskemu Liquid Glass"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Följ systemets Liquid Glass"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ตรงกับ Liquid Glass ของระบบ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sistemin Liquid Glass’ına uy"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Як Liquid Glass у системі"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khớp với Liquid Glass của hệ thống"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匹配系统 Liquid Glass"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "符合系統 Liquid Glass"
           }
         }
       }
@@ -86724,226 +86516,6 @@
         }
       }
     },
-    "Tints the notch with the cover's colors, instead of your Mac's accent color.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يلوّن الشق بألوان الغلاف، بدلًا من لون التمييز في جهاز Mac."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tenyeix el notch amb els colors de la portada, en lloc del color d’èmfasi del teu Mac."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barví výřez barvami obalu místo zvýrazňovací barvy vašeho Macu."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Farver notchen med coverets farver i stedet for din Macs fremhævningsfarve."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Färbt die Notch in den Farben des Covers statt in der Akzentfarbe deines Mac."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Χρωματίζει την εγκοπή με τα χρώματα του εξωφύλλου, αντί για το χρώμα έμφασης του Mac σας."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiñe el notch con los colores de la portada, en lugar del color de realce de tu Mac."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Värittää loven kannen väreillä Macin korostusvärin sijaan."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Teinte l’encoche avec les couleurs de la pochette, au lieu de la couleur d’accentuation de votre Mac."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "צובע את המגרעת בצבעי העטיפה, במקום בצבע ההדגשה של ה-Mac."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "आपके Mac के ऐक्सेंट रंग के बजाय कवर के रंगों से नॉच को रंगता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Boji zarez bojama omota umjesto istaknute boje vašeg Maca."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A notchot a borító színeire színezi a Mac kiemelőszíne helyett."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mewarnai takik dengan warna sampul, bukan warna aksen Mac Anda."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Colora il notch con i colori della copertina, invece del colore di evidenziazione del Mac."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Macのアクセントカラーの代わりにカバーの色でノッチに色を付けます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac의 강조 색상 대신 커버의 색상으로 노치에 색을 입힙니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mewarnakan takuk dengan warna kulit, bukan warna aksen Mac anda."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Farger notchen med omslagets farger i stedet for Macens uthevingsfarge."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kleurt de notch met de kleuren van de hoes, in plaats van de accentkleur van je Mac."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barwi notch kolorami okładki zamiast koloru akcentu Twojego Maca."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Colore o notch com as cores da capa, em vez da cor de destaque do seu Mac."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Colore o notch com as cores da capa, em vez da cor de destaque do seu Mac."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Colorează notch-ul cu culorile copertei, în locul culorii de accent a Mac-ului."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Окрашивает вырез в цвета обложки вместо акцентного цвета вашего Mac."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Farbí výrez farbami obalu namiesto farby zvýraznenia vášho Macu."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obarva izrez z barvami naslovnice namesto poudarjene barve vašega Maca."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Färgar notchen med omslagets färger, i stället för din Macs accentfärg."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ใส่สีรอยบากด้วยสีของปก แทนสีเน้นของ Mac"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Çentiği Mac’inizin vurgu rengi yerine kapağın renkleriyle renklendirir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фарбує виріз у кольори обкладинки замість кольору акценту вашого Mac."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tô màu phần khuyết bằng màu của bìa, thay vì màu nhấn của máy Mac."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用封面的颜色为刘海着色，而不是 Mac 的强调色。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用封面的顏色為瀏海上色，而不是 Mac 的強調色。"
-          }
-        },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tints the notch with the cover's colours, instead of your Mac's accent colour."
-          }
-        },
-        "en-AU": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tints the notch with the cover's colours, instead of your Mac's accent colour."
-          }
-        }
-      }
-    },
     "To %@": {
       "localizations": {
         "ar": {
@@ -91728,226 +91300,6 @@
         }
       }
     },
-    "Use cover colors": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "استخدام ألوان الغلاف"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fer servir els colors de la portada"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Použít barvy obalu"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brug coverets farver"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Farben des Covers verwenden"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Χρήση χρωμάτων εξωφύλλου"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usar los colores de la portada"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Käytä kannen värejä"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utiliser les couleurs de la pochette"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "שימוש בצבעי העטיפה"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कवर के रंगों का उपयोग करें"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koristi boje omota"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Borítószínek használata"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gunakan warna sampul"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa i colori della copertina"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カバーの色を使用"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "커버 색상 사용"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guna warna kulit"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruk omslagets farger"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kleuren van hoes gebruiken"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Używaj kolorów okładki"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usar as cores da capa"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usar as cores da capa"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folosește culorile copertei"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Использовать цвета обложки"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Použiť farby obalu"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uporabi barve naslovnice"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Använd omslagets färger"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ใช้สีของปก"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kapak renklerini kullan"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Використовувати кольори обкладинки"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dùng màu của bìa"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用封面颜色"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用封面顏色"
-          }
-        },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use cover colours"
-          }
-        },
-        "en-AU": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use cover colours"
-          }
-        }
-      }
-    },
     "Use the same appearance on all displays": {
       "localizations": {
         "ar": {
@@ -92152,214 +91504,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在所有顯示器上使用相同外觀"
-          }
-        }
-      }
-    },
-    "Uses the style set in Appearance settings.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يستخدم النمط المحدد في إعدادات المظهر."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fa servir l’estil definit a la configuració d’aspecte."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Použije styl z nastavení vzhledu."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruger stilen fra indstillingerne til udseende."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verwendet den Stil aus den Einstellungen für das Erscheinungsbild."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Χρησιμοποιεί το στιλ από τις ρυθμίσεις εμφάνισης."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa el estilo elegido en los ajustes de Aspecto."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Käyttää ulkoasuasetusten tyyliä."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilise le style choisi dans les réglages Apparence."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "משתמש בסגנון שנקבע בהגדרות המראה."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "दिखावट सेटिंग्ज़ की शैली का उपयोग करता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koristi stil iz postavki izgleda."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A Megjelenés beállításaiban megadott stílust használja."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menggunakan gaya dari pengaturan Tampilan."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa lo stile impostato nelle impostazioni Aspetto."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "外観設定のスタイルを使用します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "모양 설정의 스타일을 사용합니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menggunakan gaya daripada seting Penampilan."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bruker stilen fra innstillingene for utseende."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gebruikt de stijl uit de instellingen voor weergave."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Używa stylu z ustawień wyglądu."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa o estilo definido nos ajustes de Aparência."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa o estilo definido nas definições de Aspeto."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folosește stilul din configurările de aspect."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Использует стиль из настроек оформления."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Použije štýl z nastavení vzhľadu."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uporablja slog iz nastavitev videza."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Använder stilen från inställningarna för utseende."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ใช้รูปแบบจากการตั้งค่าลักษณะที่แสดง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Görünüm ayarlarındaki stili kullanır."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Використовує стиль із параметрів вигляду."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dùng kiểu đặt trong cài đặt Giao diện."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用外观设置中的样式。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用外觀設定中的樣式。"
           }
         }
       }
@@ -96536,222 +95680,210 @@
         }
       }
     },
-    "look glass system black clear dark blur opaque liquid transparency accent color cover artwork display preview": {
+    "look glass system black clear dark blur opaque liquid transparency gradient spotlight display preview": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مظهر زجاج نظام أسود شفاف داكن ضبابية معتم سائل شفافية لون التمييز غلاف عمل فني شاشة معاينة"
+            "value": "مظهر زجاج نظام أسود شفاف داكن ضبابية معتم سائل شفافية متدرج spotlight شاشة معاينة"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspecte vidre sistema negre transparent fosc desenfocament opac líquid transparència color d’èmfasi portada pantalla previsualització"
+            "value": "aspecte vidre sistema negre transparent fosc desenfocament opac líquid transparència degradat spotlight pantalla previsualització"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "vzhled sklo systém černá průhledné tmavý rozostření neprůhledný tekuté průhlednost zvýrazňovací barva obal monitor náhled"
+            "value": "vzhled sklo systém černá průhledné tmavý rozostření neprůhledný tekuté průhlednost přechod spotlight monitor náhled"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "udseende glas system sort gennemsigtig mørk sløring ugennemsigtig flydende gennemsigtighed fremhævningsfarve cover skærm eksempel"
+            "value": "udseende glas system sort gennemsigtig mørk sløring ugennemsigtig flydende gennemsigtighed gradient overgang spotlight skærm eksempel"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "erscheinungsbild glas system schwarz transparent dunkel unschärfe deckend flüssig transparenz akzentfarbe cover artwork display vorschau"
+            "value": "erscheinungsbild glas system schwarz transparent dunkel unschärfe deckend flüssig transparenz verlauf spotlight display vorschau"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "εμφάνιση γυαλί σύστημα μαύρο διαφανές σκούρο θάμπωμα αδιαφανές υγρό διαφάνεια χρώμα έμφασης εξώφυλλο οθόνη προεπισκόπηση"
+            "value": "εμφάνιση γυαλί σύστημα μαύρο διαφανές σκούρο θάμπωμα αδιαφανές υγρό διαφάνεια διαβάθμιση spotlight οθόνη προεπισκόπηση"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspecto vidrio sistema negro transparente oscuro desenfoque opaco líquido transparencia color de realce portada ilustración pantalla vista previa"
+            "value": "aspecto vidrio sistema negro transparente oscuro desenfoque opaco líquido transparencia degradado spotlight pantalla vista previa"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "ulkoasu lasi järjestelmä musta läpinäkyvä tumma sumennus peittävä neste läpinäkyvyys korostusväri kansi näyttö esikatselu"
+            "value": "ulkoasu lasi järjestelmä musta läpinäkyvä tumma sumennus peittävä neste läpinäkyvyys liukuväri spotlight näyttö esikatselu"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "apparence verre système noir transparent sombre flou opaque liquide transparence couleur d’accentuation pochette illustration écran aperçu"
+            "value": "apparence verre système noir transparent sombre flou opaque liquide transparence dégradé spotlight écran aperçu"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מראה זכוכית מערכת שחור שקוף כהה טשטוש אטום נוזלי שקיפות צבע הדגשה עטיפה מסך תצוגה מקדימה"
+            "value": "מראה זכוכית מערכת שחור שקוף כהה טשטוש אטום נוזלי שקיפות מדורג spotlight מסך תצוגה מקדימה"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "दिखावट ग्लास सिस्टम काला पारदर्शी गहरा धुंधला अपारदर्शी लिक्विड पारदर्शिता ऐक्सेंट रंग कवर डिस्प्ले प्रीव्यू"
+            "value": "दिखावट ग्लास सिस्टम काला पारदर्शी गहरा धुंधला अपारदर्शी लिक्विड पारदर्शिता ग्रेडिएंट spotlight डिस्प्ले प्रीव्यू"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "izgled staklo sustav crno prozirno tamno zamućenje neprozirno tekuće prozirnost istaknuta boja omot zaslon pregled"
+            "value": "izgled staklo sustav crno prozirno tamno zamućenje neprozirno tekuće prozirnost prijelaz spotlight zaslon pregled"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "megjelenés üveg rendszer fekete átlátszó sötét elmosás átlátszatlan folyékony átlátszóság kiemelőszín borító kijelző előnézet"
+            "value": "megjelenés üveg rendszer fekete átlátszó sötét elmosás átlátszatlan folyékony átlátszóság színátmenet spotlight kijelző előnézet"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "tampilan kaca sistem hitam transparan gelap kabur buram cair transparansi warna aksen sampul layar pratinjau"
+            "value": "tampilan kaca sistem hitam transparan gelap kabur buram cair transparansi gradien spotlight layar pratinjau"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspetto vetro sistema nero trasparente scuro sfocatura opaco liquido trasparenza colore di evidenziazione copertina monitor anteprima"
+            "value": "aspetto vetro sistema nero trasparente scuro sfocatura opaco liquido trasparenza sfumatura spotlight monitor anteprima"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "外観 ガラス システム 黒 透明 ダーク ぼかし 不透明 リキッド 透明度 アクセントカラー カバー アートワーク ディスプレイ プレビュー"
+            "value": "外観 ガラス システム 黒 透明 ダーク ぼかし 不透明 リキッド 透明度 グラデーション spotlight ディスプレイ プレビュー"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모양 유리 시스템 검정 투명 다크 흐림 불투명 리퀴드 투명도 강조 색상 커버 아트워크 디스플레이 미리보기"
+            "value": "모양 유리 시스템 검정 투명 다크 흐림 불투명 리퀴드 투명도 그라디언트 spotlight 디스플레이 미리보기"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "penampilan kaca sistem hitam lut sinar gelap kabur legap cecair kelutsinaran warna aksen kulit paparan pratonton"
+            "value": "penampilan kaca sistem hitam lut sinar gelap kabur legap cecair kelutsinaran gradien spotlight paparan pratonton"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "utseende glass system svart gjennomsiktig mørk uskarphet ugjennomsiktig flytende gjennomsiktighet uthevingsfarge omslag skjerm forhåndsvisning"
+            "value": "utseende glass system svart gjennomsiktig mørk uskarphet ugjennomsiktig flytende gjennomsiktighet overgang spotlight skjerm forhåndsvisning"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "weergave glas systeem zwart transparant donker vervaging ondoorzichtig vloeibaar transparantie accentkleur hoes illustratie beeldscherm voorvertoning"
+            "value": "weergave glas systeem zwart transparant donker vervaging ondoorzichtig vloeibaar transparantie verloop spotlight beeldscherm voorvertoning"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "wygląd szkło system czarny przezroczysty ciemny rozmycie nieprzezroczysty płynne przezroczystość kolor akcentu okładka monitor podgląd"
+            "value": "wygląd szkło system czarny przezroczysty ciemny rozmycie nieprzezroczysty płynne przezroczystość gradient spotlight monitor podgląd"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "aparência vidro sistema preto transparente escuro desfoque opaco líquido transparência cor de destaque capa arte tela pré-visualização"
+            "value": "aparência vidro sistema preto transparente escuro desfoque opaco líquido transparência degradê spotlight tela pré-visualização"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspeto vidro sistema preto transparente escuro desfoque opaco líquido transparência cor de destaque capa arte ecrã pré-visualização"
+            "value": "aspeto vidro sistema preto transparente escuro desfoque opaco líquido transparência gradiente spotlight ecrã pré-visualização"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "aspect sticlă sistem negru transparent întunecat neclaritate opac lichid transparență culoare de accent copertă ecran previzualizare"
+            "value": "aspect sticlă sistem negru transparent întunecat neclaritate opac lichid transparență degrade spotlight ecran previzualizare"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "оформление стекло система чёрный прозрачный тёмный размытие непрозрачный жидкое прозрачность акцентный цвет обложка дисплей просмотр"
+            "value": "оформление стекло система чёрный прозрачный тёмный размытие непрозрачный жидкое прозрачность градиент spotlight дисплей просмотр"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "vzhľad sklo systém čierna priehľadné tmavý rozmazanie nepriehľadný tekuté priehľadnosť farba zvýraznenia obal monitor náhľad"
+            "value": "vzhľad sklo systém čierna priehľadné tmavý rozmazanie nepriehľadný tekuté priehľadnosť prechod spotlight monitor náhľad"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "videz steklo sistem črno prosojno temno zameglitev neprosojno tekoče prosojnost poudarjena barva naslovnica zaslon predogled"
+            "value": "videz steklo sistem črno prosojno temno zameglitev neprosojno tekoče prosojnost preliv spotlight zaslon predogled"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "utseende glas system svart genomskinlig mörk oskärpa ogenomskinlig flytande genomskinlighet accentfärg omslag skärm förhandsvisning"
+            "value": "utseende glas system svart genomskinlig mörk oskärpa ogenomskinlig flytande genomskinlighet övertoning spotlight skärm förhandsvisning"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ลักษณะที่แสดง กระจก ระบบ ดำ โปร่งใส มืด เบลอ ทึบ ของเหลว ความโปร่งใส สีเน้น ปก จอภาพ ตัวอย่าง"
+            "value": "ลักษณะที่แสดง กระจก ระบบ ดำ โปร่งใส มืด เบลอ ทึบ ของเหลว ความโปร่งใส ไล่ระดับ spotlight จอภาพ ตัวอย่าง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "görünüm cam sistem siyah saydam koyu bulanık opak sıvı saydamlık vurgu rengi kapak ekran önizleme"
+            "value": "görünüm cam sistem siyah saydam koyu bulanık opak sıvı saydamlık degrade spotlight ekran önizleme"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "вигляд скло система чорний прозорий темний розмиття непрозорий рідке прозорість колір акценту обкладинка дисплей перегляд"
+            "value": "вигляд скло система чорний прозорий темний розмиття непрозорий рідке прозорість градієнт spotlight дисплей перегляд"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "giao diện kính hệ thống đen trong suốt tối làm mờ không trong suốt lỏng độ trong suốt màu nhấn bìa màn hình xem trước"
+            "value": "giao diện kính hệ thống đen trong suốt tối làm mờ không trong suốt lỏng độ trong suốt chuyển màu spotlight màn hình xem trước"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "外观 玻璃 系统 黑色 透明 深色 模糊 不透明 液态 透明度 强调色 封面 插图 显示器 预览"
+            "value": "外观 玻璃 系统 黑色 透明 深色 模糊 不透明 液态 透明度 渐变 spotlight 显示器 预览"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "外觀 玻璃 系統 黑色 透明 深色 模糊 不透明 液態 透明度 強調色 封面 插圖 顯示器 預覽"
-          }
-        },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "look glass system black clear dark blur opaque liquid transparency accent colour cover artwork display preview"
-          }
-        },
-        "en-AU": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "look glass system black clear dark blur opaque liquid transparency accent colour cover artwork display preview"
+            "value": "外觀 玻璃 系統 黑色 透明 深色 模糊 不透明 液態 透明度 漸層 spotlight 顯示器 預覽"
           }
         }
       }

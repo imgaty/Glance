@@ -161,7 +161,8 @@ enum MusicBackground: String, CaseIterable, Identifiable {
 }
 
 /// Where the player's color comes from: the playing artwork, the Mac's accent color, or one of the
-/// colors System Settings offers for it.
+/// colors System Settings offers for it. Always the artwork's now: the choice was taken out of
+/// Settings (the user, 2026-12-05), and settings change 3 deletes it.
 enum AccentSource: String, CaseIterable, Identifiable {
     case artwork, system, blue, purple, pink, red, orange, yellow, green, graphite
 

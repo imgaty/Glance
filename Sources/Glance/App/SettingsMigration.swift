@@ -52,7 +52,13 @@ extension Preferences {
                 musicBackground: ["spotlight": MusicBackground.replaceGlass.rawValue],
                 // The Music page, renamed Player.
                 settingsPane: ["music": SettingsPane.player.rawValue],
-            ])
+            ]),
+        // Matching the glass of macOS's own Appearance settings: the notch keeps its own glass,
+        // darkness and blur.
+        2: SettingsChange(removed: ["glassFollowsSystem"]),
+        // The player always takes the cover's colors: the choice of the Mac's accent color or one
+        // of its colors left Settings.
+        3: SettingsChange(removed: ["musicAccentSource"]),
     ]
     /// The last change to how settings are kept that this install has been through.
     static let settingsVersion = "settingsVersion"
@@ -83,7 +89,7 @@ extension Preferences {
             .choice(Choice.allCases.map(\.rawValue))
         }
         var kinds: [String: SettingKind] = [
-            musicBackground: choice(MusicBackground.self), musicLayout: choice(PlayerLayout.self), musicAccentSource: choice(AccentSource.self),
+            musicBackground: choice(MusicBackground.self), musicLayout: choice(PlayerLayout.self),
             musicLeftButton: choice(PlayerSlot.self), musicRightButton: choice(PlayerSlot.self), openTrigger: choice(OpenTrigger.self),
             trayClipboardKeep: choice(ClipboardKeep.self), trayDragOut: choice(TrayDragOut.self), liveActivityPlace: choice(LiveActivityPlace.self),
             settingsPane: choice(SettingsPane.self),
@@ -95,7 +101,7 @@ extension Preferences {
         ]
         let bools =
             [
-                showOnExternalDisplays, glassFollowsSystem, sameLook, notchEnabled, hideInFullScreen, haptics, swipeToOpen, swipeToSkip, swipeToSwitch,
+                showOnExternalDisplays, sameLook, notchEnabled, hideInFullScreen, haptics, swipeToOpen, swipeToSkip, swipeToSwitch,
                 liveActivity, lyrics, musicAnimatedArtwork, musicShowsNewApps, musicAppBadge, musicAccentTimeline, musicDJButton, tray, trayClipboard,
                 trayScreenshots, clockTimerHidesMenuBar, hideMenuBarLiveActivities,
             ] + ActivitiesPage.previews.map(\.key)

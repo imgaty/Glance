@@ -22,7 +22,7 @@ struct NowPlayingView: View {
     @Environment(\.notchThumbnail) private var thumbnail
     @Environment(\.soundMenuChanged) private var soundMenuChanged
     @Environment(\.playerLayout) private var layout
-    @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
+    private let accentSource = AccentSource.artwork
     @AppStorage(Preferences.musicAccentTimeline) private var accentTimeline = false
     @Environment(\.closedNotch) private var closedNotch
     @AppStorage(Preferences.musicLeftButton) private var leftSlot = PlayerSlot.favorite

@@ -374,7 +374,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var keywords: String {
         switch self {
         case .general: String(localized: "login launch startup permissions privacy accessibility about build version source update updates automatically")
-        case .appearance: String(localized: "look glass system black clear dark blur opaque liquid transparency accent color cover artwork display preview")
+        case .appearance: String(localized: "look glass system black clear dark blur opaque liquid transparency gradient spotlight display preview")
         case .player:
             String(
                 localized:

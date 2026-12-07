@@ -16,7 +16,7 @@ import SwiftUI
 /// any room to spare beside the camera.
 struct LiveActivityView: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
-    @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
+    private let accentSource = AccentSource.artwork
     /// The closed notch's height at rest, which the layout is made for.
     let restingHeight: CGFloat
     /// On a Dynamic Island, shorter than a notch and round at its ends, they sit differently.

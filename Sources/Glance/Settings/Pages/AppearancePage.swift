@@ -10,7 +10,7 @@ import Combine
 import SwiftUI
 
 /// How the notch looks: Liquid Glass from black to clear, how much it blurs what's behind it, or
-/// Spotlight's black fading to glass, and the accent color. With more than one display, each keeps
+/// Spotlight's black fading to glass. With more than one display, each keeps
 /// its own look unless they share one; the preview above shows the display being edited. The
 /// background behind the player is in Player.
 struct AppearancePage: View {
@@ -67,16 +67,13 @@ enum GlassSlider {
 /// The look's settings for one display, or the shared one.
 private struct LookEditor: View {
     @ObservedObject private var accessibility = SystemAccessibility.shared
-    @AppStorage private var followsSystem: Bool
     @AppStorage private var darkness: Double
     @AppStorage private var blur: Double
     @AppStorage private var fades: Bool
-    @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
 
     init(display: String, shared: Bool) {
         if !shared { Preferences.seed(display) }
         func key(_ name: String) -> String { shared ? name : Preferences.key(name, for: display) }
-        _followsSystem = AppStorage(wrappedValue: false, key(Preferences.glassFollowsSystem))
         _darkness = AppStorage(wrappedValue: 0, key(Preferences.glassDarkness))
         _blur = AppStorage(wrappedValue: 0, key(Preferences.glassBlur))
         _fades = AppStorage(wrappedValue: false, key(Preferences.glassFades))
@@ -84,18 +81,14 @@ private struct LookEditor: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: $followsSystem.animation(.easeInOut(duration: 0.25))) {
-                Text("Match system Liquid Glass")
-                Text("Uses the style set in Appearance settings.")
-            }
             // Spotlight's glass comes with its own darkness and blur, so the sliders step aside.
-            if !followsSystem && FadingGlass.glass != nil {
+            if FadingGlass.glass != nil {
                 Toggle(isOn: $fades.animation(.easeInOut(duration: 0.25))) {
-                    Text("Fade from black")
+                    Text("Gradient glass")
                     Text("Black at the top, turning to glass toward the bottom, like Spotlight.")
                 }
             }
-            if !followsSystem && !(fades && FadingGlass.glass != nil) {
+            if !(fades && FadingGlass.glass != nil) {
                 // More glass to the right; what's kept is still how dark it is.
                 slider(
                     Binding(get: { GlassSlider.position(darkness: darkness) }, set: { darkness = GlassSlider.darkness(position: $0) }),
@@ -111,13 +104,6 @@ private struct LookEditor: View {
             }
         }
         .disabled(accessibility.opaque)
-        Section {
-            // One choice, as Apple would make it: the cover's colors, or the Mac's own accent.
-            Toggle(isOn: Binding(get: { accentSource == .artwork }, set: { accentSource = $0 ? .artwork : .system })) {
-                Text("Use cover colors")
-                Text("Tints the notch with the cover's colors, instead of your Mac's accent color.")
-            }
-        }
     }
 
     /// As System Settings shows its Liquid Glass slider: a symbol at each end. The symbols get the

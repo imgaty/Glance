@@ -620,9 +620,12 @@
   renamed the Music page to Player.
 - Changed the `Liquid Glass` slider to run from black on the left to clear
   glass on the right. A look already chosen stays as it was.
-- Added `Fade from black` to **Settings > Appearance**: glass that is black at
+- Added `Gradient glass` to **Settings > Appearance**: glass that is black at
   the top and turns evenly to glass toward the bottom, with its own darkness
   and blur in place of the `Liquid Glass` and `Blur` sliders.
+- Removed `Match system Liquid Glass` and `Use artwork colors` from
+  **Settings > Appearance**. The notch always keeps its own glass, and the
+  player always takes the cover's colors.
 - Moved what the gestures do out of the `Gestures` box in
   **Settings > Opening**, to a note under it.
 - Added keyboard selection and removal to **Customize Controls**, alongside

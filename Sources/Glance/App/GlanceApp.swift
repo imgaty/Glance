@@ -399,9 +399,6 @@ enum Preferences {
     static let showOnExternalDisplays = "showOnDisplaysWithoutNotch"
     /// External displays the notch is kept off, one by one, comma separated.
     static let notchHiddenDisplays = "notchHiddenDisplays"
-    /// Whether the notch's glass is the system's Liquid Glass, as set in Appearance settings,
-    /// rather than the darkness and blur below.
-    static let glassFollowsSystem = "glassFollowsSystem"
     /// The open notch from completely clear glass (0) to solid black (1).
     static let glassDarkness = "glassDarkness"
     /// How much the glass blurs what's behind it, from none (0) to fully (1).
@@ -411,7 +408,6 @@ enum Preferences {
     static let glassFades = "glassFades"
     static let musicAccentTimeline = "musicAccentTimeline"
     static let musicLayout = "musicLayout"
-    static let musicAccentSource = "musicAccentSource"
     /// What's on either side of the transport controls (a PlayerSlot), and whether clicking the
     /// waveform opens the lyrics.
     static let musicLeftButton = "musicLeftButton"
@@ -430,7 +426,7 @@ enum Preferences {
     static let musicAppBadge = "musicAppBadge"
 
     /// The settings each display keeps its own of: how its notch looks.
-    static let perDisplay = [glassFollowsSystem, glassDarkness, glassBlur, glassFades, musicBackground]
+    static let perDisplay = [glassDarkness, glassBlur, glassFades, musicBackground]
 
     /// No dots: key-value observing reads a dot as a path, so a change to a dotted key can go
     /// unseen by the notch.

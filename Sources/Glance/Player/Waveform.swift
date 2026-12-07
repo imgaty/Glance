@@ -13,7 +13,7 @@ import SwiftUI
 /// it turns it into the lyrics button.
 struct HeroWaveform: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
-    @AppStorage(Preferences.musicAccentSource) private var accentSource = AccentSource.artwork
+    private let accentSource = AccentSource.artwork
     @Environment(\.notchPaused) private var paused
     let isOpen: Bool
     let lyricsShown: Bool
