@@ -345,6 +345,9 @@ struct ScreenPicture<Page: View, Notch: View>: View {
     var still = true
     /// What lives: the notch, and the camera housing over it.
     var live = true
+    /// The window covers all that shows, from side to side, rather than the desktop showing left of
+    /// it: for the choices' small pictures, which show more of the screen round a wider notch.
+    var windowFills = false
     @ViewBuilder var page: () -> Page
     @ViewBuilder var notch: () -> Notch
 
@@ -352,11 +355,20 @@ struct ScreenPicture<Page: View, Notch: View>: View {
     /// How far left of the middle of the screen the window's left edge is.
     private static var windowLeft: CGFloat { 236 }
 
+    /// How far left of the middle the window's left edge is, and how wide the window is, with
+    /// `shown` points of the screen showing.
+    static func window(shown: CGFloat, fills: Bool) -> (left: CGFloat, width: CGFloat) {
+        let half = shown / 2
+        guard fills, half > windowLeft else { return (windowLeft, windowWidth) }
+        return (half, max(windowWidth, 2 * half))
+    }
+
     var body: some View {
         let edgeHeight = edge ? top.edge : 0
         let visible = CGSize(width: size.width, height: max(size.height - edgeHeight, 0))
         // Windows go as high as the menu bar lets them.
         let windowTop = top.menuBar
+        let window = Self.window(shown: visible.width, fills: windowFills)
         VStack(spacing: 0) {
             if edge {
                 // A MacBook's black glass, or another display's border.
@@ -373,9 +385,9 @@ struct ScreenPicture<Page: View, Notch: View>: View {
                             .frame(width: top.size.width, height: top.size.height)
                         // Half the screen wide, its corner with the traffic lights just left of the notch.
                         PageWindow(page: page)
-                            .frame(width: Self.windowWidth, height: max(visible.height - windowTop + 40, 120))
+                            .frame(width: window.width, height: max(visible.height - windowTop + 40, 120))
                             .padding(.top, windowTop)
-                            .padding(.leading, (Self.windowWidth / 2 - Self.windowLeft) * 2)
+                            .padding(.leading, window.width - 2 * window.left)
                         MenuBarPicture(top: top, shown: visible.width)
                     }
                     .frame(width: visible.width, height: visible.height, alignment: .top)
@@ -409,6 +421,8 @@ struct StillScreen<Page: View>: View {
     let size: CGSize
     let scale: CGFloat
     var edge = true
+    /// As for `ScreenPicture`.
+    var windowFills = false
     @ViewBuilder var page: () -> Page
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -433,7 +447,7 @@ struct StillScreen<Page: View>: View {
                 image = drawn
                 return
             }
-            let content = ScreenPicture(top: top, size: size, edge: edge, live: false, page: page) { EmptyView() }
+            let content = ScreenPicture(top: top, size: size, edge: edge, live: false, windowFills: windowFills, page: page) { EmptyView() }
                 .scaleEffect(scale, anchor: .topLeading)
                 .frame(width: size.width * scale, height: size.height * scale, alignment: .topLeading)
                 .environment(\.colorScheme, colorScheme)
@@ -445,7 +459,7 @@ struct StillScreen<Page: View>: View {
     }
 
     private func key(read: Bool) -> String {
-        "\(Page.self) \(top.screen?.notchID ?? "") \(read) \(colorScheme) \(size.width)x\(size.height) \(scale) \(displayScale) \(edge)"
+        "\(Page.self) \(top.screen?.notchID ?? "") \(read) \(colorScheme) \(size.width)x\(size.height) \(scale) \(displayScale) \(edge) \(windowFills)"
     }
 }
 

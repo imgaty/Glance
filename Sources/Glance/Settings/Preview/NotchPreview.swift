@@ -339,7 +339,9 @@ struct NotchThumbnail: View {
                 let screen = CGSize(width: proxy.size.width / scale, height: proxy.size.height / scale)
                 ZStack(alignment: .top) {
                     // What's under the notch never changes; the notch does, all the time.
-                    StillScreen(top: top, size: screen, scale: scale, edge: false) {
+                    // Round the notch on the side, wider, more of the screen shows: the window
+                    // still covers it, as it does round the notch with the cover on top.
+                    StillScreen(top: top, size: screen, scale: scale, edge: false, windowFills: true) {
                         ApplePage.Still()
                     }
                     ScreenPicture(top: top, size: screen, edge: false, still: false) {

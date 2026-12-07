@@ -648,6 +648,9 @@
   the menu bar menu, and as an accent button in **Settings > General**, which
   says `New update available`, until it's installed or skipped. Updates are
   found and installed as before.
+- Fixed the pictures for `Cover on the side` and for each `Background` in
+  **Settings > Player** showing a dark bar down their left side while the
+  cover was on the side.
 
 ### Accessibility and languages
 
