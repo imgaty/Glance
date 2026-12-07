@@ -493,8 +493,10 @@
   stay as they were. Removed `Fullscreen`, replacing it with `Replace glass`.
 - Fixed background reads reopening Music or Spotify after they were quit,
   and improved Music favorites and volume control for other apps.
-- Fixed `Replace glass` letting the glass, and what's behind the notch, show
-  through the cover's colors and the black above them.
+- Fixed `Replace glass` putting solid black behind the cover's colors, which
+  showed before the colors as the notch opened. The colors now tint the glass,
+  so what's behind the notch shows through them, dimmed and blurred, and they
+  come in with the player as it opens. The black above them stays black.
 
 ### Lyrics
 
