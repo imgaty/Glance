@@ -48,8 +48,8 @@ extension Preferences {
                 "activityPrint",
             ],
             moved: [
-                // Fullscreen, replaced with Replace glass.
-                musicBackground: ["spotlight": MusicBackground.replaceGlass.rawValue],
+                // Fullscreen, replaced with Tint, then called Replace glass.
+                musicBackground: ["spotlight": MusicBackground.tint.rawValue],
                 // The Music page, renamed Player.
                 settingsPane: ["music": SettingsPane.player.rawValue],
             ]),

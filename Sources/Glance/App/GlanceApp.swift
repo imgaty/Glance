@@ -292,7 +292,7 @@ enum Preferences {
     /// it. Someone who had Glance already keeps what they had, chosen or not; only a new install
     /// starts with the new value.
     static let earlierDefaults: [Int: [String: Any]] = [
-        1: [musicBackground: MusicBackground.replaceGlass.rawValue],
+        1: [musicBackground: MusicBackground.tint.rawValue],
         2: [musicAccentTimeline: true, musicAppBadge: false],
         3: [openTrigger: OpenTrigger.both.rawValue],
     ]

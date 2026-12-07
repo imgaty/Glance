@@ -68,8 +68,8 @@ struct SettingsMigrationTests {
             for key in ["notchPage", "notchStyle", style, "activityConnectivity", "swipeToSwitchReversed", "activityPrint", "musicWaveformLyrics", "carriedOverFromNotch"] {
                 #expect(stored(key) == nil, "\(key)")
             }
-            #expect(stored(Preferences.musicBackground) as? String == MusicBackground.replaceGlass.rawValue)
-            #expect(stored(display(Preferences.musicBackground)) as? String == MusicBackground.replaceGlass.rawValue)
+            #expect(stored(Preferences.musicBackground) as? String == MusicBackground.tint.rawValue)
+            #expect(stored(display(Preferences.musicBackground)) as? String == MusicBackground.tint.rawValue)
             #expect(stored(Preferences.settingsPane) as? String == SettingsPane.player.rawValue)
             #expect(stored(NotchModel.orderKey) as? [String] == ["music", "call"])
             #expect(stored(LiveActivityPlace.customKey) as? [String: Bool] == [Preferences.activityCalls: false])
@@ -184,7 +184,7 @@ struct SettingsMigrationTests {
             Preferences.migrateSettings(defaults, domain: name)
             Preferences.keepEarlierDefaults(defaults, domain: name)
 
-            #expect(stored(Preferences.musicBackground) as? String == MusicBackground.replaceGlass.rawValue)
+            #expect(stored(Preferences.musicBackground) as? String == MusicBackground.tint.rawValue)
             #expect(stored(Preferences.openTrigger) as? String == OpenTrigger.both.rawValue)
             #expect(stored(Preferences.musicAccentTimeline) as? Bool == true)
             #expect(stored(Preferences.musicAppBadge) as? Bool == false)

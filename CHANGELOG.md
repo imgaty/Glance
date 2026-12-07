@@ -490,10 +490,12 @@
   Player buttons use native symbol transitions as their state changes.
 - Changed new installs to start with `Background` set to `None`,
   `Tint progress bar` off and `Show app icon on cover` on. Existing choices
-  stay as they were. Removed `Fullscreen`, replacing it with `Replace glass`.
+  stay as they were. Removed `Fullscreen`, replacing it with `Tint`.
 - Fixed background reads reopening Music or Spotify after they were quit,
   and improved Music favorites and volume control for other apps.
-- Fixed `Replace glass` putting solid black behind the cover's colors, which
+- Renamed `Replace glass` to `Tint`, as the cover's colors now tint the glass
+  rather than take its place. The choice stays as it was.
+- Fixed `Tint` putting solid black behind the cover's colors, which
   showed before the colors as the notch opened. The colors now tint the glass
   as it's set in **Settings > Appearance**: dark over black glass, see-through
   over clear glass, blurred over blurred glass, and fading from black with
@@ -650,7 +652,7 @@
 - Added bringing every setting from an earlier version or beta onto what this
   version has, once, the first time it opens: a setting that's gone is cleared
   away, a choice that's gone becomes the one that replaced it, so `Fullscreen`
-  becomes `Replace glass`, and a value Glance can't read goes back to its
+  becomes `Tint`, and a value Glance can't read goes back to its
   default. Every choice Glance still has stays as it was.
 - Changed `Rebuild` in the menu bar to bring in what's new on Glance's branch
   on GitHub before it builds. It stops with the reason if this copy can't

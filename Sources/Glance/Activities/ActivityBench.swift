@@ -209,7 +209,7 @@ final class ActivityBench {
         if Self.scenes.contains(.musicPaging) {
             off[Preferences.tray] = true
             off[Preferences.sameLook] = true
-            off[Preferences.musicBackground] = MusicBackground.replaceGlass.rawValue
+            off[Preferences.musicBackground] = MusicBackground.tint.rawValue
         }
         let shortcutScenes: Set<Scene> = [
             .shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent,

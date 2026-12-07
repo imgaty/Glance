@@ -142,18 +142,19 @@ extension CGRect {
     func holds(_ pointer: CGPoint?) -> Bool { pointer.map(contains) ?? false }
 }
 
-/// The artwork's colors behind the open player: in place of the glass (under the black at the
-/// top), as a spotlight around the cover, or not at all. The raw values keep earlier choices;
-/// "spotlight" was Fullscreen, which is gone, and goes back to the first of these.
+/// The artwork's colors behind the open player: tinting the glass as it's set, as a spotlight
+/// around the cover, or not at all. The raw values keep earlier choices; "spotlight" was
+/// Fullscreen, which is gone, and goes back to the first of these. `Tint` was first called Replace
+/// glass, until it tinted the glass rather than taking its place (the user, 2026-12-07).
 enum MusicBackground: String, CaseIterable, Identifiable {
-    case replaceGlass = "artwork"
+    case tint = "artwork"
     case spotlight = "cover"
     case none
 
     var id: Self { self }
     var title: String {
         switch self {
-        case .replaceGlass: String(localized: "Replace glass")
+        case .tint: String(localized: "Tint")
         case .spotlight: String(localized: "Spotlight")
         case .none: String(localized: "None")
         }

@@ -1161,7 +1161,7 @@ struct NotchView: View {
     private var blur: Double { look.blur }
     /// Shown instead of the display's own background, for Settings' pictures of each one.
     private let backgroundShown: MusicBackground?
-    @State private var lastLitBackground = MusicBackground.replaceGlass
+    @State private var lastLitBackground = MusicBackground.tint
     /// How far Gradient glass has come in, from none to all: its black is drawn in over the notch's
     /// own glass, then Spotlight's glass, which has that black, takes the glass's place; turned off,
     /// the other way round (see `switchGradient`).
@@ -1248,11 +1248,11 @@ struct NotchView: View {
         let outline = model.outline
         // With Increase Contrast on, the colors stay, darker (see `contrastDim`).
         let lit = playerShown && nowPlaying.artwork != nil && background != .none
-        let replacesGlass = lit && background == .replaceGlass
+        let tintsGlass = lit && background == .tint
         // The song's colors tint the glass as it's set, black, clear, blurred or Gradient glass, so
         // what's behind the notch shows through them as it would through the glass; with the notch
         // opaque for Accessibility, they're on black.
-        let tinted = replacesGlass && !accessibility.opaque
+        let tinted = tintsGlass && !accessibility.opaque
         let gradient = gradientShown
         let lyricsShown = heroOpen && model.showsLyrics
         // Contents follow the shell during a press or drag.
@@ -1350,7 +1350,7 @@ struct NotchView: View {
             NowPlayingView(isVisible: playerShown && !paused && !thumbnail, hero: hero)
                 .environment(
                     \.playerOnLight,
-                    lit && background == .replaceGlass && !accessibility.increasesContrast && nowPlaying.flow(from: accentSource)?.isLight == true
+                    lit && background == .tint && !accessibility.increasesContrast && nowPlaying.flow(from: accentSource)?.isLight == true
                 )
                 .frame(width: model.openSize.width, height: model.openSize.height)
                 .padding(.trailing, model.showsLyrics ? model.lyricsWidth : 0)
@@ -1507,8 +1507,8 @@ struct NotchView: View {
                     shape.fill(.black.opacity(spotlight == nil ? GlassLook.black(darkness) * (1 - gradient) * visible : 0))
                 }
                 // With the notch opaque, the song's colors are on black, as all of it is.
-                shape.fill(.black.opacity(replacesGlass && !tinted ? visible : 0))
-                    .animation(Self.fade(in: replacesGlass), value: replacesGlass)
+                shape.fill(.black.opacity(tintsGlass && !tinted ? visible : 0))
+                    .animation(Self.fade(in: tintsGlass), value: tintsGlass)
             }
         }
         // Open, it casts a soft shadow, as the Mac's island's open views do; closed, none.

@@ -1,6 +1,6 @@
 # Design review: Glance
 
-`Created: 10 November 2026` | `Last updated: 11 November 2026`
+`Created: 10 November 2026` | `Last updated: 7 December 2026`
 
 The app’s design findings, verification limits, and source coverage.
 <br>
@@ -338,9 +338,9 @@ iPhone limited-width circles, iPhone Duo adaptations, mobile touch targets and
 iOS Dynamic Type are not applied as literal macOS requirements.
 
 Playback controls and timeline intentionally stay left to right when the
-surrounding content mirrors. Keep the chosen name “Replace glass,” Layout on the
-Player page, the Control Center-style status panel, and the existing no-outline
-treatment. The timer bubble’s presentation remains a separate comparison item
+surrounding content mirrors. Keep the chosen name “Tint” (called “Replace
+glass” until 7 December 2026), Layout on the Player page, the Control
+Center-style status panel, and the existing no-outline treatment. The timer bubble’s presentation remains a separate comparison item
 requiring the agreed real-device reference.
 
 Motion: the code was reviewed for stable view identity, cancellation and

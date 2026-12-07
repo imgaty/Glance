@@ -342,7 +342,7 @@ struct PlayerOptionsTests {
 
     @Test("Backgrounds have names for Settings")
     func backgroundTitles() {
-        #expect(MusicBackground.allCases.map(\.title) == ["Replace glass", "Spotlight", "None"])
+        #expect(MusicBackground.allCases.map(\.title) == ["Tint", "Spotlight", "None"])
     }
 
     @Test("The spotlight goes round the cover and nowhere else, and never reaches the camera housing")

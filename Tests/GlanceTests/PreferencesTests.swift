@@ -143,7 +143,7 @@ struct PreferencesTests {
     @Test(
         "Backgrounds keep the names earlier versions stored",
         arguments: [
-            (MusicBackground.replaceGlass, "artwork"),
+            (MusicBackground.tint, "artwork"),
             (.spotlight, "cover"),
             (.none, "none"),
         ])
