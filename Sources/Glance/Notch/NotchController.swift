@@ -173,9 +173,19 @@ final class NotchController {
         /// Opened with a click, as the Mac's island is: it stays open with the pointer away, until a
         /// click lands outside it, it's swiped up, or the shortcut or Escape closes it.
         case clicked
+        /// Siri, asked from one of its menus, is looking at it: it stays open while Siri's panel is
+        /// up, and a click on that panel isn't outside it (see `SiriPanel`).
+        case siri
     }
 
     private var holds: Set<Hold> = []
+    /// When one of the notch's menus last closed, for Siri asked from it (see `SiriPanel`).
+    private var menuEnded = Date.distantPast
+    /// While Siri looks at the notch: Siri's panel watched, and other apps coming to the front.
+    private var siriWatch: Timer?
+    private var siriFronts: AnyCancellable?
+    /// Siri's panel has been seen since it was asked.
+    private var siriSeen = false
     /// Escape, heard while the notch stays open from a click without taking the keyboard: only
     /// that key is looked at, and only until it closes. It needs Accessibility, as three-finger
     /// swipes do.
@@ -1262,6 +1272,11 @@ final class NotchController {
 
     func clicked(outsideAt p: CGPoint) {
         guard !holds.contains(.sound) else { return }
+        // On Siri's panel, the click is Siri's; anywhere else, Siri's turn is over too.
+        if holds.contains(.siri) {
+            if SiriPanel.frame?.contains(p) == true { return }
+            siriDone(closing: false)
+        }
         if model.state == .open, Self.closes(onClickAt: p, notch: rect(for: .open), bubble: besideBubbleZone) { close(holdUntilExit: false) }
     }
 
@@ -1780,6 +1795,8 @@ final class NotchController {
                 }
                 if self.holds.contains(.menu) || self.holds.contains(.sound) { return }
                 self.giveBackKeys()
+                // Siri, asked from its menu, took it: the notch stays for Siri to see.
+                if self.askedSiri() { return }
                 // Share's picker took it: the notch stays under it.
                 if self.model.state == .open, !Tray.shared.sharing { self.close(holdUntilExit: false) }
             }
@@ -2001,6 +2018,7 @@ final class NotchController {
         giveBackKeys()
         // A menu's hold lasts until the menu is gone (see `menuClosed`).
         holds.subtract([.keyboard, .touch, .drag, .clicked])
+        siriDone(closing: false)
         watchEscape(false)
         // The places to drop stay as the notch closes, rather than the tray showing on its way
         // out; once it's shut, they go.
@@ -2046,10 +2064,70 @@ final class NotchController {
         closeTask = nil
     }
 
-    /// With the menu gone, the notch closes as usual if the pointer is no longer on it.
+    /// With the menu gone, the notch closes as usual if the pointer is no longer on it, unless Siri
+    /// was asked from the menu and has come up.
     private func menuClosed() {
         guard holds.remove(.menu) != nil else { return }
+        menuEnded = .now
+        _ = askedSiri()
         pointerMoved(to: NSEvent.mouseLocation)
+    }
+
+    // MARK: Siri
+
+    /// Ask Siri, chosen in one of the notch's menus (macOS 27 puts it in every menu): Siri looks at
+    /// what's on the screen where it was asked, so the notch stays open under Siri's panel until the
+    /// panel goes, another app comes to the front, or a click lands outside them both. Whether Siri
+    /// has taken over, from its panel or from its app in front, a moment after the menu closed.
+    private func askedSiri() -> Bool {
+        guard model.state == .open, !holds.contains(.siri),
+            SiriPanel.askedFromMenu(menuUp: holds.contains(.menu), menuEnded: menuEnded),
+            SiriPanel.isSiri(NSWorkspace.shared.frontmostApplication) || SiriPanel.frame != nil
+        else { return holds.contains(.siri) }
+        holds.insert(.siri)
+        closeTask?.cancel()
+        closeTask = nil
+        siriSeen = SiriPanel.frame != nil
+        let started = Date.now
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if SiriPanel.frame != nil {
+                    self.siriSeen = true
+                } else if self.siriSeen || Date.now.timeIntervalSince(started) > SiriPanel.afterMenu {
+                    // Its panel has gone, or never came.
+                    self.siriDone(closing: true)
+                }
+            }
+        }
+        timer.tolerance = 0.1
+        RunLoop.main.add(timer, forMode: .common)
+        siriWatch = timer
+        siriFronts = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                MainActor.assumeIsolated {
+                    guard let self, !SiriPanel.isSiri(app), app?.processIdentifier != getpid() else { return }
+                    self.siriDone(closing: true)
+                }
+            }
+        return true
+    }
+
+    /// Siri's turn is over: the notch closes, as it would have when the keyboard went to Siri,
+    /// unless the pointer is on it.
+    private func siriDone(closing: Bool) {
+        guard holds.remove(.siri) != nil else { return }
+        siriWatch?.invalidate()
+        siriWatch = nil
+        siriFronts = nil
+        siriSeen = false
+        guard closing, model.state == .open else { return }
+        if openZone.contains(NSEvent.mouseLocation) {
+            pointerMoved(to: NSEvent.mouseLocation)
+        } else {
+            close(holdUntilExit: false)
+        }
     }
 
     /// A short grace period so grazing the edge doesn't snap the notch shut.

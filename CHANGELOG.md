@@ -600,6 +600,8 @@
   player's title and artist are.
 - Fixed the empty tray cutting off the message about allowing Glance to paste
   from other apps.
+- Fixed the notch closing as soon as **Ask Siri** was chosen in an item's menu,
+  before Siri could see the tray. It now stays open while Siri's panel is up.
 - Clarified clipboard privacy: Glance skips copies marked private and copies
   from known password managers.
 
