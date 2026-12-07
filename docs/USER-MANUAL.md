@@ -1017,7 +1017,7 @@ shows a sharp circle at one end and the same circle blurred at the other.
 | Setting | Operation |
 | --- | --- |
 | `Use the same appearance on all displays` | One look for every display, or a separate one for each (with more than one display) |
-| `Gradient glass` | Glass that is black at the top and turns evenly to glass toward the bottom. It has its own darkness and blur, which the `Liquid Glass` and `Blur` sliders show while it's on. Moving either slider turns it off, and turning it off brings back the look you set before |
+| `Gradient glass` | Glass that is black at the top and turns evenly to glass toward the bottom. It has its own darkness and blur, which the `Liquid Glass` and `Blur` sliders show while it's on. Moving either slider turns it off, and turning it off brings back the look you set before. Turning it on or off eases from one look to the other |
 | `Liquid Glass` | From black on the left to clear glass on the right |
 | `Blur` | How much the glass blurs what's behind it |
 
