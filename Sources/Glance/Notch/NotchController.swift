@@ -1412,10 +1412,11 @@ final class NotchController {
         open()
     }
 
-    /// A finger dragged on the notch, as two fingers on the trackpad: pulled down, it opens; pushed
-    /// up, it closes, or its live activity goes; sideways, the song changes, or the tray's row
-    /// scrolls, gliding on as it's let go. Two fingers sideways on the open notch turn the page, as
-    /// three do on the trackpad, where three on the display are the system's.
+    /// A finger dragged on the notch, as two fingers on the trackpad: pushed up, it closes, or its
+    /// live activity goes; sideways, the song changes, or the tray's row scrolls, gliding on as it's
+    /// let go; pulled down, nothing, as the Mac's own island doesn't open that way. Two fingers
+    /// sideways on the open notch turn the page, as three do on the trackpad, where three on the
+    /// display are the system's.
     private func panned(_ pan: NSPanGestureRecognizer) {
         guard !model.activityControlsHidden else {
             if pan.state == .ended || pan.state == .cancelled { swipeEnded() }
@@ -2193,7 +2194,7 @@ final class NotchController {
         return (pasteboard.readObjects(forClasses: [NSString.self]) as? [String]) ?? []
     }
 
-    // MARK: Scroll: pull down to open, push up to dismiss, swipe sideways to skip
+    // MARK: Scroll: push up to dismiss, swipe sideways to skip
 
     private func scrolled(_ event: NSEvent) {
         guard !model.activityControlsHidden else {
@@ -2237,9 +2238,8 @@ final class NotchController {
         }
 
         if event.phase.isEmpty {
-            // A wheel mouse: each click is a decisive flick.
+            // A wheel mouse: each click is a decisive flick, up only, as a pull down opens nothing.
             guard UserDefaults.standard.bool(forKey: Preferences.swipeToOpen) else { return }
-            if down > 0, model.state != .open { open() }
             if down < 0 { pushedUp() }
             return
         }
@@ -2309,13 +2309,11 @@ final class NotchController {
             return skips ? swiped(by: right) : ()
         }
         guard defaults.bool(forKey: Preferences.swipeToOpen) else { return }
-        // Pushing up on the closed notch, it waits to open on hover: it's being swiped away.
+        // Pushing up on the closed notch, it waits to open on hover: it's being swiped away. Pulled
+        // down, it doesn't open, as the Mac's own island doesn't (the user, 2026-12-07: "there is no
+        // drag to expand the notch so remove that").
         if model.state != .open, pull < 0 { openTask?.cancel() }
-        if !pullFired, model.state != .open, pull > 40 {
-            pullFired = true
-            pull = 0
-            open()
-        } else if !pullFired, pull < (model.state == .open ? -48 : -30) {
+        if !pullFired, pull < (model.state == .open ? -48 : -30) {
             pullFired = true
             pushedUp()
             return
@@ -2323,14 +2321,14 @@ final class NotchController {
         stretch(sideways: true)
     }
 
-    /// The notch, and what's in it a little less, stretches after the fingers, down and across alike:
-    /// down only once it's open or pulled down, never pushed up past its closed size; across, either
-    /// way, alike on both sides, as it stays centered.
+    /// The notch, and what's in it a little less, stretches after the fingers: pushed up, only once
+    /// it's open, never past its closed size, and never down, as a pull down opens nothing; across,
+    /// either way, alike on both sides, as it stays centered.
     private func stretch(sideways: Bool) {
         guard !model.activityControlsHidden else { return }
         let open = model.state == .open
         withAnimation(model.interactingWithTools ? ToolMotion.tracking : NotchMotion.feedback) {
-            if open || pull > 0 { model.stretch = Self.rubberBand(pull) }
+            if open { model.stretch = Self.rubberBand(min(pull, 0)) }
             if sideways { model.lean = Self.sideBand(across) }
         }
     }

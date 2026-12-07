@@ -49,7 +49,7 @@ struct OpeningPage: View {
 
     /// What the swipes do, said under the Gestures box: going between tools only with the tray on.
     static func gesturesFootnote(tray: Bool) -> String {
-        let swipes = String(localized: "Swipe down with two fingers to open the notch, up to close it or swipe a live activity away, and left or right to change songs.")
+        let swipes = String(localized: "Swipe up with two fingers to close the notch or swipe a live activity away, and left or right to change songs.")
         guard tray else { return swipes }
         return swipes + " " + String(localized: "Swipe with three fingers on the open notch, or scroll holding Shift, to go between tools.")
     }

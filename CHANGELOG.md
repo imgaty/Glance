@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 5 December 2026`
+`Created: 11 October 2026` | `Last updated: 7 December 2026`
 
 <br>
 
@@ -521,6 +521,10 @@
   until it's sung.
 
 ### Opening and displays
+
+- Changed the notch to no longer open as two fingers swipe down on it, or a
+  finger drags it down, nor stretch down after them. Swiping up still closes
+  it, or swipes its live activity away.
 
 - Fixed `Haptic feedback` giving no tap as the pointer came onto the notch. It
   now taps once as the notch or its bubble swells under the pointer, whether

@@ -82980,210 +82980,210 @@
         }
       }
     },
-    "Swipe down with two fingers to open the notch, up to close it or swipe a live activity away, and left or right to change songs.": {
+    "Swipe up with two fingers to close the notch or swipe a live activity away, and left or right to change songs.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حرّك بإصبعين لأسفل لفتح الشق، ولأعلى لإغلاقه أو لإبعاد نشاط مباشر، ويمينًا أو يسارًا لتغيير الأغاني."
+            "value": "حرّك بإصبعين لأعلى لإغلاق الشق أو لإبعاد نشاط مباشر، ويمينًا أو يسارًا لتغيير الأغاني."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Llisca cap avall amb dos dits per obrir el notch, cap amunt per tancar-lo o apartar una activitat en directe, i a l’esquerra o a la dreta per canviar de cançó."
+            "value": "Llisca cap amunt amb dos dits per tancar el notch o apartar una activitat en directe, i a l’esquerra o a la dreta per canviar de cançó."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přejeďte dvěma prsty dolů pro otevření výřezu, nahoru pro jeho zavření nebo odsunutí živé aktivity a vlevo nebo vpravo pro změnu skladby."
+            "value": "Přejeďte dvěma prsty nahoru pro zavření výřezu nebo odsunutí živé aktivity a vlevo nebo vpravo pro změnu skladby."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skub ned med to fingre for at åbne notchen, op for at lukke den eller skubbe en liveaktivitet væk, og til venstre eller højre for at skifte sang."
+            "value": "Skub op med to fingre for at lukke notchen eller skubbe en liveaktivitet væk, og til venstre eller højre for at skifte sang."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streiche mit zwei Fingern nach unten, um die Notch zu öffnen, nach oben, um sie zu schließen oder eine Live-Aktivität wegzuwischen, und nach links oder rechts, um Songs zu wechseln."
+            "value": "Streiche mit zwei Fingern nach oben, um die Notch zu schließen oder eine Live-Aktivität wegzuwischen, und nach links oder rechts, um Songs zu wechseln."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε προς τα κάτω με δύο δάχτυλα για να ανοίξετε την εγκοπή, προς τα πάνω για να την κλείσετε ή να απομακρύνετε μια ζωντανή δραστηριότητα, και αριστερά ή δεξιά για αλλαγή τραγουδιού."
+            "value": "Σαρώστε προς τα πάνω με δύο δάχτυλα για να κλείσετε την εγκοπή ή να απομακρύνετε μια ζωντανή δραστηριότητα, και αριστερά ή δεξιά για αλλαγή τραγουδιού."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desliza hacia abajo con dos dedos para abrir el notch, hacia arriba para cerrarlo o descartar una actividad en vivo, y a izquierda o derecha para cambiar de canción."
+            "value": "Desliza hacia arriba con dos dedos para cerrar el notch o descartar una actividad en vivo, y a izquierda o derecha para cambiar de canción."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avaa lovi pyyhkäisemällä alas kahdella sormella, sulje se tai pyyhkäise livetoiminta pois pyyhkäisemällä ylös, ja vaihda kappaletta pyyhkäisemällä vasemmalle tai oikealle."
+            "value": "Sulje lovi tai pyyhkäise livetoiminta pois pyyhkäisemällä ylös kahdella sormella, ja vaihda kappaletta pyyhkäisemällä vasemmalle tai oikealle."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Balayez vers le bas avec deux doigts pour ouvrir l’encoche, vers le haut pour la fermer ou écarter une activité en direct, et à gauche ou à droite pour changer de morceau."
+            "value": "Balayez vers le haut avec deux doigts pour fermer l’encoche ou écarter une activité en direct, et à gauche ou à droite pour changer de morceau."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להחליק למטה בשתי אצבעות לפתיחת המגרעת, למעלה לסגירתה או להרחקת פעילות בזמן אמת, וימינה או שמאלה להחלפת שירים."
+            "value": "יש להחליק למעלה בשתי אצבעות לסגירת המגרעת או להרחקת פעילות בזמן אמת, וימינה או שמאלה להחלפת שירים."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "नॉच खोलने के लिए दो उँगलियों से नीचे स्वाइप करें, उसे बंद करने या लाइव ऐक्टिविटी हटाने के लिए ऊपर, और गीत बदलने के लिए बाएँ या दाएँ।"
+            "value": "नॉच बंद करने या लाइव ऐक्टिविटी हटाने के लिए दो उँगलियों से ऊपर स्वाइप करें, और गीत बदलने के लिए बाएँ या दाएँ।"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite prema dolje s dva prsta za otvaranje zareza, prema gore za zatvaranje ili uklanjanje aktivnosti uživo, a ulijevo ili udesno za promjenu pjesme."
+            "value": "Povucite prema gore s dva prsta za zatvaranje zareza ili uklanjanje aktivnosti uživo, a ulijevo ili udesno za promjenu pjesme."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legyintsen le két ujjal a notch megnyitásához, fel a bezárásához vagy egy élő tevékenység elsöpréséhez, balra vagy jobbra pedig a dalok váltásához."
+            "value": "Legyintsen fel két ujjal a notch bezárásához vagy egy élő tevékenység elsöpréséhez, balra vagy jobbra pedig a dalok váltásához."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gesek ke bawah dengan dua jari untuk membuka takik, ke atas untuk menutupnya atau menyingkirkan aktivitas langsung, dan ke kiri atau kanan untuk mengganti lagu."
+            "value": "Gesek ke atas dengan dua jari untuk menutup takik atau menyingkirkan aktivitas langsung, dan ke kiri atau kanan untuk mengganti lagu."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorri in basso con due dita per aprire il notch, in alto per chiuderlo o scartare un’attività live, e a sinistra o a destra per cambiare brano."
+            "value": "Scorri in alto con due dita per chiudere il notch o scartare un’attività live, e a sinistra o a destra per cambiare brano."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "2本指で下にスワイプしてノッチを開き、上にスワイプして閉じるかライブアクティビティを消し、左右にスワイプして曲を変更します。"
+            "value": "2本指で上にスワイプしてノッチを閉じるかライブアクティビティを消し、左右にスワイプして曲を変更します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "두 손가락으로 아래로 쓸어 노치를 열고, 위로 쓸어 닫거나 실시간 현황을 치우며, 왼쪽이나 오른쪽으로 쓸어 노래를 변경합니다."
+            "value": "두 손가락으로 위로 쓸어 노치를 닫거나 실시간 현황을 치우며, 왼쪽이나 오른쪽으로 쓸어 노래를 변경합니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leret ke bawah dengan dua jari untuk membuka takuk, ke atas untuk menutupnya atau meleret pergi aktiviti langsung, dan ke kiri atau kanan untuk menukar lagu."
+            "value": "Leret ke atas dengan dua jari untuk menutup takuk atau meleret pergi aktiviti langsung, dan ke kiri atau kanan untuk menukar lagu."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip ned med to fingre for å åpne notchen, opp for å lukke den eller sveipe bort en liveaktivitet, og mot venstre eller høyre for å bytte sang."
+            "value": "Sveip opp med to fingre for å lukke notchen eller sveipe bort en liveaktivitet, og mot venstre eller høyre for å bytte sang."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veeg met twee vingers omlaag om de notch te openen, omhoog om hem te sluiten of een live-activiteit weg te vegen, en naar links of rechts om van nummer te wisselen."
+            "value": "Veeg met twee vingers omhoog om de notch te sluiten of een live-activiteit weg te vegen, en naar links of rechts om van nummer te wisselen."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń dwoma palcami w dół, aby otworzyć notch, w górę, aby go zamknąć lub odsunąć aktywność na żywo, a w lewo lub w prawo, aby zmienić utwór."
+            "value": "Przesuń dwoma palcami w górę, aby zamknąć notch lub odsunąć aktywność na żywo, a w lewo lub w prawo, aby zmienić utwór."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para baixo com dois dedos para abrir o notch, para cima para fechá-lo ou dispensar uma atividade ao vivo, e para a esquerda ou direita para mudar de música."
+            "value": "Deslize para cima com dois dedos para fechar o notch ou dispensar uma atividade ao vivo, e para a esquerda ou direita para mudar de música."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para baixo com dois dedos para abrir o notch, para cima para o fechar ou afastar uma atividade em direto, e para a esquerda ou direita para mudar de música."
+            "value": "Deslize para cima com dois dedos para fechar o notch ou afastar uma atividade em direto, e para a esquerda ou direita para mudar de música."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați în jos cu două degete pentru a deschide notch-ul, în sus pentru a-l închide sau a înlătura o activitate live, și la stânga sau la dreapta pentru a schimba melodia."
+            "value": "Glisați în sus cu două degete pentru a închide notch-ul sau a înlătura o activitate live, și la stânga sau la dreapta pentru a schimba melodia."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Смахните вниз двумя пальцами, чтобы открыть вырез, вверх, чтобы закрыть его или смахнуть живое действие, и влево или вправо, чтобы сменить песню."
+            "value": "Смахните вверх двумя пальцами, чтобы закрыть вырез или смахнуть живое действие, и влево или вправо, чтобы сменить песню."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Potiahnite dvoma prstami nadol na otvorenie výrezu, nahor na jeho zatvorenie alebo odsunutie živej aktivity a doľava alebo doprava na zmenu skladby."
+            "value": "Potiahnite dvoma prstami nahor na zatvorenie výrezu alebo odsunutie živej aktivity a doľava alebo doprava na zmenu skladby."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podrsajte navzdol z dvema prstoma za odpiranje izreza, navzgor za zapiranje ali odstranitev dejavnosti v živo, levo ali desno pa za menjavo skladbe."
+            "value": "Podrsajte navzgor z dvema prstoma za zapiranje izreza ali odstranitev dejavnosti v živo, levo ali desno pa za menjavo skladbe."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Svep nedåt med två fingrar för att öppna notchen, uppåt för att stänga den eller svepa bort en liveaktivitet, och åt vänster eller höger för att byta låt."
+            "value": "Svep uppåt med två fingrar för att stänga notchen eller svepa bort en liveaktivitet, och åt vänster eller höger för att byta låt."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ปัดลงด้วยสองนิ้วเพื่อเปิดรอยบาก ปัดขึ้นเพื่อปิดหรือปัดกิจกรรมสดออก และปัดซ้ายหรือขวาเพื่อเปลี่ยนเพลง"
+            "value": "ปัดขึ้นด้วยสองนิ้วเพื่อปิดรอยบากหรือปัดกิจกรรมสดออก และปัดซ้ายหรือขวาเพื่อเปลี่ยนเพลง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Çentiği açmak için iki parmakla aşağı, kapatmak veya bir canlı etkinliği atmak için yukarı, şarkı değiştirmek için sola veya sağa kaydırın."
+            "value": "Çentiği kapatmak veya bir canlı etkinliği atmak için iki parmakla yukarı, şarkı değiştirmek için sola veya sağa kaydırın."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Змахніть униз двома пальцями, щоб відкрити виріз, вгору, щоб закрити його або змахнути активність наживо, і ліворуч чи праворуч, щоб змінити пісню."
+            "value": "Змахніть угору двома пальцями, щоб закрити виріз або змахнути активність наживо, і ліворуч чи праворуч, щоб змінити пісню."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vuốt xuống bằng hai ngón để mở phần khuyết, lên để đóng hoặc vuốt đi một hoạt động trực tiếp, và sang trái hoặc phải để đổi bài hát."
+            "value": "Vuốt lên bằng hai ngón để đóng phần khuyết hoặc vuốt đi một hoạt động trực tiếp, và sang trái hoặc phải để đổi bài hát."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用两根手指向下轻扫打开刘海，向上轻扫关闭或移走实时活动，向左或向右轻扫切换歌曲。"
+            "value": "用两根手指向上轻扫关闭刘海或移走实时活动，向左或向右轻扫切换歌曲。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用兩指向下滑動開啟瀏海，向上滑動關閉或移開即時動態，向左或向右滑動切換歌曲。"
+            "value": "用兩指向上滑動關閉瀏海或移開即時動態，向左或向右滑動切換歌曲。"
           }
         }
       }

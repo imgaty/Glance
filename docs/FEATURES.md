@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 3 December 2026`
+`Created: 11 October 2026` | `Last updated: 7 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -30,8 +30,8 @@ Manual](USER-MANUAL.md#the-tray).
 
 ### Opening the notch
 
-Hover over it, click it, or either, with an optional delay. Swipe down with two
-fingers to open it, up to close it, and sideways to change songs. From any app,
+Hover over it, click it, or either, with an optional delay. Swipe up with two
+fingers to close it, and sideways to change songs. From any app,
 ⌥⇧1 opens it with the player and ⌥⇧2 with the tray, or shortcuts of your
 choice, and the keyboard works it until it closes. On a MacBook Pro with Touch,
 or an iPad over Sidecar, tap it, drag it the same ways with a finger, and touch

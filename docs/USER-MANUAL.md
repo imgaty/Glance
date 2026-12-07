@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 5 December 2026`
+`Created: 11 October 2026` | `Last updated: 7 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -156,7 +156,6 @@ camera housing. Leaving full screen restores the compact activities and bubble.
 | --- | --- |
 | Hover | Swells the notch toward the pointer, and with `Click` does nothing more, whatever live activity shows; with `Hover` or `Hover or click`, opens it after the hover delay, or extends a device or a Focus showing, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
 | Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge, or extends a device or a Focus showing; click and hold, if a hold time is set |
-| Swipe down with two fingers | Opens the notch |
 | Swipe up with two fingers | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it |
 | Swipe left or right with three fingers, on the open notch | Stretches the notch and what's in it with your fingers and switches to the tray, and back to the player, easing into place as you let go (with `Accessibility` allowed) |
@@ -171,9 +170,10 @@ three fingers on the open notch, or hold Shift and scroll, and back to return.
 Three fingers anywhere else still move between desktops. Switching these pages
 in Settings, or turning the Tray off while it shows, uses the same slide.
 
-Pulled with two fingers, the notch stretches after them, down and sideways at
-once when they go at a slant, and what's in it half as much, then settles back
-as you let go. The player, the tray and the lyrics stay where they are.
+Swiped sideways with two fingers, or up while it's open, the notch stretches
+after them, and what's in it half as much, then settles back as you let go.
+Swiping down doesn't open it or stretch it. The player, the tray and the lyrics
+stay where they are.
 
 Opened with a shortcut, the notch stays open until you press it again, click
 elsewhere, or move the pointer onto the notch and away. It takes the keyboard
@@ -205,7 +205,6 @@ works with a finger:
 | Gesture | Operation |
 | --- | --- |
 | Tap | Opens the notch, whatever `Open with` is set to; on a bubble, opens its activity; on a ringing timer, presses its button |
-| Drag down | Opens the notch |
 | Drag up | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording |
 | Drag left or right | Changes songs; on the tray, scrolls it, gliding on as you let go |
 | Drag left or right with two fingers, on the open notch | Switches to the tray, and back to the player |
@@ -1114,7 +1113,7 @@ Activities**, and turns back on what earlier versions turned off there.
 | `Hover delay` | How long the pointer rests on the notch before it opens |
 | `Click and hold` | How long a click is held before it opens |
 | `Haptic feedback` | A light tap as the pointer comes onto the notch or its bubble, as the player starts opening, or when another activity reaches the housing before expanding (at first, as **Force Click and haptic feedback** in **System Settings > Trackpad**); with Reduce Motion, the tap is immediate |
-| `Gestures` | Two-finger swipes down to open and up to close, and left and right to change songs; three-finger swipes on the open notch and scrolling sideways with Shift held to go between tools; and the same drags on a display with Touch, two fingers sideways for the tools. Scrolling goes the way your Mac scrolls |
+| `Gestures` | Two-finger swipes up to close, and left and right to change songs; three-finger swipes on the open notch and scrolling sideways with Shift held to go between tools; and the same drags on a display with Touch, two fingers sideways for the tools. Scrolling goes the way your Mac scrolls |
 | `Open the player` | The keyboard shortcut, ⌥⇧1 at first; click it and type another, or Control-click it to restore ⌥⇧1 |
 | `Open the tray` | The tray's shortcut, ⌥⇧2 at first, changed the same way |
 

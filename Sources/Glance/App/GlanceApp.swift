@@ -464,8 +464,8 @@ enum Preferences {
     static let notchEnabled = "notchEnabled"
     /// The version of a newer release found and not yet installed (see `Updater.foundVersion`).
     static let updateFound = "updateFound"
-    /// The trackpad gestures: two fingers down and up to open and close the notch, sideways to
-    /// change songs.
+    /// The trackpad gestures: two fingers up to close the notch, sideways to change songs. Named
+    /// from when two fingers down opened it, which the Mac's own island doesn't do.
     static let swipeToOpen = "swipeToOpen"
     static let swipeToSkip = "swipeToSkip"
     static let onboardingDone = "onboardingDone"
