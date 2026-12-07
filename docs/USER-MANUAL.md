@@ -1038,7 +1038,7 @@ selected output.
 | Setting | Operation |
 | --- | --- |
 | `Layout` | `Cover on top` or `Cover on the side` |
-| `Background` | `Replace glass`, `Spotlight`, or `None` behind the player (`None` at first). `Replace glass` tints the glass with the cover's colors, so what's behind the notch still shows through them, dimmed and blurred. `Spotlight` is a glow of the cover's colors that comes out of the cover and travels slowly round it, its colors turning, going behind the cover as it passes the camera; it holds still while paused. With more than one display and `Use the same appearance on all displays` off in **Settings > Appearance**, each display keeps its own, chosen with the `Display` menu above it |
+| `Background` | `Replace glass`, `Spotlight`, or `None` behind the player (`None` at first). `Replace glass` tints the glass with the cover's colors, and the glass shows through them as it's set in **Settings > Appearance**: dark over black glass, see-through over clear glass, blurred over blurred glass, and fading from black with `Gradient glass`. `Spotlight` is a glow of the cover's colors that comes out of the cover and travels slowly round it, its colors turning, going behind the cover as it passes the camera; it holds still while paused. With more than one display and `Use the same appearance on all displays` off in **Settings > Appearance**, each display keeps its own, chosen with the `Display` menu above it |
 | `Controls` | The two buttons beside the playback controls |
 | `Lyrics` | Whether clicking the waveform shows the words |
 | `Tint progress bar` | Colors the progress bar with the accent color (off at first) |

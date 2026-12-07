@@ -1221,8 +1221,9 @@ struct NotchView: View {
         // With Increase Contrast on, the colors stay, darker (see `contrastDim`).
         let lit = playerShown && nowPlaying.artwork != nil && background != .none
         let replacesGlass = lit && background == .replaceGlass
-        // The song's colors tint clear glass in place of its black, so what's behind the notch still
-        // shows through them, blurred; with the notch opaque for Accessibility, they're on black.
+        // The song's colors tint the glass as it's set, black, clear, blurred or Gradient glass, so
+        // what's behind the notch shows through them as it would through the glass; with the notch
+        // opaque for Accessibility, they're on black.
         let tinted = replacesGlass && !accessibility.opaque
         let lyricsShown = heroOpen && model.showsLyrics
         // Contents follow the shell during a press or drag.
@@ -1398,11 +1399,9 @@ struct NotchView: View {
         // Swollen under the pointer, the outline reaches past what's in it, which stays where it is.
         .modifier(SteppedOutline(swell: outline))
         // Spotlight's glass brings its own black layer, so this one would darken it twice; closed,
-        // with no glass, it's what keeps the notch black. Under the song's colors the glass is clear,
-        // so this keeps the top black over it.
+        // with no glass, it's what keeps the notch black.
         .background(alignment: .top) {
-            shade.opacity(fades && !tinted ? 1 - visible : 1)
-                .animation(.easeInOut(duration: 0.3), value: tinted)
+            shade.opacity(fades ? 1 - visible : 1)
         }
         .environment(\.demoPointer, model.demoPointer)
         // Stretched sideways, what's in it stretches with it, staying where it is.
@@ -1442,9 +1441,9 @@ struct NotchView: View {
                     // glass downward, half black at the bottom. One glass, whose look changes when
                     // Fade from black is switched: glass faded part way isn't drawn at all, so two
                     // fading into each other left the notch clear in between.
-                    // Under the song's colors it's clear glass, whole as soon as it shows, so the
-                    // colors come in over glass rather than over nothing.
-                    let spotlight = fades && !tinted ? FadingGlass.glass : nil
+                    // Under the song's colors it's whole as soon as it shows, so the colors come in
+                    // over glass rather than over nothing.
+                    let spotlight = fades ? FadingGlass.glass : nil
                     GlassShown(shown: visible, whole: spotlight != nil || tinted) {
                         Color.clear
                             .glassEffect(spotlight ?? .clear, in: shape)
@@ -1463,12 +1462,8 @@ struct NotchView: View {
                             .opacity(spotlight == nil ? 0 : 1)
                             .mask { shape }
                     }
-                    // The glass's black, as dark as set. Under the song's colors, which take its
-                    // place, only what clear glass always has, whatever the glass is set to, so what's
-                    // behind them shows through, dimmed enough for the player to read over a white
-                    // window.
-                    shape.fill(.black.opacity(spotlight == nil ? (tinted ? GlassLook.floor : GlassLook.black(darkness)) * visible : 0))
-                        .animation(.easeInOut(duration: 0.3), value: tinted)
+                    // The glass's black, as dark as set.
+                    shape.fill(.black.opacity(spotlight == nil ? GlassLook.black(darkness) * visible : 0))
                 }
                 // With the notch opaque, the song's colors are on black, as all of it is.
                 shape.fill(.black.opacity(replacesGlass && !tinted ? visible : 0))
@@ -1732,9 +1727,10 @@ struct NotchView: View {
     /// With Increase Contrast on, dimmed further, so the artist's gray reads 4.5 to 1 even on a white
     /// cover's colors, the title far more.
     static let contrastDim = 0.7
-    /// How much of the song's colors there is over the clear glass they replace the black of: what's
-    /// behind the notch shows through the rest, blurred as much as set.
-    static let glassTint = 0.8
+    /// How much of the song's colors there is over the glass: the glass shows through the rest, as
+    /// it's set, so over black they're all but opaque, and over clear glass what's behind the notch
+    /// shows through them, blurred as much as set.
+    static let glassTint = 0.6
 
     /// The song's colors behind the player, and only the player: they grow out of the middle as the
     /// notch opens, and turning to the tray and back, they go and come with the player's own page,

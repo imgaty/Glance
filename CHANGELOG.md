@@ -494,9 +494,10 @@
 - Fixed background reads reopening Music or Spotify after they were quit,
   and improved Music favorites and volume control for other apps.
 - Fixed `Replace glass` putting solid black behind the cover's colors, which
-  showed before the colors as the notch opened. The colors now tint the glass,
-  so what's behind the notch shows through them, dimmed and blurred, and they
-  come in with the player as it opens. The black above them stays black.
+  showed before the colors as the notch opened. The colors now tint the glass
+  as it's set in **Settings > Appearance**: dark over black glass, see-through
+  over clear glass, blurred over blurred glass, and fading from black with
+  `Gradient glass`. They come in with the player as it opens.
 
 ### Lyrics
 
