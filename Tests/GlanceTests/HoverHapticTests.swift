@@ -60,4 +60,39 @@ struct HoverHapticTests {
         #expect(taps == 2)
         controller.pointerMoved(to: away)
     }
+
+    /// With no song, no live activity and the tray off, there's nothing to open, but the notch still
+    /// swells under the pointer, tapping as it does, and opens nothing (the user, 2026-12-07).
+    @Test("With nothing to open, the notch still swells and taps as the pointer comes onto it")
+    func emptyNotchSwells() async throws {
+        _ = NSApplication.shared
+        let defaults = UserDefaults.standard
+        let saved = [Preferences.haptics, Preferences.openTrigger, Preferences.hoverDelay, Preferences.tray].map { ($0, defaults.object(forKey: $0)) }
+        defer { for (key, value) in saved { defaults.set(value, forKey: key) } }
+        defaults.set(true, forKey: Preferences.haptics)
+        defaults.set(OpenTrigger.hover.rawValue, forKey: Preferences.openTrigger)
+        defaults.set(0.0, forKey: Preferences.hoverDelay)
+        defaults.set(false, forKey: Preferences.tray)
+        var taps = 0
+        let perform = Opening.perform
+        Opening.perform = { _ in taps += 1 }
+        defer { Opening.perform = perform }
+
+        let empty = NowPlaying(followsPlayers: false)
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: empty))
+        defer { controller.tearDown() }
+        let resting = NotchController.resting(on: screen)
+        let on = CGPoint(x: resting.centerX, y: screen.frame.maxY - resting.size.height / 2)
+        let away = CGPoint(x: resting.centerX, y: screen.frame.maxY - 300)
+        try await Task.sleep(for: .milliseconds(300))
+        taps = 0
+
+        controller.pointerMoved(to: on)
+        #expect(taps == 1)
+        controller.pointerMoved(to: away)
+        controller.pointerMoved(to: on)
+        #expect(taps == 2)
+        controller.pointerMoved(to: away)
+    }
 }

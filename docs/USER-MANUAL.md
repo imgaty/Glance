@@ -99,7 +99,8 @@ swipe up. Opened by hovering, it closes when the pointer leaves it. The choice
 holds for every live activity: with `Click`, the pointer only swells the notch,
 and a device or a Focus extends only when clicked. With no song, playing or
 paused, and no live activity, there's no player to open: the notch opens to the
-tray, and with the tray off it stays as it is. The player's shortcut then does
+tray, and with the tray off it stays closed, though it still swells under the
+pointer and gives under a click. The player's shortcut then does
 nothing, and swiping stays on the tray. A paused song leaves the notch after a
 moment; clicking or hovering then opens the tray, with the player a swipe away,
 or the player with the tray off. The player's shortcut still opens the player.

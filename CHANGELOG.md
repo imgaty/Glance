@@ -573,7 +573,10 @@
   start with it enabled; existing choices are preserved.
 - Changed quitting or turning Glance off to close the notch before it leaves.
 - Changed the notch to open no player while nothing plays: with no song and no
-  live activity, it opens to the tray, or stays as it is with the tray off.
+  live activity, it opens to the tray, or stays closed with the tray off.
+- Fixed the notch doing nothing under the pointer or a click with no song, no
+  live activity and the tray off. It now swells and leans toward the pointer
+  and gives under a click, as it always does, without opening.
 
 ### Tray
 

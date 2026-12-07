@@ -1190,8 +1190,9 @@ final class NotchController {
             let onBubble = button == nil && bubbleZone?.contains(p) == true
             if onBubble != model.bubbleHovered { hoverBubble(onBubble, at: p) }
             let onNotch = button == nil && !onBubble && interactiveZone.contains(p)
-            // The outline swells under the pointer, leaning toward it, the notch's or the bubble's.
-            model.hover(at: onNotch && model.swells && opensOnHover ? IslandSwell.place(of: p, in: restingRect, rightToLeft: Self.readsRightToLeft) : nil)
+            // The outline swells under the pointer, leaning toward it, the notch's or the bubble's,
+            // even with nothing to open (the user, 2026-12-07: "the notch should follow").
+            model.hover(at: onNotch && model.swells ? IslandSwell.place(of: p, in: restingRect, rightToLeft: Self.readsRightToLeft) : nil)
             model.hoverBubble(at: onBubble ? bubbleZone.map { IslandSwell.place(of: p, in: $0, rightToLeft: Self.readsRightToLeft) } : nil)
             if button != nil {
                 // On a done timer's button the notch stays as it is, so a click there is the button's.
@@ -1200,7 +1201,7 @@ final class NotchController {
                 // The bubble's own: the notch beside it stays as it is.
                 openOnRest(at: p)
             } else if onNotch {
-                if model.state == .closed, !holdUntilExit, opensOnHover { peek() }
+                if model.state == .closed, !holdUntilExit { peek() }
                 openOnRest(at: p)
             } else {
                 holdUntilExit = false
@@ -1476,8 +1477,9 @@ final class NotchController {
             onHover: opening.onHover, buttonHeld: NSEvent.pressedMouseButtons & 1 != 0, announcement: announcement != nil,
             extendable: announcement.map { Self.extendedWing(for: $0, closed: model.closedSize) != nil } ?? false,
             twoActivities: model.detached != nil)
-        // Opening extends an announcement that has an extended view (see `open`).
-        if outcome != .swell { scheduleOpen(after: opening.hoverDelay) }
+        // Opening extends an announcement that has an extended view (see `open`). With nothing to
+        // open, it only swells.
+        if outcome != .swell, opensOnHover { scheduleOpen(after: opening.hoverDelay) }
     }
 
     /// The pointer coming onto the closed notch or its bubble, with `Haptic feedback` on: one light
@@ -1682,8 +1684,9 @@ final class NotchController {
         !playing && activities.isEmpty
     }
 
-    /// Whether hovering the closed notch leads anywhere: with an empty player and the tray off, it
-    /// stays as it is, as there's nothing to open, unless an announcement is showing.
+    /// Whether hovering the closed notch leads anywhere: with an empty player and the tray off,
+    /// there's nothing to open, unless an announcement is showing. It still swells under the pointer
+    /// and gives under a click, as the Mac's own island does with nothing going on.
     private var opensOnHover: Bool { !playerEmpty || Tray.isOn || model.alert != nil }
 
     /// Whether the open notch can turn to a page: never to an empty player.
