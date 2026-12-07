@@ -1077,7 +1077,9 @@ Clock. Turning a switch on shows it at once. The notch and its second bubble
 open separately, after the pointer rests on them or with the chosen click.
 The cycle waits while an activity is open. Its sample controls do not change
 real calls, recordings, timers, or sound routes. With Reduce Motion on, the
-preview stays on what's playing.
+preview stays on what's playing. With `Custom` chosen, pointing at a kind in
+the list shows only that kind in the picture, whether it's on or not, until you
+point at another.
 
 `Show all in` chooses where Live Activities show. `Notch`, the first value,
 shows every one beside the camera, and hides macOS's own in the menu bar, and
@@ -1115,9 +1117,18 @@ Activities**, and turns back on what earlier versions turned off there.
 | `Hover delay` | How long the pointer rests on the notch before it opens |
 | `Click and hold` | How long a click is held before it opens |
 | `Haptic feedback` | A light tap as the pointer comes onto the notch or its bubble, as the player starts opening, or when another activity reaches the housing before expanding (at first, as **Force Click and haptic feedback** in **System Settings > Trackpad**); with Reduce Motion, the tap is immediate |
-| `Gestures` | Two-finger swipes up to close, and left and right to change songs; three-finger swipes on the open notch and scrolling sideways with Shift held to go between tools; and the same drags on a display with Touch, two fingers sideways for the tools. Scrolling goes the way your Mac scrolls |
+| `Gestures` | Two-finger swipes up to close, and left and right to change songs; three-finger swipes on the open notch and scrolling sideways with Shift held to go between tools; and the same drags on a display with Touch, two fingers sideways for the tools. Scrolling goes the way your Mac scrolls. Under it, each gesture, with what it does and how it's made |
 | `Open the player` | The keyboard shortcut, ⌥⇧1 at first; click it and type another, or Control-click it to restore ⌥⇧1 |
 | `Open the tray` | The tray's shortcut, ⌥⇧2 at first, changed the same way |
+
+With the pointer over a gesture under `Gestures`, the picture at the top of the
+page makes it, over and over, on a notch with your notch's look. `Change songs`
+slides from the welcome tour's song to the songs before and after it on its
+album, even offline, without changing what plays. `Go between tools`, listed
+only with the tray on, turns to a made-up tray, the way your Mac scrolls. The
+gesture stays in the picture once the pointer leaves, until you point at
+another one or move the pointer onto the picture, which brings back the notch
+to try. With Reduce Motion on, the picture stays on the notch.
 
 ### Displays
 

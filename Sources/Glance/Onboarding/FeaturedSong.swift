@@ -21,17 +21,45 @@ struct FeaturedSong {
     /// play from the right place at once, rather than jumping there once they've answered.
     let length: Double
     let firstLine: Double
+    /// Its album's songs in order, and how long each is: Settings' picture of changing songs goes to
+    /// the ones either side of it, with the album's cover, so it needs nothing from the internet.
+    var albumSongs: [AlbumSong] = []
+
+    /// A song on the album, and how long it is.
+    struct AlbumSong: Equatable {
+        let title: String
+        let length: Double
+    }
 
     /// The song the tour plays.
     static let tour = FeaturedSong(
-        title: "Paranoid", artist: "Black Sabbath", album: "Paranoid", albumID: 785232473, length: 168, firstLine: 11.74)
+        title: "Paranoid", artist: "Black Sabbath", album: "Paranoid", albumID: 785232473, length: 168, firstLine: 11.74,
+        albumSongs: [
+            AlbumSong(title: "War Pigs", length: 477), AlbumSong(title: "Paranoid", length: 168),
+            AlbumSong(title: "Planet Caravan", length: 272), AlbumSong(title: "Iron Man", length: 356),
+            AlbumSong(title: "Electric Funeral", length: 293), AlbumSong(title: "Hand of Doom", length: 428),
+            AlbumSong(title: "Rat Salad", length: 150), AlbumSong(title: "Fairies Wear Boots", length: 375),
+        ])
+
+    /// The songs before and after `title` on the album, where there are; neither for a song that
+    /// isn't on it, as the made-up song isn't.
+    func around(_ title: String) -> (previous: AlbumSong?, next: AlbumSong?) {
+        guard let place = albumSongs.firstIndex(where: { $0.title == title }) else { return (nil, nil) }
+        return (place > 0 ? albumSongs[place - 1] : nil, place + 1 < albumSongs.count ? albumSongs[place + 1] : nil)
+    }
+
+    /// Where its cover and length are kept once they've come from Apple.
+    private static let kept = URL.cachesDirectory.appending(path: "dev.vibe.Glance/Featured Songs")
+
+    /// Its cover as it was kept the last time it came from Apple, for when it can't be had now.
+    var keptCover: NSImage? { (try? Data(contentsOf: Self.kept.appending(path: "\(albumID).jpg"))).flatMap(NSImage.init(data:)) }
 
     /// Its cover, large, and its length, from Apple's catalog; nil if it can't be found or reached.
     /// The song is picked from its album's tracks, or, should the album have moved, searched for.
     func lookUp() async -> (artwork: NSImage, duration: Double)? {
         // Kept from the last time, so the tour opening again (as it does with each new build) asks
         // Apple for nothing.
-        let folder = URL.cachesDirectory.appending(path: "dev.vibe.Glance/Featured Songs")
+        let folder = Self.kept
         let coverFile = folder.appending(path: "\(albumID).jpg"), lengthFile = folder.appending(path: "\(albumID).txt")
         if let image = (try? Data(contentsOf: coverFile)).flatMap(NSImage.init(data:)),
             let duration = (try? String(contentsOf: lengthFile, encoding: .utf8)).flatMap(Double.init)

@@ -53,21 +53,21 @@ extension SettingsPreview {
     /// How long what stays by itself on screen, like a timer, shows here.
     private static let held = 4.0
 
-    /// Round after round until it's cancelled, starting with the one given. While the notch is open
-    /// under the pointer, it waits. Nothing here touches anything real.
-    func playActivities(song: NowPlaying, startingAt first: PreviewActivity?) async {
+    /// Round after round until it's cancelled, starting with the one given, or only those a row
+    /// chose. While the notch is open under the pointer, it waits. Nothing here touches anything real.
+    func playActivities(song: NowPlaying, startingAt first: PreviewActivity?, only chosen: [PreviewActivity]? = nil) async {
         let hasBattery = BatteryWatch.hasBattery
-        var next = first
+        var next = chosen == nil ? first : nil
         while !Task.isCancelled {
-            let round = PreviewActivity.turnedOn(hasBattery: hasBattery)
+            let round = chosen ?? PreviewActivity.turnedOn(hasBattery: hasBattery)
             if round.isEmpty { await pause(1) }
             let start = next.flatMap(round.firstIndex(of:)) ?? 0
             next = nil
             for activity in round.dropFirst(start) {
                 while model.state != .closed, !Task.isCancelled { await pause(0.3) }
                 guard !Task.isCancelled else { return }
-                // Turned off while its turn came.
-                guard PreviewActivity.turnedOn(hasBattery: hasBattery).contains(activity) else { continue }
+                // Turned off while its turn came; one chosen shows whether it's on or not.
+                guard chosen != nil || PreviewActivity.turnedOn(hasBattery: hasBattery).contains(activity) else { continue }
                 await show(activity, song: song)
                 await pause(Self.between)
                 guard !Task.isCancelled else { return }

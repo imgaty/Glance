@@ -14615,6 +14615,214 @@
         }
       }
     },
+    "Change songs": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير الأغاني"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canviar de cançó"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změnit skladbu"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skift sang"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs wechseln"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Αλλαγή τραγουδιού"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar de canción"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaihda kappaletta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de morceau"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החלפת שירים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "गीत बदलें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Promjena pjesme"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dalváltás"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganti lagu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia brano"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲を変更する"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노래 변경"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tukar lagu"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bytt sang"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Van nummer wisselen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana utworu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar de música"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar de música"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbă melodia"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смена песни"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmena skladby"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menjava skladbe"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Byt låt"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปลี่ยนเพลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şarkı değiştir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зміна пісні"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đổi bài hát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换歌曲"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切換歌曲"
+          }
+        }
+      }
+    },
     "Changing Low Power Mode…": {
       "localizations": {
         "ar": {
@@ -20234,6 +20442,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "關閉"
+          }
+        }
+      }
+    },
+    "Close the notch": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق الشق"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tancar el notch"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zavřít výřez"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luk notchen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notch schließen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Κλείσιμο της εγκοπής"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar el notch"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sulje lovi"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer l’encoche"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "סגירת המגרעת"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नॉच बंद करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatvaranje zareza"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A notch bezárása"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup takik"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi il notch"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ノッチを閉じる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노치 닫기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup takuk"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lukk notchen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De notch sluiten"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamknięcie notcha"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar o notch"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar o notch"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Închide notch-ul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрытие выреза"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatvorenie výrezu"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapiranje izreza"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stäng notchen"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปิดรอยบาก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çentiği kapat"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закриття вирізу"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đóng phần khuyết"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭刘海"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉瀏海"
           }
         }
       }
@@ -33802,6 +34218,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "前往下一頁"
+          }
+        }
+      }
+    },
+    "Go between tools": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنقل بين الأدوات"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anar d’una eina a l’altra"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přepínat mezi nástroji"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skift mellem værktøjer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischen Werkzeugen wechseln"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εναλλαγή εργαλείων"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasar de una herramienta a otra"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siirry työkalusta toiseen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passer d’un outil à l’autre"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מעבר בין כלים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "टूल के बीच जाएँ"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prelazak između alata"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Váltás az eszközök között"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berpindah antar alat"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passa da uno strumento all’altro"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツールを切り替える"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도구 간 이동"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beralih antara alat"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bytt mellom verktøy"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tussen gereedschappen wisselen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przechodzenie między narzędziami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternar entre ferramentas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternar entre ferramentas"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treci de la un instrument la altul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переключение инструментов"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepínanie medzi nástrojmi"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preklapljanje med orodji"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Byt mellan verktyg"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สลับระหว่างเครื่องมือ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Araçlar arasında geç"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перехід між інструментами"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuyển giữa các công cụ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在工具之间切换"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在工具之間切換"
           }
         }
       }
@@ -60676,6 +61300,214 @@
         }
       }
     },
+    "Put away a Live Activity": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إبعاد نشاط مباشر"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apartar una activitat en directe"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odsunout živou aktivitu"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skub en liveaktivitet væk"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Aktivität wegwischen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Απομάκρυνση ζωντανής δραστηριότητας"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apartar una actividad en directo"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siirrä liveseuranta pois"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écarter une activité en direct"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הרחקת פעילות בזמן אמת"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लाइव ऐक्टिविटी हटाएँ"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uklanjanje aktivnosti uživo"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Élő tevékenység elsöprése"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Singkirkan Aktivitas Langsung"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metti via un’attività in tempo reale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブアクティビティを片付ける"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 현황 치우기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ketepikan Aktiviti Langsung"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flytt bort en løpende oppdatering"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een live activiteit wegvegen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odsunięcie wydarzenia na żywo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispensar uma Atividade ao Vivo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afastar uma atividade em tempo real"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Înlătură o activitate live"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрытие живой активности"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odsunutie živej aktivity"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odstranitev dejavnosti v živo"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svep bort en liveaktivitet"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปัดกิจกรรมสดออก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı etkinliği kaldır"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приховання дії наживо"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cất một hoạt động trực tiếp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移走实时活动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移開即時動態"
+          }
+        }
+      }
+    },
     "Quick Look": {
       "localizations": {
         "ar": {
@@ -82772,418 +83604,834 @@
         }
       }
     },
-    "Swipe up with two fingers to close the notch or swipe a live activity away, and left or right to change songs.": {
+    "Swipe left or right with three fingers, or scroll holding Shift": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حرّك بإصبعين لأعلى لإغلاق الشق أو لإبعاد نشاط مباشر، ويمينًا أو يسارًا لتغيير الأغاني."
+            "value": "حرّك لليمين أو اليسار بثلاثة أصابع، أو مرّر مع الضغط على Shift"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Llisca cap amunt amb dos dits per tancar el notch o apartar una activitat en directe, i a l’esquerra o a la dreta per canviar de cançó."
+            "value": "Llisca a l’esquerra o a la dreta amb tres dits, o desplaça’t mantenint premuda la tecla Majúscules"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přejeďte dvěma prsty nahoru pro zavření výřezu nebo odsunutí živé aktivity a vlevo nebo vpravo pro změnu skladby."
+            "value": "Přejeďte třemi prsty doleva nebo doprava, nebo posouvejte s podrženým Shiftem"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skub op med to fingre for at lukke notchen eller skubbe en liveaktivitet væk, og til venstre eller højre for at skifte sang."
+            "value": "Skub til venstre eller højre med tre fingre, eller rul med Skift nede"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streiche mit zwei Fingern nach oben, um die Notch zu schließen oder eine Live-Aktivität wegzuwischen, und nach links oder rechts, um Songs zu wechseln."
+            "value": "Mit drei Fingern nach links oder rechts streichen oder mit gedrückter Umschalttaste scrollen"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε προς τα πάνω με δύο δάχτυλα για να κλείσετε την εγκοπή ή να απομακρύνετε μια ζωντανή δραστηριότητα, και αριστερά ή δεξιά για αλλαγή τραγουδιού."
+            "value": "Σαρώστε αριστερά ή δεξιά με τρία δάχτυλα, ή κάντε κύλιση κρατώντας το Shift"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desliza hacia arriba con dos dedos para cerrar el notch o descartar una actividad en vivo, y a izquierda o derecha para cambiar de canción."
+            "value": "Desliza a la izquierda o a la derecha con tres dedos, o desplázate manteniendo Mayús"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sulje lovi tai pyyhkäise livetoiminta pois pyyhkäisemällä ylös kahdella sormella, ja vaihda kappaletta pyyhkäisemällä vasemmalle tai oikealle."
+            "value": "Pyyhkäise vasemmalle tai oikealle kolmella sormella tai vieritä Vaihto painettuna"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Balayez vers le haut avec deux doigts pour fermer l’encoche ou écarter une activité en direct, et à gauche ou à droite pour changer de morceau."
+            "value": "Balayez vers la gauche ou la droite avec trois doigts, ou faites défiler en maintenant Maj"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להחליק למעלה בשתי אצבעות לסגירת המגרעת או להרחקת פעילות בזמן אמת, וימינה או שמאלה להחלפת שירים."
+            "value": "יש להחליק ימינה או שמאלה בשלוש אצבעות, או לגלול בלחיצה על Shift"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "नॉच बंद करने या लाइव ऐक्टिविटी हटाने के लिए दो उँगलियों से ऊपर स्वाइप करें, और गीत बदलने के लिए बाएँ या दाएँ।"
+            "value": "तीन उँगलियों से बाएँ या दाएँ स्वाइप करें, या Shift दबाकर स्क्रोल करें"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite prema gore s dva prsta za zatvaranje zareza ili uklanjanje aktivnosti uživo, a ulijevo ili udesno za promjenu pjesme."
+            "value": "Povucite ulijevo ili udesno s tri prsta ili listajte držeći Shift"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legyintsen fel két ujjal a notch bezárásához vagy egy élő tevékenység elsöpréséhez, balra vagy jobbra pedig a dalok váltásához."
+            "value": "Legyintsen balra vagy jobbra három ujjal, vagy görgessen a Shift lenyomásával"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gesek ke atas dengan dua jari untuk menutup takik atau menyingkirkan aktivitas langsung, dan ke kiri atau kanan untuk mengganti lagu."
+            "value": "Gesek ke kiri atau kanan dengan tiga jari, atau gulir sambil menahan Shift"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorri in alto con due dita per chiudere il notch o scartare un’attività live, e a sinistra o a destra per cambiare brano."
+            "value": "Scorri a sinistra o a destra con tre dita, o scorri tenendo premuto Maiusc"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "2本指で上にスワイプしてノッチを閉じるかライブアクティビティを消し、左右にスワイプして曲を変更します。"
+            "value": "3本指で左右にスワイプするか、Shiftを押しながらスクロール"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "두 손가락으로 위로 쓸어 노치를 닫거나 실시간 현황을 치우며, 왼쪽이나 오른쪽으로 쓸어 노래를 변경합니다."
+            "value": "세 손가락으로 왼쪽 또는 오른쪽으로 쓸거나 Shift를 누른 채 스크롤"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leret ke atas dengan dua jari untuk menutup takuk atau meleret pergi aktiviti langsung, dan ke kiri atau kanan untuk menukar lagu."
+            "value": "Leret ke kiri atau kanan dengan tiga jari, atau skrol sambil menahan Shift"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip opp med to fingre for å lukke notchen eller sveipe bort en liveaktivitet, og mot venstre eller høyre for å bytte sang."
+            "value": "Sveip mot venstre eller høyre med tre fingre, eller rull mens du holder Skift"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veeg met twee vingers omhoog om de notch te sluiten of een live-activiteit weg te vegen, en naar links of rechts om van nummer te wisselen."
+            "value": "Veeg met drie vingers naar links of rechts, of scrol met Shift ingedrukt"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń dwoma palcami w górę, aby zamknąć notch lub odsunąć aktywność na żywo, a w lewo lub w prawo, aby zmienić utwór."
+            "value": "Przesuń trzema palcami w lewo lub w prawo albo przewijaj z klawiszem Shift"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para cima com dois dedos para fechar o notch ou dispensar uma atividade ao vivo, e para a esquerda ou direita para mudar de música."
+            "value": "Deslize para a esquerda ou direita com três dedos, ou role segurando Shift"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para cima com dois dedos para fechar o notch ou afastar uma atividade em direto, e para a esquerda ou direita para mudar de música."
+            "value": "Deslize para a esquerda ou direita com três dedos, ou percorra mantendo Shift premida"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați în sus cu două degete pentru a închide notch-ul sau a înlătura o activitate live, și la stânga sau la dreapta pentru a schimba melodia."
+            "value": "Glisați la stânga sau la dreapta cu trei degete sau derulați ținând apăsat Shift"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Смахните вверх двумя пальцами, чтобы закрыть вырез или смахнуть живое действие, и влево или вправо, чтобы сменить песню."
+            "value": "Смахните влево или вправо тремя пальцами или прокрутите, удерживая Shift"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Potiahnite dvoma prstami nahor na zatvorenie výrezu alebo odsunutie živej aktivity a doľava alebo doprava na zmenu skladby."
+            "value": "Potiahnite troma prstami doľava alebo doprava, alebo posúvajte s podržaným Shiftom"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podrsajte navzgor z dvema prstoma za zapiranje izreza ali odstranitev dejavnosti v živo, levo ali desno pa za menjavo skladbe."
+            "value": "Podrsajte levo ali desno s tremi prsti ali se pomikajte ob držanju tipke Shift"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Svep uppåt med två fingrar för att stänga notchen eller svepa bort en liveaktivitet, och åt vänster eller höger för att byta låt."
+            "value": "Svep åt vänster eller höger med tre fingrar, eller rulla medan du håller ned Skift"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ปัดขึ้นด้วยสองนิ้วเพื่อปิดรอยบากหรือปัดกิจกรรมสดออก และปัดซ้ายหรือขวาเพื่อเปลี่ยนเพลง"
+            "value": "ปัดซ้ายหรือขวาด้วยสามนิ้ว หรือเลื่อนขณะกด Shift ค้างไว้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Çentiği kapatmak veya bir canlı etkinliği atmak için iki parmakla yukarı, şarkı değiştirmek için sola veya sağa kaydırın."
+            "value": "Üç parmakla sola veya sağa kaydırın ya da Shift’e basılı tutarak kaydırın"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Змахніть угору двома пальцями, щоб закрити виріз або змахнути активність наживо, і ліворуч чи праворуч, щоб змінити пісню."
+            "value": "Змахніть ліворуч чи праворуч трьома пальцями або прокрутіть, утримуючи Shift"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vuốt lên bằng hai ngón để đóng phần khuyết hoặc vuốt đi một hoạt động trực tiếp, và sang trái hoặc phải để đổi bài hát."
+            "value": "Vuốt sang trái hoặc phải bằng ba ngón, hoặc cuộn trong khi giữ Shift"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用两根手指向上轻扫关闭刘海或移走实时活动，向左或向右轻扫切换歌曲。"
+            "value": "用三根手指向左或向右轻扫，或按住 Shift 键滚动"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用兩指向上滑動關閉瀏海或移開即時動態，向左或向右滑動切換歌曲。"
+            "value": "用三指向左或向右滑動，或按住 Shift 鍵捲動"
           }
         }
       }
     },
-    "Swipe with three fingers on the open notch, or scroll holding Shift, to go between tools.": {
+    "Swipe left or right with two fingers": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حرّك بثلاثة أصابع على الشق المفتوح، أو مرّر مع الضغط على Shift، للتنقل بين الأدوات."
+            "value": "حرّك لليمين أو اليسار بإصبعين"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Llisca amb tres dits al notch obert, o desplaça’t mantenint premuda la tecla Majúscules, per anar d’una eina a l’altra."
+            "value": "Llisca a l’esquerra o a la dreta amb dos dits"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přejeďte třemi prsty na otevřeném výřezu, nebo posouvejte s podrženým Shiftem, a přepínejte mezi nástroji."
+            "value": "Přejeďte dvěma prsty doleva nebo doprava"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skub med tre fingre på den åbne notch, eller rul med Skift nede, for at skifte mellem værktøjer."
+            "value": "Skub til venstre eller højre med to fingre"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streiche mit drei Fingern auf der geöffneten Notch oder scrolle mit gedrückter Umschalttaste, um zwischen Werkzeugen zu wechseln."
+            "value": "Mit zwei Fingern nach links oder rechts streichen"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε με τρία δάχτυλα στην ανοιχτή εγκοπή, ή κάντε κύλιση κρατώντας το Shift, για εναλλαγή μεταξύ εργαλείων."
+            "value": "Σαρώστε αριστερά ή δεξιά με δύο δάχτυλα"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desliza con tres dedos sobre el notch abierto, o desplázate manteniendo Mayús, para pasar de una herramienta a otra."
+            "value": "Desliza a la izquierda o a la derecha con dos dedos"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Siirry työkalusta toiseen pyyhkäisemällä kolmella sormella avatulla lovella tai vierittämällä Vaihto painettuna."
+            "value": "Pyyhkäise vasemmalle tai oikealle kahdella sormella"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Balayez avec trois doigts sur l’encoche ouverte, ou faites défiler en maintenant Maj, pour passer d’un outil à l’autre."
+            "value": "Balayez vers la gauche ou la droite avec deux doigts"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להחליק בשלוש אצבעות על המגרעת הפתוחה, או לגלול בלחיצה על Shift, כדי לעבור בין כלים."
+            "value": "יש להחליק ימינה או שמאלה בשתי אצבעות"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "टूल के बीच जाने के लिए खुले नॉच पर तीन उँगलियों से स्वाइप करें, या Shift दबाकर स्क्रोल करें।"
+            "value": "दो उँगलियों से बाएँ या दाएँ स्वाइप करें"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite s tri prsta na otvorenom zarezu ili listajte držeći Shift za prelazak između alata."
+            "value": "Povucite ulijevo ili udesno s dva prsta"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Az eszközök közötti váltáshoz legyintsen három ujjal a nyitott notchon, vagy görgessen a Shift lenyomásával."
+            "value": "Legyintsen balra vagy jobbra két ujjal"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gesek dengan tiga jari pada takik yang terbuka, atau gulir sambil menahan Shift, untuk berpindah antar alat."
+            "value": "Gesek ke kiri atau kanan dengan dua jari"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorri con tre dita sul notch aperto, o scorri tenendo premuto Maiusc, per passare da uno strumento all’altro."
+            "value": "Scorri a sinistra o a destra con due dita"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "開いたノッチ上で3本指でスワイプするか、Shiftを押しながらスクロールして、ツールを切り替えます。"
+            "value": "2本指で左右にスワイプ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "열린 노치에서 세 손가락으로 쓸거나 Shift를 누른 채 스크롤하여 도구 간에 이동합니다."
+            "value": "두 손가락으로 왼쪽 또는 오른쪽으로 쓸기"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leret dengan tiga jari pada takuk yang terbuka, atau skrol sambil menahan Shift, untuk beralih antara alat."
+            "value": "Leret ke kiri atau kanan dengan dua jari"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip med tre fingre på den åpne notchen, eller rull mens du holder Skift, for å bytte mellom verktøy."
+            "value": "Sveip mot venstre eller høyre med to fingre"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veeg met drie vingers op de geopende notch, of scrol met Shift ingedrukt, om tussen gereedschappen te wisselen."
+            "value": "Veeg met twee vingers naar links of rechts"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń trzema palcami na otwartym notchu albo przewijaj z klawiszem Shift, aby przechodzić między narzędziami."
+            "value": "Przesuń dwoma palcami w lewo lub w prawo"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize com três dedos no notch aberto, ou role segurando Shift, para alternar entre ferramentas."
+            "value": "Deslize para a esquerda ou direita com dois dedos"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize com três dedos no notch aberto, ou percorra mantendo Shift premida, para alternar entre ferramentas."
+            "value": "Deslize para a esquerda ou direita com dois dedos"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați cu trei degete pe notch-ul deschis sau derulați ținând apăsat Shift pentru a trece de la un instrument la altul."
+            "value": "Glisați la stânga sau la dreapta cu două degete"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Смахните тремя пальцами по открытому вырезу или прокрутите, удерживая Shift, чтобы переключаться между инструментами."
+            "value": "Смахните влево или вправо двумя пальцами"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Potiahnite troma prstami na otvorenom výreze, alebo posúvajte s podržaným Shiftom, a prepínajte medzi nástrojmi."
+            "value": "Potiahnite dvoma prstami doľava alebo doprava"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podrsajte s tremi prsti na odprtem izrezu ali se pomikajte ob držanju tipke Shift za preklop med orodji."
+            "value": "Podrsajte levo ali desno z dvema prstoma"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Svep med tre fingrar på den öppna notchen, eller rulla medan du håller ned Skift, för att byta mellan verktyg."
+            "value": "Svep åt vänster eller höger med två fingrar"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ปัดด้วยสามนิ้วบนรอยบากที่เปิดอยู่ หรือเลื่อนขณะกด Shift ค้างไว้ เพื่อสลับระหว่างเครื่องมือ"
+            "value": "ปัดซ้ายหรือขวาด้วยสองนิ้ว"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Araçlar arasında geçmek için açık çentikte üç parmakla kaydırın ya da Shift’e basılı tutarak kaydırın."
+            "value": "İki parmakla sola veya sağa kaydırın"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Змахніть трьома пальцями на відкритому вирізі чи прокрутіть, утримуючи Shift, щоб переходити між інструментами."
+            "value": "Змахніть ліворуч чи праворуч двома пальцями"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vuốt bằng ba ngón trên phần khuyết đang mở, hoặc cuộn trong khi giữ Shift, để chuyển giữa các công cụ."
+            "value": "Vuốt sang trái hoặc phải bằng hai ngón"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在打开的刘海上用三根手指轻扫，或按住 Shift 键滚动，即可在工具之间切换。"
+            "value": "用两根手指向左或向右轻扫"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在開啟的瀏海上用三指滑動，或按住 Shift 鍵捲動，即可在工具之間切換。"
+            "value": "用兩指向左或向右滑動"
+          }
+        }
+      }
+    },
+    "Swipe up on it with two fingers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حرّك عليه لأعلى بإصبعين"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llisca-hi cap amunt amb dos dits"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přejeďte po ní dvěma prsty nahoru"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skub op på den med to fingre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit zwei Fingern darauf nach oben streichen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Σαρώστε την προς τα πάνω με δύο δάχτυλα"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza hacia arriba sobre ella con dos dedos"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pyyhkäise sitä ylös kahdella sormella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balayez-la vers le haut avec deux doigts"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש להחליק עליה למעלה בשתי אצבעות"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उस पर दो उँगलियों से ऊपर स्वाइप करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Povucite je prema gore s dva prsta"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legyintsen rajta felfelé két ujjal"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesek ke atas di atasnya dengan dua jari"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorrila in alto con due dita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その上で2本指で上にスワイプ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 위에서 두 손가락으로 위로 쓸기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leret ke atas padanya dengan dua jari"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sveip opp på den med to fingre"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veeg er met twee vingers omhoog over"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń na nim dwoma palcami w górę"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deslize para cima sobre ela com dois dedos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deslize para cima sobre ela com dois dedos"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glisați în sus pe ea cu două degete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смахните её вверх двумя пальцами"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potiahnite ju dvoma prstami nahor"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podrsajte po njej navzgor z dvema prstoma"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svep uppåt på den med två fingrar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปัดขึ้นบนกิจกรรมนั้นด้วยสองนิ้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üzerinde iki parmakla yukarı kaydırın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змахніть її вгору двома пальцями"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuốt lên trên nó bằng hai ngón"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其上用两根手指向上轻扫"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其上用兩指向上滑動"
+          }
+        }
+      }
+    },
+    "Swipe up with two fingers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حرّك لأعلى بإصبعين"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llisca cap amunt amb dos dits"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přejeďte dvěma prsty nahoru"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skub op med to fingre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit zwei Fingern nach oben streichen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Σαρώστε προς τα πάνω με δύο δάχτυλα"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza hacia arriba con dos dedos"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pyyhkäise ylös kahdella sormella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balayez vers le haut avec deux doigts"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש להחליק למעלה בשתי אצבעות"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दो उँगलियों से ऊपर स्वाइप करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Povucite prema gore s dva prsta"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legyintsen felfelé két ujjal"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesek ke atas dengan dua jari"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorri in alto con due dita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2本指で上にスワイプ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 손가락으로 위로 쓸기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leret ke atas dengan dua jari"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sveip opp med to fingre"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veeg met twee vingers omhoog"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń dwoma palcami w górę"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deslize para cima com dois dedos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deslize para cima com dois dedos"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glisați în sus cu două degete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смахните вверх двумя пальцами"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potiahnite dvoma prstami nahor"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podrsajte navzgor z dvema prstoma"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svep uppåt med två fingrar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปัดขึ้นด้วยสองนิ้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İki parmakla yukarı kaydırın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змахніть угору двома пальцями"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuốt lên bằng hai ngón"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用两根手指向上轻扫"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用兩指向上滑動"
           }
         }
       }

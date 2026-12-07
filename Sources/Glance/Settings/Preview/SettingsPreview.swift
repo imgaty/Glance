@@ -138,6 +138,14 @@ final class SettingsPreview: ObservableObject {
         }
     }
 
+    // MARK: The row shown
+
+    /// What the row last under the pointer has the picture show, as Trackpad settings plays the
+    /// gesture of the row under the pointer: it stays once the pointer leaves, until another row is
+    /// hovered, the page changes, or, on the Opening page, the pointer comes to the picture to try
+    /// the notch (see `PreviewRow`).
+    @Published var choice: PreviewChoice?
+
     // MARK: What shows beside the camera
 
     /// Turned on, on the Live Activities page: the picture shows it now and carries on from there
@@ -236,7 +244,9 @@ final class SettingsPreview: ObservableObject {
     private func goHome(_ g: Geometry) {
         openTask?.cancel()
         restPoint = nil
-        model.bubbleHovered = false
+        // Only if it changes: told again with every move of the pointer showing how, it redrew the
+        // whole notch each time.
+        if model.bubbleHovered { model.bubbleHovered = false }
         model.hoverBubble(at: nil)
         switch model.state {
         case .closed, .peek:
@@ -493,15 +503,25 @@ struct PreviewHeader: View {
             // Keep the same scene when its display or appearance scope changes.
             NotchPreview(
                 model: preview.model, display: preview.display, top: preview.top,
-                interactive: pane.restsClosed, hintsOpening: pane == .opening, still: !pane.showsPreview,
+                interactive: pane.restsClosed, hintsOpening: pane == .opening && chosenGesture == nil, still: !pane.showsPreview,
                 demo: onTray && showsDrop ? .dropInTray : nil,
                 pointerOver: $pointerOver
             )
-            .environment(\.notchPaused, !pane.showsPreview)
+            // Under a gesture's picture, it holds still, unseen, rather than playing on.
+            .environment(\.notchPaused, !pane.showsPreview || chosenGesture != nil)
             .environment(\.previewPageMotion, true)
             // The made-up tray the welcome tour shows: what's really in yours stays out of the picture.
             .environment(\.tray, .demo)
+            // The gesture picked on the Opening page, on a picture of its own over this one, so
+            // the notch to try there is left as it was.
+            if let gesture = chosenGesture {
+                // Each its own picture, so one gesture's song never carries over to the next.
+                GesturePicture(gesture: gesture)
+                    .id(gesture)
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.2), value: chosenGesture)
         .frame(height: 200)
         // As the page's groups are rounded.
         .clipShape(RoundedRectangle(cornerRadius: GroupMetrics.radius, style: .continuous))
@@ -515,8 +535,11 @@ struct PreviewHeader: View {
         // it, it's simply there, as the page wants it. The Tray page shows it open on the tray, or
         // with the tray off, on the player.
         .onChange(of: pane, initial: true) { old, new in
+            if old != new { preview.choice = nil }
             settle(animated: old != new && old.showsPreview && new.showsPreview)
         }
+        // Coming to try the notch, the picture is the notch's again.
+        .onChange(of: pointerOver) { if pointerOver, chosenGesture != nil { preview.choice = nil } }
         // Turned on and off, the tray and the player slide past each other, as swiping does.
         .onChange(of: trayOn) { settle(animated: true) }
         // Opened the first time it shows.
@@ -532,10 +555,10 @@ struct PreviewHeader: View {
             showsDrop = true
         }
         // On the Live Activities page, what's turned on there, in turn; with Reduce Motion, it rests.
-        .task(id: "\(pane == .activities) \(preview.activityRequests) \(reduceMotion) \(identity)") {
+        .task(id: "\(pane == .activities) \(preview.activityRequests) \(reduceMotion) \(identity) \(chosenActivities ?? [])") {
             preview.clearActivities()
             guard pane == .activities, !reduceMotion else { return }
-            await preview.playActivities(song: nowPlaying, startingAt: preview.requestedActivity)
+            await preview.playActivities(song: nowPlaying, startingAt: preview.requestedActivity, only: chosenActivities)
         }
         .onDisappear { preview.slidesTray(nil) }
     }
@@ -547,8 +570,96 @@ struct PreviewHeader: View {
         preview.model.turn(to: page, animated: animated)
     }
 
+    /// The gesture a row on the Opening page has the picture play; with Reduce Motion, none.
+    private var chosenGesture: NotchGesture? {
+        guard pane == .opening, !reduceMotion, case .gesture(let gesture) = preview.choice else { return nil }
+        return gesture
+    }
+
+    /// The Live Activities a row on the Live Activities page has the picture show, in place of all
+    /// that are turned on.
+    private var chosenActivities: [PreviewActivity]? {
+        guard pane == .activities, case .activities(let activities) = preview.choice else { return nil }
+        return activities
+    }
+
     /// The current display and appearance scope, used to restart the activity sequence.
     private var identity: String {
         "\(sameLook)-\(preview.display)-\(ObjectIdentifier(preview.model).hashValue)"
+    }
+}
+
+/// What a row of a page has the picture at its top show (see `SettingsPreview.choice`).
+enum PreviewChoice: Hashable {
+    case gesture(NotchGesture)
+    case activities([PreviewActivity])
+}
+
+/// A row that has the picture at the top show what it's about while the pointer is over it, and
+/// is picked out while it does, as Trackpad settings' rows play their gestures.
+struct PreviewRow: ViewModifier {
+    let choice: PreviewChoice
+    @EnvironmentObject private var preview: SettingsPreview
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onHover { if $0 { preview.choice = choice } }
+            .formRowHighlighted(preview.choice == choice)
+    }
+}
+
+extension View {
+    /// Shows `choice` in the picture at the top while the pointer is over it (see `PreviewRow`).
+    func showsInPreview(_ choice: PreviewChoice) -> some View { modifier(PreviewRow(choice: choice)) }
+}
+
+/// The gesture picked on the Opening page, made round after round on a picture of the notch of its
+/// own, with the look and layout yours has: what's playing, or while nothing is, a made-up song, so
+/// there's a song to swipe.
+struct GesturePicture: View {
+    let gesture: NotchGesture
+    @EnvironmentObject private var preview: SettingsPreview
+    @EnvironmentObject private var nowPlaying: NowPlaying
+    /// Its own notch, and for changing songs a copy of the pictures' own song, which it changes to
+    /// the songs either side of it on its album: what plays on the Mac doesn't change, and no one's
+    /// queue can be read. Kept rather than watched: the notch answers them itself, and this picture
+    /// redrawn with every step of a swipe looked up the display each time.
+    @StateObject private var kept = Kept(
+        model: NotchModel.picture(of: ScreenTop(NSScreen.with(id: SettingsPreview.defaultDisplay) ?? NSScreen.main)),
+        song: NowPlaying.fallback.pictured())
+
+    final class Kept: ObservableObject {
+        let model: NotchModel
+        let song: NowPlaying
+        init(model: NotchModel, song: NowPlaying) {
+            self.model = model
+            self.song = song
+        }
+    }
+
+    /// What it plays: what's playing, or the pictures' own song; for changing songs, its copy.
+    private var song: NowPlaying {
+        if gesture == .songs { return kept.song }
+        return nowPlaying.isPlaying ? nowPlaying : NowPlaying.fallback
+    }
+
+    var body: some View {
+        let top = preview.top
+        NotchPreview(model: kept.model, display: preview.display, top: top, still: true, demo: .gesture(gesture))
+            .environmentObject(song)
+            // Made before the pictures' song had its cover, the copy takes it on as it comes: a
+            // moment after it's said, once the song has it and its colors.
+            .onReceive(NowPlaying.fallback.$artwork) { cover in
+                guard gesture == .songs, kept.song.artwork == nil, cover != nil else { return }
+                Task { @MainActor in kept.song.copy(from: .fallback) }
+            }
+            // The made-up tray, as the picture under it has: what's really in yours stays out of it.
+            .environment(\.tray, .demo)
+            .allowsHitTesting(false)
+            .onChange(of: "\(top.notch) \(top.camera)", initial: true) {
+                kept.model.useDisplay(size: top.notch, camera: top.camera)
+            }
     }
 }

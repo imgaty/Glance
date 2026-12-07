@@ -629,8 +629,16 @@
 - Removed `Match system Liquid Glass` and `Use artwork colors` from
   **Settings > Appearance**. The notch always keeps its own glass, and the
   player always takes the cover's colors.
-- Moved what the gestures do out of the `Gestures` box in
-  **Settings > Opening**, to a note under it.
+- Added each gesture under `Gestures` in **Settings > Opening**, with what it
+  does and how it's made. With the pointer over one, the picture at the top of
+  the page makes it on a notch with your notch's look: changing songs slides
+  to the songs before and after the welcome tour's song on its album, even
+  offline, without changing what plays, and going between tools turns to a
+  made-up tray the way your Mac scrolls.
+- Added the picture at the top of **Settings > Live Activities** showing only
+  the kind the pointer is over, with `Custom` chosen.
+- Fixed **Settings > Opening** stuttering while the pointer moved over the
+  picture at its top.
 - Added keyboard selection and removal to **Customize Controls**, alongside
   dragging controls between buttons or out of the player.
 - Updated the welcome tour's navigation, captions, permission controls and

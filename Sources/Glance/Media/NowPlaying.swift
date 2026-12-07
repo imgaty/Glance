@@ -415,6 +415,53 @@ final class NowPlaying: ObservableObject {
         return player
     }
 
+    /// A copy of this song, playing on from where it is, for a picture of its own whose song can
+    /// change, as Settings' picture of changing songs changes it, while what the Mac plays stays as
+    /// it is.
+    func pictured() -> NowPlaying {
+        let copy = NowPlaying(followsPlayers: false)
+        copy.copy(from: self)
+        return copy
+    }
+
+    /// Made up, it takes on `source` as it is now: its song, cover and place in it. For a copy made
+    /// before its song had come from Apple, once it has. With `source` playing the made-up song, as
+    /// the pictures do when the tour's song can't be had, offline say, it stays the tour's song, so
+    /// changing songs still goes through its album, with its cover kept from the last time, if any.
+    func copy(from source: NowPlaying) {
+        guard isDemo else { return }
+        isSong = source.isSong
+        isPlaying = true
+        appBundleID = source.appBundleID
+        options = source.options
+        appIcon = source.appIcon
+        title = source.title
+        artist = source.artist
+        album = source.album
+        duration = source.duration
+        artwork = source.artwork
+        accent = source.accent
+        elapsed = source.position(at: .now)
+        reportedAt = .now
+        let tour = FeaturedSong.tour
+        guard !tour.albumSongs.contains(where: { $0.title == source.title }) else { return }
+        title = tour.title
+        artist = tour.artist
+        album = tour.album
+        duration = tour.length
+        if let cover = tour.keptCover { show(artwork: cover, encoded: nil) }
+    }
+
+    /// Another song from the same album comes on, from its start, with the same cover, as one does
+    /// changing songs. Only a made-up player's: what the Mac plays never changes here.
+    func playPictured(_ song: FeaturedSong.AlbumSong) {
+        guard isDemo else { return }
+        title = song.title
+        duration = song.length
+        elapsed = 0
+        reportedAt = .now
+    }
+
     /// From just before the first line, for most of a verse.
     private static func verse(from firstLine: Double) -> ClosedRange<Double> {
         max(firstLine - 2, 0)...(firstLine + 38)

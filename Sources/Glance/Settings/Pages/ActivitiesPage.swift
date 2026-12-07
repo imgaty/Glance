@@ -12,6 +12,7 @@ import SwiftUI
 /// `LiveActivityPlace`), taking effect at once. Only `Custom` lists the kinds, each with its switch.
 struct ActivitiesPage: View {
     @AppStorage(Preferences.liveActivityPlace) private var place = LiveActivityPlace.notch
+    @EnvironmentObject private var preview: SettingsPreview
     private let hasBattery = BatteryWatch.hasBattery
 
     /// Each kind's switch, and what the Settings picture shows of it.
@@ -33,6 +34,9 @@ struct ActivitiesPage: View {
         var image: NSImage? = nil
         let keys: [String]
         var id: String { keys[0] }
+
+        /// What the picture shows of it, in the order of its switches.
+        var shows: [PreviewActivity] { keys.compactMap { key in ActivitiesPage.previews.first { $0.key == key }?.shows } }
     }
 
     var kinds: [Kind] {
@@ -69,12 +73,19 @@ struct ActivitiesPage: View {
                     Text("Those that don't show in the notch, macOS shows as it does without Glance.")
                 }
             }
+            // Each kind shows in the picture above while the pointer is over it, as Trackpad
+            // settings plays the gesture of the row under the pointer.
             if place == .custom {
                 Section {
-                    ForEach(kinds) { KindSwitch(kind: $0) }
+                    ForEach(kinds) { kind in
+                        KindSwitch(kind: kind)
+                            .showsInPreview(.activities(kind.shows))
+                    }
                 }
             }
         }
+        // The kinds gone, what one of them chose goes too.
+        .onChange(of: place) { if place != .custom, preview.choice != nil { preview.choice = nil } }
     }
 }
 

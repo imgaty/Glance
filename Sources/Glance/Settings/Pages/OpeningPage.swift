@@ -17,6 +17,7 @@ struct OpeningPage: View {
     @AppStorage(Preferences.swipeToSkip) private var swipeToSkip = true
     @AppStorage(Preferences.swipeToSwitch) private var swipeToSwitch = true
     @AppStorage(Preferences.tray) private var trayOn = true
+    @EnvironmentObject private var preview: SettingsPreview
 
     var body: some View {
         Form {
@@ -32,12 +33,21 @@ struct OpeningPage: View {
                 }
                 Toggle("Haptic feedback", isOn: $haptics)
             }
-            // One switch for every swipe, on the trackpad and on a display with Touch, and under its
-            // box what each does, as a footnote, as Trackpad settings says how its gestures are done.
+            // One switch for every swipe, on the trackpad and on a display with Touch, and under it
+            // each swipe, what it does and how it's made, played in the picture above while the
+            // pointer is over it, as Trackpad settings shows its gestures.
             Section {
                 Toggle("Gestures", isOn: gestures)
-            } footer: {
-                Text(Self.gesturesFootnote(tray: trayOn))
+                ForEach(NotchGesture.all(tray: trayOn), id: \.self) { gesture in
+                    LabeledContent {
+                        EmptyView()
+                    } label: {
+                        Text(gesture.title)
+                        Text(gesture.how)
+                    }
+                    .grayedOut(!gestures.wrappedValue)
+                    .showsInPreview(.gesture(gesture))
+                }
             }
             Section {
                 ShortcutRow(action: .music)
@@ -45,13 +55,8 @@ struct OpeningPage: View {
                     .disabled(!trayOn)
             }
         }
-    }
-
-    /// What the swipes do, said under the Gestures box: going between tools only with the tray on.
-    static func gesturesFootnote(tray: Bool) -> String {
-        let swipes = String(localized: "Swipe up with two fingers to close the notch or swipe a live activity away, and left or right to change songs.")
-        guard tray else { return swipes }
-        return swipes + " " + String(localized: "Swipe with three fingers on the open notch, or scroll holding Shift, to go between tools.")
+        // With the tray off, going between tools is gone, and the picture with it.
+        .onChange(of: trayOn) { if !trayOn, preview.choice == .gesture(.tools) { preview.choice = nil } }
     }
 
     /// On while any swipe is, turning them all on or off.
