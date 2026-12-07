@@ -1451,9 +1451,12 @@ struct NotchView: View {
                             .opacity(spotlight == nil ? 0 : 1)
                             .mask { shape }
                     }
-                    // The glass's black, as dark as set, under the song's colors too, so what's
-                    // behind them is dimmed, as clear glass always is, and the player still reads.
-                    shape.fill(.black.opacity(spotlight == nil ? GlassLook.black(darkness) * visible : 0))
+                    // The glass's black, as dark as set. Under the song's colors, which take its
+                    // place, only what clear glass always has, whatever the glass is set to, so what's
+                    // behind them shows through, dimmed enough for the player to read over a white
+                    // window.
+                    shape.fill(.black.opacity(spotlight == nil ? (tinted ? GlassLook.floor : GlassLook.black(darkness)) * visible : 0))
+                        .animation(.easeInOut(duration: 0.3), value: tinted)
                 }
                 // With the notch opaque, the song's colors are on black, as all of it is.
                 shape.fill(.black.opacity(replacesGlass && !tinted ? visible : 0))
