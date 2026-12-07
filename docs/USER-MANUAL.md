@@ -424,9 +424,10 @@ Something dragged onto the notch from another app gets two places to go:
 `Keep in Tray` and `AirDrop`. Each lights up only while the drag is over it.
 To send items already in the tray, right-click
 them and choose Share, which has AirDrop. A link shows its site's icon, which
-Glance fetches from the site, as Messages does. Choosing **Ask Siri** in an
-item's menu keeps the notch open while Siri's panel is up, so Siri can see the
-tray; it closes when Siri's panel does, unless the pointer is on it.
+Glance fetches from the site, as Messages does. Asking Siri something in the
+**Ask Siri** field of an item's menu keeps the notch open while Siri's panel is
+up, so Siri can see the tray; it closes when Siri's panel does, unless the
+pointer is on it.
 
 Files stay where they are; the tray only points to them, and follows them if
 they move. If a file is deleted, it leaves the tray too.
