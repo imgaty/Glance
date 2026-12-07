@@ -340,6 +340,23 @@ struct IslandTriggerTests {
         try await settle { preview.model.state == .closed }
     }
 
+    @Test("A click on an announcement with an extended view, as a device arriving, extends it rather than opening the notch")
+    func clickExtendsAnnouncement() async throws {
+        let preview = SettingsPreview(opening: { Opening(onHover: false, onClick: true, hoverDelay: 0.2, clickDelay: 0, haptics: false) })
+        preview.feelsOpening = false
+        preview.setInteractive(true, animated: false)
+        preview.model.activityReducesMotion = true
+        preview.model.activity = true
+        preview.model.alert = DeviceWatch.alert(name: "AirPods Pro", model: .airpodsPro2, battery: 88)
+        let on = CGPoint(x: 200, y: 15)
+        preview.pointer(at: on, geometry)
+        preview.press(at: on, geometry)
+        preview.release(at: on, geometry)
+        try await settle { preview.model.alertExtended }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(preview.model.state != .open)
+    }
+
     @Test("Opened by the pointer resting on it, it closes as the pointer leaves")
     func hoverClosesOnLeave() async throws {
         let preview = SettingsPreview(opening: { Opening(onHover: true, onClick: true, hoverDelay: 0.05, clickDelay: 0, haptics: false) })

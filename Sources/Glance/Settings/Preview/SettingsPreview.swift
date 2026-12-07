@@ -382,6 +382,14 @@ final class SettingsPreview: ObservableObject {
 
     private func open(fromBubble: Bool? = nil, byClick: Bool = false) {
         guard model.state != .open else { return }
+        // An announcement with an extended view, as a device arriving, opens to that, as on screen
+        // (see `NotchController.open`).
+        if let alert = model.alert, !model.collapsed, NotchController.extendedWing(for: alert, closed: model.closedSize) != nil {
+            openTask?.cancel()
+            restPoint = nil
+            if !model.alertExtended { model.extend() }
+            return
+        }
         openedByClick = byClick
         let bubble = fromBubble ?? model.bubbleHovered
         guard !model.opensToNothing(fromBubble: bubble) else { return }

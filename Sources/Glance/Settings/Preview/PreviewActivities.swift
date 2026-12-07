@@ -172,17 +172,30 @@ extension SettingsPreview {
     }
 
     /// Something the Mac announces, as the notch says it: what's beside the camera folds first, and
-    /// opens again after.
+    /// opens again after. One with an extended view extends clicked, or with the pointer resting on
+    /// it, and stays as long again, as on screen.
     private func say(_ alert: NotchAlert) async {
         let model = model
         let wing = SystemActivityView.wing(for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
+        let extended = NotchController.extendedWing(for: alert, closed: model.closedSize)
         model.changeActivityPresentation {
             model.alertWing = wing
             model.alert = alert
+            if let extended { model.alertExtendedWing = extended } else { model.alertExtended = false }
         }
-        await pause(alert.stays ? Self.held : alert.seconds)
+        var left = alert.stays ? Self.held : alert.seconds
+        var wasExtended = false
+        while left > 0, !Task.isCancelled {
+            await pause(0.1)
+            left -= 0.1
+            if model.alertExtended, !wasExtended { left = alert.seconds }
+            wasExtended = model.alertExtended
+        }
         guard !Task.isCancelled else { return }
-        model.changeActivityPresentation(animation: IslandMotion.fold) { model.alert = nil }
+        model.changeActivityPresentation(animation: IslandMotion.fold) {
+            model.alert = nil
+            model.alertExtended = false
+        }
     }
 
     /// An activity that stays on screen, here for a few seconds.
