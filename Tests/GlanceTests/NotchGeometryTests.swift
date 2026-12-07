@@ -74,6 +74,44 @@ struct GlassLookTests {
         #expect(zip(looks, looks.dropFirst()).allSatisfy { $0 > $1 })
     }
 
+    @Test("While Gradient glass is on, the sliders show its black on average and its 5 points of blur")
+    func gradientGlassOnSliders() {
+        #expect(isClose(GlassLook.black(FadingGlass.darkness), 0.75))
+        #expect(isClose(Double(GlassLook.blur(FadingGlass.blur)), 5))
+        #expect(isClose(GlassSlider.position(darkness: FadingGlass.darkness), 0.2155, tolerance: 1e-4))
+        #expect(isClose(FadingGlass.blur, 0.3514, tolerance: 1e-4))
+    }
+
+    @Test("Gradient glass turned on and off keeps the sliders' look")
+    func gradientGlassKeepsLook() {
+        var look = LookSliders(darkness: 0.3, blur: 0.6, fades: false, gradientThere: true)
+        look.fades = true
+        #expect(look.shownDarkness == FadingGlass.darkness && look.shownBlur == FadingGlass.blur)
+        look.fades = false
+        #expect(look.shownDarkness == 0.3 && look.shownBlur == 0.6)
+    }
+
+    @Test("A slider moved while Gradient glass is on turns it off, the other staying where it showed")
+    func gradientGlassOffByMoving() {
+        var look = LookSliders(darkness: 0.3, blur: 0.6, fades: true, gradientThere: true)
+        look.move(blur: 0.8)
+        #expect(look == LookSliders(darkness: FadingGlass.darkness, blur: 0.8, fades: false, gradientThere: true))
+        look = LookSliders(darkness: 0.3, blur: 0.6, fades: true, gradientThere: true)
+        look.move(darkness: 0.1)
+        #expect(look == LookSliders(darkness: 0.1, blur: FadingGlass.blur, fades: false, gradientThere: true))
+        // Off, a slider only moves itself.
+        look.move(blur: 0.2)
+        #expect(look == LookSliders(darkness: 0.1, blur: 0.2, fades: false, gradientThere: true))
+    }
+
+    @Test("Without Spotlight's glass, the sliders show what they keep")
+    func gradientGlassMissing() {
+        var look = LookSliders(darkness: 0.3, blur: 0.6, fades: true, gradientThere: false)
+        #expect(look.shownDarkness == 0.3 && look.shownBlur == 0.6)
+        look.move(blur: 0.8)
+        #expect(look.darkness == 0.3 && look.fades)
+    }
+
     @Test("The Liquid Glass slider stays within its ends", arguments: [-1.0, -0.01, 1.01, 2])
     func glassSliderClamped(value: Double) {
         #expect((0...1).contains(GlassSlider.position(darkness: value)))

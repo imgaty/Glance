@@ -64,7 +64,40 @@ enum GlassSlider {
     static func darkness(position: Double) -> Double { 1 - min(max(position, 0), 1) }
 }
 
-/// The look's settings for one display, or the shared one.
+/// Appearance's two sliders beside Gradient glass. While it's on they show its own darkness and
+/// blur, and moving one turns it off, starting from the look it showed, so the other slider stays
+/// where it is. Its switch never changes what they keep, so turning it off brings back the look
+/// set before.
+struct LookSliders: Equatable {
+    var darkness: Double
+    var blur: Double
+    var fades: Bool
+    var gradientThere = FadingGlass.glass != nil
+
+    var gradient: Bool { fades && gradientThere }
+    var shownDarkness: Double { gradient ? FadingGlass.darkness : darkness }
+    var shownBlur: Double { gradient ? FadingGlass.blur : blur }
+
+    mutating func move(darkness value: Double) {
+        leaveGradient()
+        darkness = value
+    }
+
+    mutating func move(blur value: Double) {
+        leaveGradient()
+        blur = value
+    }
+
+    private mutating func leaveGradient() {
+        guard gradient else { return }
+        darkness = FadingGlass.darkness
+        blur = FadingGlass.blur
+        fades = false
+    }
+}
+
+/// The look's settings for one display, or the shared one: Gradient glass, then the sliders,
+/// always there (see `LookSliders`).
 private struct LookEditor: View {
     @ObservedObject private var accessibility = SystemAccessibility.shared
     @AppStorage private var darkness: Double
@@ -79,23 +112,27 @@ private struct LookEditor: View {
         _fades = AppStorage(wrappedValue: false, key(Preferences.glassFades))
     }
 
+    private var look: LookSliders { LookSliders(darkness: darkness, blur: blur, fades: fades) }
+
     var body: some View {
         Section {
-            // Spotlight's glass comes with its own darkness and blur, so the sliders step aside.
             if FadingGlass.glass != nil {
                 Toggle(isOn: $fades.animation(.easeInOut(duration: 0.25))) {
                     Text("Gradient glass")
                     Text("Black at the top, turning to glass toward the bottom, like Spotlight.")
                 }
             }
-            if !(fades && FadingGlass.glass != nil) {
-                // More glass to the right; what's kept is still how dark it is.
-                slider(
-                    Binding(get: { GlassSlider.position(darkness: darkness) }, set: { darkness = GlassSlider.darkness(position: $0) }),
-                    title: String(localized: "Liquid Glass"), from: "capsule.on.rectangle.fill", String(localized: "Black"),
-                    to: "capsule.on.rectangle.liquid.glass", String(localized: "Clear"))
-                slider($blur, title: String(localized: "Blur"), from: "circle.fill", String(localized: "None"), to: "circle.fill", String(localized: "Full"), highBlur: 2)
-            }
+            // More glass to the right; what's kept is still how dark it is.
+            slider(
+                Binding(
+                    get: { GlassSlider.position(darkness: look.shownDarkness) },
+                    set: { position in adjust { $0.move(darkness: GlassSlider.darkness(position: position)) } }),
+                title: String(localized: "Liquid Glass"), from: "capsule.on.rectangle.fill", String(localized: "Black"),
+                to: "capsule.on.rectangle.liquid.glass", String(localized: "Clear"))
+            slider(
+                Binding(get: { look.shownBlur }, set: { amount in adjust { $0.move(blur: amount) } }),
+                title: String(localized: "Blur"), from: "circle.fill", String(localized: "None"), to: "circle.fill", String(localized: "Full"),
+                highBlur: 2)
         } footer: {
             if accessibility.reducesTransparency {
                 Text("The notch is opaque while Reduce transparency is on in Accessibility settings.")
@@ -104,6 +141,15 @@ private struct LookEditor: View {
             }
         }
         .disabled(accessibility.opaque)
+    }
+
+    /// A slider moved while Gradient glass is on turns its switch off, moving as it does when clicked.
+    private func adjust(_ change: (inout LookSliders) -> Void) {
+        var changed = look
+        change(&changed)
+        darkness = changed.darkness
+        blur = changed.blur
+        if changed.fades != fades { withAnimation(.easeInOut(duration: 0.25)) { fades = changed.fades } }
     }
 
     /// As System Settings shows its Liquid Glass slider: a symbol at each end. The symbols get the

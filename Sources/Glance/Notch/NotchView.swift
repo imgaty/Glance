@@ -52,6 +52,11 @@ enum GlassLook {
     /// glass and it turns opaque near the end. The top is black whatever this is.
     static let floor = 0.35
     static func black(_ darkness: Double) -> Double { floor + (1 - floor) * darkness * darkness }
+
+    /// The other way round: the setting that gives a blur of `points`, and the darkness that gives
+    /// black at `opacity`.
+    static func amount(blur points: CGFloat) -> Double { pow(min(max(Double(points) / 24, 0), 1), 2.0 / 3) }
+    static func darkness(black opacity: Double) -> Double { ((min(max(opacity, floor), 1) - floor) / (1 - floor)).squareRoot() }
 }
 
 /// Spotlight's search field glass on macOS 27: SwiftUI's private `_Glass.siri` with the subvariant
@@ -78,6 +83,13 @@ enum FadingGlass {
     /// The black layer's opacity at the top and at the bottom, as DesignLibrary sets it.
     static let topBlack = 1.0
     static let bottomBlack = 0.5
+    /// How much its glass blurs what's behind it, in points.
+    static let blurPoints: CGFloat = 5
+
+    /// What Appearance's sliders show while it's on: the darkness whose black is its black layer's
+    /// on average, and its glass's blur.
+    static let darkness = GlassLook.darkness(black: (topBlack + bottomBlack) / 2)
+    static let blur = GlassLook.amount(blur: blurPoints)
 
     /// For Settings' small pictures, which can't draw Liquid Glass: its glass maps what's behind it
     /// from black and white to 0.1 and 1, no brighter than 0.75 (the face of its `glassBackground`

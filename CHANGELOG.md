@@ -622,7 +622,9 @@
   glass on the right. A look already chosen stays as it was.
 - Added `Gradient glass` to **Settings > Appearance**: glass that is black at
   the top and turns evenly to glass toward the bottom, with its own darkness
-  and blur in place of the `Liquid Glass` and `Blur` sliders.
+  and blur, which the `Liquid Glass` and `Blur` sliders show while it's on.
+  Moving either slider turns it off, and turning it off brings back the look
+  set before.
 - Removed `Match system Liquid Glass` and `Use artwork colors` from
   **Settings > Appearance**. The notch always keeps its own glass, and the
   player always takes the cover's colors.
