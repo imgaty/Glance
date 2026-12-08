@@ -171,6 +171,10 @@ three fingers on the open notch, or hold Shift and scroll, and back to return.
 Three fingers anywhere else still move between desktops. Switching these pages
 in Settings, or turning the Tray off while it shows, uses the same slide.
 
+Swipes and scrolling go between these pages, and change songs, the way your Mac
+scrolls, natural or not, with a trackpad or a mouse. Three fingers go the way
+`Natural scrolling` is set in **System Settings > Trackpad**.
+
 Swiped sideways with two fingers, or up while it's open, the notch stretches
 after them, and what's in it half as much, then settles back as you let go.
 Swiping down doesn't open it or stretch it. The player, the tray and the lyrics

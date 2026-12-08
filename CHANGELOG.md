@@ -585,6 +585,10 @@
   display and hide with the menu bar on other displays. New external displays
   start with it enabled; existing choices are preserved.
 - Changed quitting or turning Glance off to close the notch before it leaves.
+- Changed swipes and scrolling between the player and the tray, and those that
+  change songs, to go the way your Mac scrolls, natural or not, with a
+  trackpad or a mouse. Three fingers go as `Natural scrolling` is set for the
+  trackpad.
 - Changed the notch to open no player while nothing plays: with no song and no
   live activity, it opens to the tray, or stays closed with the tray off.
 - Fixed the notch doing nothing under the pointer or a click with no song, no

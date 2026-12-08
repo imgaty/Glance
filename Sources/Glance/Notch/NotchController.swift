@@ -2321,12 +2321,14 @@ final class NotchController {
             if event.phase == .ended || event.phase == .cancelled { swipeEnded() }
             return
         }
-        // Positive means fingers (or wheel) moving down or right, whatever the natural-scrolling setting.
-        let direction: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
-        let down = event.scrollingDeltaY * direction
+        // Which way the notch goes, from the scroll as every app sees it, so it follows how scrolling
+        // goes for whoever uses this Mac: natural or not, a trackpad or a mouse, or turned around by
+        // another app. Against what scrolls: with the fingers when scrolling isn't natural, against
+        // them when it is (the user, 2026-12-05). Positive is down, or right.
+        let down = -event.scrollingDeltaY
         // Sideways the way the page reads: to the right in a language read left to right.
         let sideways = Self.readsRightToLeft ? -event.scrollingDeltaX : event.scrollingDeltaX
-        let right = sideways * direction
+        let right = -sideways
         let onTray = model.state == .open && model.page == .tray
         // A swipe on the tray let go: the row glides on, and settles within its ends.
         guard event.momentumPhase.isEmpty else {
@@ -2352,7 +2354,7 @@ final class NotchController {
         }
         // A wheel, a notch at a time.
         if switches, event.phase.isEmpty {
-            let along = sideways != 0 ? sideways : event.scrollingDeltaY
+            let along = right != 0 ? right : down
             if along != 0 { turn(to: along < 0 ? .tray : .player) }
             return
         }
@@ -2403,16 +2405,15 @@ final class NotchController {
         scrollAxis = nil
     }
 
-    /// The fingers moved: `down` and `right` the way they went, whatever this Mac's scrolling
-    /// direction; `scroll` as far as what scrolls under them goes, along with them under natural
-    /// scrolling or a finger, against them otherwise. Their first movement settles which way the
-    /// swipe goes.
+    /// The fingers moved: `down` and `right` the way the notch and its pages go, as `scrolled`
+    /// says, or along with a finger on the display; `scroll` as far as the tray's row scrolls under
+    /// them, as any row on this Mac does. Their first movement settles which way the swipe goes.
     private func swipeMoved(down: CGFloat, right: CGFloat, scroll: CGPoint, turnsPages: Bool) {
         if scrollAxis == nil {
             guard abs(down) + abs(right) > 2 else { return }
             scrollAxis = abs(right) > abs(down) ? .horizontal : .vertical
         }
-        if turnsPages { return swipedPage(by: scrollAxis == .horizontal ? scroll.x : scroll.y) }
+        if turnsPages { return swipedPage(by: scrollAxis == .horizontal ? right : down) }
         // What it does goes one way, but it stretches the way the fingers go: at a slant, both ways.
         pull += down
         across += right
@@ -2759,12 +2760,12 @@ final class NotchController {
             swipeBegan()
         case .moved(let share):
             // Toward the page on the right counts down, as with a scroll.
-            let points = share * Self.swipeTravel
+            let points = Self.scrolled(share) * Self.swipeTravel
             swipedPage(by: Self.readsRightToLeft ? points : -points)
         case .ended(let flick):
             // Flicked, without getting that far.
             if !pullFired, let flick {
-                let page: NotchPage = flick != Self.readsRightToLeft ? .tray : .player
+                let page: NotchPage = (Self.scrollsNaturally ? !flick : flick) != Self.readsRightToLeft ? .tray : .player
                 if page != model.page, canTurn(to: page) {
                     turn(to: page)
                     Opening.tap(.alignment)
@@ -2776,6 +2777,19 @@ final class NotchController {
 
     /// How many points a whole three-finger swipe is, on the scale of a scroll's.
     private static let swipeTravel: CGFloat = 520
+
+    /// Three fingers go between the pages as two do (the user, 2026-12-05): toward the page on the
+    /// right with the fingers going right when scrolling is natural, going left when it isn't.
+    /// macOS doesn't scroll with three fingers, so no app can turn them around: they go by the
+    /// trackpad's own setting.
+    nonisolated static func scrolled(_ share: CGFloat) -> CGFloat {
+        scrollsNaturally ? -share : share
+    }
+
+    /// Whether this Mac scrolls naturally, as Trackpad settings keep it: on unless it's turned off.
+    nonisolated static var scrollsNaturally: Bool {
+        UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
+    }
 
     /// Shift and a scroll, or three fingers: the pages move as a page scrolled sideways does, the
     /// way this Mac scrolls, the tray to the right of the player. The notch stretches, and what's in

@@ -145,7 +145,7 @@ struct PlayerKeysTests {
         #expect(NotchController.readingOrder(kVK_UpArrow, rightToLeft: true) == kVK_UpArrow)
     }
 
-    @Test("Fingers going left bring the next song in every language, as next is on the right in every language")
+    @Test("A swipe sending the notch left brings the next song in every language, as next is on the right in every language")
     func songsSwipeTheSameWay() {
         // Going left, a swipe counts down; where the notch reads right to left, it counts up.
         #expect(NotchController.bringsNextSong(-60, rightToLeft: false))
@@ -161,6 +161,17 @@ struct PlayerKeysTests {
         #expect(NotchController.pageLean(100) > NotchController.pageLean(50))
         #expect(NotchController.pageLean(100) - NotchController.pageLean(50) < NotchController.pageLean(50) - NotchController.pageLean(0))
         #expect(NotchController.pageLean(100_000) <= 30)
+    }
+
+    @Test("Three fingers go between the pages the other way round when scrolling is natural")
+    func threeFingersScroll() {
+        // Set in the tests' own settings, which come before the Mac's: the Mac's stays as it is.
+        let key = "com.apple.swipescrolldirection"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        UserDefaults.standard.set(true, forKey: key)
+        #expect(NotchController.scrollsNaturally && NotchController.scrolled(0.2) == -0.2)
+        UserDefaults.standard.set(false, forKey: key)
+        #expect(!NotchController.scrollsNaturally && NotchController.scrolled(0.2) == 0.2)
     }
 
     @Test("Up and down go to an activity, through the lyrics' lines, or turn the sound up and down")
