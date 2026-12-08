@@ -698,6 +698,9 @@
   cover was on the side.
 - Fixed the layout and background pictures in **Settings > Player** and the
   welcome tour leaving room for a second line under names that fit on one.
+- Changed the description at the top of **Settings > Player** to say the
+  player controls what's playing in almost any app, from songs and podcasts to
+  a video in your browser.
 
 ### Accessibility and languages
 

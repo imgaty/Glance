@@ -25,7 +25,7 @@ struct PlayerPage: View {
     var body: some View {
         Form {
             Section {
-                PageIntro(.player, String(localized: "Open the notch to see what almost any app is playing, with its cover, its controls and the lyrics."))
+                PageIntro(.player, String(localized: "Open the notch to see and control what's playing in almost any app, from songs and podcasts to a video in your browser."))
             }
             Section {
                 CenteredRow(alignment: .top) {
