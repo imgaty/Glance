@@ -159,6 +159,83 @@ final class Permissions: ObservableObject {
         }
     }
 
+    /// A permission as Settings' switches give and take it.
+    enum Permission {
+        case audio, music, spotify, accessibility
+    }
+
+    /// Asks for a permission. One turned down is first forgotten, as macOS asks only once.
+    func allow(_ permission: Permission) {
+        let ask = { [weak self] in
+            guard let self else { return }
+            switch permission {
+            case .audio: requestAudio()
+            case .music: requestControl(of: PlayerScripting.music)
+            case .spotify: requestSpotify()
+            case .accessibility: askForAccessibility()
+            }
+        }
+        var turnedDown: [String] = []
+        switch permission {
+        case .audio: if audio == .denied { turnedDown = [Self.audioReset] }
+        case .music: if musicControl == .denied { turnedDown = [Self.automationReset] }
+        case .spotify:
+            if spotifyControl == .denied { turnedDown.append(Self.automationReset) }
+            if accessibility == .denied { turnedDown.append(Self.accessibilityReset) }
+        case .accessibility: if accessibility == .denied { turnedDown = [Self.accessibilityReset] }
+        }
+        guard !turnedDown.isEmpty else { return ask() }
+        reset(turnedDown, then: ask)
+    }
+
+    /// Takes a permission back, as `tccutil reset` does: macOS forgets Glance's answer, so what it
+    /// was for stops, and the next request asks again. macOS keeps Glance's control of other apps
+    /// as one permission, so taking back Music's takes back Spotify's too, and Spotify's leaves
+    /// Accessibility, which has its own switch.
+    func remove(_ permission: Permission) {
+        switch permission {
+        case .audio: reset([Self.audioReset])
+        case .music, .spotify: reset([Self.automationReset])
+        case .accessibility: reset([Self.accessibilityReset])
+        }
+    }
+
+    nonisolated private static let audioReset = "AudioCapture"
+    nonisolated private static let accessibilityReset = "Accessibility"
+    nonisolated private static let automationReset = "AppleEvents"
+
+    /// Has macOS forget Glance's answers for these, then reads them again. Only Glance.app itself
+    /// does: tests, run by another app, would reset that app's instead.
+    private func reset(_ services: [String], then done: @escaping () -> Void = {}) {
+        guard let bundle = Bundle.main.bundleIdentifier, bundle == "dev.vibe.Glance" else { return done() }
+        DispatchQueue.global().async {
+            for service in services {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+                process.arguments = ["reset", service, bundle]
+                process.standardOutput = FileHandle.nullDevice
+                process.standardError = FileHandle.nullDevice
+                guard (try? process.run()) != nil else { continue }
+                process.waitUntilExit()
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if services.contains(Self.automationReset) {
+                        for app in [PlayerScripting.music, PlayerScripting.spotify]
+                        where NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) != nil {
+                            self.automationReads[app, default: 0] += 1
+                            self.set(.notDetermined, for: app)
+                        }
+                    }
+                    if services.contains(Self.accessibilityReset) { self.accessibility = .notDetermined }
+                    if services.contains(Self.audioReset) { self.audio = .notDetermined }
+                    self.refresh()
+                    done()
+                }
+            }
+        }
+    }
+
     func openSettings(for state: KeyPath<Permissions, State>) {
         let pane = state == \.audio ? "Privacy_ScreenCapture" : state == \.accessibility ? "Privacy_Accessibility" : "Privacy_Automation"
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)

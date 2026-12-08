@@ -65,9 +65,8 @@ still shows your Mac's actual outputs.
 The first time Glance opens, a short tour shows each feature, sets up the
 choices that matter, and asks for the permissions: **Request…** beside each one
 brings up macOS's own question, and one already allowed reads `Allowed`.
-`Control Music` and `Control Spotify` show only with that app on your Mac. To see the permissions again, use
-**Settings > General > Permissions > Review…**: they open over the Settings
-window, and **Done** closes them.
+`Control Music` and `Control Spotify` show only with that app on your Mac. To
+change them later, use **Settings > General > Permissions**.
 
 The page dots sit between the navigation buttons, or above them when the labels
 need more room. Layout and background names wrap under their pictures without
@@ -962,7 +961,7 @@ Glance's icon in the menu bar opens a menu:
 | Item | Operation |
 | --- | --- |
 | `Glance` switch | Turns the notch off on every display, until it's turned back on |
-| `Check for Updates…` | Looks for a new version now; reads `Update…`, with a dot, while a new version waits, and shows it |
+| `Check for Updates…` | Opens **Settings > General > Software Update** and looks for a new version; reads `Update…`, with a dot, while a new version waits |
 | `Rebuild` | Brings in what's new on Glance's branch on GitHub, then builds Glance again from its source and relaunches it (builds made from source only) |
 | `Glance Settings…` | Opens Settings |
 | `Quit Glance` | Closes the notch away, then quits Glance, as any other way of quitting it does but `Force Quit` |
@@ -994,12 +993,15 @@ After that, they change only in Glance. An update keeps every setting as it was.
 
 ### General
 
-| Setting | Operation |
+General starts with its icon and what's in it, then a row for each page inside
+it. Click a row to open its page in the same place; **Back** (⌘[) returns to
+General. Scrolled past its header, General's name moves to the window's title.
+
+| Page | Operation |
 | --- | --- |
-| `Open at login` | Starts Glance when you log in |
-| `Permissions` | Shows each permission, why it's asked and whether it's allowed, over the Settings window |
-| `Check for Updates…` | Looks for a new version now; while a new version waits, reads `Update…` and shows it, with `New update available` beside the version |
-| `Update automatically` | Looks for, downloads and installs new versions on its own |
+| `About` | Glance's icon and version; in a build made from source, when it was built and from where |
+| `Software Update` | Looks for a new version as it opens. A new version shows with its size and **Update Now**, and the info button beside it shows what's new; while it downloads, a bar shows how much has come, and **Cancel** stops it. Under it, `Update automatically` looks for, downloads and installs new versions on its own. A red badge on its row means a new version waits |
+| `Permissions` | Each permission, with why it's asked and a switch that's on while it's allowed: turning one on asks for it, and turning it off takes it back. macOS keeps control of `Music` and `Spotify` as one permission, so turning off either turns off both. Under them, `Open at login` starts Glance when you log in |
 
 Opening lyrics in the preview makes room for a narrower lyrics column while
 keeping the player readable. Closing lyrics restores the normal preview size.
@@ -1154,10 +1156,10 @@ different display reshapes the same Settings preview, keeping its current page.
 
 ## Permissions
 
-The welcome tour and permission review use a grouped form. A green checkmark
-beside the permission name means access is allowed. Each row explains why
-access is used, with its action centered beside the name and explanation.
-Colors follow the light or dark appearance. The form scrolls when needed.
+In the welcome tour, each permission explains why it's asked, with
+**Request…** beside it, or `Allowed` once it is. In
+**Settings > General > Permissions**, each has a switch instead, on while it's
+allowed.
 
 Once control of Music or Spotify has been confirmed, **Allow Access** keeps the
 last answer while that player is closed. It checks again when the player runs
@@ -1188,15 +1190,15 @@ macOS asks for each of these the first time Glance needs it. Review them in
 
 Glance looks for a new version once a day. With **Update automatically** on, it
 downloads and installs it the next time Glance quits; otherwise it asks first.
-To check now, use **Check for Updates…** in the menu bar menu or in
-**Settings > General**.
+To check now, open **Settings > General > Software Update**, or choose
+**Check for Updates…** in the menu bar menu, which opens it.
 
 While a new version waits, Glance's icon in the menu bar turns your accent
-color, and **Check for Updates…** reads **Update…**: with a dot in the menu
-bar menu, and as an accent button in **Settings > General**, which says
-`New update available`. Choose it to see the new version and install it. The
-icon goes back to its own colors once it's installed, or once you choose
-**Skip This Version**.
+color, **Check for Updates…** reads **Update…** with a dot in the menu bar menu,
+and **Software Update** has a red badge in **Settings > General**. Software
+Update shows the new version, with its size and what's new: choose
+**Update Now** to download and install it, and Glance opens again once it's in
+place. The icon goes back to its own colors once it's installed.
 
 Updates come from Glance's
 [releases](https://github.com/imgaty/Glance/releases), and are installed only if

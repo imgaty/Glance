@@ -87,8 +87,10 @@ final class SettingsWindowController {
     private var lastFrame: NSRect?
 
     private func fill(_ window: NSWindow, nowPlaying: NowPlaying) {
-        let view = SettingsView { [weak window] pane in
-            window?.title = pane.title
+        let view = SettingsView { _ in
+        } onTitle: { [weak window] title, shows in
+            window?.title = title
+            window?.titleVisibility = shows ? .visible : .hidden
         }
         .environmentObject(nowPlaying)
         let controller = NSHostingController(rootView: view)
@@ -97,6 +99,7 @@ final class SettingsWindowController {
         controller.sizingOptions = [.minSize, .maxSize]
         // It opens on the page last shown, before the window could take that page's title.
         window.title = SettingsPane.last.title
+        window.titleVisibility = SettingsPane.last == .general ? .hidden : .visible
         window.contentViewController = controller
         // Taking the pages shrinks the window to its smallest: it opens where it was, or, the first
         // time, as tall as System Settings does, in the middle of the screen.

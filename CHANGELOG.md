@@ -680,9 +680,19 @@
   Activities icon, a clock on blue.
 - Added Glance's icon in the menu bar turning your accent color while a new
   version waits, with `Check for Updates…` reading `Update…`, with a dot in
-  the menu bar menu, and as an accent button in **Settings > General**, which
-  says `New update available`, until it's installed or skipped. Updates are
-  found and installed as before.
+  the menu bar menu, and a red badge on `Software Update` in
+  **Settings > General**, until it's installed.
+- Changed **Settings > General** to start with its icon and what's in it, then
+  a row for each page inside it, `About`, `Software Update` and `Permissions`,
+  which opens in the same place, with **Back** returning to General.
+- Added `Software Update` in **Settings > General**, where updates are found,
+  downloaded and installed in place of a separate window: the new version with
+  its size, what's new and **Update Now**, a bar while it downloads with
+  **Cancel**, and `Update automatically` under it. It looks again each time it
+  opens, and `Check for Updates…` in the menu bar menu opens it.
+- Changed `Permissions` in **Settings > General** to a page with a switch for
+  each permission, on while it's allowed: turning one on asks for it, and
+  turning it off takes it back. `Open at login` moved there.
 - Fixed the pictures for `Cover on the side` and for each `Background` in
   **Settings > Player** showing a dark bar down their left side while the
   cover was on the side.

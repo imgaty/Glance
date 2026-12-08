@@ -87,7 +87,9 @@ final class StatusBarController: NSObject {
             for item in menu.items { item.preferredImageVisibility = .hidden }
         }
 
-        canCheckWatch = Updater.shared.$canCheck.sink { [weak self] can in self?.updatesItem.isEnabled = can }
+        // It opens Settings, so it's there whenever Glance can update, busy or not.
+        canCheckWatch = Updater.shared.$isAvailable.sink { [weak self] can in self?.updatesItem.isEnabled = can }
+        Updater.shared.onShow = { [weak self] in self?.showUpdates() }
         // The icon in the accent color, and Update… in the menus, while a new version waits.
         updateWatch = Updater.shared.$foundVersion.sink { [weak self] version in
             self?.icon?.setTinted(version != nil)
@@ -125,7 +127,7 @@ final class StatusBarController: NSObject {
         panel.close()
         switch action {
         case .toggle: break
-        case .checkForUpdates: Updater.shared.checkForUpdates()
+        case .checkForUpdates: openUpdates()
         case .rebuild: rebuild()
         case .settings: onOpenSettings?()
         case .quit: NSApp.terminate(nil)
@@ -137,7 +139,7 @@ final class StatusBarController: NSObject {
     /// panel's own; with no row lit, Space is the switch's, if it has the focus.
     private func key(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return false }
-        let rows = StatusMenu.rows(state, canCheck: Updater.shared.canCheck, updateWaiting: Updater.shared.foundVersion != nil)
+        let rows = StatusMenu.rows(state, canCheck: Updater.shared.isAvailable, updateWaiting: Updater.shared.foundVersion != nil)
         let next: StatusMenu.Action?
         switch event.specialKey {
         case .downArrow?: next = StatusMenu.step(rows, from: state.lit, by: 1)
@@ -169,7 +171,20 @@ final class StatusBarController: NSObject {
         return true
     }
 
-    @objc private func updatesFromMenu() { Updater.shared.checkForUpdates() }
+    @objc private func updatesFromMenu() { openUpdates() }
+
+    /// Check for Updates… opens Settings on Software Update, where Glance looks, as the Apple menu's
+    /// Software Update badge opens System Settings there.
+    private func openUpdates() {
+        showUpdates()
+        Updater.shared.checkForUpdates()
+    }
+
+    private func showUpdates() {
+        SettingsPane.last = .general
+        SettingsCommands.shared.open(SettingsPlace(.softwareUpdate))
+        onOpenSettings?()
+    }
     @objc private func recognizeMusicFromMenu() {
         guard canLaunchActivity?() == true, UserDefaults.standard.bool(forKey: Preferences.activityRecognition) else { return }
         onRecognizeMusic?()
@@ -607,7 +622,7 @@ struct StatusMenu: View {
     }
 
     var body: some View {
-        let rows = Self.rows(state, canCheck: updater.canCheck, updateWaiting: updater.foundVersion != nil)
+        let rows = Self.rows(state, canCheck: updater.isAvailable, updateWaiting: updater.foundVersion != nil)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Glance")

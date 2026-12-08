@@ -453,6 +453,10 @@ extension NotchModel {
 @Observable
 final class ShownPage {
     var page: SettingsPane
+    /// A page inside it, such as General's Software Update.
+    var subpage: SettingsSubpage?
+    /// General's header, with its name, is in sight: the window's title stays hidden.
+    var headerHoldsTitle = true
 
     init(page: SettingsPane = .general) {
         self.page = page

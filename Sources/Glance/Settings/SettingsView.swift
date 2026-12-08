@@ -10,12 +10,15 @@ import SwiftUI
 
 /// The sidebar of pages with its search field, and the page chosen, with back and forward.
 struct SettingsView: View {
-    /// The window's title follows the page shown.
+    /// The page shown in the sidebar.
     var onPage: (SettingsPane) -> Void = { _ in }
-    @State private var pane: SettingsPane? = SettingsPane.last
+    /// The window's title follows the page shown; it's hidden while General's own header shows it.
+    var onTitle: (_ title: String, _ shows: Bool) -> Void = { _, _ in }
+    /// The page shown: one of the sidebar's, or a page inside it, such as General's Software Update.
+    @State private var shown = SettingsPlace(SettingsPane.last)
     @State private var query = ""
     /// The pages visited, for back and forward.
-    @State private var history: [SettingsPane] = []
+    @State private var history: [SettingsPlace] = []
     @State private var place = 0
     @State private var travelling = false
     @StateObject private var preview = SettingsPreview()
@@ -26,7 +29,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(panes, selection: $pane) { pane in
+            List(panes, selection: selection) { pane in
                 // Not a Label: the sidebar would shrink and dim its icon. System Settings' tiles are
                 // 20 points, 19 from the window's edge and 7 from the name.
                 HStack(spacing: 7) {
@@ -48,11 +51,11 @@ struct SettingsView: View {
                 max: SettingsWindowController.sidebarWidth)
         } detail: {
             // The preview stays put; only the page under it scrolls.
-            let shown = pane ?? .general
+            let shown = self.shown
             VStack(spacing: 0) {
                 // Kept on the pages without it, folded away, so it's never built again on the way
                 // back, and carries on where it was.
-                PreviewPanel(pane: shown)
+                PreviewPanel(pane: shown.pane)
                     .frame(height: shown.showsPreview ? 220 : 0, alignment: .top)
                     .clipped()
                     .opacity(shown.showsPreview ? 1 : 0)
@@ -96,40 +99,61 @@ struct SettingsView: View {
         // Next time the window opens, the notch opens with it again, and the desktop pictures are
         // read again.
         .onDisappear {
-            SettingsPane.last = pane ?? .general
+            SettingsPane.last = shown.pane
             preview.revealed = false
             Wallpapers.shared.forget()
         }
-        .onChange(of: pane, initial: true) {
-            let shown = pane ?? .general
-            shownPage.page = shown
-            onPage(shown)
+        .onChange(of: shown, initial: true) {
+            shownPage.page = shown.pane
+            shownPage.subpage = shown.subpage
             guard !travelling else { return travelling = false }
             history = Array(history.prefix(place + 1)) + (history.last == shown && place == history.count - 1 ? [] : [shown])
             place = history.count - 1
         }
         // Saving the last page broadcasts a defaults change to every appearance binding.
         // Let the page and preview settle first; rapid navigation saves only its final choice.
-        .task(id: pane) {
-            let selected = pane ?? .general
+        .task(id: shown.pane) {
+            let selected = shown.pane
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             if SettingsPane.last != selected { SettingsPane.last = selected }
         }
-        .onChange(of: query) { if let first = panes.first, !panes.contains(pane ?? .general) { pane = first } }
+        .onChange(of: query) { if let first = panes.first, !panes.contains(shown.pane) { shown = SettingsPlace(first) } }
         // What the View menu asks for goes through here, and what it can do follows the pages visited.
         .onAppear {
             let commands = SettingsCommands.shared
             commands.go = { go(by: $0) }
-            commands.show = { pane = $0 }
+            commands.show = { shown = SettingsPlace($0) }
+            commands.visit = { shown = $0 }
             commands.search = { searching = true }
+            // A page asked for before the window was there, such as Software Update from the menu.
+            if let pending = commands.pending {
+                commands.pending = nil
+                shown = pending
+            }
         }
         .onDisappear { SettingsCommands.shared.reset() }
-        .onChange(of: "\(place) \(history.count) \(pane?.rawValue ?? "")", initial: true) {
+        // System Settings' General names itself in its header, and in the title only once that's
+        // scrolled away.
+        .onChange(of: "\(shown) \(shownPage.headerHoldsTitle)", initial: true) {
+            onPage(shown.pane)
+            onTitle(shown.title, shown != SettingsPlace(.general) || !shownPage.headerHoldsTitle)
+        }
+        .onChange(of: "\(place) \(history.count) \(shown)", initial: true) {
             let commands = SettingsCommands.shared
             commands.canGoBack = place > 0
             commands.canGoForward = place < history.count - 1
-            commands.shown = pane
+            commands.shown = shown.pane
+        }
+    }
+
+    /// The sidebar's choice: a page there shows it from its top, leaving any page inside it.
+    private var selection: Binding<SettingsPane?> {
+        Binding {
+            shown.pane
+        } set: { pane in
+            guard let pane, SettingsPlace(pane) != shown else { return }
+            shown = SettingsPlace(pane)
         }
     }
 
@@ -138,8 +162,44 @@ struct SettingsView: View {
         guard history.indices.contains(target) else { return }
         place = target
         travelling = true
-        pane = history[target]
+        shown = history[target]
     }
+}
+
+/// A page inside one of the sidebar's, as System Settings' General opens About and Software Update:
+/// in the same place, with its name for the window's title, back returning to the page it's in.
+enum SettingsSubpage: String, CaseIterable {
+    case about, softwareUpdate, permissions
+
+    var pane: SettingsPane { .general }
+
+    var title: String {
+        switch self {
+        case .about: String(localized: "About")
+        case .softwareUpdate: String(localized: "Software Update")
+        case .permissions: String(localized: "Permissions")
+        }
+    }
+}
+
+/// Where the Settings window is: one of the sidebar's pages, or a page inside it.
+struct SettingsPlace: Hashable, CustomStringConvertible {
+    var pane: SettingsPane
+    var subpage: SettingsSubpage?
+
+    init(_ pane: SettingsPane) {
+        self.pane = pane
+    }
+
+    init(_ subpage: SettingsSubpage) {
+        pane = subpage.pane
+        self.subpage = subpage
+    }
+
+    var title: String { subpage?.title ?? pane.title }
+    /// Pages inside another have no picture of the notch.
+    var showsPreview: Bool { subpage == nil && pane.showsPreview }
+    var description: String { [pane.rawValue, subpage?.rawValue].compactMap(\.self).joined(separator: "/") }
 }
 
 /// What the View menu asks of the Settings window, which keeps the pages visited. With the window
@@ -149,14 +209,23 @@ final class SettingsCommands {
     static let shared = SettingsCommands()
     var go: ((Int) -> Void)?
     var show: ((SettingsPane) -> Void)?
+    var visit: ((SettingsPlace) -> Void)?
     var search: (() -> Void)?
+    /// A page to open on, asked for while the window was closed.
+    var pending: SettingsPlace?
     var canGoBack = false
     var canGoForward = false
     var shown: SettingsPane?
 
+    /// Shows a page, or, with the window closed, has it open there.
+    func open(_ place: SettingsPlace) {
+        if let visit { visit(place) } else { pending = place }
+    }
+
     func reset() {
         go = nil
         show = nil
+        visit = nil
         search = nil
         canGoBack = false
         canGoForward = false
@@ -201,7 +270,7 @@ private struct PreviewRoot: View {
 
 /// Previously visited forms stay alive in separate hosts; only the selected one is laid out.
 private struct Pages: NSViewRepresentable {
-    let page: SettingsPane
+    let page: SettingsPlace
     @EnvironmentObject private var preview: SettingsPreview
     @EnvironmentObject private var nowPlaying: NowPlaying
     @Environment(\.shownPage) private var shownPage
@@ -209,18 +278,18 @@ private struct Pages: NSViewRepresentable {
     func makeNSView(context: Context) -> PageContainer { PageContainer() }
 
     func updateNSView(_ container: PageContainer, context: Context) {
-        container.show(page, preview: preview, nowPlaying: nowPlaying, shownPage: shownPage ?? ShownPage(page: page))
+        container.show(page, preview: preview, nowPlaying: nowPlaying, shownPage: shownPage ?? ShownPage(page: page.pane))
     }
 }
 
 /// Each form owns a hosting graph. Hidden forms keep their scroll and control state, but don't
 /// participate in the visible form's layout or the preview's animation transactions.
 private final class PageContainer: NSView {
-    private var pages: [SettingsPane: NSHostingView<PageRoot>] = [:]
-    private var selected: SettingsPane?
+    private var pages: [SettingsPlace: NSHostingView<PageRoot>] = [:]
+    private var selected: SettingsPlace?
     private weak var lastSong: NowPlaying?
 
-    func show(_ page: SettingsPane, preview: SettingsPreview, nowPlaying: NowPlaying, shownPage: ShownPage) {
+    func show(_ page: SettingsPlace, preview: SettingsPreview, nowPlaying: NowPlaying, shownPage: ShownPage) {
         if lastSong !== nowPlaying {
             for (pane, host) in pages {
                 host.rootView = PageRoot(page: pane, preview: preview, nowPlaying: nowPlaying, shownPage: shownPage)
@@ -253,7 +322,7 @@ private final class PageContainer: NSView {
 }
 
 private struct PageRoot: View {
-    let page: SettingsPane
+    let page: SettingsPlace
     let preview: SettingsPreview
     let nowPlaying: NowPlaying
     let shownPage: ShownPage
@@ -263,17 +332,26 @@ private struct PageRoot: View {
             .formStyle(.grouped)
             .environmentObject(preview)
             .environmentObject(nowPlaying)
-            .environment(\.settingsPage, page)
+            .environment(\.settingsPage, page.pane)
             .environment(\.shownPage, shownPage)
     }
 }
 
 private struct PageContent: View {
-    let page: SettingsPane
+    let page: SettingsPlace
 
     var body: some View {
-        switch page {
-        case .general: GeneralPage()
+        switch page.subpage {
+        case .about: AboutPage().modifier(SystemSettingsTop())
+        case .softwareUpdate: SoftwareUpdatePage().modifier(SystemSettingsTop())
+        case .permissions: PermissionsSubpage().modifier(SystemSettingsTop())
+        case nil: pane
+        }
+    }
+
+    @ViewBuilder private var pane: some View {
+        switch page.pane {
+        case .general: GeneralPage().modifier(SystemSettingsTop())
         case .appearance: AppearancePage()
         case .player: PlayerPage()
         case .tray: TrayPage()
@@ -281,6 +359,14 @@ private struct PageContent: View {
         case .opening: OpeningPage()
         case .displays: DisplaysPage()
         }
+    }
+}
+
+/// System Settings' General and the pages inside it start their first group 12 points under the
+/// toolbar, 8 nearer than a form's own margin.
+private struct SystemSettingsTop: ViewModifier {
+    func body(content: Content) -> some View {
+        content.contentMargins(.top, -8, for: .scrollContent)
     }
 }
 
@@ -461,6 +547,37 @@ struct PageIntro<Control: View>: View {
     }
 }
 
+/// The group at the top of a page that's a list of others, as General's: its icon, its name in
+/// large type and what's in it, centered.
+struct PageHeader: View {
+    let pane: SettingsPane
+    let text: String
+
+    /// How far down the group the name ends, for when it's scrolled away.
+    static let titleBottom: CGFloat = 110
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PaneIcon(pane: pane, size: 48)
+            Text(pane.title)
+                .font(.system(size: 24, weight: .bold))
+                .padding(.top, 10)
+            Text(text)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .lineSpacing(2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 380)
+                .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 18)
+        .padding(.bottom, 16)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The icon style chosen in Appearance settings, and light or dark: when either changes, the
 /// icons macOS drew in the old one are let go, to be drawn again in the new one.
 @MainActor
@@ -488,12 +605,46 @@ private final class IconStyle: ObservableObject {
     }
 }
 
+/// One of System Settings' own icons, by the name of the page it's on there, drawn by macOS in the
+/// icon style chosen, for a row that opens a page, as General's rows have them.
+struct SystemSettingsIcon: View {
+    /// The extension's name in /System/Library/ExtensionKit/Extensions, without ".appex".
+    let name: String
+    var size: CGFloat = 24
+    /// Should macOS not have it.
+    var symbol = "gearshape.fill"
+    var color = Color.gray
+    @ObservedObject private var style = IconStyle.shared
+
+    var body: some View {
+        if let image = SystemIcons.image(named: name) {
+            Image(nsImage: image)
+                .resizable()
+                .frame(width: size / 0.8, height: size / 0.8)
+                .frame(width: size, height: size)
+        } else {
+            SettingsIcon(symbol: symbol, color: color, size: size)
+        }
+    }
+}
+
 @MainActor
 private enum SystemIcons {
     private static var images: [SettingsPane: NSImage] = [:]
+    private static var named: [String: NSImage] = [:]
 
     static func forget() {
         images = [:]
+        named = [:]
+    }
+
+    static func image(named name: String) -> NSImage? {
+        if let image = named[name] { return image }
+        let url = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions/\(name).appex")
+        guard let bundle = existing(url) else { return nil }
+        let image = NSWorkspace.shared.icon(forFile: bundle.path)
+        named[name] = image
+        return image
     }
 
     static func image(for pane: SettingsPane) -> NSImage? {
