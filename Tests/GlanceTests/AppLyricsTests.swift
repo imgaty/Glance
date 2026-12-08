@@ -89,6 +89,9 @@ struct AppLyricsTests {
         #expect(syllables(lyrics.entries[1]) == ["Got 30.569-31.146", "back 31.146-31.46", "out 31.46-31.721"])
         #expect(syllables(lyrics.entries[2]) == ["un- 33.068-33.66", "rise 33.66-33.914", "(Wipe) 33.405-35.715"])
         #expect(lyrics.entries[0].syllables.isEmpty)
+        // Each syllable's letters, and its word's, as Music counts them to light short ones further.
+        #expect(lyrics.entries[2].syllables.map(\.characters) == [3, 4, 6])
+        #expect(lyrics.entries[2].syllables.map(\.wordCharacters) == [7, 7, 6])
     }
 
     @Test("A syllable's place counts UTF-16 units, and white space between the words is one space")
@@ -103,6 +106,8 @@ struct AppLyricsTests {
         #expect(lyrics.entries[0].item == .line("Olé 🎵ah fim"))
         #expect(lyrics.entries[0].syllables.map(\.range) == [0..<3, 4..<8, 9..<12])
         #expect(syllables(lyrics.entries[0]) == ["Olé 1-2", "🎵ah 2-3", "fim 3-5"])
+        #expect(lyrics.entries[0].syllables.map(\.characters) == [3, 3, 3])
+        #expect(lyrics.entries[0].syllables.map(\.wordCharacters) == [3, 3, 3])
     }
 
     @Test("Lines timed as a whole have no syllables")

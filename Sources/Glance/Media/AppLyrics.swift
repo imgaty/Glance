@@ -391,12 +391,23 @@ final class TTMLReader: NSObject, XMLParserDelegate {
                 }
             }
             if let first, let begin = piece.begin, let end = piece.end {
-                line.syllables.append(TimedLyrics.Syllable(range: first..<last, start: begin, end: max(end, begin)))
+                var syllable = TimedLyrics.Syllable(range: first..<last, start: begin, end: max(end, begin))
+                syllable.characters = piece.text.filter { !$0.isWhitespace }.count
+                syllable.background = piece.background
+                line.syllables.append(syllable)
                 if piece.background { backed = true } else { mainEnd = max(mainEnd ?? end, end) }
             }
         }
         if text.hasSuffix(" ") { text.removeLast() }
         line.text = text
+        // How long the word each syllable is part of is: its letters up to the spaces either side.
+        let units = Array(text.utf16), space = " ".utf16.first!
+        for index in line.syllables.indices {
+            var lower = line.syllables[index].range.lowerBound, upper = line.syllables[index].range.upperBound
+            while lower > 0, units[lower - 1] != space { lower -= 1 }
+            while upper < units.count, units[upper] != space { upper += 1 }
+            line.syllables[index].wordCharacters = String(decoding: units[lower..<upper], as: UTF16.self).count
+        }
         // Without background vocals the line's own end is when its singing stops.
         if backed { line.mainEnd = mainEnd }
     }

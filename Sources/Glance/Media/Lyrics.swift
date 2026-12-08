@@ -37,6 +37,21 @@ struct TimedLyrics: Hashable {
         let range: Range<Int>
         let start: Double
         let end: Double
+        /// How many characters it has, and the word it's part of (Music's `wordLength`): Music
+        /// lights short ones further past their end (see `TimedLyrics.reach`).
+        var characters = 0
+        var wordCharacters = 0
+        /// Sung behind the lead vocals. Music sets these on a row of their own, with an edge of its
+        /// own.
+        var background = false
+    }
+
+    /// One syllable's step of the soft edge across a row of a line: from `start` to `end`, at an
+    /// even pace, to `to` points from where the row starts.
+    struct Step: Hashable {
+        let start: Double
+        let end: Double
+        let to: Double
     }
 
     let entries: [Entry]
@@ -147,28 +162,35 @@ struct TimedLyrics: Hashable {
     /// When an entry becomes the one being sung, in the song's time.
     static func taken(_ entry: Entry) -> Double { entry.from ?? entry.start - lead }
 
-    /// How lit a syllable is, 0 to 1, at a moment of the song `lead` ahead, as Music fills its
-    /// words (LyricsX, macOS 27.3): a soft edge sweeps across it while it's sung, at an even pace.
-    /// `at` is how far across the syllable, 0 at its start to 1 at its end; `feather` is the soft
-    /// edge's width as a share of the syllable's.
-    static func lit(_ syllable: Syllable, at place: Double, time: Double, feather: Double) -> Double {
-        let edge = edge(of: syllable, time: time, feather: feather)
-        guard feather > 0 else { return place <= edge ? 1 : 0 }
-        return min(max((edge - place) / feather + 0.5, 0), 1)
+    /// How far past a syllable's end Music's soft edge reaches by the time it's sung, as a share
+    /// of the edge's width (LyricsX, macOS 27.3): all of it for a row's last syllable, so the row
+    /// ends fully lit; half for a word of one or two letters; a quarter for a syllable of one or two
+    /// letters with another after it; otherwise 0.12. The rest of a syllable lights as the next is
+    /// sung.
+    static func reach(_ syllable: Syllable, isLast: Bool, hasNext: Bool) -> Double {
+        if isLast { return 1 }
+        if (1...2).contains(syllable.wordCharacters) { return 0.5 }
+        if hasNext, syllable.characters < 3 { return 0.25 }
+        return 0.12
     }
 
-    /// Where the middle of a syllable's soft edge is, as a share of the syllable's width from its
-    /// start. It travels from a feather before the start to a feather past the end, so the first
-    /// letter starts dark and the last ends lit.
-    static func edge(of syllable: Syllable, time: Double, feather: Double) -> Double {
-        -feather / 2 + sung(syllable, time: time) * (1 + feather)
-    }
-
-    /// How far through its singing a syllable is, 0 before it starts to 1 once it's ended.
-    static func sung(_ syllable: Syllable, time: Double) -> Double {
-        let length = syllable.end - syllable.start
-        let progress = length > 0 ? (time - syllable.start) / length : (time >= syllable.start ? 1 : 0)
-        return min(max(progress, 0), 1)
+    /// Where the far end of a row's soft edge is, in points from where the row starts, as Music
+    /// moves it (LyricsX, macOS 27.3): nowhere before the row's first syllable; as each syllable
+    /// starts, on from wherever it is to that syllable's step, at an even pace over the syllable's
+    /// own time; at `full` once the row's last syllable has ended. A syllable with no time of its
+    /// own is never a step: Music only moves on while a syllable is being sung.
+    static func sweep(_ steps: [Step], full: Double, at time: Double) -> Double {
+        guard let first = steps.first, time >= first.start else { return 0 }
+        if time >= steps.map(\.end).max() ?? first.end { return full }
+        var from = 0.0, to = 0.0, start = 0.0, length = 0.0
+        func place(at moment: Double) -> Double {
+            length > 0 ? from + (to - from) * min(max((moment - start) / length, 0), 1) : to
+        }
+        for step in steps where step.start <= time && step.end > step.start {
+            from = place(at: step.start)
+            (to, start, length) = (step.to, step.start, step.end - step.start)
+        }
+        return place(at: time)
     }
 
     /// How far up a syllable has risen, 0 to 1, a moment into its singing: Music lifts each one as
@@ -977,13 +999,14 @@ private struct TimedLyricsView: View {
     }
 }
 
-/// A line of Music's lyrics as it's sung, drawn as Music draws it (LyricsX, macOS 27.3): each
-/// syllable lit across by a soft edge while it's sung and lifted a touch as it starts, the rest of
-/// the line as bright as lines not being sung. Lines that aren't timed by the syllable, and lines
-/// not being sung, are drawn whole.
+/// A line of Music's lyrics as it's sung, drawn as Music draws it (LyricsX, macOS 27.3): across
+/// each row of the line, a soft edge moves on syllable by syllable as each is sung (see
+/// `TimedLyrics.sweep`), lighting what it passes, and each syllable lifts a touch as it starts. The
+/// rest of the line is as bright as lines not being sung. Lines that aren't timed by the syllable,
+/// and lines not being sung, are drawn whole.
 struct SungLine: TextRenderer, Equatable {
     let syllables: [TimedLyrics.Syllable]
-    /// The song's time, `TimedLyrics.lead` ahead, as Music fills its words.
+    /// The song's time, `TimedLyrics.lead` ahead, as Music moves its edge.
     let time: Double
     /// 1 while the line is being sung, 0 when it isn't, and between as it changes.
     let light: Double
@@ -996,13 +1019,12 @@ struct SungLine: TextRenderer, Equatable {
     static let feather = 30 * LyricsStyle.size / 26
     static let rise = 2 * LyricsStyle.size / 26
 
-    /// The glyphs of one syllable on one of the text's lines, or of the letters between two
-    /// syllables, like a space or a comma, which light as the syllable before them ends.
+    /// One syllable's glyphs on a row, and how far across the row they span.
     private struct Piece {
+        let syllable: Int
         var slices: [Text.Layout.RunSlice] = []
         var minX = CGFloat.infinity
         var maxX = -CGFloat.infinity
-        var backward = false
     }
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
@@ -1013,65 +1035,97 @@ struct SungLine: TextRenderer, Equatable {
             for line in layout { context.draw(line) }
             return
         }
-        // Each syllable's glyphs on each line, and the letters after each syllable that no syllable
-        // times (-1 for those before the first).
-        var timed: [[Int: Piece]] = Array(repeating: [:], count: layout.count)
-        var between: [[Int: Piece]] = Array(repeating: [:], count: layout.count)
+        func syllable(of slice: Text.Layout.RunSlice) -> Int? {
+            guard let first = slice.characterIndices.first else { return nil }
+            let offset = base.distance(to: first)
+            return syllables.firstIndex { $0.range.contains(offset) }
+        }
+        // A syllable set on two rows has its time shared between them by its glyphs, as Music does.
+        let glyphs: [[Int: Int]] = layout.map { line in
+            var counts: [Int: Int] = [:]
+            for run in line { for index in run.indices { if let at = syllable(of: run[index]) { counts[at, default: 0] += 1 } } }
+            return counts
+        }
+        let totals = glyphs.reduce(into: [Int: Int]()) { totals, row in for (at, count) in row { totals[at, default: 0] += count } }
+        var before: [Int: Int] = [:]
+        let rest = Self.rest(scale: context.environment.displayScale)
+        let unlit = LyricsStyle.dim, lit = LyricsStyle.dim + (1 - LyricsStyle.dim) * light
         for (number, line) in layout.enumerated() {
+            var pieces: [Int: Piece] = [:], loose: [Text.Layout.RunSlice] = []
+            var backward = 0
             for run in line {
                 for index in run.indices {
                     let slice = run[index]
-                    let offset = slice.characterIndices.first.map { base.distance(to: $0) } ?? -1
+                    backward += run.layoutDirection == .rightToLeft ? 1 : -1
+                    guard let at = syllable(of: slice) else {
+                        loose.append(slice)
+                        continue
+                    }
                     let rect = slice.typographicBounds.rect
-                    func add(to piece: inout Piece) {
-                        piece.slices.append(slice)
-                        piece.minX = min(piece.minX, rect.minX)
-                        piece.maxX = max(piece.maxX, rect.maxX)
-                        piece.backward = run.layoutDirection == .rightToLeft
-                    }
-                    if let syllable = syllables.firstIndex(where: { $0.range.contains(offset) }) {
-                        add(to: &timed[number][syllable, default: Piece()])
-                    } else {
-                        let before = syllables.lastIndex { $0.range.upperBound <= offset } ?? -1
-                        add(to: &between[number][before, default: Piece()])
-                    }
+                    var piece = pieces[at] ?? Piece(syllable: at)
+                    piece.slices.append(slice)
+                    piece.minX = min(piece.minX, rect.minX)
+                    piece.maxX = max(piece.maxX, rect.maxX)
+                    pieces[at] = piece
                 }
             }
-        }
-        let rest = Self.rest(scale: context.environment.displayScale)
-        let unlit = LyricsStyle.dim, lit = LyricsStyle.dim + (1 - LyricsStyle.dim) * light
-        for pieces in between {
-            for (before, piece) in pieces {
-                let isLit = before >= 0 && time >= syllables[before].end
-                Self.draw(piece.slices, raised: 0, opacity: isLit ? lit : unlit, in: context)
+            // Each syllable's time on this row, shared out as it's split across rows.
+            let row = line.typographicBounds.rect, isBackward = backward > 0
+            var times: [Int: (start: Double, end: Double)] = [:]
+            for piece in pieces.values.sorted(by: { isBackward ? $0.maxX > $1.maxX : $0.minX < $1.minX }) {
+                let syllable = syllables[piece.syllable], length = syllable.end - syllable.start
+                let total = Double(max(totals[piece.syllable] ?? 1, 1)), done = Double(before[piece.syllable] ?? 0)
+                let here = Double(glyphs[number][piece.syllable] ?? 0)
+                times[piece.syllable] = (syllable.start + length * done / total, syllable.start + length * (done + here) / total)
+                before[piece.syllable] = Int(done + here)
             }
-        }
-        for pieces in timed {
-            for (index, piece) in pieces {
-                let syllable = syllables[index]
-                let sung = TimedLyrics.sung(syllable, time: time)
-                let raised = still ? 0 : rest * TimedLyrics.lift(since: time - syllable.start) * light
-                guard sung > 0, sung < 1 else {
-                    Self.draw(piece.slices, raised: raised, opacity: sung >= 1 ? lit : unlit, in: context)
+            // The lead vocals sweep from where the row starts; background vocals, which Music sets on
+            // a row of their own, from where they start.
+            let groups = [false, true].map { background in pieces.values.filter { syllables[$0.syllable].background == background } }
+            for (kind, group) in groups.enumerated() where !group.isEmpty {
+                let origin =
+                    kind == 0 ? (isBackward ? row.maxX : row.minX) : (isBackward ? group.map(\.maxX).max()! : group.map(\.minX).min()!)
+                let across = { (piece: Piece) in isBackward ? origin - piece.minX : piece.maxX - origin }
+                let order = group.sorted { across($0) < across($1) }
+                let steps = order.enumerated().map { place, piece in
+                    let isLast = place == order.count - 1
+                    let reach = TimedLyrics.reach(syllables[piece.syllable], isLast: isLast, hasNext: !isLast)
+                    let time = times[piece.syllable]!
+                    return TimedLyrics.Step(start: time.start, end: time.end, to: across(piece) + reach * Self.feather)
+                }
+                .sorted { $0.start < $1.start }
+                let full = across(order.last!) + Self.feather
+                let edge = TimedLyrics.sweep(steps, full: full, at: time)
+                // The letters between the syllables go with the lead vocals, or the only vocals there.
+                let others = kind == (groups[0].isEmpty ? 1 : 0) ? loose : []
+                func drawGroup(opacity: Double, in context: GraphicsContext) {
+                    Self.draw(others, raised: 0, opacity: opacity, in: context)
+                    for piece in order {
+                        let raised = still ? 0 : rest * TimedLyrics.lift(since: time - times[piece.syllable]!.start) * light
+                        Self.draw(piece.slices, raised: raised, opacity: opacity, in: context)
+                    }
+                }
+                // Nothing lit yet, or all of it: drawn once.
+                guard edge > 0, edge < full else {
+                    drawGroup(opacity: edge > 0 ? lit : unlit, in: context)
                     continue
                 }
-                // Dim, then lit through a soft edge across it from where it starts: its right in a
-                // right-to-left language.
-                Self.draw(piece.slices, raised: raised, opacity: unlit, in: context)
-                let width = max(piece.maxX - piece.minX, 1)
-                let edge = TimedLyrics.edge(of: syllable, time: time, feather: Self.feather / width) * width
-                let from = edge - Self.feather / 2, to = edge + Self.feather / 2
-                let across = { (x: CGFloat) in piece.backward ? piece.maxX - x : piece.minX + x }
+                // Dim, then lit as far as the edge: solid, then fading out over the edge's width.
+                drawGroup(opacity: unlit, in: context)
+                let from = isBackward ? origin - edge + Self.feather : origin + edge - Self.feather
+                let to = isBackward ? origin - edge : origin + edge
                 var swept = context
                 swept.clipToLayer { mask in
                     mask.fill(
                         Path(CGRect(x: -10_000, y: -10_000, width: 20_000, height: 20_000)),
                         with: .linearGradient(
-                            Gradient(colors: [.white, .white.opacity(0)]), startPoint: CGPoint(x: across(from), y: 0),
-                            endPoint: CGPoint(x: across(to), y: 0)))
+                            Gradient(colors: [.white, .white.opacity(0)]), startPoint: CGPoint(x: from, y: 0),
+                            endPoint: CGPoint(x: to, y: 0)))
                 }
-                Self.draw(piece.slices, raised: raised, opacity: light, in: swept)
+                drawGroup(opacity: light, in: swept)
             }
+            // A row of only letters no syllable times.
+            if pieces.isEmpty { Self.draw(loose, raised: 0, opacity: unlit, in: context) }
         }
     }
 

@@ -283,43 +283,41 @@ struct TimedLyricsTests {
 
     private let syllable = TimedLyrics.Syllable(range: 0..<4, start: 10, end: 12)
 
-    @Test("A syllable is dark before it's sung and lit after")
-    func syllableBeforeAndAfter() {
-        for place in [0.0, 0.5, 1] {
-            #expect(TimedLyrics.lit(syllable, at: place, time: 9, feather: 0.5) == 0)
-            #expect(TimedLyrics.lit(syllable, at: place, time: 12, feather: 0.5) == 1)
+    @Test("The soft edge reaches past a syllable as Music's does: all of it at a row's end, more for short ones")
+    func edgeReach() {
+        func syllable(_ characters: Int, word: Int) -> TimedLyrics.Syllable {
+            var syllable = TimedLyrics.Syllable(range: 0..<characters, start: 0, end: 1)
+            (syllable.characters, syllable.wordCharacters) = (characters, word)
+            return syllable
         }
+        #expect(TimedLyrics.reach(syllable(5, word: 9), isLast: true, hasNext: false) == 1)
+        #expect(TimedLyrics.reach(syllable(1, word: 1), isLast: false, hasNext: true) == 0.5)
+        #expect(TimedLyrics.reach(syllable(2, word: 2), isLast: false, hasNext: true) == 0.5)
+        #expect(TimedLyrics.reach(syllable(2, word: 6), isLast: false, hasNext: true) == 0.25)
+        #expect(TimedLyrics.reach(syllable(3, word: 6), isLast: false, hasNext: true) == 0.12)
+        #expect(TimedLyrics.reach(syllable(2, word: 6), isLast: false, hasNext: false) == 0.12)
     }
 
-    @Test("While a syllable is sung, its soft edge sweeps across it at an even pace")
-    func syllableSweep() {
-        // Halfway through, the middle is half lit, the start more, the end less.
-        #expect(abs(TimedLyrics.lit(syllable, at: 0.5, time: 11, feather: 0.5) - 0.5) < 1e-9)
-        #expect(TimedLyrics.lit(syllable, at: 0.2, time: 11, feather: 0.5) > 0.5)
-        #expect(TimedLyrics.lit(syllable, at: 0.8, time: 11, feather: 0.5) < 0.5)
-        // Lit further along as time goes on.
-        #expect(TimedLyrics.lit(syllable, at: 0.5, time: 11.5, feather: 0.5) > TimedLyrics.lit(syllable, at: 0.5, time: 10.5, feather: 0.5))
-        // A sharp edge without a feather.
-        #expect(TimedLyrics.lit(syllable, at: 0.4, time: 11, feather: 0) == 1)
-        #expect(TimedLyrics.lit(syllable, at: 0.6, time: 11, feather: 0) == 0)
-    }
-
-    @Test("A syllable with no length lights as it starts")
-    func instantSyllable() {
-        let instant = TimedLyrics.Syllable(range: 0..<1, start: 3, end: 3)
-        #expect(TimedLyrics.lit(instant, at: 0.5, time: 2.9, feather: 0.5) == 0)
-        #expect(TimedLyrics.lit(instant, at: 0.5, time: 3, feather: 0.5) == 1)
-    }
-
-    @Test("A syllable's soft edge moves at an even pace from a feather before it to a feather past it")
-    func syllableEdge() {
-        let syllable = TimedLyrics.Syllable(range: 0..<4, start: 10, end: 12)
-        #expect(TimedLyrics.sung(syllable, time: 9) == 0)
-        #expect(TimedLyrics.sung(syllable, time: 11) == 0.5)
-        #expect(TimedLyrics.sung(syllable, time: 13) == 1)
-        #expect(TimedLyrics.edge(of: syllable, time: 10, feather: 0.4) == -0.2)
-        #expect(abs(TimedLyrics.edge(of: syllable, time: 12, feather: 0.4) - 1.2) < 1e-9)
-        #expect(abs(TimedLyrics.edge(of: syllable, time: 11, feather: 0.4) - 0.5) < 1e-9)
+    @Test("The edge moves on as each syllable starts, at an even pace over its time, from wherever it is")
+    func edgeSweep() {
+        let steps = [
+            TimedLyrics.Step(start: 10, end: 11, to: 40), TimedLyrics.Step(start: 11.5, end: 12.5, to: 60),
+            TimedLyrics.Step(start: 12.5, end: 13, to: 100),
+        ]
+        // Nowhere before the row, all the way after it.
+        #expect(TimedLyrics.sweep(steps, full: 120, at: 9.9) == 0)
+        #expect(TimedLyrics.sweep(steps, full: 120, at: 13) == 120)
+        // Halfway through the first syllable, halfway to its step; resting there between syllables.
+        #expect(TimedLyrics.sweep(steps, full: 120, at: 10.5) == 20)
+        #expect(TimedLyrics.sweep(steps, full: 120, at: 11.2) == 40)
+        #expect(TimedLyrics.sweep(steps, full: 120, at: 12) == 50)
+        #expect(TimedLyrics.sweep(steps, full: 120, at: 12.75) == 80)
+        // A syllable starting before the last step is reached sets off from where the edge is.
+        let early = [TimedLyrics.Step(start: 0, end: 2, to: 40), TimedLyrics.Step(start: 1, end: 2, to: 60)]
+        #expect(TimedLyrics.sweep(early, full: 90, at: 1.5) == 40)
+        // A syllable with no time is passed over.
+        let instant = [TimedLyrics.Step(start: 0, end: 1, to: 40), TimedLyrics.Step(start: 1, end: 1, to: 50), TimedLyrics.Step(start: 1, end: 3, to: 80)]
+        #expect(TimedLyrics.sweep(instant, full: 90, at: 2) == 60)
     }
 
     @Test("A rising syllable is drawn between the whole pixels either side, and rests on a whole pixel")
