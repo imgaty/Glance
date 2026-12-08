@@ -200,9 +200,12 @@ enum MusicTTML {
         return .timed(TimedLyrics(entries: entries(of: reader.sections, length: reader.length ?? duration)))
     }
 
-    /// Each line from its start to its end, with the breaks Music adds between sections.
+    /// Each line from its start to its end, with the breaks Music adds between sections, and when
+    /// Music moves on to each.
     nonisolated static func entries(of sections: [TTMLReader.Section], length: Double) -> [TimedLyrics.Entry] {
-        var entries: [TimedLyrics.Entry] = []
+        // Each with when its main vocals end, which the next waits on.
+        var entries: [(entry: TimedLyrics.Entry, mainEnd: Double)] = []
+        func pause(_ start: Double, _ end: Double) { entries.append((.init(start: start, end: end, item: .interlude), end)) }
         var lastEnd = 0.0
         for section in sections {
             let timed = section.lines.filter { $0.begin != nil && !$0.text.isEmpty }
@@ -210,29 +213,65 @@ enum MusicTTML {
             let end = section.end ?? timed.compactMap { $0.end ?? $0.begin }.max() ?? begin
             // A section without lines is a break of its own.
             guard !timed.isEmpty else {
-                if end > begin { entries.append(.init(start: begin, end: end, item: .interlude)) }
+                if end > begin { pause(begin, end) }
                 lastEnd = max(lastEnd, end)
                 continue
             }
-            if begin - lastEnd > instrumentalGap { entries.append(.init(start: lastEnd, end: begin, item: .interlude)) }
+            if begin - lastEnd > instrumentalGap { pause(lastEnd, begin) }
             for line in timed {
                 let start = line.begin ?? begin
-                entries.append(.init(start: start, end: max(line.end ?? end, start), item: .line(line.text)))
+                let finish = max(line.end ?? end, start)
+                entries.append((.init(start: start, end: finish, item: .line(line.text), syllables: line.syllables), line.mainEnd ?? finish))
             }
             lastEnd = end
         }
-        if length - lastEnd > instrumentalEnd { entries.append(.init(start: lastEnd, end: length, item: .interlude)) }
+        if length - lastEnd > instrumentalEnd { pause(lastEnd, length) }
         // Lines may overlap a little; the one sung last is the one lit.
-        return entries.enumerated().sorted { ($0.element.start, $0.offset) < ($1.element.start, $1.offset) }.map(\.element)
+        let sorted = entries.enumerated().sorted { ($0.element.entry.start, $0.offset) < ($1.element.entry.start, $1.offset) }.map(\.element)
+        return changes(sorted.map(\.entry), mainEnds: sorted.map(\.mainEnd))
+    }
+
+    /// How far ahead of a line's start Music moves on to it: as long as its line-change spring
+    /// (mass 1, stiffness 100, damping 18) takes to settle, Core Animation's `settlingDuration`
+    /// (LyricsX's `SyncedLyricsManager`, macOS 27.3).
+    static let changeAhead = 0.8919687266339472
+    /// How much of the line before has to be left of its main vocals before Music moves on from it,
+    /// in seconds (`maxEndTimeOffset`).
+    static let changeAllowance = 0.5
+
+    /// When Music takes up each entry, as its lyrics play on (LyricsX's `SyncedLyricsManager`,
+    /// macOS 27.3): `changeAhead` before it starts, but not before the one before has
+    /// `changeAllowance` of its main vocals left, unless this one has started by then. The first is
+    /// taken up as soon as it's that near, a break at the very start from the start.
+    nonisolated static func changes(_ entries: [TimedLyrics.Entry], mainEnds: [Double]) -> [TimedLyrics.Entry] {
+        var changed = entries
+        var last = -Double.infinity
+        for index in changed.indices {
+            let entry = changed[index]
+            var from = entry.start - changeAhead
+            if index == 0, entry.start <= 0 {
+                from = 0
+            } else if index > 0 {
+                from = max(from, min(mainEnds[index - 1] - changeAllowance, entry.start))
+            }
+            last = max(last, from)
+            changed[index].from = last
+        }
+        return changed
     }
 }
 
-/// Reads TTML's sections, lines and their times, and each line's words.
+/// Reads TTML's sections, lines and their times, and each line's syllables.
 final class TTMLReader: NSObject, XMLParserDelegate {
     struct Line {
         var begin: Double?
         var end: Double?
         var text = ""
+        /// Each syllable's place in `text` and its time, when the lyrics time each one.
+        var syllables: [TimedLyrics.Syllable] = []
+        /// When the main vocals end, leaving out background ones (Music's `primaryVocalsEndTime`),
+        /// when the line has background vocals; otherwise the line's end.
+        var mainEnd: Double?
     }
 
     struct Section {
@@ -248,8 +287,30 @@ final class TTMLReader: NSObject, XMLParserDelegate {
     private(set) var sections: [Section] = []
     private var inBody = false
     private var line: Line?
-    /// How deep inside a span that isn't sung words, like a translation, which is left out.
-    private var skipping = 0
+
+    /// A span open around the words being read: its times, if it has them; whether it's background
+    /// vocals; whether it isn't sung words, like a translation, which is left out.
+    private struct Span {
+        let id: Int
+        let begin: Double?
+        let end: Double?
+        let background: Bool
+        let skipped: Bool
+    }
+
+    /// A line's text as read, a stretch for each timed span and between them.
+    private struct Piece {
+        var text: String
+        /// The innermost timed span it's in.
+        let span: Int?
+        let begin: Double?
+        let end: Double?
+        let background: Bool
+    }
+
+    private var spans: [Span] = []
+    private var pieces: [Piece] = []
+    private var spanCount = 0
 
     func parser(
         _ parser: XMLParser, didStartElement element: String, namespaceURI: String?, qualifiedName: String?,
@@ -267,25 +328,38 @@ final class TTMLReader: NSObject, XMLParserDelegate {
         case "p" where inBody:
             if sections.isEmpty { sections.append(Section()) }
             line = Line(begin: begin, end: end)
+            spans = []
+            pieces = []
         case "span" where line != nil:
             let role = attributes["ttm:role"] ?? ""
-            if skipping > 0 || role == "x-translation" || role == "x-roman" { skipping += 1 }
+            spanCount += 1
+            spans.append(
+                Span(
+                    id: spanCount, begin: begin, end: end, background: role == "x-bg",
+                    skipped: role == "x-translation" || role == "x-roman"))
         default:
             break
         }
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if line != nil, skipping == 0 { line?.text += string }
+        guard line != nil, !spans.contains(where: \.skipped) else { return }
+        let timed = spans.last { $0.begin != nil && $0.end != nil }
+        if let last = pieces.last, last.span == timed?.id {
+            pieces[pieces.count - 1].text += string
+        } else {
+            pieces.append(
+                Piece(text: string, span: timed?.id, begin: timed?.begin, end: timed?.end, background: spans.contains(where: \.background)))
+        }
     }
 
     func parser(_ parser: XMLParser, didEndElement element: String, namespaceURI: String?, qualifiedName: String?) {
         switch element {
-        case "span" where skipping > 0:
-            skipping -= 1
+        case "span" where line != nil:
+            if !spans.isEmpty { spans.removeLast() }
         case "p":
             guard var line, !sections.isEmpty else { break }
-            line.text = line.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            Self.join(pieces, into: &line)
             sections[sections.count - 1].lines.append(line)
             self.line = nil
         case "body":
@@ -293,6 +367,38 @@ final class TTMLReader: NSObject, XMLParserDelegate {
         default:
             break
         }
+    }
+
+    /// The pieces' text with runs of white space made one space, none at the ends, and where each
+    /// timed span's letters are in it.
+    private static func join(_ pieces: [Piece], into line: inout Line) {
+        var text = "", length = 0, spaced = true, mainEnd: Double?, backed = false
+        for piece in pieces {
+            var first: Int?, last = 0
+            for character in piece.text {
+                if character.isWhitespace {
+                    if !spaced {
+                        text.append(" ")
+                        length += 1
+                        spaced = true
+                    }
+                } else {
+                    first = first ?? length
+                    text.append(character)
+                    length += character.utf16.count
+                    last = length
+                    spaced = false
+                }
+            }
+            if let first, let begin = piece.begin, let end = piece.end {
+                line.syllables.append(TimedLyrics.Syllable(range: first..<last, start: begin, end: max(end, begin)))
+                if piece.background { backed = true } else { mainEnd = max(mainEnd ?? end, end) }
+            }
+        }
+        if text.hasSuffix(" ") { text.removeLast() }
+        line.text = text
+        // Without background vocals the line's own end is when its singing stops.
+        if backed { line.mainEnd = mainEnd }
     }
 
     /// TTML's clock times, "12.345", "1:02.345" or "1:02:03.4", or "12.3s", as seconds.

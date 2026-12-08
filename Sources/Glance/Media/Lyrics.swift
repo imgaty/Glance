@@ -23,6 +23,20 @@ struct TimedLyrics: Hashable {
         /// When the line has been sung, or the pause ends.
         let end: Double
         let item: Item
+        /// The line's syllables, each lit as it's sung, when the lyrics time each one, as Music's
+        /// do; with none, the line lights all at once.
+        var syllables: [Syllable] = []
+        /// When it becomes the one being sung, if not `lead` before it starts: Music moves on to a
+        /// line a moment ahead of its singing (see `MusicTTML.changes`).
+        var from: Double? = nil
+    }
+
+    /// A stretch of a line's text sung over a time of its own.
+    struct Syllable: Hashable {
+        /// Where it is in the line's text, in UTF-16 code units.
+        let range: Range<Int>
+        let start: Double
+        let end: Double
     }
 
     let entries: [Entry]
@@ -123,10 +137,38 @@ struct TimedLyrics: Hashable {
     /// time plus 0.1). A quarter ran visibly early; none, a moment late.
     static let lead = 0.1
 
-    /// The entry being sung at a moment of the song, `lead` ahead: the last to have started, or -1
-    /// before the first. A pause shows until the singing starts again.
+    /// The entry being sung at a moment of the song: the last to have been taken up, at its `from`
+    /// or `lead` before it starts, or -1 before the first. A pause shows until the singing starts
+    /// again.
     static func current(in entries: [Entry], at position: Double) -> Int {
-        entries.lastIndex { $0.start <= position + lead } ?? -1
+        entries.lastIndex { taken($0) <= position } ?? -1
+    }
+
+    /// When an entry becomes the one being sung, in the song's time.
+    static func taken(_ entry: Entry) -> Double { entry.from ?? entry.start - lead }
+
+    /// How lit a syllable is, 0 to 1, at a moment of the song `lead` ahead, as Music fills its
+    /// words (LyricsX, macOS 27.3): a soft edge sweeps across it while it's sung, at an even pace.
+    /// `at` is how far across the syllable, 0 at its start to 1 at its end; `feather` is the soft
+    /// edge's width as a share of the syllable's.
+    static func lit(_ syllable: Syllable, at place: Double, time: Double, feather: Double) -> Double {
+        let length = syllable.end - syllable.start
+        let progress = length > 0 ? (time - syllable.start) / length : (time >= syllable.start ? 1 : 0)
+        // The edge travels from a feather before the start to a feather past the end, so the first
+        // letter starts dark and the last ends lit.
+        let edge = -feather / 2 + min(max(progress, 0), 1) * (1 + feather)
+        guard feather > 0 else { return place <= edge ? 1 : 0 }
+        return min(max((edge - place) / feather + 0.5, 0), 1)
+    }
+
+    /// How far up a syllable has risen, 0 to 1, a moment into its singing: Music lifts each one as
+    /// it starts, on a spring of mass 1, stiffness 14 and damping 7 (LyricsX, macOS 27.3).
+    static func lift(since start: Double) -> Double {
+        guard start > 0 else { return 0 }
+        let omega = 14.0.squareRoot(), zeta = 7 / (2 * 14.0.squareRoot())
+        let damped = omega * (1 - zeta * zeta).squareRoot()
+        let fade = exp(-zeta * omega * start)
+        return 1 - fade * (cos(damped * start) + zeta * omega / damped * sin(damped * start))
     }
 }
 
@@ -815,7 +857,7 @@ private struct TimedLyricsView: View {
         let entry = entries[index]
         switch entry.item {
         case .line(let text):
-            line(text, index: index, current: current, now: now)
+            line(text, syllables: entry.syllables, time: time, index: index, current: current, now: now)
                 .contentShape(Rectangle())
                 .onTapGesture { nowPlaying.seek(to: entry.start) }
                 .notchControl(enabled: isVisible)
@@ -839,19 +881,26 @@ private struct TimedLyricsView: View {
                 .accessibilityHidden(true)
         case .interlude:
             // The wait before the first line is there from 0:00, rather than fading in as the song
-            // starts: paused at the very start, it would never show.
-            InterludeDots(elapsed: time - entry.start, length: entry.end - entry.start, isCurrent: index == current, appears: entry.start > 0)
+            // starts: paused at the very start, it would never show. The dots come and go as the
+            // pause is taken up and the next line is.
+            let taken = TimedLyrics.taken(entry)
+            let ends = index + 1 < entries.count ? TimedLyrics.taken(entries[index + 1]) : entry.end - TimedLyrics.lead
+            InterludeDots(
+                elapsed: time - TimedLyrics.lead - taken, length: max(ends, taken) - taken, isCurrent: index == current,
+                appears: entry.start > 0)
         }
     }
 
     /// Bright, sharp and full size while sung; the surrounding lines keep their ink as they soften
-    /// and move, a touch smaller.
-    private func line(_ text: String, index: Int, current: Int, now: Date) -> some View {
+    /// and move, a touch smaller. A line timed by the syllable lights a syllable at a time, as each
+    /// is sung.
+    private func line(_ text: String, syllables: [TimedLyrics.Syllable] = [], time: Double = 0, index: Int, current: Int, now: Date) -> some View {
         let light = motion.light(index, at: now)
         let distance = motion.distance(index, at: now) ?? Double(index - (current < 0 ? focus(current) : current))
         return Text(text)
             .font(LyricsStyle.font)
-            .foregroundStyle(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * light))
+            .foregroundStyle(.white.opacity(syllables.isEmpty ? LyricsStyle.dim + (1 - LyricsStyle.dim) * light : 1))
+            .textRenderer(SungLine(syllables: syllables, time: time, light: light, still: reduceMotion))
             .fixedSize(horizontal: false, vertical: true)
             .scaleEffect(reduceMotion ? 1 : LyricsStyle.unsungScale + (1 - LyricsStyle.unsungScale) * light, anchor: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -910,6 +959,74 @@ private struct TimedLyricsView: View {
             for k in index..<focus { y -= room(k) }
         }
         return y
+    }
+}
+
+/// A line of Music's lyrics as it's sung, drawn as Music draws it (LyricsX, macOS 27.3): each
+/// syllable lit across by a soft edge while it's sung and lifted a touch as it starts, the rest of
+/// the line as bright as lines not being sung. Lines that aren't timed by the syllable, and lines
+/// not being sung, are drawn whole.
+struct SungLine: TextRenderer {
+    let syllables: [TimedLyrics.Syllable]
+    /// The song's time, `TimedLyrics.lead` ahead, as Music fills its words.
+    let time: Double
+    /// 1 while the line is being sung, 0 when it isn't, and between as it changes.
+    let light: Double
+    /// With Reduce Motion on, the syllables don't rise.
+    var still = false
+
+    /// Music's soft edge is 30 points wide and its syllables rise 2 points, at its lyrics' 26-point
+    /// type (`lineProgressionGradientFeather`, `syllableLift`, at the large title size): as much
+    /// for the notch's smaller type.
+    static let feather = 30 * LyricsStyle.size / 26
+    static let rise = 2 * LyricsStyle.size / 26
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        let starts = layout.flatMap { line in line.flatMap { run in run.indices.compactMap { run[$0].characterIndices.first } } }
+        guard !syllables.isEmpty, light > 0, let base = starts.min() else {
+            // Not timed by the syllable, the text has its brightness already.
+            if !syllables.isEmpty { context.opacity = LyricsStyle.dim }
+            for line in layout { context.draw(line) }
+            return
+        }
+        // Each glyph with the syllable it's part of, and how far across each syllable spans on
+        // each line it's set on.
+        var glyphs: [(slice: Text.Layout.RunSlice, line: Int, syllable: Int?, offset: Int, backward: Bool)] = []
+        var spans: [[Int: (minX: CGFloat, maxX: CGFloat)]] = Array(repeating: [:], count: layout.count)
+        for (number, line) in layout.enumerated() {
+            for run in line {
+                for index in run.indices {
+                    let slice = run[index]
+                    let offset = slice.characterIndices.first.map { base.distance(to: $0) } ?? -1
+                    let syllable = syllables.firstIndex { $0.range.contains(offset) }
+                    glyphs.append((slice, number, syllable, offset, run.layoutDirection == .rightToLeft))
+                    if let syllable {
+                        let rect = slice.typographicBounds.rect
+                        let span = spans[number][syllable] ?? (rect.minX, rect.maxX)
+                        spans[number][syllable] = (min(span.minX, rect.minX), max(span.maxX, rect.maxX))
+                    }
+                }
+            }
+        }
+        for glyph in glyphs {
+            var lit = 0.0, rise = 0.0
+            if let index = glyph.syllable, let span = spans[glyph.line][index] {
+                let syllable = syllables[index]
+                let width = max(span.maxX - span.minX, 1)
+                // Across from where the syllable starts: its right in a right-to-left language.
+                let middle = glyph.slice.typographicBounds.rect.midX
+                let place = (glyph.backward ? span.maxX - middle : middle - span.minX) / width
+                lit = TimedLyrics.lit(syllable, at: place, time: time, feather: Self.feather / width)
+                rise = still ? 0 : TimedLyrics.lift(since: time - syllable.start)
+            } else if let before = syllables.last(where: { $0.range.upperBound <= glyph.offset }) {
+                // Between syllables, like a space or a comma: lit with the one before.
+                lit = time >= before.end ? 1 : 0
+            }
+            var drawn = context
+            drawn.opacity = LyricsStyle.dim + (1 - LyricsStyle.dim) * lit * light
+            drawn.translateBy(x: 0, y: -Self.rise * rise * light)
+            drawn.draw(glyph.slice)
+        }
     }
 }
 

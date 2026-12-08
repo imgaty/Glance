@@ -268,4 +268,57 @@ struct TimedLyricsTests {
         #expect(TimedLyrics.current(in: lyrics.entries, at: 3.9) == second)
         #expect(TimedLyrics.current(in: lyrics.entries, at: 4.0) == second)
     }
+
+    @Test("An entry taken up at a time of its own is sung from then, whatever its start")
+    func takenFrom() {
+        var later = TimedLyrics.Entry(start: 5, end: 6, item: .line("Second"))
+        later.from = 4.2
+        let entries = [TimedLyrics.Entry(start: 1, end: 4, item: .line("First")), later]
+        #expect(TimedLyrics.current(in: entries, at: 4.19) == 0)
+        #expect(TimedLyrics.current(in: entries, at: 4.2) == 1)
+        #expect(TimedLyrics.taken(entries[0]) == 1 - TimedLyrics.lead)
+    }
+
+    // MARK: - Syllables
+
+    private let syllable = TimedLyrics.Syllable(range: 0..<4, start: 10, end: 12)
+
+    @Test("A syllable is dark before it's sung and lit after")
+    func syllableBeforeAndAfter() {
+        for place in [0.0, 0.5, 1] {
+            #expect(TimedLyrics.lit(syllable, at: place, time: 9, feather: 0.5) == 0)
+            #expect(TimedLyrics.lit(syllable, at: place, time: 12, feather: 0.5) == 1)
+        }
+    }
+
+    @Test("While a syllable is sung, its soft edge sweeps across it at an even pace")
+    func syllableSweep() {
+        // Halfway through, the middle is half lit, the start more, the end less.
+        #expect(abs(TimedLyrics.lit(syllable, at: 0.5, time: 11, feather: 0.5) - 0.5) < 1e-9)
+        #expect(TimedLyrics.lit(syllable, at: 0.2, time: 11, feather: 0.5) > 0.5)
+        #expect(TimedLyrics.lit(syllable, at: 0.8, time: 11, feather: 0.5) < 0.5)
+        // Lit further along as time goes on.
+        #expect(TimedLyrics.lit(syllable, at: 0.5, time: 11.5, feather: 0.5) > TimedLyrics.lit(syllable, at: 0.5, time: 10.5, feather: 0.5))
+        // A sharp edge without a feather.
+        #expect(TimedLyrics.lit(syllable, at: 0.4, time: 11, feather: 0) == 1)
+        #expect(TimedLyrics.lit(syllable, at: 0.6, time: 11, feather: 0) == 0)
+    }
+
+    @Test("A syllable with no length lights as it starts")
+    func instantSyllable() {
+        let instant = TimedLyrics.Syllable(range: 0..<1, start: 3, end: 3)
+        #expect(TimedLyrics.lit(instant, at: 0.5, time: 2.9, feather: 0.5) == 0)
+        #expect(TimedLyrics.lit(instant, at: 0.5, time: 3, feather: 0.5) == 1)
+    }
+
+    @Test("A syllable rises on Music's spring of mass 1, stiffness 14, damping 7, and settles up")
+    func syllableLift() {
+        #expect(TimedLyrics.lift(since: -1) == 0)
+        #expect(TimedLyrics.lift(since: 0) == 0)
+        let steps = stride(from: 0.05, through: 3, by: 0.05).map(TimedLyrics.lift)
+        // Rising all the way: damped this much, it barely passes the top.
+        #expect(zip(steps, steps.dropFirst()).allSatisfy { $0 <= $1 + 0.002 })
+        #expect(abs(TimedLyrics.lift(since: 1) - 0.915) < 0.01)
+        #expect(abs(TimedLyrics.lift(since: 4) - 1) < 0.01)
+    }
 }

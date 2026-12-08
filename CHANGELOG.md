@@ -512,6 +512,10 @@
   shows them, read from what the app keeps on your Mac, so nothing is sent for
   them. A song the app has no lyrics for, such as one played offline whose
   lyrics it never fetched, shows that no lyrics are available.
+- Added word-by-word lyrics for songs in `Music` that time each word: the words
+  light as they're sung, sweeping across each word, and lift a little. Lines
+  change when `Music` changes them, the next coming a moment before it's sung
+  once the line before it has nearly finished.
 - Fixed lyrics jumping to the next line in an eighth of a second. The lines now
   glide over about half a second, each below the line that was sung setting
   off a moment after the one above it, and the line being sung grows a touch as

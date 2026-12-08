@@ -384,6 +384,11 @@ no lyrics for shows that none are available, and so does one playing offline
 whose lyrics the app hasn't fetched before. For a song of your own in `Music`,
 the lyrics are the ones saved with it, which can't be timed.
 
+When `Music`'s lyrics time each word, the line being sung starts dim and each
+word lights as it's sung, sweeping across from its first letter, and lifts a
+little. Lines change when `Music` changes them: the next line comes a moment
+before it's sung, once the line before it has nearly finished.
+
 For other players, lyrics come from [LRCLIB](https://lrclib.net), found as each
 song starts so they're ready when you ask for them, and show only when a record
 matches the song's title, artist and length.
@@ -393,7 +398,8 @@ Messages about unavailable lyrics or a connection problem stay bright while
 paused. Only the lyrics themselves dim with the song. Closed lyrics stay out of
 VoiceOver and pointer navigation.
 With Reduce Motion on, each line fades in where it rests rather than gliding
-up, and the dots in a pause in the singing hold still.
+up, words light without lifting, and the dots in a pause in the singing hold
+still.
 
 <br>
 
