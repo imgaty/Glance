@@ -17,6 +17,9 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var album = ""
     /// The album's id in Apple's catalog, when the playing app knows it (Music does).
     @Published private(set) var albumID: Int?
+    /// The song's id in Apple's catalog, when the playing app knows it (Music does), by which
+    /// Music's own lyrics for it are found.
+    private(set) var songID: Int?
     /// The song is marked explicit, which Music reports.
     @Published private(set) var explicit = false
     /// Who wrote the song, which Music reports.
@@ -79,7 +82,7 @@ final class NowPlaying: ObservableObject {
 
     /// Plays a made-up song, for the welcome tour's pictures, rather than what the Mac plays.
     private(set) var isDemo = false
-    /// Where its lyrics come from: LRCLIB, or for the made-up song, the song itself.
+    /// Where its lyrics come from: the playing app or LRCLIB, or for the made-up song, the song itself.
     private(set) var lyricsStore = LyricsStore.shared
     private var demoLoop: Task<Void, Never>?
     private var demoLookup: Task<Void, Never>?
@@ -608,6 +611,7 @@ final class NowPlaying: ObservableObject {
         artist = report["artist"] as? String ?? ""
         album = report["album"] as? String ?? ""
         albumID = (report["albumID"] as? NSNumber)?.intValue
+        songID = (report["songID"] as? NSNumber)?.intValue
         // Spotify doesn't say whether a song is explicit; Apple's catalog does.
         explicit = report["explicit"] as? Bool ?? catalogExplicit[track] ?? false
         composer = report["composer"] as? String ?? ""
@@ -780,6 +784,7 @@ final class NowPlaying: ObservableObject {
         artist = ""
         album = ""
         albumID = nil
+        songID = nil
         explicit = false
         composer = ""
         isSong = false

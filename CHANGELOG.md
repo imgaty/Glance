@@ -507,6 +507,11 @@
 
 ### Lyrics
 
+- Changed the lyrics of songs playing in `Music` or `Spotify` to the app's own:
+  the same lines, timed the same, with pauses in the singing where the app
+  shows them, read from what the app keeps on your Mac, so nothing is sent for
+  them. A song the app has no lyrics for, such as one played offline whose
+  lyrics it never fetched, shows that no lyrics are available.
 - Fixed lyrics jumping to the next line in an eighth of a second. The lines now
   glide over about half a second, each below the line that was sung setting
   off a moment after the one above it, and the line being sung grows a touch as

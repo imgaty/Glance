@@ -1,0 +1,491 @@
+//
+//  AppLyrics.swift
+//  Glance
+//
+//  Created by Gaty on 08/12/2026.
+//
+
+import CryptoKit
+import Foundation
+import SQLite3
+
+/// The lyrics Music and Spotify fetch for the song they play, read from where each app keeps them
+/// on the Mac, so the notch shows the same lines, timed the same, as the app. Both apps ask their
+/// own servers for a song's lyrics as it starts, whether or not their lyrics are open, and keep the
+/// reply in a cache of their own. Nothing is sent anywhere: only those files are read, and a song
+/// the app has no lyrics for, as one it couldn't fetch them for while offline, has none here
+/// either. Read on macOS 27.3, with Music 1.7.3 and Spotify 1.3.12.
+enum AppLyrics {
+    /// Whether the app's own lyrics are the ones shown for what it plays.
+    static func reads(_ app: String?) -> Bool { app == PlayerScripting.music || app == PlayerScripting.spotify }
+
+    /// How long to wait for the app to fetch a song's lyrics, in seconds. Music asks as the song
+    /// starts, a moment before the system says it has, and Spotify as it starts; both are kept within
+    /// a second.
+    static let patience = 6.0
+    /// How often to look again while waiting.
+    static let interval = 0.5
+
+    /// The playing app's lyrics for the song: nil if it has none kept for it, within `patience`.
+    nonisolated static func find(app: String, songID: Int?, title: String, artist: String, duration: Double) async -> LyricsStore.Content? {
+        let start = Date.now
+        var spotifyTrack: SpotifyLyrics.Track?
+        while !Task.isCancelled {
+            if app == PlayerScripting.music {
+                if let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration) { return found }
+            } else {
+                if spotifyTrack == nil { spotifyTrack = await SpotifyLyrics.playingTrack(titled: title) }
+                if let track = spotifyTrack, let found = SpotifyLyrics.lyrics(of: track, duration: duration) { return found }
+            }
+            guard Date.now.timeIntervalSince(start) < patience else { break }
+            try? await Task.sleep(for: .seconds(interval))
+        }
+        guard !Task.isCancelled else { return nil }
+        if app == PlayerScripting.music {
+            // Not from the catalog, like a song of the user's own: Music shows the file's lyrics.
+            return songID == nil ? await MusicLyrics.fileLyrics() : nil
+        }
+        // A cache entry under a name Glance doesn't expect: the replies Spotify wrote since the song
+        // started, whatever their names.
+        guard let track = spotifyTrack else { return nil }
+        return SpotifyLyrics.lyrics(of: track, duration: duration, scanningSince: start.addingTimeInterval(-60))
+    }
+}
+
+// MARK: - Music
+
+/// Music's lyrics, from Apple's catalog. As a song starts, Music asks the catalog about it
+/// (`amp-api.music.apple.com/v1/catalog/{storefront}/songs?filter[equivalents]={id}&include=syllable-lyrics`)
+/// and keeps the reply in its URL cache: `Cache.db` lists each request and where its reply is,
+/// usually a file under `fsCachedData`. The reply holds the song's lyrics as TTML, timed by the
+/// line or by the word. The request names the song by its catalog id, which the system's Now
+/// Playing gives too (`kMRMediaRemoteNowPlayingInfoiTunesStoreIdentifier`).
+enum MusicLyrics {
+    static var cache: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Caches/com.apple.Music") }
+
+    /// What Music fetched for the song, found by its catalog id, or without one by its title, artist
+    /// and length; nil if Music keeps nothing for it.
+    nonisolated static func lyrics(songID: Int?, title: String, artist: String, duration: Double, in folder: URL = cache) -> LyricsStore.Content? {
+        let needle = songID.map(String.init) ?? ""
+        for reply in replies(containing: needle, limit: songID == nil ? 40 : 8, in: folder) {
+            if let found = content(ofReply: reply.body, key: reply.key, songID: songID, title: title, artist: artist, duration: duration) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    /// The catalog replies Music keeps whose request mentions lyrics and `needle`, newest first.
+    nonisolated static func replies(containing needle: String, limit: Int, in folder: URL) -> [(key: String, body: Data)] {
+        var database: OpaquePointer?
+        defer { sqlite3_close(database) }
+        // Read only, and alongside Music, which writes to it as it plays.
+        guard sqlite3_open_v2(folder.appending(path: "Cache.db").path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return [] }
+        sqlite3_busy_timeout(database, 200)
+        let query = """
+            SELECT r.request_key, d.isDataOnFS, d.receiver_data
+            FROM cfurl_cache_response r JOIN cfurl_cache_receiver_data d ON d.entry_ID = r.entry_ID
+            WHERE r.request_key LIKE 'https://amp-api.music.apple.com/%'
+                AND instr(r.request_key, 'lyrics') > 0 AND instr(r.request_key, ?1) > 0
+            ORDER BY r.entry_ID DESC LIMIT ?2
+            """
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK else { return [] }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        sqlite3_bind_text(statement, 1, needle, -1, transient)
+        sqlite3_bind_int(statement, 2, Int32(limit))
+        var found: [(key: String, body: Data)] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let key = sqlite3_column_text(statement, 0).map({ String(cString: $0) }) else { continue }
+            let stored = sqlite3_column_blob(statement, 2).map { Data(bytes: $0, count: Int(sqlite3_column_bytes(statement, 2))) } ?? Data()
+            if sqlite3_column_int(statement, 1) != 0 {
+                // The name of the file holding the reply.
+                let name = (String(decoding: stored, as: UTF8.self) as NSString).lastPathComponent
+                guard !name.isEmpty, let body = try? Data(contentsOf: folder.appending(path: "fsCachedData").appending(path: name)) else { continue }
+                found.append((key, body))
+            } else {
+                found.append((key, stored))
+            }
+        }
+        return found
+    }
+
+    /// The song's lyrics in a catalog reply: `.unavailable` if the catalog says it has none, nil if
+    /// the reply is about another song or doesn't hold them.
+    nonisolated static func content(
+        ofReply body: Data, key: String, songID: Int?, title: String, artist: String, duration: Double
+    ) -> LyricsStore.Content? {
+        guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            let resources = json["data"] as? [[String: Any]]
+        else { return nil }
+        let asked = songID.map { asks(key, about: $0) } ?? false
+        for resource in resources {
+            let attributes = resource["attributes"] as? [String: Any] ?? [:]
+            if let type = resource["type"] as? String, type.hasSuffix("lyrics") {
+                // A reply about the lyrics themselves, as `/songs/{id}/syllable-lyrics`.
+                guard asked, let ttml = ttml(in: attributes) else { continue }
+                return MusicTTML.content(ttml, duration: duration)
+            }
+            let id = (resource["id"] as? String).flatMap { Int($0) }
+            let isSong =
+                songID.map { asked || id == $0 }
+                ?? LyricsMatch.matches(
+                    title: title, artist: artist, duration: duration,
+                    recordTitle: attributes["name"] as? String, recordArtist: attributes["artistName"] as? String,
+                    recordDuration: (attributes["durationInMillis"] as? Double).map { $0 / 1000 })
+            guard isSong else { continue }
+            if attributes["hasLyrics"] as? Bool == false { return .unavailable }
+            let relationships = resource["relationships"] as? [String: Any] ?? [:]
+            for name in ["syllable-lyrics", "lyrics"] {
+                let lyrics = ((relationships[name] as? [String: Any])?["data"] as? [[String: Any]])?.first
+                if let ttml = (lyrics?["attributes"] as? [String: Any]).flatMap(ttml(in:)),
+                    let content = MusicTTML.content(ttml, duration: duration)
+                {
+                    return content
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Whether a catalog request asks about the song: `filter[equivalents]={id}`, or `/songs/{id}`.
+    nonisolated static func asks(_ key: String, about songID: Int) -> Bool {
+        guard let components = URLComponents(string: key) else { return false }
+        let id = String(songID)
+        if components.path.split(separator: "/").contains(Substring(id)) { return true }
+        let ids = components.queryItems?.first { $0.name == "filter[equivalents]" }?.value?.split(separator: ",") ?? []
+        return ids.contains(Substring(id))
+    }
+
+    /// The lyrics' TTML, in the language they're sung in.
+    nonisolated private static func ttml(in attributes: [String: Any]) -> String? {
+        (attributes["ttmlLocalizations"] as? String) ?? (attributes["ttml"] as? String)
+    }
+
+    /// The lyrics of a song of the user's own, which Music shows from the file, untimed.
+    nonisolated static func fileLyrics() async -> LyricsStore.Content? {
+        guard let reply = await PlayerScripting.run(#"tell application "Music" to return lyrics of current track"#, for: PlayerScripting.music)
+        else { return nil }
+        let lines = reply.components(separatedBy: .newlines)
+        return lines.contains(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) ? .plain(lines) : nil
+    }
+}
+
+/// Apple's lyrics TTML, as Music reads it: sections (`div`, a verse or a chorus) of lines (`p`),
+/// each with when it's sung and, timed by the word, its words in `span`s. Background vocals are
+/// spans of their own, already in brackets, and stay part of the line.
+enum MusicTTML {
+    /// A pause between two sections longer than this, in seconds, is a break in the singing, shown
+    /// as three dots, as is a wait this long before the first section (from Music's lyrics parser
+    /// on macOS 27.3: it inserts an instrumental section where the next section starts more than
+    /// 7 seconds after the last one ended, counting from 0:00).
+    static let instrumentalGap = 7.0
+    /// After the last section, a break only if more than this is left of the song (the same parser:
+    /// 120 seconds).
+    static let instrumentalEnd = 120.0
+
+    /// The lyrics, timed or not; nil if there are no lines.
+    nonisolated static func content(_ ttml: String, duration: Double) -> LyricsStore.Content? {
+        let reader = TTMLReader()
+        let parser = XMLParser(data: Data(ttml.utf8))
+        parser.delegate = reader
+        guard parser.parse() else { return nil }
+        let lines = reader.sections.flatMap(\.lines)
+        guard lines.contains(where: { !$0.text.isEmpty }) else { return nil }
+        // Untimed lyrics, which Music shows to read through.
+        guard reader.timing.lowercased() != "none", lines.contains(where: { $0.begin != nil }) else {
+            return .plain(lines.map(\.text))
+        }
+        return .timed(TimedLyrics(entries: entries(of: reader.sections, length: reader.length ?? duration)))
+    }
+
+    /// Each line from its start to its end, with the breaks Music adds between sections.
+    nonisolated static func entries(of sections: [TTMLReader.Section], length: Double) -> [TimedLyrics.Entry] {
+        var entries: [TimedLyrics.Entry] = []
+        var lastEnd = 0.0
+        for section in sections {
+            let timed = section.lines.filter { $0.begin != nil && !$0.text.isEmpty }
+            let begin = section.begin ?? timed.first?.begin ?? lastEnd
+            let end = section.end ?? timed.compactMap { $0.end ?? $0.begin }.max() ?? begin
+            // A section without lines is a break of its own.
+            guard !timed.isEmpty else {
+                if end > begin { entries.append(.init(start: begin, end: end, item: .interlude)) }
+                lastEnd = max(lastEnd, end)
+                continue
+            }
+            if begin - lastEnd > instrumentalGap { entries.append(.init(start: lastEnd, end: begin, item: .interlude)) }
+            for line in timed {
+                let start = line.begin ?? begin
+                entries.append(.init(start: start, end: max(line.end ?? end, start), item: .line(line.text)))
+            }
+            lastEnd = end
+        }
+        if length - lastEnd > instrumentalEnd { entries.append(.init(start: lastEnd, end: length, item: .interlude)) }
+        // Lines may overlap a little; the one sung last is the one lit.
+        return entries.enumerated().sorted { ($0.element.start, $0.offset) < ($1.element.start, $1.offset) }.map(\.element)
+    }
+}
+
+/// Reads TTML's sections, lines and their times, and each line's words.
+final class TTMLReader: NSObject, XMLParserDelegate {
+    struct Line {
+        var begin: Double?
+        var end: Double?
+        var text = ""
+    }
+
+    struct Section {
+        var begin: Double?
+        var end: Double?
+        var lines: [Line] = []
+    }
+
+    /// `Word`, `Line` or `None`.
+    private(set) var timing = ""
+    /// The song's length, as the lyrics have it.
+    private(set) var length: Double?
+    private(set) var sections: [Section] = []
+    private var inBody = false
+    private var line: Line?
+    /// How deep inside a span that isn't sung words, like a translation, which is left out.
+    private var skipping = 0
+
+    func parser(
+        _ parser: XMLParser, didStartElement element: String, namespaceURI: String?, qualifiedName: String?,
+        attributes: [String: String] = [:]
+    ) {
+        let begin = attributes["begin"].flatMap(Self.seconds), end = attributes["end"].flatMap(Self.seconds)
+        switch element {
+        case "tt":
+            timing = attributes["itunes:timing"] ?? ""
+        case "body":
+            inBody = true
+            length = attributes["dur"].flatMap(Self.seconds)
+        case "div" where inBody:
+            sections.append(Section(begin: begin, end: end))
+        case "p" where inBody:
+            if sections.isEmpty { sections.append(Section()) }
+            line = Line(begin: begin, end: end)
+        case "span" where line != nil:
+            let role = attributes["ttm:role"] ?? ""
+            if skipping > 0 || role == "x-translation" || role == "x-roman" { skipping += 1 }
+        default:
+            break
+        }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if line != nil, skipping == 0 { line?.text += string }
+    }
+
+    func parser(_ parser: XMLParser, didEndElement element: String, namespaceURI: String?, qualifiedName: String?) {
+        switch element {
+        case "span" where skipping > 0:
+            skipping -= 1
+        case "p":
+            guard var line, !sections.isEmpty else { break }
+            line.text = line.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            sections[sections.count - 1].lines.append(line)
+            self.line = nil
+        case "body":
+            inBody = false
+        default:
+            break
+        }
+    }
+
+    /// TTML's clock times, "12.345", "1:02.345" or "1:02:03.4", or "12.3s", as seconds.
+    static func seconds(_ text: String) -> Double? {
+        var text = text.trimmingCharacters(in: .whitespaces)
+        if text.hasSuffix("s") { text.removeLast() }
+        var total = 0.0
+        for part in text.split(separator: ":", omittingEmptySubsequences: false) {
+            guard let value = Double(part) else { return nil }
+            total = total * 60 + value
+        }
+        return text.isEmpty ? nil : total
+    }
+}
+
+// MARK: - Spotify
+
+/// Spotify's lyrics, from Musixmatch. As a track starts, Spotify's interface asks
+/// `spclient.wg.spotify.com/color-lyrics/v2/track/{track}/image/{cover}?format=json&vocalRemoval=false&market=from_token`,
+/// and its built-in browser (Chromium) keeps the reply in its disk cache, each in a file named
+/// after the request. A reply is JSON, gzipped: the lines, each with when it starts, a line with a
+/// note marking a break in the singing. A track without lyrics gets a reply too, saying not found.
+enum SpotifyLyrics {
+    static var cache: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Caches/com.spotify.client/Browser/Cache/Cache_Data")
+    }
+
+    /// The track playing, as Spotify's scripting names it.
+    struct Track: Equatable {
+        /// "spotify:track:ID"'s ID.
+        let id: String
+        /// The cover's address, which names the request too.
+        let artwork: String
+    }
+
+    /// The track playing, if it's the one titled so: just as a song changes, Spotify's scripting may
+    /// still name the one before, whose lyrics these aren't.
+    nonisolated static func playingTrack(titled title: String) async -> Track? {
+        let script = #"""
+            tell application "Spotify" to return (id of current track) & linefeed & (artwork url of current track) & linefeed & (name of current track)
+            """#
+        guard let reply = await PlayerScripting.run(script, for: PlayerScripting.spotify) else { return nil }
+        return track(fromReply: reply, titled: title)
+    }
+
+    /// The scripting's reply, the track's id, cover and name, a line each.
+    nonisolated static func track(fromReply reply: String, titled title: String) -> Track? {
+        let parts = reply.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count >= 3, LyricsMatch.normalized(parts[2...].joined(separator: "\n")) == LyricsMatch.normalized(title),
+            let id = PlayerScripting.spotifyTrackID(parts[0])
+        else { return nil }
+        return Track(id: id, artwork: parts[1])
+    }
+
+    /// The track's lyrics as Spotify fetched them: `.unavailable` if Spotify was told it has none;
+    /// nil if there's no reply for it. With `scanningSince`, files written since then are looked
+    /// through too, for a request named some other way.
+    nonisolated static func lyrics(of track: Track, duration: Double, in folder: URL = cache, scanningSince: Date? = nil) -> LyricsStore.Content? {
+        for key in keys(of: track) {
+            if let found = content(ofFile: folder.appending(path: fileName(of: key)), track: track.id, duration: duration) { return found }
+        }
+        guard let since = scanningSince,
+            let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
+        else { return nil }
+        let written = files.compactMap { file -> (URL, Date)? in
+            guard let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, date >= since else { return nil }
+            return (file, date)
+        }
+        for (file, _) in written.sorted(by: { $0.1 > $1.1 }) {
+            if let found = content(ofFile: file, track: track.id, duration: duration) { return found }
+        }
+        return nil
+    }
+
+    /// The requests Spotify makes for a track's lyrics. The cover comes as its address or as a
+    /// `spotify:image:` name (both seen, a third of one and two of the other); its size is always
+    /// the 640-pixel one.
+    nonisolated static func keys(of track: Track) -> [String] {
+        let name = URL(string: track.artwork)?.lastPathComponent ?? ""
+        guard !name.isEmpty else { return [] }
+        var images = [name]
+        // Covers are named "ab67616d", then their size, then the picture.
+        let large = "0000b273"
+        if name.hasPrefix("ab67616d"), name.count > 16 {
+            let sized = "ab67616d" + large + name.dropFirst(16)
+            if sized != name { images.append(sized) }
+        }
+        return images.flatMap { image in
+            ["spotify%3Aimage%3A" + image, "https%3A%2F%2Fi.scdn.co%2Fimage%2F" + image].map {
+                "1/0/_dk_https://spotify.com https://spotify.com https://spclient.wg.spotify.com/color-lyrics/v2/track/\(track.id)/image/\($0)"
+                    + "?format=json&vocalRemoval=false&market=from_token"
+            }
+        }
+    }
+
+    /// Chromium's name for a request's file: the first 8 bytes of the key's SHA-1, read as a
+    /// little-endian number, in hex, then "_0" for the file holding the headers and the reply.
+    nonisolated static func fileName(of key: String) -> String {
+        let digest = Array(Insecure.SHA1.hash(data: Data(key.utf8)))
+        let number = digest.prefix(8).reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+        return String(format: "%016llx_0", number)
+    }
+
+    nonisolated private static func content(ofFile file: URL, track: String, duration: Double) -> LyricsStore.Content? {
+        guard let data = try? Data(contentsOf: file), let entry = CacheEntry(data),
+            entry.key.contains("/color-lyrics/v2/track/\(track)/")
+        else { return nil }
+        switch entry.status {
+        case 200: return entry.decodedBody.flatMap { content(ofReply: $0, duration: duration) }
+        case 404: return .unavailable
+        // Too busy to answer, and the like: Spotify asks again.
+        default: return nil
+        }
+    }
+
+    /// A reply's lyrics: timed by the line (or the syllable, read by the line), or untimed.
+    nonisolated static func content(ofReply body: Data, duration: Double) -> LyricsStore.Content? {
+        guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            let lyrics = json["lyrics"] as? [String: Any], let raw = lyrics["lines"] as? [[String: Any]]
+        else { return nil }
+        let lines = raw.map { line in
+            (
+                start: (line["startTimeMs"] as? String).flatMap(Double.init).map { $0 / 1000 } ?? (line["startTimeMs"] as? Double).map { $0 / 1000 },
+                text: (line["words"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            )
+        }
+        if lyrics["syncType"] as? String == "UNSYNCED" {
+            return lines.contains(where: { !$0.text.isEmpty }) ? .plain(lines.map(\.text)) : nil
+        }
+        let timed = lines.compactMap { line in line.start.map { (start: $0, text: line.text) } }
+        return TimedLyrics(spotify: timed, duration: duration).map(LyricsStore.Content.timed)
+    }
+
+    /// One entry of Chromium's "simple" disk cache: a header, the request's key, the reply's body,
+    /// then the reply's headers, each stream closed by a record giving its size (Chromium's
+    /// `simple_entry_format.h`).
+    struct CacheEntry {
+        let key: String
+        let body: Data
+        let headers: Data
+
+        static let headerMagic: UInt64 = 0xfcfb_6d1b_a772_5c30
+        static let endMagic: UInt64 = 0xf4fa_6f45_970d_41d8
+        static let recordSize = 24
+
+        init?(_ data: Data) {
+            let bytes = [UInt8](data)
+            func number<T: FixedWidthInteger>(_ offset: Int, _: T.Type) -> T? {
+                guard offset >= 0, offset + MemoryLayout<T>.size <= bytes.count else { return nil }
+                return bytes[offset..<offset + MemoryLayout<T>.size].reversed().reduce(T(0)) { $0 << 8 | T($1) }
+            }
+            guard number(0, UInt64.self) == Self.headerMagic, let keyLength = number(12, UInt32.self).map(Int.init) else { return nil }
+            let keyEnd = Self.recordSize + keyLength
+            // The headers' record, last: their size, and whether the key's SHA-256 comes before it.
+            let lastRecord = bytes.count - Self.recordSize
+            guard keyEnd <= lastRecord, number(lastRecord, UInt64.self) == Self.endMagic,
+                let flags = number(lastRecord + 8, UInt32.self), let headersSize = number(lastRecord + 16, UInt32.self).map(Int.init)
+            else { return nil }
+            let headersEnd = lastRecord - (flags & 2 != 0 ? 32 : 0)
+            let bodyRecord = headersEnd - headersSize - Self.recordSize
+            guard bodyRecord >= keyEnd, number(bodyRecord, UInt64.self) == Self.endMagic else { return nil }
+            key = String(decoding: bytes[Self.recordSize..<keyEnd], as: UTF8.self)
+            body = Data(bytes[keyEnd..<bodyRecord])
+            headers = Data(bytes[(headersEnd - headersSize)..<headersEnd])
+        }
+
+        /// The status the server answered with, from the stored headers ("HTTP/1.1 200").
+        var status: Int? {
+            guard let range = headers.range(of: Data("HTTP/1.1 ".utf8)), headers.count >= range.upperBound + 3 else { return nil }
+            return Int(String(decoding: headers[range.upperBound..<range.upperBound + 3], as: UTF8.self))
+        }
+
+        /// The body as sent, unzipped if it came gzipped.
+        var decodedBody: Data? { body.starts(with: [0x1f, 0x8b]) ? Self.gunzip(body) : body }
+
+        /// gzip is DEFLATE between a header and a checksum: the header is skipped (with its optional
+        /// extra field, name, comment and header checksum), and the rest inflated.
+        static func gunzip(_ data: Data) -> Data? {
+            let bytes = [UInt8](data)
+            guard bytes.count > 18, bytes[0] == 0x1f, bytes[1] == 0x8b, bytes[2] == 8 else { return nil }
+            let flags = bytes[3]
+            var offset = 10
+            if flags & 4 != 0 {
+                guard offset + 2 <= bytes.count else { return nil }
+                offset += 2 + Int(bytes[offset]) + Int(bytes[offset + 1]) << 8
+            }
+            for flag in [UInt8(8), 16] where flags & flag != 0 {
+                while offset < bytes.count, bytes[offset] != 0 { offset += 1 }
+                offset += 1
+            }
+            if flags & 2 != 0 { offset += 2 }
+            guard offset < bytes.count - 8 else { return nil }
+            return try? (Data(bytes[offset..<(bytes.count - 8)]) as NSData).decompressed(using: .zlib) as Data
+        }
+    }
+}

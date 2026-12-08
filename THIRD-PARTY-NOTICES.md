@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-`Created: 11 October 2026` | `Last updated: 4 November 2026`
+`Created: 11 October 2026` | `Last updated: 8 December 2026`
 
 Glance bundles one third-party library, Sparkle, for its updates. Its license,
 along with the licenses of the code Sparkle includes, is reproduced in full
@@ -177,9 +177,10 @@ clips again.
 
 ### [LRCLIB](https://lrclib.net)
 
-Timed lyrics. Glance sends the song's title, artist, album and length as each
-song starts, so its lyrics are ready when you ask for them, and nothing with
-**Lyrics** turned off in Settings.
+Timed lyrics for players other than `Music` and `Spotify`, whose own lyrics
+Glance reads from the Mac. Glance sends the song's title, artist, album and
+length as each song starts, so its lyrics are ready when you ask for them, and
+nothing with **Lyrics** turned off in Settings.
 
 ### Apple
 

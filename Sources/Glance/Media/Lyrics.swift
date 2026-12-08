@@ -27,6 +27,37 @@ struct TimedLyrics: Hashable {
 
     let entries: [Entry]
 
+    /// Lines and pauses already timed, as Music's lyrics are (see `MusicTTML`).
+    init(entries: [Entry]) {
+        self.entries = entries
+    }
+
+    /// Spotify's lines, each lit from when it starts until the next one does. A line that's only a
+    /// note is a pause in the singing, where Spotify shows one. As with LRC, the wait before the
+    /// first line shows from the very start.
+    init?(spotify lines: [(start: Double, text: String)], duration: Double) {
+        let lines = lines.filter { !$0.text.isEmpty }.sorted { $0.start < $1.start }
+        guard lines.contains(where: { $0.text != Self.note }) else { return nil }
+        let songEnd = duration > 0 ? duration : lines[lines.count - 1].start + 6
+        var entries: [Entry] = []
+        for (index, line) in lines.enumerated() {
+            let isLast = index + 1 == lines.count
+            let next = isLast ? max(songEnd, line.start + 4) : lines[index + 1].start
+            if line.text == Self.note {
+                entries.append(Entry(start: entries.isEmpty ? 0 : line.start, end: next, item: .interlude))
+                continue
+            }
+            if entries.isEmpty, line.start >= 4 { entries.append(Entry(start: 0, end: line.start, item: .interlude)) }
+            // Spotify doesn't say when the last line has been sung: about when, for the credits after it.
+            let end = isLast ? line.start + min(next - line.start, (Double(line.text.count) * 0.065 + 0.5) * 1.5) : next
+            entries.append(Entry(start: line.start, end: end, item: .line(line.text)))
+        }
+        self.entries = entries
+    }
+
+    /// The line Spotify's lyrics give a pause in the singing.
+    static let note = "♪"
+
     /// Reads LRC: lines of text, each after one or more [mm:ss.xx] times. Times some lyrics put
     /// before each word, <mm:ss.xx>, are left out. An empty line marks where the singing stops.
     init?(lrc: String, duration: Double) {
@@ -154,9 +185,11 @@ enum LyricsMatch {
     }
 }
 
-/// Finds lyrics on LRCLIB (lrclib.net), a free, open lyrics database, as each song starts, so they're
-/// ready the moment they're shown. Only the song's title, artist, album and length are sent, and
-/// nothing with Lyrics turned off in Settings.
+/// Finds a song's lyrics as it starts, so they're ready the moment they're shown. For Music and
+/// Spotify, they're the app's own, read from where the app keeps them (see `AppLyrics`), so the
+/// lines and their timing are the app's, and nothing is sent anywhere. For other players, they're
+/// from LRCLIB (lrclib.net), a free, open lyrics database: only the song's title, artist, album and
+/// length are sent, and nothing with Lyrics turned off in Settings.
 @MainActor
 final class LyricsStore: ObservableObject {
     static let shared = LyricsStore()
@@ -206,12 +239,13 @@ final class LyricsStore: ObservableObject {
     private static let retryAfter: TimeInterval = 20
 
     /// `composer` is who the playing app says wrote the song (Music says); otherwise Apple Music's
-    /// page for the song is asked. Nothing is looked up without an artist: a title alone, like
-    /// "Untitled", could be any song.
-    func load(title: String, artist: String, album: String, duration: Double, composer: String, app: String?) {
+    /// page for the song is asked. `songID` is the song's id in Apple's catalog, which Music gives.
+    /// Nothing is looked up without an artist: a title alone, like "Untitled", could be any song.
+    func load(title: String, artist: String, album: String, duration: Double, composer: String, app: String?, songID: Int? = nil) {
         guard !isDemo else { return }
-        // Versions of a song differ in length, and in timing: each is its own.
-        let track = [title, artist, String(Int(duration.rounded()))].joined(separator: "\u{1F}")
+        let fromApp = AppLyrics.reads(app)
+        // Versions of a song differ in length, and in timing: each is its own, and so is each app's.
+        let track = [title, artist, String(Int(duration.rounded())), fromApp ? app ?? "" : ""].joined(separator: "\u{1F}")
         let due = unanswered.map { $0.track == track && Date.now >= $0.retry } ?? false
         guard track != self.track || due else { return }
         self.track = track
@@ -245,6 +279,17 @@ final class LyricsStore: ObservableObject {
         }
         // Asked again, what's showing stays until there's an answer.
         if !due { content = .loading }
+        if fromApp, let app {
+            task = Task {
+                let found = await AppLyrics.find(app: app, songID: songID, title: title, artist: artist, duration: duration)
+                guard !Task.isCancelled, self.track == track else { return }
+                // None kept, as when the app couldn't fetch them offline: none to show. The app may
+                // still fetch them, as when its own lyrics are opened, so they're looked for again later.
+                content = found ?? .unavailable
+                if let found { cache[track] = found } else { unanswered = (track, .now + Self.retryAfter) }
+            }
+            return
+        }
         task = Task {
             let found = await Self.find(title: title, artist: artist, album: album, duration: duration)
             guard !Task.isCancelled, self.track == track else { return }
@@ -486,7 +531,7 @@ extension NowPlaying {
         guard !isDemo else { return }
         lyricsStore.load(
             title: title, artist: artist, album: album, duration: duration,
-            composer: composer, app: appBundleID)
+            composer: composer, app: appBundleID, songID: songID)
     }
 }
 

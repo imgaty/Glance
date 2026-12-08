@@ -373,11 +373,21 @@ another; sung lines leave through the top edge. In a pause in the singing, three
 dots breathe and light one by one, then make way for the next line. For players
 other than `Music`, a pause is a line with a note, lit while the singing waits.
 From the start of a song, the lyrics show the wait before the first line, or the
-first line itself. While the
-song is paused they dim, as the cover and the colors behind the player do. Lyrics come from
-[LRCLIB](https://lrclib.net), found as
-each song starts so they're ready when you ask for them, and show only when a
-record matches the song's title, artist and length.
+first line itself. While the song is paused they dim, as the cover and the
+colors behind the player do.
+
+For songs playing in `Music` or `Spotify`, the lyrics are the app's own: the
+same lines, timed the same, with pauses in the singing where the app shows
+them. The app fetches them as each song starts, and Glance reads them from where
+the app keeps them on your Mac, so nothing is sent for them. A song the app has
+no lyrics for shows that none are available, and so does one playing offline
+whose lyrics the app hasn't fetched before. For a song of your own in `Music`,
+the lyrics are the ones saved with it, which can't be timed.
+
+For other players, lyrics come from [LRCLIB](https://lrclib.net), found as each
+song starts so they're ready when you ask for them, and show only when a record
+matches the song's title, artist and length.
+
 After the last line, who wrote the song shows, when that's known.
 Messages about unavailable lyrics or a connection problem stay bright while
 paused. Only the lyrics themselves dim with the song. Closed lyrics stay out of
@@ -1180,8 +1190,8 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | Permission | Why |
 | --- | --- |
 | `Screen & System Audio Recording` (audio only) | The waveform, the colors behind the player pulsing on the beat, and the volume slider for apps other than `Music` and `Spotify`. Nothing is recorded or leaves your Mac |
-| `Automation` for `Music` | The shuffle, repeat, favorite and volume controls, and showing the song in its playlist when the cover is clicked |
-| `Automation` for `Spotify` | The shuffle, repeat and volume controls, and reading the song link as a fallback when the cover is clicked |
+| `Automation` for `Music` | The shuffle, repeat, favorite and volume controls, showing the song in its playlist when the cover is clicked, and the lyrics saved with a song of your own |
+| `Automation` for `Spotify` | The shuffle, repeat and volume controls, reading the song link as a fallback when the cover is clicked, and knowing which song's lyrics to read |
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
@@ -1235,9 +1245,12 @@ and a value it can't read goes back to its default.
 4. **Repeat one doesn't work in Spotify.** Turn on Glance under
    **System Settings > Privacy & Security > Accessibility**.
 
-5. **A song has no lyrics.** LRCLIB has no timed lyrics that match it. Glance
-   shows none rather than another song's. If it says lyrics can't be reached,
-   LRCLIB isn't answering: Glance keeps asking, and they show once it does.
+5. **A song has no lyrics.** In `Music` or `Spotify`, the app has none for it,
+   or hasn't fetched them, as when the song started offline. Glance looks again
+   when you show the lyrics later, so once the app has them, the notch does too.
+   For other players, LRCLIB has no timed lyrics that match it. Glance shows
+   none rather than another song's. If it says lyrics can't be reached, LRCLIB
+   isn't answering: Glance keeps asking, and they show once it does.
 
 6. **Nothing shows for an app.** It may be turned off in
    **Settings > Player > Apps**.

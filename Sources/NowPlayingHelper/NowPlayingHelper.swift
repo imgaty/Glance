@@ -71,6 +71,9 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
         // Music says which album in its catalog is playing, which finds the album's moving cover.
         let albumID = info["kMRMediaRemoteNowPlayingInfoAlbumiTunesStoreAdamIdentifier"]
         report["albumID"] = (albumID as? NSNumber)?.intValue ?? (albumID as? String).flatMap { Int($0) }
+        // And which song: the id Music asks Apple's catalog for its lyrics by.
+        let songID = info["kMRMediaRemoteNowPlayingInfoiTunesStoreIdentifier"]
+        report["songID"] = ((songID as? NSNumber)?.intValue ?? (songID as? String).flatMap { Int($0) }).flatMap { $0 > 0 ? $0 : nil }
         report["duration"] = number("Duration")
         report["elapsed"] = number("ElapsedTime")
         report["rate"] = number("PlaybackRate")

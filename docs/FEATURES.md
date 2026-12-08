@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 7 December 2026`
+`Created: 11 October 2026` | `Last updated: 8 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -64,8 +64,9 @@ See the [User Manual](USER-MANUAL.md#live-activities).
 ### Timed lyrics
 
 Click the waveform to see the words beside the player, lit line by line as
-they're sung. They come from [LRCLIB](https://lrclib.net), and only show when
-they match the song.
+they're sung. In `Music` and `Spotify` they're the app's own, timed the same,
+read from what the app keeps on the Mac. For other players they come from
+[LRCLIB](https://lrclib.net), and only show when they match the song.
 
 ### Animated covers
 
