@@ -1122,9 +1122,9 @@ Activities**, and turns back on what earlier versions turned off there.
 | `Open the tray` | The tray's shortcut, ⌥⇧2 at first, changed the same way |
 
 With the pointer over a gesture under `Gestures`, the picture at the top of the
-page makes it, over and over, on a notch with your notch's look. `Change songs`
-slides from the welcome tour's song to the songs before and after it on its
-album, even offline, without changing what plays. `Go between tools`, listed
+page makes it, over and over, on a notch with your notch's look, playing the
+welcome tour's song. `Change songs` slides from it to the songs before and
+after it on its album, even offline, without changing what plays. `Go between tools`, listed
 only with the tray on, turns to a made-up tray, the way your Mac scrolls. The
 gesture stays in the picture once the pointer leaves, until you point at
 another one or move the pointer onto the picture, which brings back the notch

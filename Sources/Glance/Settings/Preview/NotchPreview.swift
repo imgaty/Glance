@@ -137,7 +137,10 @@ struct NotchPreview: View {
                         TryItPointer(from: path.from, to: path.to, active: hinting, start: hintStart, trigger: trigger)
                     }
                     if let demo {
+                        // Each demo a scene of its own, so the fingers the last one lifts as it
+                        // stops are never the ones the next has just put down.
                         NotchDemoScene(demo: demo, model: model, size: proxy.size, geometry: geometry)
+                            .id("\(demo)")
                     }
                 }
                 // The notch answers the pointer showing how, as it answers the real one.

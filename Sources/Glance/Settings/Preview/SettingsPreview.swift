@@ -26,6 +26,13 @@ final class SettingsPreview: ObservableObject {
 
     /// Whether it has opened since the window did.
     var revealed = false
+
+    /// The Opening page's gesture picture: its own notch and its copy of the song, made once and
+    /// kept from one row to the next, so going down the rows only starts the next gesture, rather
+    /// than making a notch, and waiting for its cover, each time.
+    private(set) lazy var gestures = GesturePicture.Kept(
+        model: .picture(of: ScreenTop(NSScreen.with(id: Self.defaultDisplay) ?? NSScreen.main)),
+        song: NowPlaying.fallback.pictured())
     private var revealTask: Task<Void, Never>?
 
     /// The display with a notch, if there's one; otherwise the main display.
@@ -513,12 +520,11 @@ struct PreviewHeader: View {
             // The made-up tray the welcome tour shows: what's really in yours stays out of the picture.
             .environment(\.tray, .demo)
             // The gesture picked on the Opening page, on a picture of its own over this one, so
-            // the notch to try there is left as it was.
-            if let gesture = chosenGesture {
-                // Each its own picture, so one gesture's song never carries over to the next.
-                GesturePicture(gesture: gesture)
-                    .id(gesture)
-                    .transition(.opacity)
+            // the notch to try there is left as it was. Made as the page shows, and kept, unseen
+            // while no row is picked, so it's ready the moment one is.
+            if pane == .opening, !reduceMotion {
+                GesturePicture(gesture: chosenGesture)
+                    .opacity(chosenGesture == nil ? 0 : 1)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: chosenGesture)
@@ -616,21 +622,17 @@ extension View {
 }
 
 /// The gesture picked on the Opening page, made round after round on a picture of the notch of its
-/// own, with the look and layout yours has: what's playing, or while nothing is, a made-up song, so
-/// there's a song to swipe.
+/// own, with the look and layout yours has, and the welcome tour's song, so there's a song to swipe.
 struct GesturePicture: View {
-    let gesture: NotchGesture
+    /// None picked, it rests, still and unseen.
+    let gesture: NotchGesture?
     @EnvironmentObject private var preview: SettingsPreview
-    @EnvironmentObject private var nowPlaying: NowPlaying
+
     /// Its own notch, and for changing songs a copy of the pictures' own song, which it changes to
     /// the songs either side of it on its album: what plays on the Mac doesn't change, and no one's
-    /// queue can be read. Kept rather than watched: the notch answers them itself, and this picture
-    /// redrawn with every step of a swipe looked up the display each time.
-    @StateObject private var kept = Kept(
-        model: NotchModel.picture(of: ScreenTop(NSScreen.with(id: SettingsPreview.defaultDisplay) ?? NSScreen.main)),
-        song: NowPlaying.fallback.pictured())
-
-    final class Kept: ObservableObject {
+    /// queue can be read. Kept by `SettingsPreview` rather than watched: the notch answers them
+    /// itself, and this picture redrawn with every step of a swipe looked up the display each time.
+    final class Kept {
         let model: NotchModel
         let song: NowPlaying
         init(model: NotchModel, song: NowPlaying) {
@@ -639,20 +641,19 @@ struct GesturePicture: View {
         }
     }
 
-    /// What it plays: what's playing, or the pictures' own song; for changing songs, its copy.
-    private var song: NowPlaying {
-        if gesture == .songs { return kept.song }
-        return nowPlaying.isPlaying ? nowPlaying : NowPlaying.fallback
-    }
+    private var kept: Kept { preview.gestures }
 
     var body: some View {
         let top = preview.top
-        NotchPreview(model: kept.model, display: preview.display, top: top, still: true, demo: .gesture(gesture))
-            .environmentObject(song)
+        NotchPreview(model: kept.model, display: preview.display, top: top, still: true, demo: gesture.map { .gesture($0) })
+            // One song for every gesture, so going from one to the next never swaps the cover and
+            // the song's name partway, as going from what's playing to the copy did.
+            .environmentObject(kept.song)
+            .environment(\.notchPaused, gesture == nil)
             // Made before the pictures' song had its cover, the copy takes it on as it comes: a
             // moment after it's said, once the song has it and its colors.
             .onReceive(NowPlaying.fallback.$artwork) { cover in
-                guard gesture == .songs, kept.song.artwork == nil, cover != nil else { return }
+                guard kept.song.artwork == nil, cover != nil else { return }
                 Task { @MainActor in kept.song.copy(from: .fallback) }
             }
             // The made-up tray, as the picture under it has: what's really in yours stays out of it.

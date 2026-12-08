@@ -646,6 +646,10 @@
   the kind the pointer is over, with `Custom` chosen.
 - Fixed **Settings > Opening** stuttering while the pointer moved over the
   picture at its top.
+- Fixed the gestures' picture in **Settings > Opening** stalling as the
+  pointer went from one gesture to the next, and coming in without its cover
+  or with the song changing partway. It's ready as the page opens, and every
+  gesture plays on the welcome tour's song.
 - Added keyboard selection and removal to **Customize Controls**, alongside
   dragging controls between buttons or out of the player.
 - Updated the welcome tour's navigation, captions, permission controls and
