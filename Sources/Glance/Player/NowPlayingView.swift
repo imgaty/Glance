@@ -19,6 +19,8 @@ struct NowPlayingView: View {
 
     @EnvironmentObject private var nowPlaying: NowPlaying
     @ObservedObject private var output = AudioOutput.shared
+    /// In Settings' small pictures it plays along, but asks the player app nothing: the player
+    /// itself does that.
     @Environment(\.notchThumbnail) private var thumbnail
     @Environment(\.soundMenuChanged) private var soundMenuChanged
     @Environment(\.playerLayout) private var layout
@@ -127,14 +129,14 @@ struct NowPlayingView: View {
         .foregroundStyle(.white)
         .onChange(of: isVisible) {
             if isVisible {
-                nowPlaying.refreshOptions()
+                if !thumbnail { nowPlaying.refreshOptions() }
             } else {
                 soundPlace = nil
                 soundMenuChanged(false)
             }
         }
         .onDisappear { soundMenuChanged(false) }
-        .onChange(of: nowPlaying.title) { if isVisible { nowPlaying.refreshOptions() } }
+        .onChange(of: nowPlaying.title) { if isVisible, !thumbnail { nowPlaying.refreshOptions() } }
         .onChange(of: usableControls, initial: true) { keys?.usable = usableControls }
         .onChange(of: soundControl, initial: true) { keys?.soundControl = soundControl }
         .onChange(of: keys?.presses) {
@@ -148,7 +150,7 @@ struct NowPlayingView: View {
         .task(id: isVisible) {
             // Keeps the clock, and the lyrics with it, exact while the player shows, and the star
             // true to Music.
-            while isVisible, !Task.isCancelled {
+            while isVisible, !thumbnail, !Task.isCancelled {
                 if nowPlaying.isPlaying { await nowPlaying.syncPosition() }
                 await nowPlaying.syncFavorite()
                 nowPlaying.syncDJ()

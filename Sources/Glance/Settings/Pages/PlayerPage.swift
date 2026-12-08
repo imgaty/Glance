@@ -34,7 +34,7 @@ struct PlayerPage: View {
                         .padding(.top, 3)
                 } trailing: {
                     ThumbnailPicker(selection: $layout, options: PlayerLayout.allCases.map { ($0, $0.title) }, columns: 2) { layout in
-                        NotchThumbnail(layout: layout, display: preview.display)
+                        NotchThumbnail(layout: layout, display: preview.display, live: true)
                     }
                 }
                 // Each display keeps its own background, as its own look, unless they share one.
@@ -119,7 +119,7 @@ private struct BackgroundPicker: View {
                 .padding(.top, 3)
         } trailing: {
             ThumbnailPicker(selection: $background, options: MusicBackground.allCases.map { ($0, $0.title) }, columns: 3) { background in
-                NotchThumbnail(layout: layout, display: display, background: background)
+                NotchThumbnail(layout: layout, display: display, background: background, live: true)
             }
         }
     }

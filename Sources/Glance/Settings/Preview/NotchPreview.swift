@@ -320,16 +320,21 @@ struct NotchThumbnail: View {
     let display: String
     let top: ScreenTop
     let background: MusicBackground?
+    /// Live, it plays as the notch does while its page shows, its waveform, clock and colors moving,
+    /// and a new layout reshapes it as it reshapes the preview above. Otherwise it holds still, as
+    /// the welcome tour's do, so its pages move smoothly.
+    let live: Bool
     @StateObject private var model: NotchModel
     @Environment(\.shownPage) private var shownPage
     @Environment(\.settingsPage) private var page
 
-    init(layout: PlayerLayout, display: String, background: MusicBackground? = nil) {
+    init(layout: PlayerLayout, display: String, background: MusicBackground? = nil, live: Bool = false) {
         let top = ScreenTop(NSScreen.with(id: display) ?? NSScreen.main)
         self.layout = layout
         self.display = display
         self.top = top
         self.background = background
+        self.live = live
         _model = StateObject(wrappedValue: .picture(of: top, layout: layout))
     }
 
@@ -352,7 +357,7 @@ struct NotchThumbnail: View {
                     } notch: {
                         NotchView(model: model, display: display, background: background)
                             .allowsHitTesting(false)
-                            .environment(\.notchPaused, true)
+                            .environment(\.notchPaused, !live || hidden)
                             .environment(\.notchThumbnail, true)
                     }
                     .scaleEffect(scale, anchor: .top)
@@ -367,7 +372,8 @@ struct NotchThumbnail: View {
         // A new layout reshapes the same notch, rather than building the picture again, which took a
         // moment felt in the click that chose it; on a page not shown, once its page shows.
         .onChange(of: "\(layout) \(hidden)") {
-            if !hidden, model.layout != layout { model.use(layout) }
+            guard !hidden, model.layout != layout else { return }
+            withAnimation(live ? .spring(response: 0.5, dampingFraction: 1) : nil) { model.use(layout) }
         }
         .accessibilityHidden(true)
     }

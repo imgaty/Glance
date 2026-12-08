@@ -637,8 +637,10 @@
 - Changed Settings to remember the last page and keep visited pages ready.
   Added **View** menu navigation and **Help > Glance Help**.
 - Added interactive previews for Live Activities, the tray and new audio.
-  The shared preview keeps its state as pages, displays and appearance change;
-  small choice pictures stay still.
+  The shared preview keeps its state as pages, displays and appearance change.
+  The layout and background pictures in **Settings > Player** play along while
+  the page shows, each in its own layout or background, and a new layout
+  reshapes them as it reshapes the preview. The welcome tour's stay still.
 - Changed permission review to grouped forms with visible actions and status.
   Confirmed Music and Spotify permission stays remembered while those apps
   are closed, and power control can be removed without changing its mode.

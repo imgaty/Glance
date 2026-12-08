@@ -1061,8 +1061,10 @@ Changing `Background` reshapes the same field of color between the full
 background and the spotlight. Choosing `None` fades the light away.
 `Spotlight` circles the cover, shrinking gently before it reaches the camera
 and growing again as it passes. Pausing freezes the glow where it is. The
-background pictures are single choices; their pictured playback controls are
-decorative.
+layout and background pictures play along while the page shows, each in its
+own layout or background, and choosing another layout reshapes the background
+pictures as it reshapes the preview above. They are single choices; their
+pictured playback controls are decorative.
 
 ### Tray
 
