@@ -311,6 +311,29 @@ struct TimedLyricsTests {
         #expect(TimedLyrics.lit(instant, at: 0.5, time: 3, feather: 0.5) == 1)
     }
 
+    @Test("A syllable's soft edge moves at an even pace from a feather before it to a feather past it")
+    func syllableEdge() {
+        let syllable = TimedLyrics.Syllable(range: 0..<4, start: 10, end: 12)
+        #expect(TimedLyrics.sung(syllable, time: 9) == 0)
+        #expect(TimedLyrics.sung(syllable, time: 11) == 0.5)
+        #expect(TimedLyrics.sung(syllable, time: 13) == 1)
+        #expect(TimedLyrics.edge(of: syllable, time: 10, feather: 0.4) == -0.2)
+        #expect(abs(TimedLyrics.edge(of: syllable, time: 12, feather: 0.4) - 1.2) < 1e-9)
+        #expect(abs(TimedLyrics.edge(of: syllable, time: 11, feather: 0.4) - 0.5) < 1e-9)
+    }
+
+    @Test("A rising syllable is drawn between the whole pixels either side, and rests on a whole pixel")
+    func liftPixels() {
+        // Two pixels a point: three-quarters of a point is halfway from the first pixel to the second.
+        let between = SungLine.pixels(0.75, scale: 2)
+        #expect(between.low == 0.5 && between.high == 1 && between.part == 0.5)
+        #expect(SungLine.pixels(1, scale: 2).part == 0)
+        #expect(SungLine.pixels(0.25, scale: 1).low == 0)
+        // Music's 2 points at 26 points, at the notch's 19, is 1.46: it rests at 3 pixels, or 1.
+        #expect(SungLine.rest(scale: 2) == 1.5)
+        #expect(SungLine.rest(scale: 1) == 1)
+    }
+
     @Test("A syllable rises on Music's spring of mass 1, stiffness 14, damping 7, and settles up")
     func syllableLift() {
         #expect(TimedLyrics.lift(since: -1) == 0)

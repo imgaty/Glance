@@ -152,13 +152,23 @@ struct TimedLyrics: Hashable {
     /// `at` is how far across the syllable, 0 at its start to 1 at its end; `feather` is the soft
     /// edge's width as a share of the syllable's.
     static func lit(_ syllable: Syllable, at place: Double, time: Double, feather: Double) -> Double {
-        let length = syllable.end - syllable.start
-        let progress = length > 0 ? (time - syllable.start) / length : (time >= syllable.start ? 1 : 0)
-        // The edge travels from a feather before the start to a feather past the end, so the first
-        // letter starts dark and the last ends lit.
-        let edge = -feather / 2 + min(max(progress, 0), 1) * (1 + feather)
+        let edge = edge(of: syllable, time: time, feather: feather)
         guard feather > 0 else { return place <= edge ? 1 : 0 }
         return min(max((edge - place) / feather + 0.5, 0), 1)
+    }
+
+    /// Where the middle of a syllable's soft edge is, as a share of the syllable's width from its
+    /// start. It travels from a feather before the start to a feather past the end, so the first
+    /// letter starts dark and the last ends lit.
+    static func edge(of syllable: Syllable, time: Double, feather: Double) -> Double {
+        -feather / 2 + sung(syllable, time: time) * (1 + feather)
+    }
+
+    /// How far through its singing a syllable is, 0 before it starts to 1 once it's ended.
+    static func sung(_ syllable: Syllable, time: Double) -> Double {
+        let length = syllable.end - syllable.start
+        let progress = length > 0 ? (time - syllable.start) / length : (time >= syllable.start ? 1 : 0)
+        return min(max(progress, 0), 1)
     }
 
     /// How far up a syllable has risen, 0 to 1, a moment into its singing: Music lifts each one as
@@ -900,7 +910,12 @@ private struct TimedLyricsView: View {
         return Text(text)
             .font(LyricsStyle.font)
             .foregroundStyle(.white.opacity(syllables.isEmpty ? LyricsStyle.dim + (1 - LyricsStyle.dim) * light : 1))
-            .textRenderer(SungLine(syllables: syllables, time: time, light: light, still: reduceMotion))
+            // Only the line being sung changes from frame to frame; the rest stay as they're drawn.
+            .textRenderer(
+                SungLine(
+                    syllables: syllables, time: light > 0 && !syllables.isEmpty ? time : 0, light: syllables.isEmpty ? 0 : light,
+                    still: reduceMotion)
+            )
             .fixedSize(horizontal: false, vertical: true)
             .scaleEffect(reduceMotion ? 1 : LyricsStyle.unsungScale + (1 - LyricsStyle.unsungScale) * light, anchor: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -966,7 +981,7 @@ private struct TimedLyricsView: View {
 /// syllable lit across by a soft edge while it's sung and lifted a touch as it starts, the rest of
 /// the line as bright as lines not being sung. Lines that aren't timed by the syllable, and lines
 /// not being sung, are drawn whole.
-struct SungLine: TextRenderer {
+struct SungLine: TextRenderer, Equatable {
     let syllables: [TimedLyrics.Syllable]
     /// The song's time, `TimedLyrics.lead` ahead, as Music fills its words.
     let time: Double
@@ -981,6 +996,15 @@ struct SungLine: TextRenderer {
     static let feather = 30 * LyricsStyle.size / 26
     static let rise = 2 * LyricsStyle.size / 26
 
+    /// The glyphs of one syllable on one of the text's lines, or of the letters between two
+    /// syllables, like a space or a comma, which light as the syllable before them ends.
+    private struct Piece {
+        var slices: [Text.Layout.RunSlice] = []
+        var minX = CGFloat.infinity
+        var maxX = -CGFloat.infinity
+        var backward = false
+    }
+
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         let starts = layout.flatMap { line in line.flatMap { run in run.indices.compactMap { run[$0].characterIndices.first } } }
         guard !syllables.isEmpty, light > 0, let base = starts.min() else {
@@ -989,43 +1013,105 @@ struct SungLine: TextRenderer {
             for line in layout { context.draw(line) }
             return
         }
-        // Each glyph with the syllable it's part of, and how far across each syllable spans on
-        // each line it's set on.
-        var glyphs: [(slice: Text.Layout.RunSlice, line: Int, syllable: Int?, offset: Int, backward: Bool)] = []
-        var spans: [[Int: (minX: CGFloat, maxX: CGFloat)]] = Array(repeating: [:], count: layout.count)
+        // Each syllable's glyphs on each line, and the letters after each syllable that no syllable
+        // times (-1 for those before the first).
+        var timed: [[Int: Piece]] = Array(repeating: [:], count: layout.count)
+        var between: [[Int: Piece]] = Array(repeating: [:], count: layout.count)
         for (number, line) in layout.enumerated() {
             for run in line {
                 for index in run.indices {
                     let slice = run[index]
                     let offset = slice.characterIndices.first.map { base.distance(to: $0) } ?? -1
-                    let syllable = syllables.firstIndex { $0.range.contains(offset) }
-                    glyphs.append((slice, number, syllable, offset, run.layoutDirection == .rightToLeft))
-                    if let syllable {
-                        let rect = slice.typographicBounds.rect
-                        let span = spans[number][syllable] ?? (rect.minX, rect.maxX)
-                        spans[number][syllable] = (min(span.minX, rect.minX), max(span.maxX, rect.maxX))
+                    let rect = slice.typographicBounds.rect
+                    func add(to piece: inout Piece) {
+                        piece.slices.append(slice)
+                        piece.minX = min(piece.minX, rect.minX)
+                        piece.maxX = max(piece.maxX, rect.maxX)
+                        piece.backward = run.layoutDirection == .rightToLeft
+                    }
+                    if let syllable = syllables.firstIndex(where: { $0.range.contains(offset) }) {
+                        add(to: &timed[number][syllable, default: Piece()])
+                    } else {
+                        let before = syllables.lastIndex { $0.range.upperBound <= offset } ?? -1
+                        add(to: &between[number][before, default: Piece()])
                     }
                 }
             }
         }
-        for glyph in glyphs {
-            var lit = 0.0, rise = 0.0
-            if let index = glyph.syllable, let span = spans[glyph.line][index] {
-                let syllable = syllables[index]
-                let width = max(span.maxX - span.minX, 1)
-                // Across from where the syllable starts: its right in a right-to-left language.
-                let middle = glyph.slice.typographicBounds.rect.midX
-                let place = (glyph.backward ? span.maxX - middle : middle - span.minX) / width
-                lit = TimedLyrics.lit(syllable, at: place, time: time, feather: Self.feather / width)
-                rise = still ? 0 : TimedLyrics.lift(since: time - syllable.start)
-            } else if let before = syllables.last(where: { $0.range.upperBound <= glyph.offset }) {
-                // Between syllables, like a space or a comma: lit with the one before.
-                lit = time >= before.end ? 1 : 0
+        let rest = Self.rest(scale: context.environment.displayScale)
+        let unlit = LyricsStyle.dim, lit = LyricsStyle.dim + (1 - LyricsStyle.dim) * light
+        for pieces in between {
+            for (before, piece) in pieces {
+                let isLit = before >= 0 && time >= syllables[before].end
+                Self.draw(piece.slices, raised: 0, opacity: isLit ? lit : unlit, in: context)
             }
-            var drawn = context
-            drawn.opacity = LyricsStyle.dim + (1 - LyricsStyle.dim) * lit * light
-            drawn.translateBy(x: 0, y: -Self.rise * rise * light)
-            drawn.draw(glyph.slice)
+        }
+        for pieces in timed {
+            for (index, piece) in pieces {
+                let syllable = syllables[index]
+                let sung = TimedLyrics.sung(syllable, time: time)
+                let raised = still ? 0 : rest * TimedLyrics.lift(since: time - syllable.start) * light
+                guard sung > 0, sung < 1 else {
+                    Self.draw(piece.slices, raised: raised, opacity: sung >= 1 ? lit : unlit, in: context)
+                    continue
+                }
+                // Dim, then lit through a soft edge across it from where it starts: its right in a
+                // right-to-left language.
+                Self.draw(piece.slices, raised: raised, opacity: unlit, in: context)
+                let width = max(piece.maxX - piece.minX, 1)
+                let edge = TimedLyrics.edge(of: syllable, time: time, feather: Self.feather / width) * width
+                let from = edge - Self.feather / 2, to = edge + Self.feather / 2
+                let across = { (x: CGFloat) in piece.backward ? piece.maxX - x : piece.minX + x }
+                var swept = context
+                swept.clipToLayer { mask in
+                    mask.fill(
+                        Path(CGRect(x: -10_000, y: -10_000, width: 20_000, height: 20_000)),
+                        with: .linearGradient(
+                            Gradient(colors: [.white, .white.opacity(0)]), startPoint: CGPoint(x: across(from), y: 0),
+                            endPoint: CGPoint(x: across(to), y: 0)))
+                }
+                Self.draw(piece.slices, raised: raised, opacity: light, in: swept)
+            }
+        }
+    }
+
+    /// How far up a risen syllable rests: Music's rise, to a whole number of pixels, so it's as sharp
+    /// as the rest of the line.
+    static func rest(scale: CGFloat) -> CGFloat {
+        let scale = max(scale, 1)
+        return max((rise * scale).rounded(), 1) / scale
+    }
+
+    /// The whole pixels below and above a rise, in points, and how far between them it is, 0 to 1.
+    static func pixels(_ raised: CGFloat, scale: CGFloat) -> (low: CGFloat, high: CGFloat, part: CGFloat) {
+        let scale = max(scale, 1)
+        let whole = (raised * scale).rounded(.down)
+        return (whole / scale, (whole + 1) / scale, raised * scale - whole)
+    }
+
+    /// Glyphs are only ever drawn at whole pixels, so one raised a fraction of a pixel would jump
+    /// from pixel to pixel as it rises. Drawn at the whole pixels either side of where it should
+    /// be, weighted by how near each is and adding up, it moves smoothly, as a moving picture
+    /// does.
+    private static func draw(_ slices: [Text.Layout.RunSlice], raised: CGFloat, opacity: Double, in context: GraphicsContext) {
+        var context = context
+        context.opacity = opacity
+        let (low, high, part) = pixels(raised, scale: context.environment.displayScale)
+        guard part > 0.01, part < 0.99 else {
+            context.translateBy(x: 0, y: -(part < 0.5 ? low : high))
+            for slice in slices { context.draw(slice) }
+            return
+        }
+        context.drawLayer { layer in
+            var below = layer
+            below.translateBy(x: 0, y: -low)
+            below.opacity = 1 - part
+            for slice in slices { below.draw(slice) }
+            var above = layer
+            above.blendMode = .plusLighter
+            above.translateBy(x: 0, y: -high)
+            above.opacity = part
+            for slice in slices { above.draw(slice) }
         }
     }
 }
