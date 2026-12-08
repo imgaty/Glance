@@ -122,18 +122,18 @@ struct TrayClickTests {
         model.trayItems = 1
         // Never narrower than three items.
         #expect(model.trayWidth == Shelf.width(count: 3))
-        model.trayItems = 5
-        #expect(model.trayWidth == Shelf.width(count: 5))
+        model.trayItems = 4
+        #expect(model.trayWidth == Shelf.width(count: 4))
         model.trayItems = 30
         #expect(model.trayWidth == Shelf.peekWidth)
-        // Six fit whole, and the seventh shows by half, so there's plainly more.
-        #expect(Shelf.peekWidth > Shelf.width(count: 6) && Shelf.peekWidth < Shelf.width(count: 7))
+        // Four fit whole, and the fifth shows by half, so there's plainly more.
+        #expect(Shelf.peekWidth > Shelf.width(count: 4) && Shelf.peekWidth < Shelf.width(count: 5))
         model.page = .tray
         model.state = .open
         #expect(model.metrics.bodyWidth == Shelf.peekWidth)
         // Its row just below the camera and the padding under it, the same at its sides.
         #expect(model.metrics.height == 32 + PlayerLayout.cameraGap + Shelf.tile.height + PlayerLayout.padding)
-        #expect(Shelf.inset + (Shelf.tile.width - Shelf.icon) / 2 == PlayerLayout.padding)
+        #expect(Shelf.inset == PlayerLayout.padding)
     }
 
     @Test("With something dragged in, the tray is as wide as the compact player, whatever the layout and however many items")

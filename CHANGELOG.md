@@ -606,6 +606,11 @@
 - Changed the tray's height, glass and text contrast to follow its contents
   and appearance settings. Scrolling past its end with Shift returns to the
   player.
+- Changed the tray's items to the sizes Finder's icon view has at first: larger
+  icons and names, four items across before the row goes on. A picture or a
+  document shows its contents with Finder's own edge, corners and shadow. A
+  selected item has Finder's gray square behind its icon, and its name on your
+  accent color, line by line.
 - Changed the empty tray to its symbol beside its words, in the middle of the
   notch, with the title in white and the line under it in gray, as the
   player's title and artist are.

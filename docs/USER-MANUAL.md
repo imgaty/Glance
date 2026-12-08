@@ -409,7 +409,7 @@ opens it too, ready for the drop, without reaching the top edge.
 | --- | --- |
 | Drag files onto the notch, onto `Keep in Tray` | Keeps them in the tray until you remove them |
 | Drag files onto the notch, onto `AirDrop` | Sends them with AirDrop, without keeping them |
-| Click an item | Selects it, as in Finder |
+| Click an item | Selects it, as in Finder: a gray square behind its icon, and its name on your accent color, line by line |
 | Command-click an item | Adds it to the selection, or takes it out, to drag, AirDrop or remove several together |
 | Shift-click an item | Selects everything from the last item selected to it |
 | Double-click an item | Pastes it where you're typing (with `Accessibility` allowed) |
@@ -457,7 +457,7 @@ if you choose Keep. Turn this off with
 
 ### Seeing everything
 
-The tray grows wider with what's in it, from three items' width up to six
+The tray grows wider with what's in it, from three items' width up to four
 items, with the next one peeking in at its edge. Past that, swipe left or right
 with two fingers, or scroll a mouse's wheel, to see the rest.
 

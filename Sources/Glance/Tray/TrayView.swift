@@ -10,18 +10,41 @@ import SwiftUI
 
 /// The tray's measures, shared by what draws it and what scrolls it.
 enum Shelf {
-    /// An item: its icon, and its name under it, as Finder's icon view shows a file.
-    static let tile = CGSize(width: 78, height: 98)
+    // As Finder's icon view shows a file at its standard sizes (64-point icons, 12-point names, a grid
+    // spacing of 54), measured on macOS 27.3.
+
     /// The icon's square.
-    static let icon: CGFloat = 56
-    static let spacing: CGFloat = 10
+    static let icon: CGFloat = 64
+    /// Behind a chosen icon, a gray square 4 points out from it on every side, its corners 7 round.
+    static let boxInset: CGFloat = 4
+    static let box: CGFloat = icon + boxInset * 2
+    static let boxRadius: CGFloat = 7
+    /// The name, 2 points under the square: 12 points, its lines 16 apart, as wide as 104 points.
+    static let nameGap: CGFloat = 2
+    static let nameSize: CGFloat = 12
+    static let nameLine: CGFloat = 16
+    static let nameWidth: CGFloat = 104
+    /// From a line's height in the system font to Finder's 16 points.
+    static let lineSpacing: CGFloat = nameLine - NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: nameSize))
+    /// A chosen name's highlight: each line's own, 13 points above its baseline to the next line's,
+    /// and 4 under the last one's; 4.5 points either side of its words; corners 5 round, 3 where a
+    /// line meets a wider one.
+    static let nameAbove: CGFloat = 13
+    static let nameBelow: CGFloat = 4
+    static let namePadding: CGFloat = 4.5
+    static let nameRadius: CGFloat = 5
+    static let nameJoin: CGFloat = 3
+    /// The first line's baseline, down from the top of the gray square.
+    static let firstBaseline: CGFloat = box + nameGap + nameAbove
+    /// An item: its square, and its name under it with room for its widest line's highlight.
+    static let tile = CGSize(width: nameWidth + namePadding * 2, height: firstBaseline + nameLine + nameBelow)
+    /// Finder's grid: an icon and the grid's spacing from one item to the next.
+    static let spacing: CGFloat = icon + 54 - tile.width
     /// A name's second line. A row whose names all fit on one line leaves it out, so that the notch
     /// is as far below them as beside them.
-    static let secondLine: CGFloat = 14
-    /// How wide a name can be, within an item's place.
-    private static let nameWidth = tile.width - 8
-    /// At the row's ends: the first icon lines up with the player's artwork.
-    static let inset: CGFloat = PlayerLayout.padding - (tile.width - icon) / 2
+    static let secondLine: CGFloat = nameLine
+    /// At the row's ends, the room under it, so that nothing reaches into the notch's round corners.
+    static let inset: CGFloat = PlayerLayout.padding
 
     /// How tall the row is, with its items' names taking one line or two.
     static func rowHeight(wrapping: Bool) -> CGFloat {
@@ -30,7 +53,7 @@ enum Shelf {
 
     /// Whether a name takes two lines in an item's place.
     static func wraps(_ name: String) -> Bool {
-        let font = NSFont.systemFont(ofSize: 11)
+        let font = NSFont.systemFont(ofSize: nameSize)
         let box = (name as NSString).boundingRect(
             with: NSSize(width: nameWidth, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading],
             attributes: [.font: font])
@@ -48,9 +71,9 @@ enum Shelf {
     /// How far the row scrolls in a notch this wide.
     /// The fewest items the tray is ever as narrow as: fewer sit in the middle of that width.
     static let fewest = 3
-    /// The most it's as wide as: six items, and half of the next, so a tray with more shows at a
-    /// glance that its row goes on.
-    static let most = 6
+    /// The most it's as wide as: four items, and half of the next, so a tray with more shows at a
+    /// glance that its row goes on. Four of Finder's items take the room six smaller ones did.
+    static let most = 4
     static let narrowest: CGFloat = width(count: fewest)
     static let peekWidth: CGFloat = inset + CGFloat(most) * (tile.width + spacing) + tile.width / 2
 
@@ -333,7 +356,7 @@ private struct ItemTile: View {
 }
 
 /// An icon over its name, as Finder lays them out. Lit, as Finder shows a selected file: a gray
-/// square behind the icon, and the name on the accent color.
+/// square behind the icon, and the name on the selection color, line by line.
 private struct TileLayout<Icon: View>: View {
     let name: String
     /// A file's name is shortened in the middle, to keep its extension; a text's at its end.
@@ -344,33 +367,118 @@ private struct TileLayout<Icon: View>: View {
     let lit: Bool
     @ViewBuilder let icon: Icon
 
+    /// The system's colors as Finder draws them in the dark: the gray square is the quaternary label
+    /// color, a tenth of white; the name's highlight is the selected content color, which follows
+    /// the accent color chosen in Appearance settings.
+    private static func dark(_ color: NSColor) -> Color {
+        var resolved = color
+        NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance { resolved = color.usingColorSpace(.sRGB) ?? color }
+        return Color(nsColor: resolved)
+    }
+
     var body: some View {
-        VStack(spacing: 4) {
+        ZStack(alignment: .top) {
             icon
                 .frame(width: Shelf.icon, height: Shelf.icon)
-                .padding(4)
+                .padding(Shelf.boxInset)
                 .background {
                     if lit {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.white.opacity(0.2))
+                        RoundedRectangle(cornerRadius: Shelf.boxRadius).fill(Self.dark(.quaternaryLabelColor))
                     }
                 }
             Text(pinned ? "\(Image(systemName: "pin.fill")) \(name)" : "\(name)")
-                .font(.system(size: 11))
+                .font(.system(size: Shelf.nameSize))
+                .lineSpacing(Shelf.lineSpacing)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .truncationMode(keepsEnd ? .middle : .tail)
+                .frame(width: Shelf.nameWidth)
+                .textRenderer(NameHighlight(color: lit ? Self.dark(.selectedContentBackgroundColor) : nil, shown: pinned ? "\u{FFFC} \(name)" : name))
                 .modifier(TrayNameShadow(lit: lit))
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background {
-                    if lit {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.accentColor)
-                    }
-                }
-                .frame(width: Shelf.tile.width, height: 30, alignment: .top)
+                .alignmentGuide(.top) { $0[.firstTextBaseline] - Shelf.firstBaseline }
         }
         .frame(width: Shelf.tile.width, height: Shelf.tile.height, alignment: .top)
+    }
+}
+
+/// A chosen file's name as Finder highlights it: each line on its own rounded patch of the
+/// selection color, as wide as its words and a little more, the patches joined where one line meets
+/// the next.
+private struct NameHighlight: TextRenderer {
+    let color: Color?
+    /// The name's characters as the text has them, to find the space a line breaks at.
+    let shown: String
+
+    var displayPadding: EdgeInsets {
+        EdgeInsets(top: Shelf.nameAbove, leading: Shelf.namePadding, bottom: Shelf.nameBelow, trailing: Shelf.namePadding)
+    }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        // Drawn where the text is laid out: room to draw past its sides would move it over by as much.
+        context.translateBy(x: -displayPadding.leading, y: 0)
+        if let color {
+            let characters = Array(shown.utf16)
+            let start = layout.first?.first?.first?.characterIndices.first
+            let lines = layout.map { line in
+                var bounds = line.typographicBounds
+                // A line's width counts the space it breaks at, which isn't part of its words.
+                if let start, let glyph = line.last?.last, let at = glyph.characterIndices.last,
+                    case let offset = start.distance(to: at), characters.indices.contains(offset),
+                    let scalar = Unicode.Scalar(characters[offset]), CharacterSet.whitespaces.contains(scalar) {
+                    bounds.width -= glyph.typographicBounds.width
+                }
+                return bounds
+            }
+            let rects = lines.indices.map { index in
+                let line = lines[index]
+                let bottom = index + 1 < lines.count ? lines[index + 1].origin.y - Shelf.nameAbove : line.origin.y + Shelf.nameBelow
+                return CGRect(
+                    x: line.origin.x - Shelf.namePadding, y: line.origin.y - Shelf.nameAbove,
+                    width: line.width + Shelf.namePadding * 2, height: bottom - (line.origin.y - Shelf.nameAbove))
+            }
+            context.fill(Self.outline(rects), with: .color(color))
+        }
+        for line in layout { context.draw(line) }
+    }
+
+    /// The lines' patches as one shape, its corners rounded: outward ones by the name's radius, and
+    /// inward ones, where a line meets a wider one, by the join's.
+    static func outline(_ rects: [CGRect]) -> Path {
+        guard let first = rects.first, let last = rects.last else { return Path() }
+        if rects.count == 1 { return Path(roundedRect: first, cornerRadius: Shelf.nameRadius) }
+        let round = Shelf.nameRadius, join = Shelf.nameJoin
+        // Clockwise from the top left: down the right side, then up the left.
+        var corners: [(CGPoint, CGFloat)] = [(CGPoint(x: first.minX, y: first.minY), round), (CGPoint(x: first.maxX, y: first.minY), round)]
+        for (upper, lower) in zip(rects, rects.dropFirst()) {
+            let y = upper.maxY
+            if lower.maxX > upper.maxX + 0.5 {
+                corners += [(CGPoint(x: upper.maxX, y: y), join), (CGPoint(x: lower.maxX, y: y), round)]
+            } else if lower.maxX < upper.maxX - 0.5 {
+                corners += [(CGPoint(x: upper.maxX, y: y), round), (CGPoint(x: lower.maxX, y: y), join)]
+            }
+        }
+        corners += [(CGPoint(x: last.maxX, y: last.maxY), round), (CGPoint(x: last.minX, y: last.maxY), round)]
+        for (upper, lower) in zip(rects, rects.dropFirst()).reversed() {
+            let y = upper.maxY
+            if lower.minX < upper.minX - 0.5 {
+                corners += [(CGPoint(x: lower.minX, y: y), round), (CGPoint(x: upper.minX, y: y), join)]
+            } else if lower.minX > upper.minX + 0.5 {
+                corners += [(CGPoint(x: lower.minX, y: y), join), (CGPoint(x: upper.minX, y: y), round)]
+            }
+        }
+        // Each corner rounded by no more than half of either edge beside it.
+        var path = Path()
+        let count = corners.count
+        let start = corners[count - 1].0, end = corners[0].0
+        path.move(to: CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2))
+        for index in 0..<count {
+            let previous = corners[(index + count - 1) % count].0, (point, radius) = corners[index], next = corners[(index + 1) % count].0
+            let room = min(hypot(point.x - previous.x, point.y - previous.y), hypot(next.x - point.x, next.y - point.y)) / 2
+            path.addArc(tangent1End: point, tangent2End: next, radius: min(radius, room))
+        }
+        path.closeSubpath()
+        return path
     }
 }
 

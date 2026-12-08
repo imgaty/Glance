@@ -10,13 +10,13 @@ import LinkPresentation
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// An item's icon, as Finder shows it. A picture or a document is a preview of what's in it, edged
-/// and lifted a little; anything else, its icon. Copied text is a page of its words, as Finder
-/// shows a text file, so two notes never look alike; a link is its site's icon where the site has a
-/// sharp one, or a web location. Several files kept together are a pile. A preview sits on the
-/// bottom of its square, just over its name, as Finder sets a wide photo; an icon fills its square,
-/// and a site's icon, shaped like an app's, sits in the middle of it, as an app icon sits on Apple's
-/// icon grid.
+/// An item's icon, as Finder shows it. A picture or a document is Quick Look's picture of what's in
+/// it, asked for as Finder asks, so it comes with Finder's edge, corners and shadow, placed in its
+/// square as Finder places it; anything else, its icon. Copied text is a page of its words, as
+/// Finder shows a text file, so two notes never look alike; a link is its site's icon where the site
+/// has a sharp one, or a web location. Several files kept together are a pile. An icon fills its
+/// square, and a site's icon, shaped like an app's, sits in the middle of it, as an app icon sits on
+/// Apple's icon grid.
 struct TrayItemPicture: View {
     let item: TrayItem
     let tray: Tray
@@ -81,20 +81,9 @@ struct TrayItemPicture: View {
         }
     }
 
-    @ViewBuilder private var single: some View {
-        if let thumbnail, !TrayThumbnails.isIcon(item) {
-            preview(thumbnail)
-        } else {
-            icon(thumbnail ?? Self.icon(for: item.names.first))
-        }
-    }
-
-    /// What's in it, edged and lifted a little off the glass.
-    private func preview(_ image: NSImage) -> some View {
-        Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
-            .overlay { Rectangle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
-            .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
-            .padding(side * 0.06)
+    /// Quick Look's picture fills the square as it comes, edged and placed in it as Finder shows it.
+    private var single: some View {
+        icon(thumbnail ?? Self.icon(for: item.names.first))
     }
 
     private func icon(_ image: NSImage) -> some View {
