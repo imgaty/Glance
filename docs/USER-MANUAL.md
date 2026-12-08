@@ -771,8 +771,8 @@ through it and the waveform at the right. Started elsewhere, from Control
 Center, Siri or another app, Glance listens along with a search of its own, once
 microphone access is allowed, and it stays beside the camera until you click it.
 It never asks for the microphone for a search started elsewhere, and with
-`Menu Bar` chosen, or Music Recognition turned off with `Custom`, those stay
-macOS's own. Opened again later, it says `Working on it…`, then
+`Menu Bar` chosen, or Music Recognition set to `Menu Bar` with `Custom`, those
+stay macOS's own. Opened again later, it says `Working on it…`, then
 `Still trying…`.
 
 A copy of Glance built from source on a Mac without a paid Apple developer
@@ -1088,22 +1088,22 @@ preview stays on what's playing. With `Custom` chosen, pointing at a kind in
 the list shows only that kind in the picture, whether it's on or not, until you
 point at another.
 
-`Show all in` chooses where Live Activities show. `Notch`, the first value,
+`Show Live Activities in` chooses where they show. `Notch`, the first value,
 shows every one beside the camera, and hides macOS's own in the menu bar, and
 other apps' too once `Accessibility` is allowed. Clock's stays, as without it
 macOS shows ringing alarms nowhere, not even as a notification. macOS's own
 AirDrop Live Activity shows only while a request someone sends you waits for an
 answer. `Menu Bar` shows none in the notch, not even the song's, and leaves them
-all to macOS, in the menu bar or as its own banners. `Custom` lists each kind
-with its switch, as in the table below, all on at first: those turned off stay
-macOS's. Each choice takes effect at once, even for an activity already
+all to macOS, in the menu bar or as its own banners. `Custom` lists each kind,
+as in the table below, with `Notch` or `Menu Bar` beside it, all `Notch` at
+first: those set to `Menu Bar` stay macOS's. Each choice takes effect at once, even for an activity already
 showing. Turning the notch off or quitting Glance gives macOS back its own.
 Glance never turns anything off in **System Settings > Menu Bar > Live
 Activities**, and turns back on what earlier versions turned off there.
 
 | Setting | Operation |
 | --- | --- |
-| `Show all in` | `Notch`, `Menu Bar` or `Custom`, as above |
+| `Show Live Activities in` | `Notch`, `Menu Bar` or `Custom`, as above |
 | `Now Playing` | What's playing beside the camera while the notch is closed, its cover and a waveform, and a moment's announcement of what starts playing |
 | `Calls` | Shows calls coming in and the call you're on, in place of macOS's popup, or its call banner and pill in the menu bar from macOS 27.3 |
 | `Battery` | Shows the battery's level when you plug in, and warns at 20% and again at 10% (MacBooks only) |

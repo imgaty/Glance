@@ -78,7 +78,7 @@
   listens, then the song macOS found, from your Shazam library, or
   `No song found.` A song search takes the notch ahead of music,
   the music beside it in the bubble. With `Menu Bar` chosen, or Music
-  Recognition turned off with `Custom`, they stay macOS's own.
+  Recognition set to `Menu Bar` with `Custom`, they stay macOS's own.
 
 - Fixed a click in Glance's own Settings, or on its menu bar icon, leaving the
   notch open.
@@ -113,11 +113,12 @@
   notch by itself with its picture, who it's from, and **Decline** and
   **Accept**. macOS's own request stays and can be answered there too.
 
-- Added `Show all in` to **Settings > Live Activities**, with `Notch`,
-  `Menu Bar` and `Custom`. `Notch` shows every Live Activity in the notch and
-  hides macOS's own in the menu bar, other apps' included. `Menu Bar` shows
-  none in the notch, not even the song's, and leaves them all to macOS.
-  `Custom` lists each kind with its switch, and those turned off stay macOS's.
+- Added `Show Live Activities in` to **Settings > Live Activities**, with
+  `Notch`, `Menu Bar` and `Custom`. `Notch` shows every Live Activity in the
+  notch and hides macOS's own in the menu bar, other apps' included.
+  `Menu Bar` shows none in the notch, not even the song's, and leaves them all
+  to macOS. `Custom` lists each kind with `Notch` or `Menu Bar` beside it, and
+  those set to `Menu Bar` stay macOS's.
   A change takes effect at once, even for an activity already showing.
   Clock's stays in the menu bar, as macOS shows ringing alarms nowhere without
   it. macOS's own AirDrop Live Activity shows only while a request someone

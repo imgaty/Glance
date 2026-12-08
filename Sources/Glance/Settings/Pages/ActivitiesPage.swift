@@ -9,7 +9,8 @@ import AppKit
 import SwiftUI
 
 /// Where all Live Activities show: the notch, the menu bar, or each where it's picked here (see
-/// `LiveActivityPlace`), taking effect at once. Only `Custom` lists the kinds, each with its switch.
+/// `LiveActivityPlace`), taking effect at once. Only `Custom` lists the kinds, each with where it
+/// shows.
 struct ActivitiesPage: View {
     @AppStorage(Preferences.liveActivityPlace) private var place = LiveActivityPlace.notch
     @EnvironmentObject private var preview: SettingsPreview
@@ -69,7 +70,7 @@ struct ActivitiesPage: View {
                 Picker(selection: Binding(get: { place }, set: { LiveActivityPlace.choose($0) })) {
                     ForEach(LiveActivityPlace.allCases) { Text($0.title).tag($0) }
                 } label: {
-                    Text("Show all in")
+                    Text("Show Live Activities in")
                 }
             }
             // Each kind shows in the picture above while the pointer is over it, as Trackpad
@@ -77,7 +78,7 @@ struct ActivitiesPage: View {
             if place == .custom {
                 Section {
                     ForEach(kinds) { kind in
-                        KindSwitch(kind: kind)
+                        KindPlace(kind: kind)
                             .showsInPreview(.activities(kind.shows))
                     }
                 }
@@ -88,21 +89,26 @@ struct ActivitiesPage: View {
     }
 }
 
-/// A kind's switch with `Custom` chosen: on while any of its switches is, and setting them all.
-private struct KindSwitch: View {
+/// Where a kind shows with `Custom` chosen, named as the choices above are: the notch while any of
+/// its switches is on, and setting them all.
+private struct KindPlace: View {
     let kind: ActivitiesPage.Kind
-    /// Read again whenever a switch changes, as the kinds' keys aren't each an `AppStorage`.
-    @State private var on = false
+    /// Read again whenever a choice changes, as the kinds' keys aren't each an `AppStorage`.
+    @State private var inNotch = false
 
     var body: some View {
-        Toggle(isOn: Binding(get: { on }, set: { LiveActivityPlace.setCustom($0, for: kind.keys); on = $0 })) {
+        Picker(selection: Binding(get: { inNotch }, set: { LiveActivityPlace.setCustom($0, for: kind.keys); inNotch = $0 })) {
+            Text(LiveActivityPlace.notch.title).tag(true)
+            Text(LiveActivityPlace.menuBar.title).tag(false)
+        } label: {
             Label {
                 Text(kind.name)
             } icon: {
                 SettingsIcon(symbol: kind.symbol, color: kind.color, image: kind.image)
             }
         }
-        .onAppear { on = kind.keys.contains { UserDefaults.standard.bool(forKey: $0) } }
+        .pickerStyle(.menu)
+        .onAppear { inNotch = kind.keys.contains { UserDefaults.standard.bool(forKey: $0) } }
     }
 }
 
