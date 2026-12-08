@@ -202,25 +202,41 @@ enum SpotifyDJ {
     /// Starts Spotify again with the switch, goes on with the DJ, and presses its button once it
     /// shows. Whether it did.
     static func restartAndPress() async -> Bool {
+        let log = NowPlaying.djLog
         guard let spotify = running, let url = spotify.bundleURL else { return false }
-        spotify.terminate()
+        let asked = spotify.terminate()
         for _ in 0..<50 where !spotify.isTerminated { try? await Task.sleep(for: .milliseconds(100)) }
+        log.notice("Asked Spotify to quit: \(asked ? "taken" : "refused", privacy: .public), \(spotify.isTerminated ? "quit" : "still open after 5 s", privacy: .public)")
         guard spotify.isTerminated else { return false }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.arguments = [accessibilitySwitch]
         configuration.activates = false
-        guard (try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)) != nil else { return false }
+        do {
+            try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+        } catch {
+            log.error("Spotify didn't open again: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
         way = nil
         // Once it answers, on with the DJ, which goes on with its session.
+        var played = false
         for _ in 0..<40 {
             try? await Task.sleep(for: .milliseconds(250))
-            if await PlayerScripting.run(PlayerScripting.tell(PlayerScripting.spotify, "play track \"\(PlayerScripting.djAddress)\""), for: PlayerScripting.spotify) != nil { break }
+            if await PlayerScripting.run(PlayerScripting.tell(PlayerScripting.spotify, "play track \"\(PlayerScripting.djAddress)\""), for: PlayerScripting.spotify) != nil {
+                played = true
+                break
+            }
         }
+        log.notice("Spotify opened with the switch; the DJ \(played ? "asked to play" : "not asked: Spotify never answered", privacy: .public)")
         // Its button shows once the DJ plays.
-        for _ in 0..<20 {
+        for attempt in 0..<20 {
             try? await Task.sleep(for: .milliseconds(500))
-            if await press() { return true }
+            if await press() {
+                log.notice("Pressed after \(Double(attempt + 1) / 2, privacy: .public) s")
+                return true
+            }
         }
+        log.notice("Spotify's button never showed in 10 s")
         return false
     }
 

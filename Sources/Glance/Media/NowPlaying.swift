@@ -66,6 +66,8 @@ final class NowPlaying: ObservableObject {
     private var favoritePressedAt: Date?
     /// What the star does, in the system log, so a slow save can be timed.
     nonisolated static let favoriteLog = Logger(subsystem: "dev.vibe.Glance", category: "favorite")
+    /// Each step of a press of the DJ's button, to tell where one that does nothing stops.
+    nonisolated static let djLog = Logger(subsystem: "dev.vibe.Glance", category: "dj")
 
     // The position as last reported, which the clock advances while playing.
     private var elapsed: Double = 0
@@ -166,7 +168,9 @@ final class NowPlaying: ObservableObject {
     /// (see `SpotifyDJ`). In a Spotify started without its accessibility switch, Spotify is started
     /// again with it, the first time. Without Accessibility, Spotify, where its button is.
     func differentDJPicks() {
-        guard !recordDemo(.differentDJPicks), !pickingDJ else { return }
+        guard !recordDemo(.differentDJPicks) else { return }
+        guard !pickingDJ else { return Self.djLog.notice("Pressed while the last press is still going") }
+        Self.djLog.notice("Pressed, Accessibility \(AXIsProcessTrusted() ? "allowed" : "not allowed", privacy: .public)")
         guard AXIsProcessTrusted() else {
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PlayerScripting.spotify) {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
@@ -178,8 +182,11 @@ final class NowPlaying: ObservableObject {
         djReading.heldUntil = .now + DJReading.afterPress
         Task {
             defer { pickingDJ = false }
-            if await SpotifyDJ.press() { return }
-            if SpotifyDJ.lacksSwitch { _ = await SpotifyDJ.restartAndPress() } else { _ = await SpotifyDJ.playAndPress() }
+            if await SpotifyDJ.press() { return Self.djLog.notice("Spotify's button pressed") }
+            let lacksSwitch = SpotifyDJ.lacksSwitch
+            Self.djLog.notice("Spotify's button not found; Spotify \(lacksSwitch ? "without" : "with", privacy: .public) its accessibility switch")
+            let done = lacksSwitch ? await SpotifyDJ.restartAndPress() : await SpotifyDJ.playAndPress()
+            Self.djLog.notice("\(lacksSwitch ? "Restarting Spotify" : "Playing", privacy: .public) and pressing: \(done ? "pressed" : "not pressed", privacy: .public)")
         }
     }
 
