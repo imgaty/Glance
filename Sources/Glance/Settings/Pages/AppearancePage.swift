@@ -117,22 +117,27 @@ private struct LookEditor: View {
     var body: some View {
         Section {
             if FadingGlass.glass != nil {
-                Toggle(isOn: $fades.animation(.easeInOut(duration: 0.25))) {
+                Toggle(isOn: $fades.animation(Self.switching)) {
                     Text("Gradient glass")
                     Text("Black at the top, turning to glass toward the bottom, like Spotlight.")
                 }
             }
             // More glass to the right; what's kept is still how dark it is.
-            slider(
-                Binding(
-                    get: { GlassSlider.position(darkness: look.shownDarkness) },
-                    set: { position in adjust { $0.move(darkness: GlassSlider.darkness(position: position)) } }),
-                title: String(localized: "Liquid Glass"), from: "capsule.on.rectangle.fill", String(localized: "Black"),
-                to: "capsule.on.rectangle.liquid.glass", String(localized: "Clear"))
-            slider(
-                Binding(get: { look.shownBlur }, set: { amount in adjust { $0.move(blur: amount) } }),
-                title: String(localized: "Blur"), from: "circle.fill", String(localized: "None"), to: "circle.fill", String(localized: "Full"),
-                highBlur: 2)
+            LookSlider(
+                value: GlassSlider.position(darkness: look.shownDarkness),
+                set: { position in adjust { $0.move(darkness: GlassSlider.darkness(position: position)) } },
+                title: String(localized: "Liquid Glass"), low: "capsule.on.rectangle.fill", lowName: String(localized: "Black"),
+                high: "capsule.on.rectangle.liquid.glass", highName: String(localized: "Clear")
+            )
+            // Gradient glass turned on or off, the knobs ease to its look or back with the notch;
+            // dragged, they follow the pointer.
+            .animation(Self.switching, value: fades)
+            LookSlider(
+                value: look.shownBlur, set: { amount in adjust { $0.move(blur: amount) } },
+                title: String(localized: "Blur"), low: "circle.fill", lowName: String(localized: "None"), high: "circle.fill",
+                highName: String(localized: "Full"), highBlur: 2
+            )
+            .animation(Self.switching, value: fades)
         } footer: {
             if accessibility.reducesTransparency {
                 Text("The notch is opaque while Reduce transparency is on in Accessibility settings.")
@@ -143,22 +148,42 @@ private struct LookEditor: View {
         .disabled(accessibility.opaque)
     }
 
+    /// Gradient glass turned on or off, by its switch or by moving a slider, as long as the notch
+    /// takes to ease from one look to the other, the sliders easing with it.
+    static let switching = Animation.easeInOut(duration: 0.45)
+
     /// A slider moved while Gradient glass is on turns its switch off, moving as it does when clicked.
     private func adjust(_ change: (inout LookSliders) -> Void) {
         var changed = look
         change(&changed)
         darkness = changed.darkness
         blur = changed.blur
-        if changed.fades != fades { withAnimation(.easeInOut(duration: 0.25)) { fades = changed.fades } }
+        if changed.fades != fades { withAnimation(Self.switching) { fades = changed.fades } }
+    }
+}
+
+/// As System Settings shows its Liquid Glass slider: a symbol at each end. The symbols get the
+/// same room on every slider, so the sliders are as long as each other and line up. Its value set
+/// with an animation, as when Gradient glass is turned on or off, the knob eases there rather than
+/// jumping: SwiftUI hands it each step on the way.
+private struct LookSlider: View, Animatable {
+    var value: Double
+    let set: (Double) -> Void
+    let title: String
+    let low: String
+    let lowName: String
+    let high: String
+    let highName: String
+    var highBlur: CGFloat = 0
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
     }
 
-    /// As System Settings shows its Liquid Glass slider: a symbol at each end. The symbols get the
-    /// same room on every slider, so the sliders are as long as each other and line up.
-    private func slider(
-        _ value: Binding<Double>, title: String, from low: String, _ lowName: String,
-        to high: String, _ highName: String, highBlur: CGFloat = 0
-    ) -> some View {
-        Slider(value: value, in: 0...1) {
+    var body: some View {
+        let binding = Binding(get: { value }, set: set)
+        Slider(value: binding, in: 0...1) {
             Text(title)
         } minimumValueLabel: {
             Image(systemName: low).symbolVariant(.none).font(.system(size: 11)).blur(radius: 0).frame(width: 24).foregroundStyle(.secondary).help(lowName)
@@ -168,7 +193,7 @@ private struct LookEditor: View {
         // Keep the native adjustable control as the row's accessibility representation.
         // Decorative endpoint symbols otherwise flatten this slider in a grouped form.
         .accessibilityRepresentation {
-            Slider(value: value, in: 0...1) { Text(title) }
+            Slider(value: binding, in: 0...1) { Text(title) }
         }
     }
 }

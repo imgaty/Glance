@@ -1162,11 +1162,10 @@ struct NotchView: View {
     /// Shown instead of the display's own background, for Settings' pictures of each one.
     private let backgroundShown: MusicBackground?
     @State private var lastLitBackground = MusicBackground.tint
-    /// How far Gradient glass has come in, from none to all: its black is drawn in over the notch's
-    /// own glass, then Spotlight's glass, which has that black, takes the glass's place; turned off,
-    /// the other way round (see `switchGradient`).
+    /// How far Gradient glass has come in, from none to all, as the glass eases into Spotlight's
+    /// (see `switchGradient`): the glass's own black and blur go as it does.
     @State private var gradientShown: Double = 0
-    /// Spotlight's glass is the notch's glass: once Gradient glass has all come in.
+    /// Spotlight's glass is the notch's glass, eased into from the glass as it was set.
     @State private var spotlightGlass = false
     /// In Settings' picture of the player, nothing in it responds.
     @Environment(\.controlPlaces) private var places
@@ -1205,25 +1204,21 @@ struct NotchView: View {
         look.fades && !accessibility.opaque && FadingGlass.glass != nil
     }
 
-    /// Gradient glass turned on: its black comes in over the glass as it is, the glass's own black
-    /// going and its blur turning to Spotlight's, and once it's all there Spotlight's glass, which
-    /// looks the same, takes over. Turned off, the other way round. As it opens, it's simply there.
+    /// Gradient glass turned on: Liquid Glass eases from the glass as it's set into Spotlight's, its
+    /// black and blur with it, while the glass's own black and blur go. Turned off, the other way
+    /// round. One glass changing its look rather than another put in its place: glass faded part
+    /// way isn't drawn at all, and black drawn over the clear glass in place of Spotlight's never
+    /// matched it, so the notch turned clear for a moment as one gave way to the other. As it
+    /// opens, it's simply there.
     private func switchGradient(from old: Bool, to on: Bool) {
         guard old != on else {
             gradientShown = on ? 1 : 0
             spotlightGlass = on
             return
         }
-        let motion = Animation.easeInOut(duration: 0.45)
-        if on {
-            withAnimation(motion) {
-                gradientShown = 1
-            } completion: {
-                if fades { spotlightGlass = true }
-            }
-        } else {
-            spotlightGlass = false
-            withAnimation(motion) { gradientShown = 0 }
+        withAnimation(.easeInOut(duration: 0.45)) {
+            gradientShown = on ? 1 : 0
+            spotlightGlass = on
         }
     }
 
@@ -1467,26 +1462,22 @@ struct NotchView: View {
                 } else {
                     // Clear Liquid Glass under black, as dark as set, blurring what's behind it as
                     // much as set; or Spotlight's search field glass, black at the top, turning to
-                    // glass downward, half black at the bottom. One glass, whose look changes once
-                    // Gradient glass is all there: glass faded part way isn't drawn at all, so two
-                    // fading into each other left the notch clear in between. Its black comes and
-                    // goes drawn over the clear glass instead.
+                    // glass downward, half black at the bottom. One glass, eased from one look to
+                    // the other (see `switchGradient`).
                     // Under the song's colors it's whole as soon as it shows, so the colors come in
                     // over glass rather than over nothing.
                     let spotlight = spotlightGlass ? FadingGlass.glass : nil
                     GlassShown(shown: visible, whole: spotlight != nil || tinted) {
                         Color.clear
                             .glassEffect(spotlight ?? .clear, in: shape)
-                            .background(
-                                EasedGlassBlur(radius: GlassLook.blur(blur) * (1 - gradient) + FadingGlass.blurPoints * gradient)
-                                    .opacity(spotlight == nil ? 1 : 0)
-                            )
+                            // Spotlight's glass blurs by itself.
+                            .background(EasedGlassBlur(radius: GlassLook.blur(blur) * (1 - gradient)))
                             .mask { WithoutFlares(flare: m.flare) }
                             .mask { shape }
                         // Where Spotlight's glass leaves off, the flares and the top edge are black,
                         // as the screen's edge is, for as long as the glass shows; with the other
                         // looks, their black layer covers them.
-                        shape.fill(.black.opacity(spotlight == nil ? 0 : 1))
+                        shape.fill(.black.opacity(gradient))
                             .mask { WithoutFlares(flare: m.flare, inverted: true) }
                         // Down to the bottom of the camera's cutout it's black, as the cutout is,
                         // so the cutout can't be told apart from it: Spotlight's glass turns from
@@ -1495,16 +1486,8 @@ struct NotchView: View {
                             .opacity(gradient)
                             .mask { shape }
                     }
-                    // Gradient glass's own black, as Spotlight's glass has it, drawn over the clear
-                    // glass while it comes and goes.
-                    shape.fill(
-                        LinearGradient(
-                            colors: [.black.opacity(FadingGlass.topBlack), .black.opacity(FadingGlass.bottomBlack)], startPoint: .top,
-                            endPoint: .bottom)
-                    )
-                    .opacity(spotlight == nil ? gradient * visible : 0)
-                    // The glass's black, as dark as set, giving way to Gradient glass's.
-                    shape.fill(.black.opacity(spotlight == nil ? GlassLook.black(darkness) * (1 - gradient) * visible : 0))
+                    // The glass's black, as dark as set, giving way to Spotlight's glass's own.
+                    shape.fill(.black.opacity(GlassLook.black(darkness) * (1 - gradient) * visible))
                 }
                 // With the notch opaque, the song's colors are on black, as all of it is.
                 shape.fill(.black.opacity(tintsGlass && !tinted ? visible : 0))
@@ -2363,11 +2346,11 @@ private struct EasedGlassBlur: View, Animatable {
 
 /// Sets how much the Liquid Glass it sits behind blurs what's behind it. Liquid Glass has no setting
 /// for that, and in a window that looks active (as the notch's always does, for real refraction) it
-/// shows what's behind it sharp whatever its own blur radius says. So this finds the glass's own
-/// backdrop layer, the one it sits behind, and puts a Gaussian blur first among its filters: what's
-/// behind is blurred, then the glass is drawn over it, edges and refraction and all. SwiftUI can
-/// rebuild the glass, as when the notch opens and closes, so it looks again whenever it's laid out
-/// or updated.
+/// shows what's behind it sharp whatever its own blur radius says. So this puts a backdrop of its
+/// own just under the glass, as big as it is, that blurs what's behind it: the glass, drawn over it,
+/// shows that blurred, edges and refraction and all. Being Glance's own, it stays as it is while
+/// SwiftUI builds the glass anew, as it does when the notch opens and closes, and every frame the
+/// glass eases into another look: a blur put among the glass's own filters was dropped each time.
 struct GlassBlur: NSViewRepresentable {
     var radius: CGFloat
 
@@ -2375,65 +2358,90 @@ struct GlassBlur: NSViewRepresentable {
 
     func updateNSView(_ view: GlassBlurView, context: Context) {
         view.radius = radius
-        view.apply()
+        view.unblurGlass()
     }
 }
 
 final class GlassBlurView: NSView {
-    var radius: CGFloat = 0
+    var radius: CGFloat = 0 {
+        didSet { if radius != oldValue { apply(from: oldValue) } }
+    }
+
+    /// What's behind, blurred: Core Animation's backdrop, drawing what's under it in the window and
+    /// behind the window, through a Gaussian blur. Private, so looked up by name; without it, no blur.
+    private let backdrop: CALayer? = {
+        guard let type = NSClassFromString("CABackdropLayer") as? CALayer.Type,
+            let filterType = NSClassFromString("CAFilter") as? NSObject.Type,
+            let blur = filterType.perform(NSSelectorFromString("filterWithType:"), with: "gaussianBlur")?.takeUnretainedValue() as? NSObject
+        else { return nil }
+        let backdrop = type.init()
+        backdrop.setValue(true, forKey: "windowServerAware")
+        blur.setValue(GlassBlurView.name, forKey: "name")
+        blur.setValue(0, forKey: "inputRadius")
+        // Blurred right to the glass's edges, with nothing faded in from outside them.
+        blur.setValue(true, forKey: "inputNormalizeEdges")
+        backdrop.filters = [blur]
+        backdrop.isHidden = true
+        return backdrop
+    }()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        if let backdrop { layer?.addSublayer(backdrop) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        apply()
-        // The glass is put in place just after this view.
-        DispatchQueue.main.async { [weak self] in self?.apply() }
-    }
-
     override func layout() {
         super.layout()
-        apply()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        backdrop?.frame = bounds
+        CATransaction.commit()
+        unblurGlass()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        unblurGlass()
+        // The glass is put in place just after this view.
+        DispatchQueue.main.async { [weak self] in self?.unblurGlass() }
     }
 
     /// The glass's own layers, found last time. Finding them means walking every layer in the
     /// window, too slow to do each time the notch moves or redraws, so they're kept, and looked
     /// for again only once one has gone (SwiftUI made the glass anew).
-    private let backdrops = NSHashTable<CALayer>.weakObjects()
-    /// The blur last given to the glass. SwiftUI sets the glass's filters afresh each frame the
-    /// notch changes size, dropping the blur; while this is set, a missing blur was dropped that
-    /// way, not turned on.
-    private var given: CGFloat = 0
+    private let glass = NSHashTable<CALayer>.weakObjects()
 
-    func apply() {
+    /// The glass's own blur, which it uses in a window that doesn't look active, as Settings' does
+    /// with another app in front: none, so the blur here is all there is either way.
+    func unblurGlass() {
         guard var root = layer, bounds.width > 0 else { return }
         // The window's top layer, whichever views it's made of.
         while let parent = root.superlayer { root = parent }
-        let kept = backdrops.allObjects
+        let kept = glass.allObjects
         if kept.isEmpty || kept.contains(where: { Self.top(of: $0) !== root }) {
-            backdrops.removeAllObjects()
+            glass.removeAllObjects()
             find(in: root)
         }
-        for backdrop in backdrops.allObjects { set(backdrop) }
-        given = radius
+        let keyPath = "filters.glassBackground.inputBlurRadius"
+        for layer in glass.allObjects where (layer.value(forKeyPath: keyPath) as? CGFloat) != 0 {
+            layer.setValue(0, forKeyPath: keyPath)
+        }
     }
 
     private func find(in root: CALayer) {
-        let mine = layer!
+        guard let mine = layer else { return }
         let area = root.convert(mine.bounds, from: mine).insetBy(dx: -2, dy: -2)
         func visit(_ layer: CALayer) {
             if NSStringFromClass(type(of: layer)) == "CABackdropLayer",
                 layer.filters?.contains(where: { ($0 as? NSObject)?.value(forKey: "type") as? String == "glassBackground" }) == true
             {
                 let frame = root.convert(layer.bounds, from: layer)
-                if area.contains(CGPoint(x: frame.midX, y: frame.midY)) { backdrops.add(layer) }
+                if area.contains(CGPoint(x: frame.midX, y: frame.midY)) { glass.add(layer) }
                 return
             }
             layer.sublayers?.forEach(visit)
@@ -2450,59 +2458,31 @@ final class GlassBlurView: NSView {
     private static let name = "notchBlur"
     private static let easing: CFTimeInterval = 0.15
 
-    /// A big change, as going to the tray and back, eases over quickly, most of it at the start, so
-    /// the blur is there as the page arrives; a slider's small steps follow it at once.
-    private func ease(_ backdrop: CALayer, from: CGFloat, to: CGFloat) {
-        guard abs(to - from) > 2, window != nil else { return }
-        let animation = CABasicAnimation(keyPath: "filters.\(Self.name).inputRadius")
-        animation.fromValue = from
-        animation.toValue = to
-        animation.duration = Self.easing
-        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        backdrop.add(animation, forKey: Self.name)
-    }
-
-    private func set(_ backdrop: CALayer) {
-        var filters = backdrop.filters ?? []
-        let existing = filters.firstIndex { ($0 as? NSObject)?.value(forKey: "name") as? String == Self.name }
-        let current = existing.flatMap { (filters[$0] as? NSObject)?.value(forKey: "inputRadius") as? CGFloat }
-        if radius <= 0.01 {
-            guard let current, current > 0.01 else {
-                // Eased down to nothing: only then does the blur go.
-                if let existing, backdrop.animation(forKey: Self.name) == nil {
-                    filters.remove(at: existing)
-                    backdrop.filters = filters
-                }
-                return
-            }
-            ease(backdrop, from: current, to: 0)
-            backdrop.setValue(0, forKeyPath: "filters.\(Self.name).inputRadius")
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.easing + 0.05) { [weak self] in self?.apply() }
-        } else if let current {
-            if current != radius {
-                ease(backdrop, from: current, to: radius)
-                backdrop.setValue(radius, forKeyPath: "filters.\(Self.name).inputRadius")
-            }
-        } else if let type = NSClassFromString("CAFilter") as? NSObject.Type,
-            let blur = type.perform(NSSelectorFromString("filterWithType:"), with: "gaussianBlur")?.takeUnretainedValue() as? NSObject
-        {
-            blur.setValue(Self.name, forKey: "name")
-            blur.setValue(radius, forKey: "inputRadius")
-            // Blurred right to the glass's edges, with nothing faded in from outside them.
-            blur.setValue(true, forKey: "inputNormalizeEdges")
-            backdrop.filters = [blur] + filters
-            // Only a blur being turned on eases in. One SwiftUI dropped goes straight back as it
-            // was: easing in from nothing each frame, it would never build up while the notch opens,
-            // and what's behind would flicker sharp. An ease under way carries on, as it goes by
-            // the blur's name.
-            if given <= 0.01 { ease(backdrop, from: 0, to: radius) }
-        }
-        // The glass's own blur, which it uses in a window that doesn't look active: none, so the
-        // blur above is all there is either way.
-        let keyPath = "filters.glassBackground.inputBlurRadius"
-        if (backdrop.value(forKeyPath: keyPath) as? CGFloat) != 0 { backdrop.setValue(0, forKeyPath: keyPath) }
+    /// A big change made at once, as going to the tray and back, eases over quickly, most of it at
+    /// the start, so the blur is there as the page arrives; a slider's small steps, and every step of
+    /// one SwiftUI eases, follow at once. With no blur, the backdrop goes, once eased away.
+    private func apply(from old: CGFloat) {
+        guard let backdrop else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if radius > 0.01 { backdrop.isHidden = false }
+        backdrop.setValue(radius, forKeyPath: "filters.\(Self.name).inputRadius")
         // A half-size copy is blurry even with no blur; it only saves work once it's blurred anyway.
-        let scale: CGFloat = radius < 8 ? 1 : 0.5
-        if (backdrop.value(forKey: "scale") as? CGFloat) != scale { backdrop.setValue(scale, forKey: "scale") }
+        backdrop.setValue(radius < 8 ? 1 : 0.5, forKey: "scale")
+        CATransaction.commit()
+        let eases = abs(radius - old) > 2 && window != nil
+        if eases {
+            let animation = CABasicAnimation(keyPath: "filters.\(Self.name).inputRadius")
+            animation.fromValue = old
+            animation.toValue = radius
+            animation.duration = Self.easing
+            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            backdrop.add(animation, forKey: Self.name)
+        }
+        guard radius <= 0.01 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (eases ? Self.easing + 0.05 : 0)) { [weak self] in
+            guard let self, self.radius <= 0.01 else { return }
+            backdrop.isHidden = true
+        }
     }
 }
