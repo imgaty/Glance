@@ -1335,6 +1335,9 @@ struct NotchView: View {
                 .padding(.leading, model.openSize.width)
                 .padding(.top, lyricsTop)
                 .frame(width: m.totalWidth, height: m.height, alignment: .top)
+                // Going to the tray and back, they slide with the player, under the camera, which
+                // stays where it is.
+                .offset(x: onTray ? -pageShift : 0)
                 .mask { awayFromCamera }
                 // Shown or hidden with the lyrics button, they fade; with the notch, they come and go
                 // as every opened view does.
@@ -1352,7 +1355,9 @@ struct NotchView: View {
                     lit && background == .tint && !accessibility.increasesContrast && nowPlaying.flow(from: accentSource)?.isLight == true
                 )
                 .frame(width: model.openSize.width, height: model.openSize.height)
-                .padding(.trailing, model.showsLyrics ? model.lyricsWidth : 0)
+                // Room for the lyrics kept on the tray too: with it gone, the player went right with
+                // the narrowing notch, toward the tray, as it should slide away from it.
+                .padding(.trailing, model.lyrics && model.songPlaying ? model.lyricsWidth : 0)
                 .environment(\.notchControls, playerShown)
                 .offset(x: onTray ? -pageShift : 0)
                 // Sliding to the tray, it fades; opening and closing, it comes and goes as every

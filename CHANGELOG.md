@@ -527,6 +527,9 @@
 - Fixed lyrics showing nothing at the start of a song. The wait before the
   first line now shows from 0:00, and with no wait, the first line is sharp
   until it's sung.
+- Fixed the lyrics staying behind as the notch turned to the tray, with the
+  player going right, toward the tray. The player and its lyrics now slide
+  away together, under the camera.
 
 ### Opening and displays
 
