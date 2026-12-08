@@ -542,6 +542,11 @@
   **Open with** set to `Click`. Every live activity now follows the setting:
   with `Click`, the pointer only swells the notch.
 
+- Fixed what the closed notch shows staying where it was as the notch swelled
+  under the pointer, the ends reaching out past the cover and the waveform.
+  Each now goes out with its own end, keeping its distance from it as the notch
+  leans toward the pointer.
+
 - Fixed a click on the notch opening the player while the song was paused and
   no longer showed in the notch. It now opens the tray, with the player a swipe
   away, or the player with the tray off.

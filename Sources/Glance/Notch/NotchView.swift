@@ -1239,8 +1239,12 @@ struct NotchView: View {
         // Hidden closed so no glass rim glints around the hardware notch or its swell; closed, it's
         // black.
         let visible: Double = !model.activityFolded && (model.state == .open || tall) ? 1 : 0
-        // The pointer's swell, and the taller arrival after closing: the outline alone.
+        // The pointer's swell, and the taller arrival after closing.
         let outline = model.outline
+        // Under the pointer, what's at the notch's ends goes out with them: everything in it takes
+        // half the lean (see `SteppedOutline`), and what's at each end half of all they reach out on
+        // top, so each keeps its distance from its own end, as the shell swells and leans.
+        let spread = (max(outline.leading, 0) + max(outline.trailing, 0)) / 2
         // With Increase Contrast on, the colors stay, darker (see `contrastDim`).
         let lit = playerShown && nowPlaying.artwork != nil && background != .none
         let tintsGlass = lit && background == .tint
@@ -1259,7 +1263,7 @@ struct NotchView: View {
             // As wide as the notch is at each step, so what the wings show rides in and out with their
             // ends, as the Dynamic Island's activities do.
             LiveActivityView(restingHeight: closed.height, wing: model.wing, pop: model.pop, swell: swell)
-                .atNotchStep(width: m.bodyWidth, height: m.height)
+                .atNotchStep(width: m.bodyWidth + spread * 2, height: m.height)
                 .allowsHitTesting(places == nil)
                 .islandFade(liveShown)
                 .accessibilityElement(children: .ignore)
@@ -1287,7 +1291,7 @@ struct NotchView: View {
                 notch: CGSize(width: m.bodyWidth, height: m.height)
             )
             .environment(\.pressedAlertButton, model.pressedAlertButton)
-            .atNotchStep(width: m.bodyWidth, height: m.height)
+            .atNotchStep(width: m.bodyWidth + spread * 2, height: m.height)
             .allowsHitTesting(false)
             // What grew out of it fades on its own, as the Mac's island's does: gone at once as the
             // notch opens, and back out of a blur as it closes. Faded here too, it would fade twice.
@@ -1372,7 +1376,7 @@ struct NotchView: View {
             .allowsHitTesting(places == nil && trayShown)
             .accessibilityElement(children: trayShown ? .contain : .ignore)
             .accessibilityHidden(true, isEnabled: !trayShown)
-            restingPlaces(m, swell: swell)
+            restingPlaces(m, swell: swell, spread: spread)
             // Its corners round as the notch's do, swollen or not.
             HeroArtwork(isOpen: heroOpen, restingSide: LiveActivityView.coverSide(closed.height) * swell)
                 .matchedGeometryEffect(id: heroOpen || model.second == .music ? Hero.openArtwork : Hero.liveArtwork, in: hero, isSource: false)
@@ -1420,7 +1424,7 @@ struct NotchView: View {
         .offset(x: -reach / 2)
         .modifier(SteppedFrame(width: m.bodyWidth + reach, height: m.height, corners: model.corners, least: model.collapsed ? .zero : model.closedSize))
         .coordinateSpace(.named(Self.bodySpace))
-        // Swollen under the pointer, the outline reaches past what's in it, which stays where it is.
+        // Swollen under the pointer, what's in it goes with the outline as it leans and swells.
         .modifier(SteppedOutline(swell: outline))
         // Spotlight's glass brings its own black layer, so this one would darken it twice; closed,
         // with no glass, it's what keeps the notch black.
@@ -1695,7 +1699,8 @@ struct NotchView: View {
     /// (see `LiveActivityView`). Laid out at the size the notch is going to,
     /// rather than at each step of its animation, so closing, they fly straight there, shrinking as
     /// the notch does, inside it all the way and never past the camera, rather than chasing its ends.
-    private func restingPlaces(_ m: NotchMetrics, swell: CGFloat) -> some View {
+    /// `spread`: how much further out than the rest of what's in it each end's swell takes them.
+    private func restingPlaces(_ m: NotchMetrics, swell: CGFloat, spread: CGFloat) -> some View {
         let h = model.closedSize.height
         let side = LiveActivityView.coverSide(h) * swell
         let waveform = LiveActivityView.waveformSide(h) * swell
@@ -1705,11 +1710,11 @@ struct NotchView: View {
                 .frame(width: side, height: side)
                 .matchedGeometryEffect(id: Hero.liveArtwork, in: hero)
                 .position(
-                    x: m.flare + edge + side / 2, y: m.height / 2)
+                    x: m.flare + edge + side / 2 - spread, y: m.height / 2)
             Color.clear
                 .frame(width: waveform, height: waveform)
                 .matchedGeometryEffect(id: Hero.liveWaveform, in: hero)
-                .position(x: m.flare + m.bodyWidth - edge - waveform / 2, y: m.height / 2)
+                .position(x: m.flare + m.bodyWidth - edge - waveform / 2 + spread, y: m.height / 2)
         }
         .frame(width: m.totalWidth, height: m.height)
         .allowsHitTesting(false)
