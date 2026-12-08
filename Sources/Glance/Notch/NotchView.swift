@@ -85,11 +85,14 @@ enum FadingGlass {
     static let bottomBlack = 0.5
     /// How much its glass blurs what's behind it, in points.
     static let blurPoints: CGFloat = 5
+    /// That blur as the clear glass's own (see `GlassBlur`) gives it: through its own filter, its 5
+    /// points look as 3.75 do through the notch's, measured side by side on 2026-12-08.
+    static let clearBlurPoints: CGFloat = 3.75
 
     /// What Appearance's sliders show while it's on: the darkness whose black is its black layer's
-    /// on average, and its glass's blur.
+    /// on average, and its glass's blur, so the clear glass set to them looks as it does.
     static let darkness = GlassLook.darkness(black: (topBlack + bottomBlack) / 2)
-    static let blur = GlassLook.amount(blur: blurPoints)
+    static let blur = GlassLook.amount(blur: clearBlurPoints)
 
     /// For Settings' small pictures, which can't draw Liquid Glass: its glass maps what's behind it
     /// from black and white to 0.1 and 1, no brighter than 0.75 (the face of its `glassBackground`
@@ -1162,11 +1165,14 @@ struct NotchView: View {
     /// Shown instead of the display's own background, for Settings' pictures of each one.
     private let backgroundShown: MusicBackground?
     @State private var lastLitBackground = MusicBackground.tint
-    /// How far Gradient glass has come in, from none to all, as the glass eases into Spotlight's
-    /// (see `switchGradient`): the glass's own black and blur go as it does.
+    /// How far Gradient glass has come in, from none to all, as the darkness and blur ease from the
+    /// look as set to Spotlight's glass's (see `switchGradient`).
     @State private var gradientShown: Double = 0
-    /// Spotlight's glass is the notch's glass, eased into from the glass as it was set.
+    /// Spotlight's glass is the notch's glass: only once Gradient glass has all come in.
     @State private var spotlightGlass = false
+    /// Which switch of Gradient glass is the latest, so one turned back before it's done doesn't
+    /// put Spotlight's glass in when it ends.
+    @State private var gradientSwitches = 0
     /// In Settings' picture of the player, nothing in it responds.
     @Environment(\.controlPlaces) private var places
     /// Settings' pictures on pages not shown hold still.
@@ -1204,21 +1210,31 @@ struct NotchView: View {
         look.fades && !accessibility.opaque && FadingGlass.glass != nil
     }
 
-    /// Gradient glass turned on: Liquid Glass eases from the glass as it's set into Spotlight's, its
-    /// black and blur with it, while the glass's own black and blur go. Turned off, the other way
-    /// round. One glass changing its look rather than another put in its place: glass faded part
-    /// way isn't drawn at all, and black drawn over the clear glass in place of Spotlight's never
-    /// matched it, so the notch turned clear for a moment as one gave way to the other. As it
-    /// opens, it's simply there.
+    /// Gradient glass turned on or off, the notch moves as it does when Appearance's sliders are
+    /// moved, as they move with it: on the clear glass, the black and the blur ease from the look as
+    /// set to Spotlight's glass's own, drawn in black (see `GradientBlack`), or back. Spotlight's glass
+    /// takes the clear glass's place only where the two look the same, once it has all come in, and
+    /// gives it back the moment it's turned off. Eased in by the glass itself, Spotlight's glass
+    /// brought its black in only as the glass's own went, so the notch turned clear halfway (the
+    /// user, 2026-12-08). As it opens, it's simply there.
     private func switchGradient(from old: Bool, to on: Bool) {
+        gradientSwitches += 1
+        let switches = gradientSwitches
+        var atOnce = Transaction()
+        atOnce.disablesAnimations = true
         guard old != on else {
-            gradientShown = on ? 1 : 0
-            spotlightGlass = on
+            withTransaction(atOnce) {
+                gradientShown = on ? 1 : 0
+                spotlightGlass = on
+            }
             return
         }
+        if !on { withTransaction(atOnce) { spotlightGlass = false } }
         withAnimation(.easeInOut(duration: 0.45)) {
             gradientShown = on ? 1 : 0
-            spotlightGlass = on
+        } completion: {
+            guard on, switches == gradientSwitches else { return }
+            withTransaction(atOnce) { spotlightGlass = true }
         }
     }
 
@@ -1428,9 +1444,11 @@ struct NotchView: View {
         // Swollen under the pointer, the outline reaches past what's in it, which stays where it is.
         .modifier(SteppedOutline(swell: outline))
         // Spotlight's glass brings its own black layer, so this one would darken it twice; closed,
-        // with no glass, it's what keeps the notch black.
+        // with no glass, it's what keeps the notch black. As Gradient glass comes in, it stays until
+        // Spotlight's glass takes the clear glass's place, the black under it making up the rest
+        // (see `GradientBlack`); in Settings' pictures, it goes as Spotlight's look comes in.
         .background(alignment: .top) {
-            shade.opacity(1 - visible * gradient)
+            shade.opacity(1 - visible * (thumbnail ? gradient : spotlightGlass ? 1 : 0))
         }
         .environment(\.demoPointer, model.demoPointer)
         // Stretched sideways, what's in it stretches with it, staying where it is.
@@ -1465,34 +1483,7 @@ struct NotchView: View {
                     shape.stroke(.white.opacity(0.3 * (1 - GlassLook.black(darkness)) * visible), lineWidth: 3)
                         .mask { WithoutFlares(flare: m.flare) }
                 } else {
-                    // Clear Liquid Glass under black, as dark as set, blurring what's behind it as
-                    // much as set; or Spotlight's search field glass, black at the top, turning to
-                    // glass downward, half black at the bottom. One glass, eased from one look to
-                    // the other (see `switchGradient`).
-                    // Under the song's colors it's whole as soon as it shows, so the colors come in
-                    // over glass rather than over nothing.
-                    let spotlight = spotlightGlass ? FadingGlass.glass : nil
-                    GlassShown(shown: visible, whole: spotlight != nil || tinted) {
-                        Color.clear
-                            .glassEffect(spotlight ?? .clear, in: shape)
-                            // Spotlight's glass blurs by itself.
-                            .background(EasedGlassBlur(radius: GlassLook.blur(blur) * (1 - gradient)))
-                            .mask { WithoutFlares(flare: m.flare) }
-                            .mask { shape }
-                        // Where Spotlight's glass leaves off, the flares and the top edge are black,
-                        // as the screen's edge is, for as long as the glass shows; with the other
-                        // looks, their black layer covers them.
-                        shape.fill(.black.opacity(gradient))
-                            .mask { WithoutFlares(flare: m.flare, inverted: true) }
-                        // Down to the bottom of the camera's cutout it's black, as the cutout is,
-                        // so the cutout can't be told apart from it: Spotlight's glass turns from
-                        // black from there down, rather than from the top of the screen.
-                        FadeStart(top: model.closedSize.height)
-                            .opacity(gradient)
-                            .mask { shape }
-                    }
-                    // The glass's black, as dark as set, giving way to Spotlight's glass's own.
-                    shape.fill(.black.opacity(GlassLook.black(darkness) * (1 - gradient) * visible))
+                    liveGlass(m, shape: shape, visible: visible, tinted: tinted, gradient: gradient)
                 }
                 // With the notch opaque, the song's colors are on black, as all of it is.
                 shape.fill(.black.opacity(tintsGlass && !tinted ? visible : 0))
@@ -1524,6 +1515,47 @@ struct NotchView: View {
         .disabled(model.activityControlsHidden)
         .allowsHitTesting(!model.activityControlsHidden)
         .accessibilityHidden(true, isEnabled: model.activityControlsHidden)
+    }
+
+    /// The notch's own Liquid Glass, as set, open or showing an activity.
+    @ViewBuilder
+    private func liveGlass(_ m: NotchMetrics, shape: NotchShape, visible: Double, tinted: Bool, gradient: Double) -> some View {
+        // Clear Liquid Glass under black, as dark as set, blurring what's behind it as
+        // much as set; or Spotlight's search field glass, black at the top, turning to
+        // glass downward, half black at the bottom. Switched from one to the other, the
+        // clear glass's black and blur ease into Spotlight's look, or back, and the
+        // glasses change places where they look the same (see `switchGradient`).
+        // Under the song's colors it's whole as soon as it shows, so the colors come in
+        // over glass rather than over nothing.
+        let spotlight = spotlightGlass ? FadingGlass.glass : nil
+        let spotlightShown: Double = spotlight == nil ? 0 : 1
+        GlassShown(shown: visible, whole: spotlight != nil || tinted) {
+            Color.clear
+                .glassEffect(spotlight ?? .clear, in: shape)
+                // Spotlight's glass blurs by itself; the clear glass eases to as much.
+                .background(EasedGlassBlur(radius: GlassLook.blur(blur), gradient: gradient, spotlight: spotlight != nil))
+                .mask { WithoutFlares(flare: m.flare) }
+                .mask { shape }
+            // Where Spotlight's glass leaves off, the flares and the top edge are black,
+            // as the screen's edge is, for as long as the glass shows; with the other
+            // looks, their black layer covers them.
+            shape.fill(.black.opacity(spotlightShown))
+                .mask { WithoutFlares(flare: m.flare, inverted: true) }
+            // Down to the bottom of the camera's cutout it's black, as the cutout is,
+            // so the cutout can't be told apart from it: Spotlight's glass turns from
+            // black from there down, rather than from the top of the screen.
+            FadeStart(top: model.closedSize.height)
+                .opacity(spotlightShown)
+                .mask { shape }
+        }
+        // The clear glass's black, as dark as set, easing into Spotlight's glass's look
+        // as Gradient glass comes in, and back as it goes.
+        GradientBlack(
+            black: GlassLook.black(darkness), gradient: gradient,
+            closed: model.closedSize.height, height: m.height, open: model.openSize.height
+        )
+        .opacity(visible * (1 - spotlightShown))
+        .mask { shape }
     }
 
     /// How much what's in the notch stretches with it, sideways and down: part of the notch's own.
@@ -1911,11 +1943,22 @@ struct NotchView: View {
     private static func shadeStops(start: CGFloat, inverted: Bool) -> [Gradient.Stop] {
         let fade = (0...48).map { i -> Gradient.Stop in
             let t = CGFloat(i) / 48
-            let perceived = t * t * (3 - 2 * t)
-            let black = 1 - pow(perceived, 1.2)
+            let black = shadeBlack(t)
             return .init(color: .black.opacity(inverted ? 1 - black : black), location: start + (1 - start) * t)
         }
         return [.init(color: .black.opacity(inverted ? 0 : 1), location: 0)] + fade
+    }
+
+    /// The shade's black `t` of the way through its fade.
+    static func shadeBlack(_ t: CGFloat) -> CGFloat {
+        let perceived = t * t * (3 - 2 * t)
+        return 1 - pow(perceived, 1.2)
+    }
+
+    /// The shade's black `y` points down a notch whose open player is `open` tall, `closed` closed.
+    static func shadeBlack(at y: CGFloat, open: CGFloat, closed: CGFloat) -> CGFloat {
+        let start = closed * 0.6, u = (y - start) / max(open - start, 1)
+        return u <= 0 ? 1 : u >= 1 ? 0 : shadeBlack(u)
     }
 }
 
@@ -2281,6 +2324,54 @@ private struct GlassShown<Content: View>: View, Animatable {
     }
 }
 
+/// The clear glass's black, as opaque as `black`, easing into Spotlight's glass's look as Gradient
+/// glass comes in, `gradient` from none to all: Spotlight's glass drawn in black over the clear
+/// glass. Its glass's own veil, a tenth white under a quarter black (see `FadingGlass`), and its
+/// black layer, opaque down to the bottom of the camera's cutout, `closed` down, then evenly to half
+/// at the bottom, `height` down, as `FadeStart` makes it. The notch's shade stays over it until
+/// Spotlight's glass takes over, so this is only as dark as makes Spotlight's black with it: at
+/// every point the notch eases straight from the one look to the other, never lighter than both.
+/// Measured against Spotlight's glass on 2026-12-08, it lets through what that does, so the two
+/// glasses change places at either end unseen.
+private struct GradientBlack: View, Animatable {
+    var black: Double
+    var gradient: Double
+    let closed: CGFloat
+    let height: CGFloat
+    /// The open player's height, which the shade's fade runs down.
+    let open: CGFloat
+    private static let steps = 24
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(black, gradient) }
+        set {
+            black = newValue.first
+            gradient = newValue.second
+        }
+    }
+
+    var body: some View {
+        let cutout = min(closed / max(height, 1), 1)
+        let places = ((0...Self.steps).map { CGFloat($0) / CGFloat(Self.steps) } + [cutout]).sorted()
+        ZStack {
+            Color.white.opacity(FadingGlass.veilWhite * gradient)
+            Color.black.opacity(FadingGlass.veilBlack * gradient)
+            LinearGradient(
+                stops: places.map { .init(color: .black.opacity(opacity(at: $0 * height)), location: $0) },
+                startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    /// The black `y` points down.
+    private func opacity(at y: CGFloat) -> Double {
+        let fall = max(y - closed, 0) / max(height - closed, 1)
+        let spotlight = FadingGlass.topBlack - (FadingGlass.topBlack - FadingGlass.bottomBlack) * min(fall, 1)
+        let shade = NotchView.shadeBlack(at: y, open: open, closed: closed)
+        let under = shade > 0.999 ? 1 : max(1 - (1 - spotlight) / (1 - shade), 0)
+        return black + (under - black) * gradient
+    }
+}
+
 /// Black over Spotlight's glass that moves the start of its fade down to `top`, the bottom of the
 /// camera's cutout. The glass's own black runs evenly from opaque at the top to half at the bottom,
 /// so at `y` of `height` it lets through half of `y / height` of the glass; this keeps back enough
@@ -2337,15 +2428,25 @@ struct WithoutFlares: View {
     }
 }
 
-/// `GlassBlur`, its radius eased from one to the next, frame by frame, rather than jumping.
+/// `GlassBlur`, its radius eased from one to the next, frame by frame, rather than jumping: as much
+/// as set, easing to Spotlight's glass's as Gradient glass comes in, `gradient` from none to all,
+/// and none under Spotlight's glass, which blurs by itself. Eased by how far Gradient glass has
+/// come in, so turned off, the clear glass's blur starts where Spotlight's glass's left off.
 private struct EasedGlassBlur: View, Animatable {
     var radius: CGFloat
-    var animatableData: CGFloat {
-        get { radius }
-        set { radius = newValue }
+    var gradient: Double
+    let spotlight: Bool
+    var animatableData: AnimatablePair<CGFloat, Double> {
+        get { AnimatablePair(radius, gradient) }
+        set {
+            radius = newValue.first
+            gradient = newValue.second
+        }
     }
 
-    var body: some View { GlassBlur(radius: radius) }
+    var body: some View {
+        GlassBlur(radius: spotlight ? 0 : radius + (FadingGlass.clearBlurPoints - radius) * gradient, glass: spotlight ? .spotlight : .clear)
+    }
 }
 
 /// Sets how much the Liquid Glass it sits behind blurs what's behind it. Liquid Glass has no setting
@@ -2357,18 +2458,32 @@ private struct EasedGlassBlur: View, Animatable {
 /// glass eases into another look: a blur put among the glass's own filters was dropped each time.
 struct GlassBlur: NSViewRepresentable {
     var radius: CGFloat
+    /// The glass over it. As Spotlight's glass and the clear glass change places, the blur goes from
+    /// one's to the other's at once, as the glass does, rather than easing from none.
+    var glass = GlassBlurView.Glass.clear
 
     func makeNSView(context: Context) -> GlassBlurView { GlassBlurView() }
 
     func updateNSView(_ view: GlassBlurView, context: Context) {
-        view.radius = radius
+        view.set(radius: radius, under: glass)
         view.unblurGlass()
     }
 }
 
 final class GlassBlurView: NSView {
-    var radius: CGFloat = 0 {
-        didSet { if radius != oldValue { apply(from: oldValue) } }
+    enum Glass { case clear, spotlight }
+
+    private(set) var radius: CGFloat = 0
+    private var over = Glass.clear
+
+    /// A blur far from the last eases there, unless the glass over it has just changed.
+    func set(radius: CGFloat, under glass: Glass) {
+        let swapped = glass != over
+        over = glass
+        guard radius != self.radius else { return }
+        let old = self.radius
+        self.radius = radius
+        apply(from: old, eases: !swapped)
     }
 
     /// What's behind, blurred: Core Animation's backdrop, drawing what's under it in the window and
@@ -2465,7 +2580,7 @@ final class GlassBlurView: NSView {
     /// A big change made at once, as going to the tray and back, eases over quickly, most of it at
     /// the start, so the blur is there as the page arrives; a slider's small steps, and every step of
     /// one SwiftUI eases, follow at once. With no blur, the backdrop goes, once eased away.
-    private func apply(from old: CGFloat) {
+    private func apply(from old: CGFloat, eases easing: Bool) {
         guard let backdrop else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -2474,7 +2589,7 @@ final class GlassBlurView: NSView {
         // A half-size copy is blurry even with no blur; it only saves work once it's blurred anyway.
         backdrop.setValue(radius < 8 ? 1 : 0.5, forKey: "scale")
         CATransaction.commit()
-        let eases = abs(radius - old) > 2 && window != nil
+        let eases = easing && abs(radius - old) > 2 && window != nil
         if eases {
             let animation = CABasicAnimation(keyPath: "filters.\(Self.name).inputRadius")
             animation.fromValue = old

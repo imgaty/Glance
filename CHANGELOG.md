@@ -650,9 +650,10 @@
   the top and turns evenly to glass toward the bottom, with its own darkness
   and blur, which the `Liquid Glass` and `Blur` sliders show while it's on.
   Moving either slider turns it off, and turning it off brings back the look
-  set before. Turning it on or off, the glass eases from one look to the
-  other, never clearer on the way than at either end, and the sliders ease
-  with it.
+  set before. Turning it on or off, the darkness and blur ease from one look
+  to the other as they do when you move the sliders, and the sliders move with
+  them. The notch stays black at the top and is never clearer on the way than
+  at either end.
 - Removed `Match system Liquid Glass` and `Use artwork colors` from
   **Settings > Appearance**. The notch always keeps its own glass, and the
   player always takes the cover's colors.
