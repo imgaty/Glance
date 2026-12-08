@@ -696,6 +696,8 @@
 - Fixed the pictures for `Cover on the side` and for each `Background` in
   **Settings > Player** showing a dark bar down their left side while the
   cover was on the side.
+- Fixed the layout and background pictures in **Settings > Player** and the
+  welcome tour leaving room for a second line under names that fit on one.
 
 ### Accessibility and languages
 

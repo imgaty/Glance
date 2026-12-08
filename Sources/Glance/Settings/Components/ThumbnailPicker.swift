@@ -87,7 +87,6 @@ struct ThumbnailPicker<Value: Hashable, Thumbnail: View>: View {
             }
         }
         .frame(width: column * CGFloat(columns) + 12 * CGFloat(columns - 1), alignment: .leading)
-        .padding(.bottom, 2)
     }
 
     private func choice(_ value: Value, _ title: String) -> some View {
@@ -116,7 +115,6 @@ struct ThumbnailPicker<Value: Hashable, Thumbnail: View>: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 26, alignment: .top)
             }
             .contentShape(Rectangle())
         }
