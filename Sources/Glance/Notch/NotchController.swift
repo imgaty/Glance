@@ -227,7 +227,9 @@ final class NotchController {
             if model.hasCamera {
                 keepToCamera()
             } else if fullScreen {
-                tuck()
+                // At once, as the menu bar goes with the app growing to fill the screen: a slide
+                // up showed the notch over the app as it came into view (the user, 2026-12-05).
+                tuck(atOnce: true)
             } else {
                 untuck()
             }
@@ -243,6 +245,9 @@ final class NotchController {
 
     /// Slid up out of sight, while full screen.
     private var tucked = false
+    /// With no camera, full screen hides the notch at once, so it can come while macOS is still
+    /// sliding to the app, unseen, rather than once the app is in view (see `fullScreen`).
+    var hidesAtOnceInFullScreen: Bool { !model.hasCamera }
     private var revealTask: Task<Void, Never>?
     /// Where the panel sits when shown.
     private let restingOrigin: CGPoint
@@ -1133,7 +1138,7 @@ final class NotchController {
         return false
     }
 
-    private func tuck() {
+    private func tuck(atOnce: Bool = false) {
         guard !tucked else { return }
         tucked = true
         revealTask?.cancel()
@@ -1142,6 +1147,12 @@ final class NotchController {
         panel.ignoresMouseEvents = true
         placeTouchTarget()
         let panel = panel, raised = raisedFrame
+        if atOnce {
+            panel.setFrame(raised, display: false)
+            panel.alphaValue = 0
+            panel.orderOut(nil)
+            return
+        }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.2
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)

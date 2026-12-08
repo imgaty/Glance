@@ -1142,7 +1142,7 @@ to try. With Reduce Motion on, the picture stays on the notch.
 | Setting | Operation |
 | --- | --- |
 | `Show notch on external display` | Whether the display shown has a notch (external displays only; the Mac's own always has one) |
-| `Hide in full screen` | In full-screen apps, on the display shown, folds the notch back to the camera with nothing beside it, and it still opens from there as usual. On a display with no camera, it hides with the menu bar |
+| `Hide in full screen` | In full-screen apps, on the display shown, folds the notch back to the camera with nothing beside it, and it still opens from there as usual. On a display with no camera, it hides at once, as the menu bar does, before the app comes into view |
 
 With more than one display, choose one at the top of the page. Both switches
 apply to that display. Each external display has one switch to show its notch;

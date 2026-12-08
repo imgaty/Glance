@@ -700,6 +700,12 @@ final class NotchManager {
             let hides = controller.hidesInFullScreen && covered.contains(controller.screenFrame)
             guard hides != controller.fullScreen else { continue }
             if !late, NotchSpace.isSwitching(controller.screenID) {
+                // Hidden at once, unseen in the slide: waited for, the notch showed over the app as
+                // the slide ended, then went (the user's recording, 2026-12-05).
+                if hides, controller.hidesAtOnceInFullScreen {
+                    controller.fullScreen = true
+                    continue
+                }
                 sliding.append(controller.screenID)
                 continue
             }

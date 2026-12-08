@@ -584,6 +584,9 @@
 - Changed `Hide in full screen` to fold back to the camera on a notched
   display and hide with the menu bar on other displays. New external displays
   start with it enabled; existing choices are preserved.
+- Fixed the notch showing over an app going full screen on a display without
+  a camera, as macOS slid to it, and only then going. It now goes at once, as
+  the menu bar does, before the app comes into view.
 - Changed quitting or turning Glance off to close the notch before it leaves.
 - Changed swipes and scrolling between the player and the tray, and those that
   change songs, to go the way your Mac scrolls, natural or not, with a
