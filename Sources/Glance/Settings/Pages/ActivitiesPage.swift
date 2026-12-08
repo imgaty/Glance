@@ -70,7 +70,6 @@ struct ActivitiesPage: View {
                     ForEach(LiveActivityPlace.allCases) { Text($0.title).tag($0) }
                 } label: {
                     Text("Show all in")
-                    Text("Those that don't show in the notch, macOS shows as it does without Glance.")
                 }
             }
             // Each kind shows in the picture above while the pointer is over it, as Trackpad
