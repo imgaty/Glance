@@ -659,6 +659,11 @@
   dragging controls between buttons or out of the player.
 - Updated the welcome tour's navigation, captions, permission controls and
   previews to follow Settings.
+- Changed **Allow Access** in the welcome tour to be laid out as its other
+  pages: a symbol over the title, then each permission with its symbol in your
+  accent color beside it. One already allowed reads `Allowed` beside a green
+  check, and `Control Music` and `Control Spotify` show only with that app on
+  your Mac.
 - Changed new installs to start with your Mac's own settings:
   `Haptic feedback` as **Force Click and haptic feedback** is set in
   **System Settings > Trackpad**, and `Animated cover` off while

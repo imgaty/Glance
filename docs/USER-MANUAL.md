@@ -64,7 +64,8 @@ still shows your Mac's actual outputs.
 
 The first time Glance opens, a short tour shows each feature, sets up the
 choices that matter, and asks for the permissions: **Request…** beside each one
-brings up macOS's own question. To see the permissions again, use
+brings up macOS's own question, and one already allowed reads `Allowed`.
+`Control Music` and `Control Spotify` show only with that app on your Mac. To see the permissions again, use
 **Settings > General > Permissions > Review…**: they open over the Settings
 window, and **Done** closes them.
 

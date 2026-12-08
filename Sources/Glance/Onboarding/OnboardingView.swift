@@ -176,6 +176,8 @@ private struct PageLayout<Hero: View, Content: View>: View {
     var hero = CGSize(width: OnboardingMetrics.iconSize, height: OnboardingMetrics.iconSize)
     /// From the top to the icon or picture: clear of the window's buttons, or a sheet's margin.
     var top = OnboardingMetrics.top
+    /// How wide the choices are: the tour's, or a wider sheet's.
+    var width = OnboardingMetrics.width
     @ViewBuilder let picture: Hero
     @ViewBuilder let content: Content
 
@@ -189,7 +191,7 @@ private struct PageLayout<Hero: View, Content: View>: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, OnboardingMetrics.titleGap)
             content
-                .frame(width: OnboardingMetrics.width)
+                .frame(width: width)
                 .padding(.top, OnboardingMetrics.contentGap)
         }
         .padding(.top, top)
@@ -385,8 +387,7 @@ struct PermissionsSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PermissionsPage(permissions: permissions, asksLogin: false, top: OnboardingMetrics.bottom)
-            Divider()
+            PermissionsPage(permissions: permissions, asksLogin: false, top: OnboardingMetrics.top - 8, width: 480)
             HStack {
                 Spacer()
                 Button("Done") { dismiss() }
@@ -394,37 +395,41 @@ struct PermissionsSheet: View {
             }
             .padding(OnboardingMetrics.bottom)
         }
-        .frame(width: 560, height: 570)
+        .frame(width: 560, height: 640)
         // Already read, as Glance started: read again in case, keeping what shows meanwhile.
         .onAppear { permissions.refresh() }
     }
 }
 
 /// The permissions, before macOS asks for them, each with why it's asked; then, in the tour,
-/// whether Glance opens at login.
-private struct PermissionsPage: View {
+/// whether Glance opens at login. Laid out as every page of the tour is, and as Apple welcomes you to
+/// an app: a symbol over the title, then a line for each, its symbol in the accent color beside it
+/// (the user, 2026-11-30: as a settings list it looked generic, not Apple's).
+struct PermissionsPage: View {
     @ObservedObject var permissions: Permissions
     var asksLogin = true
     var top = OnboardingMetrics.top
+    var width = OnboardingMetrics.width
     @ObservedObject private var loginItem = LoginItem.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Label("Allow Access", systemImage: "hand.raised")
-                .font(.title2.weight(.semibold))
-                .padding(.horizontal, 24)
-                .padding(.top, top)
-                .padding(.bottom, 8)
-            Form {
-                Section { permissionList }
-                if asksLogin {
-                    Section {
+        ScrollView {
+            PageLayout(title: String(localized: "Allow Access"), top: top, width: width) {
+                PageSymbol(name: "hand.raised.fill")
+            } content: {
+                VStack(alignment: .leading, spacing: 22) {
+                    permissionList
+                    if asksLogin {
                         Toggle("Open at login", isOn: Binding(get: { loginItem.status == .enabled }, set: loginItem.set))
+                            .toggleStyle(.checkbox)
+                            .padding(.leading, PermissionRow.symbol + PermissionRow.spacing)
                     }
                 }
             }
-            .formStyle(.grouped)
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, OnboardingMetrics.bottom)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private var permissionList: some View {
@@ -434,16 +439,21 @@ private struct PermissionsPage: View {
                 detail: String(localized: "For the waveform and the volume slider. Nothing is recorded or leaves your Mac."),
                 state: permissions.audio, allow: permissions.requestAudio,
                 openSettings: { permissions.openSettings(for: \.audio) })
-            PermissionRow(
-                symbol: "music.note", title: String(localized: "Control Music"),
-                detail: String(localized: "For the shuffle, repeat, favorite and volume controls."),
-                state: permissions.musicControl, allow: { permissions.requestControl(of: PlayerScripting.music) },
-                openSettings: { permissions.openSettings(for: \.musicControl) })
-            PermissionRow(
-                symbol: "music.quarternote.3", title: String(localized: "Control Spotify"),
-                detail: String(localized: "For the shuffle, repeat and volume controls. Repeating one song also takes Accessibility."),
-                state: permissions.spotify, allow: permissions.requestSpotify,
-                openSettings: { permissions.openSettings(for: permissions.spotifyControl == .granted && permissions.accessibility != .granted ? \.accessibility : \.spotifyControl) })
+            // Each player's only with the player on the Mac.
+            if NSWorkspace.shared.urlForApplication(withBundleIdentifier: PlayerScripting.music) != nil {
+                PermissionRow(
+                    symbol: "music.note", title: String(localized: "Control Music"),
+                    detail: String(localized: "For the shuffle, repeat, favorite and volume controls."),
+                    state: permissions.musicControl, allow: { permissions.requestControl(of: PlayerScripting.music) },
+                    openSettings: { permissions.openSettings(for: \.musicControl) })
+            }
+            if NSWorkspace.shared.urlForApplication(withBundleIdentifier: PlayerScripting.spotify) != nil {
+                PermissionRow(
+                    symbol: "music.quarternote.3", title: String(localized: "Control Spotify"),
+                    detail: String(localized: "For the shuffle, repeat and volume controls. Repeating one song also takes Accessibility."),
+                    state: permissions.spotify, allow: permissions.requestSpotify,
+                    openSettings: { permissions.openSettings(for: permissions.spotifyControl == .granted && permissions.accessibility != .granted ? \.accessibility : \.spotifyControl) })
+            }
             PermissionRow(
                 symbol: "accessibility", title: String(localized: "Accessibility"),
                 detail:
@@ -451,7 +461,7 @@ private struct PermissionsPage: View {
                 state: permissions.accessibility, allow: permissions.requestAccessibility,
                 openSettings: { permissions.openSettings(for: \.accessibility) })
             PermissionRow(
-                symbol: "battery.100percent", title: String(localized: "Power control"),
+                symbol: "battery.75percent", title: String(localized: "Power control"),
                 detail: String(localized: "One-time approval for the battery button. Changes only Low Power Mode."),
                 state: permissions.powerControl, allow: PowerModeSettings.requestAuthorization,
                 openSettings: PowerModeSettings.requestAuthorization, remove: PowerModeSettings.removeAuthorization)
@@ -695,10 +705,20 @@ extension OpenTrigger {
     }
 }
 
+/// "Allowed" in gray beside a green check, as a status, not a control.
+private struct AllowedLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon.foregroundStyle(Color(nsColor: .systemGreen))
+            configuration.title.foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct PermissionRow: View {
-    /// The symbol's column, and the space between it and the name.
-    static let icon: CGFloat = 20
-    static let spacing: CGFloat = 10
+    /// The symbol's column, and the room between it and the words, as the welcome page's list.
+    static let symbol: CGFloat = 34
+    static let spacing: CGFloat = 16
 
     let symbol: String
     let title: String
@@ -708,38 +728,23 @@ private struct PermissionRow: View {
     let openSettings: () -> Void
     var remove: (() -> Void)? = nil
 
-    private var iconColor: Color {
-        switch symbol {
-        case "music.note": .pink
-        case "music.quarternote.3": .green
-        case "battery.100percent": .orange
-        default: .blue
-        }
-    }
-
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Label {
-                        Text(title)
-                    } icon: {
-                        Image(systemName: symbol).foregroundStyle(iconColor)
-                    }
-                    if state == .granted {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Color(nsColor: .systemGreen))
-                            .accessibilityLabel("Allowed")
-                    }
-                }
+        HStack(alignment: .center, spacing: Self.spacing) {
+            Image(systemName: symbol)
+                .font(.system(size: 26, weight: .regular))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(.tint)
+                .frame(width: Self.symbol)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
                 Text(detail)
-                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            action.frame(width: 118)
+            action
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
@@ -751,7 +756,10 @@ private struct PermissionRow: View {
             if let remove {
                 Button("Remove", action: remove)
             } else {
-                Button("Open Settings…", action: openSettings)
+                // Allowed, said rather than offered again; macOS's own settings take it back.
+                Label("Allowed", systemImage: "checkmark.circle.fill")
+                    .labelStyle(AllowedLabel())
+                    .contextMenu { Button("Open Settings…", action: openSettings) }
             }
         case .denied:
             Button("Open Settings…", action: openSettings)
