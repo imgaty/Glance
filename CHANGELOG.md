@@ -546,10 +546,9 @@
   **Open with** set to `Click`. Every live activity now follows the setting:
   with `Click`, the pointer only swells the notch.
 
-- Fixed what the closed notch shows staying where it was as the notch swelled
-  under the pointer, the ends reaching out past the cover and the waveform.
-  Each now goes out with its own end, keeping its distance from it as the notch
-  leans toward the pointer.
+- Changed what the closed notch shows to stay where it is as the notch swells
+  and leans toward the pointer: only the black follows it, and the cover and
+  the waveform hold still.
 
 - Fixed a click on the notch opening the player while the song was paused and
   no longer showed in the notch. It now opens the tray, with the player a swipe
@@ -572,9 +571,9 @@
   closes as the pointer leaves. Hover is still a choice in **Settings > Opening
   > Open with**, and an install that never changed it keeps `Hover or click`.
 - Changed the closed notch and its bubble to swell a little under the pointer
-  and lean toward it, the nearer end reaching out and what's in them moving
-  with them. Pressing gives back the width before it opens. Nothing happens any
-  more as the pointer only comes near.
+  and lean toward it, the nearer end reaching out. Pressing gives back the
+  width before it opens. Nothing happens any more as the pointer only comes
+  near.
 - Added a soft shadow under the open notch.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to
   open or close, swipe to change songs or move through the tray, and touch

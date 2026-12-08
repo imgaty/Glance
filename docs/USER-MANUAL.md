@@ -110,8 +110,9 @@ remain interactive during animation.
 
 With the pointer on it, the closed notch swells a little at its ends and bottom,
 leaning toward the pointer: the end nearer the pointer reaches out, the other
-stays still, and what the notch shows at each end goes out with that end,
-keeping its distance from it. A bubble beside it does the same, and the notch's swell pushes it along. Pressing gives back the width,
+stays still. Only the black follows the pointer: what the notch shows, such as
+the cover and the waveform, doesn't move. A bubble beside it swells and leans
+too, and the notch's swell pushes it along. Pressing gives back the width,
 keeping the height, and letting go opens it. A pointer only passing over barely
 swells it, and nothing happens as it only comes near. The open notch takes no
 notice of the pointer.
