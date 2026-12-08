@@ -500,6 +500,9 @@
   as it's set in **Settings > Appearance**: dark over black glass, see-through
   over clear glass, blurred over blurred glass, and fading from black with
   `Gradient glass`. They come in with the player as it opens.
+- Fixed `Tint` leaving bare glass at the notch's ends while it changed
+  between `Cover on top` and `Cover on the side`. The colors now reach the
+  ends all the way, in the notch and in Settings' picture of it.
 
 ### Lyrics
 

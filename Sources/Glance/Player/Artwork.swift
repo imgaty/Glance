@@ -334,6 +334,20 @@ struct ArtworkLight: View {
     }
 }
 
+/// The colors' room, eased from one size to the next as the notch reshapes, while the picture in
+/// it changes at once: drawn for the room it's going to, stretched a little on the way.
+private struct SpreadFrame: ViewModifier, Animatable {
+    var size: CGSize
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(size.width, size.height) }
+        set { size = CGSize(width: newValue.first, height: newValue.second) }
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(width: size.width, height: size.height)
+    }
+}
+
 /// The flowing colors (see `BackdropEngine`), all of them spread across the room given, rather than
 /// the middle of them filling it: on a shape as wide as the notch, that would be a band, and a color
 /// off to one side of the cover would never show. The music's pulse is inside them: on the bass the
@@ -368,7 +382,9 @@ struct ArtworkSwirl: View {
                         // Pixels arrive at the renderer's cadence. A layout spring must not
                         // blend and retain a trail of old frames while the preview reshapes.
                         .transaction { $0.animation = nil }
-                        .frame(width: spread.width, height: spread.height)
+                        // The picture's room eases with the notch as it reshapes, so its ends are
+                        // never bare glass while the notch is still wider than the room it's taking.
+                        .modifier(SpreadFrame(size: spread))
                         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                 }
             }
