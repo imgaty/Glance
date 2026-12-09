@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 8 December 2026`
+`Created: 11 October 2026` | `Last updated: 9 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -492,18 +492,20 @@ instead of keeping the previous track's cover.
 While something plays, the closed notch shows the cover on its left and a
 waveform on its right, made and drawn as macOS draws its own in the menu bar:
 six bars, bass at the left and treble at the right, each as tall as its part of
-the sound, with the cover itself, blurred, showing through them. Dark covers
-are lightened and very bright covers are dimmed to keep the waveform clear
-against the black notch. While the music is paused, the bars settle into six
-still dots, and a moment later the notch folds; when the app playing quits, it
-folds at once, keeping the cover to the end. When something new starts
-playing, its name and artist appear beside the notch for a moment, unless the
-music has stepped aside for its app or shows beside another activity. Everything
-here comes and goes as on the iPhone's Dynamic Island: the notch widens and
-folds, and what it shows rides in and out with its ends, fading in out of a blur
-and away into one. A new song's cover comes in the same way as the last one
-goes. The notch and bubble widen with a small bounce and fold without one.
-With Reduce Motion on, they do not bounce, and what they show fades without a blur.
+the sound, with the cover itself, blurred, showing through them. Dark covers are
+lightened and very bright covers are dimmed to keep the waveform clear against
+the black notch. While the music is paused, the bars settle into six still dots,
+and a moment later the notch folds; when the app playing quits, it folds at
+once, keeping the cover to the end. When something new starts playing, its name
+and artist appear beside the notch for a moment, unless the music has stepped
+aside for its app. With other live activities showing, they all fold into the
+notch together first, the new song comes out with its cover and name, and then
+they all come back as they were. Everything here comes and goes as on the
+iPhone's Dynamic Island: the notch widens and folds, and what it shows rides in
+and out with its ends, fading in out of a blur and away into one. A new song's
+cover comes in the same way as the last one goes. The notch and bubble widen
+with a small bounce and fold without one. With Reduce Motion on, they do not
+bounce, and what they show fades without a blur.
 
 Closed or opened, the notch is only as wide as the wider side of a live
 activity needs, the same on both sides, with nothing under the camera. Each

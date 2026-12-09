@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 8 December 2026`
+`Created: 11 October 2026` | `Last updated: 9 December 2026`
 
 <br>
 
@@ -46,7 +46,12 @@
   call that rings and an alarm always show.
 
 - Fixed the notch widening with nothing in it as a new song started while the
-  music had stepped aside for its app or showed beside another activity.
+  music had stepped aside for its app.
+
+- Changed a new song beside other live activities to fold them all into the
+  notch together, show the song's cover, name and artist in the notch, and
+  then bring them all back as they were. Its cover now comes in with its name,
+  rather than replacing the last one first.
 
 - Changed `Background`, the song's colors behind the player, to sit in
   **Settings > Player** rather than **Settings > Appearance**, keeping the

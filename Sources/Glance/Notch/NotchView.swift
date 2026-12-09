@@ -470,7 +470,14 @@ final class NotchModel: ObservableObject {
 
     /// Those showing now, in the order they started: every one going on, whatever else is. The first
     /// has the notch, the second is detached beside it, and the rest wait their turn.
-    var activities: [Activity] {
+    var activities: [Activity] { Self.announcedFirst(startedOrder, announcing: pop) }
+
+    /// A new song announced ahead of its place: the player it opens to belongs with the bubble the
+    /// song goes back to, the notch's own activity beside it, as opened from the bubble.
+    var songAnnouncedAhead: Bool { pop && activities.first == .music && startedOrder.first != .music }
+
+    /// In the order they started, as they come back once a new song's moment is over.
+    private var startedOrder: [Activity] {
         var shown: [Activity] = []
         if call != nil { shown.append(.call) }
         if screenRecording != nil { shown.append(.screenRecording) }
@@ -485,6 +492,19 @@ final class NotchModel: ObservableObject {
         let ordered = shown.filter { !dismissed.contains($0) && !appHidden.contains($0) }.enumerated()
             .sorted { (arrivals[$0.element] ?? .max, $0.offset) < (arrivals[$1.element] ?? .max, $1.offset) }.map(\.element)
         return Self.searchBeforeMusic(ordered)
+    }
+
+    /// A new song's name, for its moment, takes the notch wherever the music is: everything folds
+    /// to the housing together, the song comes out with its cover and name, and once it's over
+    /// everything folds again and comes back in its order (the user, 2026-12-09: "when switching
+    /// songs with more live activities playing, all should collapse, show the song change and
+    /// expand again").
+    nonisolated static func announcedFirst(_ order: [Activity], announcing: Bool) -> [Activity] {
+        guard announcing, let music = order.firstIndex(of: .music), music > 0 else { return order }
+        var order = order
+        order.remove(at: music)
+        order.insert(.music, at: 0)
+        return order
     }
 
     /// The one exception to first come, first served: a song search listens to the music, so it
@@ -671,8 +691,8 @@ final class NotchModel: ObservableObject {
         // a moment before it gains a digit (see `ahead`).
         if activities.first == .call, let call { return ahead { CallLayout.wing(for: call, restingHeight: h, at: $0) } }
         if let recording = activities.first.flatMap(recording(of:)) { return ahead { RecordingLook.wing(for: recording, restingHeight: h, at: $0) } }
-        // Only while the song shows in the notch: stepped aside or beside another, the notch would
-        // widen with nothing in it.
+        // Only while the song shows in the notch, which it takes as it's announced: stepped aside,
+        // the notch would widen with nothing in it.
         if activity, pop, musicShown { return max(popWing, resting) }
         // A timer or the stopwatch with the notch. A timer with another activity detached keeps its
         // time beside its ring, squeezed.

@@ -141,18 +141,24 @@ struct IslandBubble: View {
                         if keptMusic {
                             // As the cover beside the camera: its size, its corners, dimmed while paused.
                             let side = LiveActivityView.coverSide(h)
-                            Group {
+                            // A new song's cover comes in as the last one goes, as beside the camera,
+                            // rather than taking its place in one frame.
+                            ZStack {
                                 if let keptArtwork {
                                     Image(nsImage: SmallCover.image(keptArtwork, side: side, scale: displayScale))
                                         .resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
+                                        .id(ObjectIdentifier(keptArtwork))
+                                        .transition(IslandMotion.fade)
                                 } else {
                                     Image(systemName: "music.note")
                                         .font(.system(size: side * 0.5, weight: .semibold))
                                         .foregroundStyle(.white.opacity(0.7))
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                                         .background(.white.opacity(0.12))
+                                        .transition(IslandMotion.fade)
                                 }
                             }
+                            .animation(IslandMotion.open, value: keptArtwork.map(ObjectIdentifier.init))
                             .frame(width: side, height: side)
                             .overlay(Color.black.opacity(paused ? 1 - PausedLook.kept : 0))
                             .animation(.easeInOut(duration: 0.3), value: paused)

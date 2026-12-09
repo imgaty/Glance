@@ -75,7 +75,7 @@ final class NotchController {
         let resting = resting(on: screen)
         return "\(screen.notchID) \(screen.frame) \(resting.size) \(resting.centerX) \(resting.camera)"
     }
-    private let model: NotchModel
+    let model: NotchModel
     private let nowPlaying: NowPlaying
     private let panel: NotchPanel
     private let eventView = NotchEventView()
@@ -1067,8 +1067,10 @@ final class NotchController {
         model.timerWing = model.ahead { SystemActivityView.wing(for: clock, restingHeight: model.closedSize.height, at: $0) }
     }
 
-    /// A new song: the closed notch's wings widen for a few seconds to show its title and artist. Not
-    /// while the song has stepped aside for its app on this display, where it's in front already.
+    /// A new song: the closed notch's wings widen for a few seconds to show its title and artist,
+    /// whatever else shows beside it, which folds away with the notch and comes back after (see
+    /// `NotchModel.announcedFirst`). Not while the song has stepped aside for its app on this
+    /// display, where it's in front already.
     private func announceTrack() {
         let defaults = UserDefaults.standard
         guard Date.now.timeIntervalSince(createdAt) > 2, defaults.bool(forKey: Preferences.liveActivity),
@@ -1076,11 +1078,12 @@ final class NotchController {
         else { return }
         popTask?.cancel()
         popTask = Task { [weak self] in
-            // The title is announced before it's set, and the rest of the report follows it.
-            try? await Task.sleep(for: .milliseconds(250))
-            guard let model = self?.model, let nowPlaying = self?.nowPlaying, !Task.isCancelled,
-                nowPlaying.isPlaying, nowPlaying.hasMedia, model.state == .closed, !model.appHidden.contains(.music)
-            else { return }
+            // The title is announced before it's set; this runs once the rest of its report is in.
+            // The notch folds with it, so the last song's cover goes with the fold and the new one
+            // comes out with its name, rather than changing in place first. A report that isn't
+            // playing yet is given a moment more.
+            if self?.announces == false { try? await Task.sleep(for: .milliseconds(250)) }
+            guard let model = self?.model, let nowPlaying = self?.nowPlaying, !Task.isCancelled, self?.announces == true else { return }
             model.changeActivityPresentation {
                 model.popWing = LiveActivityView.popWing(
                     title: nowPlaying.title, artist: nowPlaying.artist,
@@ -1092,6 +1095,11 @@ final class NotchController {
             guard !Task.isCancelled else { return }
             model.changeActivityPresentation(animation: IslandMotion.fold) { model.pop = false }
         }
+    }
+
+    /// A new song can be announced now: playing, with the notch closed, and not stepped aside.
+    private var announces: Bool {
+        nowPlaying.isPlaying && nowPlaying.hasMedia && model.state == .closed && !model.appHidden.contains(.music)
     }
 
     // MARK: Full screen
@@ -1667,7 +1675,9 @@ final class NotchController {
                 model.use(PlayerLayout.current)
             }
             model.alertExtended = false
-            model.openedFromBubble = model.bubbleHovered && model.detached != nil
+            // A new song announced ahead of its place opens its player as the bubble it goes back to
+            // would, through the housing, the notch's own activity budding off beside it.
+            model.openedFromBubble = (model.bubbleHovered && model.detached != nil) || (page == .player && expansion == nil && model.songAnnouncedAhead)
             // Keep the resting footprint until the shared collapse begins.
             model.bubbleReach = 0
             model.bubbleHovered = false
