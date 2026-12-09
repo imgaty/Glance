@@ -287,6 +287,10 @@ final class NotchModel: ObservableObject {
     @Published var voiceMemo: VoiceMemo? {
         didSet { arrived(.voiceMemo, voiceMemo != nil) }
     }
+    /// The screen shared by another app (see `ScreenSharingWatch`).
+    @Published var screenSharing: ScreenSharing? {
+        didSet { arrived(.screenSharing, screenSharing != nil) }
+    }
     /// A file coming in over AirDrop (see `AirDropWatch`).
     @Published var airdrop: AirDropShown? {
         didSet { arrived(.airdrop, airdrop != nil) }
@@ -384,10 +388,11 @@ final class NotchModel: ObservableObject {
     /// player: AirDrop, the timer, the stopwatch, or an alarm.
     @Published var expanded: Activity?
 
-    /// What can show at once: a call, the screen being recorded, a voice memo being recorded, music, a
-    /// file coming in over AirDrop, Clock's timer, its stopwatch, an alarm, Music Recognition, a shortcut.
+    /// What can show at once: a call, the screen being recorded, the screen shared, a voice memo being
+    /// recorded, music, a file coming in over AirDrop, Clock's timer, its stopwatch, an alarm, Music
+    /// Recognition, a shortcut.
     enum Activity: String, Hashable, CaseIterable {
-        case call, screenRecording, voiceMemo, music, airdrop, timer, stopwatch, recognition, alarm, shortcut
+        case call, screenRecording, screenSharing, voiceMemo, music, airdrop, timer, stopwatch, recognition, alarm, shortcut
     }
 
     /// When each one going on started, in turn: as on the iPhone, they take the notch first come,
@@ -485,6 +490,7 @@ final class NotchModel: ObservableObject {
         var shown: [Activity] = []
         if call != nil { shown.append(.call) }
         if screenRecording != nil { shown.append(.screenRecording) }
+        if screenSharing != nil { shown.append(.screenSharing) }
         if voiceMemo != nil { shown.append(.voiceMemo) }
         if activity { shown.append(.music) }
         if airdrop != nil { shown.append(.airdrop) }
@@ -555,7 +561,7 @@ final class NotchModel: ObservableObject {
     /// An activity's timer or stopwatch, if it's one.
     func clock(of activity: Activity) -> ClockShown? {
         switch activity {
-        case .call, .screenRecording, .voiceMemo, .music, .airdrop, .recognition, .alarm, .shortcut: nil
+        case .call, .screenRecording, .screenSharing, .voiceMemo, .music, .airdrop, .recognition, .alarm, .shortcut: nil
         case .timer: timer.map(ClockShown.timer)
         case .stopwatch: stopwatch.map(ClockShown.stopwatch)
         }
@@ -567,6 +573,7 @@ final class NotchModel: ObservableObject {
         switch recording {
         case .voiceMemo: RecordingLook.memoWidth(restingHeight: closedSize.height, camera: camera)
         case .screen(let screen): RecordingLook.screenWidth(restingHeight: closedSize.height, camera: camera, length: screen.length())
+        case .sharing(let sharing): RecordingLook.sharingWidth(restingHeight: closedSize.height, camera: camera, names: sharing.names)
         }
     }
 
@@ -583,6 +590,7 @@ final class NotchModel: ObservableObject {
     func recording(of activity: Activity) -> Recording? {
         switch activity {
         case .screenRecording: screenRecording.map(Recording.screen)
+        case .screenSharing: screenSharing.map(Recording.sharing)
         case .voiceMemo: voiceMemo.map(Recording.voiceMemo)
         default: nil
         }
@@ -625,6 +633,7 @@ final class NotchModel: ObservableObject {
         case .shortcut: shortcut == nil
         case .call: call == nil
         case .screenRecording: screenRecording == nil
+        case .screenSharing: screenSharing == nil
         case .voiceMemo: voiceMemo == nil
         case .airdrop: airdrop == nil
         case .music, nil: false
@@ -636,6 +645,7 @@ final class NotchModel: ObservableObject {
         switch activity {
         case .call: call?.name ?? String(localized: "Call")
         case .screenRecording: String(localized: "Screen Recording")
+        case .screenSharing: String(localized: "Screen Sharing")
         case .voiceMemo: String(localized: "Voice Memo")
         case .music: String(localized: "Music")
         case .timer: timerName ?? String(localized: "Timer")
@@ -1770,7 +1780,7 @@ struct NotchView: View {
     }
 
     @ViewBuilder private func expandedRecording(shown: Bool) -> some View {
-        ForEach([NotchModel.Activity.screenRecording, .voiceMemo], id: \.self) { activity in
+        ForEach([NotchModel.Activity.screenRecording, .screenSharing, .voiceMemo], id: \.self) { activity in
             if let recording = model.recording(of: activity) {
                 let visible = shown && model.expanded == activity
                 ExpandedRecordingView(

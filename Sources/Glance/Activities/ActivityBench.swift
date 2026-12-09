@@ -51,6 +51,8 @@ final class ActivityBench {
         /// The screen recorded: counting down, recording until it's stopped, saved; and each state held
         /// for the round.
         case screenRecording, screenCountdown, screenSaving, screenSaved
+        /// The screen shared by another app, until it's stopped, and by two at once.
+        case screenSharing, screenSharingTwo
         /// A voice memo recorded until it's stopped, and one paused.
         case voiceMemo, voiceMemoPaused
         case alarm, alarmNoSnooze, alarmUnavailable, alarmPending, alarmFailed
@@ -92,6 +94,8 @@ final class ActivityBench {
             case .screenCountdown: "Countdown"
             case .screenSaving: "Saving"
             case .screenSaved: "Saved"
+            case .screenSharing: "Screen Sharing"
+            case .screenSharingTwo: "Screen Shared by Two Apps"
             case .voiceMemo: "Voice Memo"
             case .voiceMemoPaused: "Voice Memo, Paused"
             case .airdrop: "Coming In"
@@ -137,7 +141,7 @@ final class ActivityBench {
         /// The menu's groups, each under its label, in the order the notch takes them.
         static let groups: [(label: String, scenes: [Scene])] = [
             ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner, .callPlaced]),
-            ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .voiceMemo, .voiceMemoPaused]),
+            ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .screenSharing, .screenSharingTwo, .voiceMemo, .voiceMemoPaused]),
             ("Music", [.music, .musicOpened, .musicPaging, .volumeSweep, .volumeSlider, .lyrics]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
             ("Clock", [.timer, .stopwatch, .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed]),
@@ -201,7 +205,7 @@ final class ActivityBench {
             Preferences.liveActivity, Preferences.musicTrackPop, Preferences.lyrics, Preferences.tray, Preferences.swipeToSkip,
             Preferences.activityAlarms, Preferences.activityFocus, Preferences.activityCharging, Preferences.activityLowBattery, Preferences.activityDevices, Preferences.activityAirDrop,
             Preferences.activityClockTimers, Preferences.activityStopwatch, Preferences.activityScreenRecording, Preferences.activityVoiceMemos,
-            Preferences.activityRecognition, Preferences.activityShortcuts,
+            Preferences.activityScreenSharing, Preferences.activityRecognition, Preferences.activityShortcuts,
         ] { off[key] = false }
         if Self.scenes.contains(.airdropReal) { off[Preferences.activityAirDrop] = true }
         if Self.playsMusic { off[Preferences.liveActivity] = true }
@@ -287,6 +291,7 @@ final class ActivityBench {
         case .screenRecording: await screenRecording()
         case .screenCountdown, .screenSaving: await screenState(scene)
         case .screenSaved: await screenState(scene)
+        case .screenSharing, .screenSharingTwo: await screenSharing(two: scene == .screenSharingTwo)
         case .voiceMemo: await voiceMemo(paused: false)
         case .voiceMemoPaused: await voiceMemo(paused: true)
         case .focus: await announce([{ Self.focus() }], every: 6)
@@ -434,6 +439,21 @@ final class ActivityBench {
             }
         }
     }
+
+    /// The screen shared by a made-up call for the round, or until its app's icon is pressed.
+    private func screenSharing(two: Bool) async {
+        let watch = ScreenSharingWatch.shared
+        while !Task.isCancelled {
+            watch.bench(two ? Self.sharingTwoFixture : Self.sharingFixture)
+            await round(of: .screenSharing)
+            watch.bench(nil)
+            await wait(Self.rest)
+        }
+    }
+
+    /// FaceTime sharing the screen, as macOS's own call app; and another with it.
+    static let sharingFixture = ScreenSharing(apps: [ScreenSharing.App(name: "FaceTime", bundle: "com.apple.FaceTime")])
+    static let sharingTwoFixture = ScreenSharing(apps: sharingFixture.apps + [ScreenSharing.App(name: "Safari", bundle: "com.apple.Safari")])
 
     /// Saved, with one of macOS's own pictures for its first frame.
     private static func saved(length: TimeInterval = 11) -> ScreenRecording {

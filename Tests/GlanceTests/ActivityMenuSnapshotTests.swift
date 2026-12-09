@@ -18,6 +18,7 @@ struct ActivityMenuSnapshotTests {
         case .call:
             model.call = CallShown(name: "Caller \(variant)", over: "Phone", app: nil, phase: .connected(since: start + offset))
         case .screenRecording: model.screenRecording = .recording(since: start + offset)
+        case .screenSharing: model.screenSharing = ScreenSharing(apps: [.init(name: "App \(variant)", bundle: "com.example.app\(variant)")])
         case .voiceMemo: model.voiceMemo = .recording(since: start + offset)
         case .music:
             player.apply(["title": "Song \(variant)", "artist": "Artist", "album": "Album", "elapsed": 10.0])
@@ -38,6 +39,7 @@ struct ActivityMenuSnapshotTests {
         switch activity {
         case .call: model.call = nil
         case .screenRecording: model.screenRecording = nil
+        case .screenSharing: model.screenSharing = nil
         case .voiceMemo: model.voiceMemo = nil
         case .music:
             player.apply([:])

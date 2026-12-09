@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 8 December 2026`
+`Created: 11 October 2026` | `Last updated: 9 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -52,8 +52,10 @@ As on the iPhone, it also shows the battery charging or running low, AirPods
 and Beats connecting, and files coming in or going out over AirDrop, with a
 button to stop them. It counts Clock's timer down and its stopwatch up, with
 their buttons, and shows the screen or a voice memo being recorded, with a
-button to stop it. With several at once, the first keeps the left of the notch
-and the second goes in a bubble of its own off the right, as on the iPhone.
+button to stop it, and the screen shared by another app in place of macOS's
+pill in the menu bar. With several at once, the first keeps the left of the
+notch and the second goes in a bubble of its own off the right, as on the
+iPhone.
 Clock alarms appear when an identifiable ringing alert is available, with the
 actions that alert actually offers. Focus changes appear as short
 announcements. Right-click the notch and choose **Recognize Music** to start a

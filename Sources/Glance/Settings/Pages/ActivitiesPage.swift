@@ -21,7 +21,7 @@ struct ActivitiesPage: View {
         (Preferences.musicTrackPop, .announcement), (Preferences.activityCharging, .charging), (Preferences.activityLowBattery, .lowBattery),
         (Preferences.activityDevices, .device),
         (Preferences.activityCalls, .call), (Preferences.activityAirDrop, .airDrop),
-        (Preferences.activityScreenRecording, .screenRecording), (Preferences.activityVoiceMemos, .voiceMemo),
+        (Preferences.activityScreenRecording, .screenRecording), (Preferences.activityScreenSharing, .screenSharing), (Preferences.activityVoiceMemos, .voiceMemo),
         (Preferences.activityClockTimers, .timer), (Preferences.activityStopwatch, .stopwatch),
         (Preferences.activityAlarms, .alarm), (Preferences.activityFocus, .focus), (Preferences.activityRecognition, .recognition),
         (Preferences.activityShortcuts, .shortcut),
@@ -51,7 +51,7 @@ struct ActivitiesPage: View {
         kinds += [
             Kind(name: "Devices", symbol: "airpods", color: .gray, keys: [Preferences.activityDevices]),
             Kind(name: "AirDrop", symbol: "airdrop", color: .blue, image: AirDropSymbol.image, keys: [Preferences.activityAirDrop]),
-            Kind(name: "Recordings", symbol: "record.circle", color: .red, keys: [Preferences.activityScreenRecording, Preferences.activityVoiceMemos]),
+            Kind(name: "Recordings", symbol: "record.circle", color: .red, keys: [Preferences.activityScreenRecording, Preferences.activityScreenSharing, Preferences.activityVoiceMemos]),
             Kind(name: "Clock", symbol: "timer", color: .orange, keys: [Preferences.activityClockTimers, Preferences.activityStopwatch]),
             Kind(name: "Alarms", symbol: "alarm.fill", color: .orange, keys: [Preferences.activityAlarms]),
             Kind(name: "Focus", symbol: "moon.fill", color: .indigo, keys: [Preferences.activityFocus]),

@@ -391,6 +391,11 @@
   saving indicator fades away.
   The Voice Memos Stop button dims and contracts while pressed, keeping its
   hit area fixed. Reduce Motion keeps the dimming without contraction.
+- Added screen sharing: while another app shares the screen, such as on a
+  call, the notch shows macOS's blue symbol in place of its pill in the menu
+  bar, which Glance covers with what's behind it. Opening it names the app
+  over `Currently Sharing`, with its icon to switch to it. A capture that
+  lasts only an instant doesn't show, and a share stays when swiped away.
 - Added charging and low-battery announcements on MacBooks. The low-battery
   alert includes a Low Power Mode button, using power control approved once
   in **Settings > General > Permissions**.

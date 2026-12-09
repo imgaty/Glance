@@ -11,7 +11,7 @@ import SwiftUI
 /// What the picture on the Live Activities page shows besides what's playing, in the order of the
 /// page's switches: each turned on there, made up, one after another.
 enum PreviewActivity: CaseIterable {
-    case announcement, charging, lowBattery, device, call, airDrop, screenRecording, voiceMemo, timer, stopwatch, alarm, focus, recognition, shortcut
+    case announcement, charging, lowBattery, device, call, airDrop, screenRecording, screenSharing, voiceMemo, timer, stopwatch, alarm, focus, recognition, shortcut
 
     private var key: String {
         switch self {
@@ -24,6 +24,7 @@ enum PreviewActivity: CaseIterable {
         case .timer: Preferences.activityClockTimers
         case .stopwatch: Preferences.activityStopwatch
         case .screenRecording: Preferences.activityScreenRecording
+        case .screenSharing: Preferences.activityScreenSharing
         case .voiceMemo: Preferences.activityVoiceMemos
         case .alarm: Preferences.activityAlarms
         case .focus: Preferences.activityFocus
@@ -41,7 +42,7 @@ enum PreviewActivity: CaseIterable {
             switch activity {
             case .announcement: on(activity.key) && on(Preferences.liveActivity)
             case .charging, .lowBattery: on(activity.key) && hasBattery
-            case .device, .call, .airDrop, .timer, .stopwatch, .screenRecording, .voiceMemo, .alarm, .focus, .recognition, .shortcut: on(activity.key)
+            case .device, .call, .airDrop, .timer, .stopwatch, .screenRecording, .screenSharing, .voiceMemo, .alarm, .focus, .recognition, .shortcut: on(activity.key)
             }
         }
     }
@@ -80,7 +81,7 @@ extension SettingsPreview {
         let model = model
         guard
             model.alert != nil || model.pop || model.airdrop != nil
-                || model.timer != nil || model.stopwatch != nil || model.screenRecording != nil || model.voiceMemo != nil
+                || model.timer != nil || model.stopwatch != nil || model.screenRecording != nil || model.screenSharing != nil || model.voiceMemo != nil
                 || model.call != nil || model.recognition != nil || model.alarm != nil || model.shortcut != nil
         else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) {
@@ -91,6 +92,7 @@ extension SettingsPreview {
             model.timer = nil
             model.stopwatch = nil
             model.screenRecording = nil
+            model.screenSharing = nil
             model.voiceMemo = nil
             model.alarm = nil
             model.recognition = nil
@@ -132,6 +134,8 @@ extension SettingsPreview {
             await hold(\.stopwatch, stopwatch)
         case .screenRecording:
             await hold(\.screenRecording, ScreenRecording.recording(since: .now))
+        case .screenSharing:
+            await hold(\.screenSharing, ActivityBench.sharingFixture)
         case .shortcut:
             await hold(\.shortcut, ShortcutShown(run: .fixture()))
         case .recognition:

@@ -387,6 +387,7 @@ enum Preferences {
             clockTimerHidesMenuBar: false,
             activityStopwatch: true,
             activityScreenRecording: true,
+            activityScreenSharing: true,
             activityVoiceMemos: true,
             hideMenuBarLiveActivities: true,
             // The notch, as before there was a choice.
@@ -509,6 +510,9 @@ enum Preferences {
     /// and `VoiceMemoWatch`).
     static let activityScreenRecording = "activityScreenRecording"
     static let activityVoiceMemos = "activityVoiceMemos"
+    /// The screen shared by another app shows, in place of macOS's pill in the menu bar (see
+    /// `ScreenSharingWatch` and `SharingPillCover`).
+    static let activityScreenSharing = "activityScreenSharing"
     /// Three fingers sideways on the open notch, or scrolling with Shift held, switches between the
     /// player and the tray.
     static let swipeToSwitch = "swipeToSwitch"

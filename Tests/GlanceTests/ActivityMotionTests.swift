@@ -24,6 +24,7 @@ struct ActivityMotionTests {
         case .airdrop: model.airdrop = AirDropShown(id: "motion-transfer", sender: "Alex", preview: nil, fraction: 0.3)
         case .call: model.call = CallShown(name: "Alex", over: "Phone", phase: .connected(since: start))
         case .screenRecording: model.screenRecording = .recording(since: start)
+        case .screenSharing: model.screenSharing = ScreenSharing(apps: [.init(name: "Discord", bundle: "com.hnc.Discord")])
         case .voiceMemo: model.voiceMemo = .recording(since: start)
         case .alarm: model.alarm = ActivityBench.alarmFixture()
         case .shortcut: model.shortcut = .init(run: .fixture())

@@ -131,6 +131,8 @@ final class NotchController {
     private var callMinutes: AnyCancellable?
     private var recordingWatch: AnyCancellable?
     private var savedRecordingWatch: AnyCancellable?
+    private var sharingWatch: AnyCancellable?
+    private var sharingShownWatch: AnyCancellable?
     private var recordingRefit: Task<Void, Never>?
     private var airDropWatch: AnyCancellable?
     private var alarmWatch: AnyCancellable?
@@ -445,6 +447,20 @@ final class NotchController {
             .sink { [weak self] screen, memo in
                 MainActor.assumeIsolated { self?.show(screen: screen, memo: memo) }
             }
+        // The screen shared by another app (see `ScreenSharingWatch`); while this notch shows it, macOS's
+        // pill on this display's menu bar is covered (see `SharingPillCover`).
+        sharingWatch = ScreenSharingWatch.shared.$sharing.removeDuplicates().sink { [weak self] sharing in
+            MainActor.assumeIsolated { self?.show(sharing: sharing) }
+        }
+        if ActivityBench.scene == nil, let display = displayNumber {
+            sharingShownWatch = model.$screenSharing.map { $0 != nil }
+                .combineLatest(model.$dismissed.map { $0.contains(.screenSharing) }, model.$appHidden.map { $0.contains(.screenSharing) })
+                .map { shared, dismissed, stepped in shared && !dismissed && !stepped }
+                .removeDuplicates()
+                .sink { [id = ObjectIdentifier(self)] shows in
+                    MainActor.assumeIsolated { SharingPillCover.shared.notch(id, on: display, shows: shows) }
+                }
+        }
         savedRecordingWatch = ScreenRecordingWatch.shared.$savedFileState
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -635,9 +651,10 @@ final class NotchController {
         appsInFrontWatch = []
         [
             playingWatch, titleWatch, settingsWatch, songWatch, alertWatch, timerWatch,
-            clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch,
+            clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch, sharingWatch, sharingShownWatch,
             airDropWatch, alarmWatch, recognitionWatch, shortcutWatch, lookWatch, trayWatch, trayNamesWatch, trayTouch,
         ].forEach { $0?.cancel() }
+        if sharingShownWatch != nil, let display = displayNumber { SharingPillCover.shared.notch(ObjectIdentifier(self), on: display, shows: false) }
         stopPolling()
         touchWatch = nil
         touchTarget?.orderOut(nil)
@@ -963,6 +980,20 @@ final class NotchController {
         }
         if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
         refitAsRecordingCounts()
+    }
+
+    /// Another app started or stopped sharing the screen: its wings come or go.
+    private func show(sharing: ScreenSharing?) {
+        model.changeActivityPresentation(animation: sharing == nil ? IslandMotion.fold : IslandMotion.open) {
+            if (sharing == nil) != (model.screenSharing == nil) { model.dismissed.remove(.screenSharing) }
+            model.screenSharing = sharing
+        }
+        if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
+    }
+
+    /// This notch's display, by the number macOS gives it.
+    private var displayNumber: CGDirectDisplayID? {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 
     /// Tool opening retains its original merge; activity opening uses the housing midpoint.
@@ -1938,7 +1969,7 @@ final class NotchController {
         case .alarm: model.alarm.map(AlarmActivityView.controls(for:)) ?? []
         case .recognition: model.recognition.map(MusicRecognitionActivityView.controls(for:)) ?? []
         case .shortcut: model.shortcut.map(ShortcutRunView.controls(for:)) ?? []
-        case .voiceMemo: [.activityFirst]
+        case .voiceMemo, .screenSharing: [.activityFirst]
         // Saving and unavailable saved files have no action to focus.
         case .screenRecording:
             {
@@ -2515,9 +2546,10 @@ final class NotchController {
         close(holdUntilExit: true)
     }
 
-    /// Whether a swipe up on the closed notch puts it away for a moment: not a call or a recording.
+    /// Whether a swipe up on the closed notch puts it away for a moment: not a call, a recording or the
+    /// screen shared.
     nonisolated static func stepsAway(_ activity: NotchModel.Activity) -> Bool {
-        ![.call, .screenRecording, .voiceMemo, .recognition, .alarm].contains(activity)
+        ![.call, .screenRecording, .screenSharing, .voiceMemo, .recognition, .alarm].contains(activity)
     }
 
     /// From the menu, asked by name: what's announced folds away, or the notch's activity steps away
@@ -2596,6 +2628,7 @@ final class NotchController {
             case alert(UUID)
             case call(CallShown)
             case screenRecording(ScreenRecording)
+            case screenSharing(ScreenSharing)
             case voiceMemo(VoiceMemo)
             case music(app: String?, title: String, artist: String, album: String)
             case airdrop(String)
@@ -2621,6 +2654,7 @@ final class NotchController {
             switch activity {
             case .call: content = model.call.map(PutAwayIdentity.Content.call)
             case .screenRecording: content = model.screenRecording.map(PutAwayIdentity.Content.screenRecording)
+            case .screenSharing: content = model.screenSharing.map(PutAwayIdentity.Content.screenSharing)
             case .voiceMemo: content = model.voiceMemo.map(PutAwayIdentity.Content.voiceMemo)
             case .music:
                 content =
@@ -2649,6 +2683,7 @@ final class NotchController {
         switch first {
         case .call: return String(localized: "Hide Call")
         case .screenRecording: return String(localized: "Hide Screen Recording")
+        case .screenSharing: return String(localized: "Hide Screen Sharing")
         case .voiceMemo: return String(localized: "Hide Voice Memo")
         case .music: return String(localized: "Hide Music")
         case .airdrop: return String(localized: "Hide AirDrop")

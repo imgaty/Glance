@@ -76,10 +76,11 @@ enum ScreenRecording: Equatable {
     }
 }
 
-/// Either recording, as one activity's views draw it.
+/// Either recording, or the screen shared by another app, as one activity's views draw it.
 enum Recording: Equatable {
     case voiceMemo(VoiceMemo)
     case screen(ScreenRecording)
+    case sharing(ScreenSharing)
 
     /// Its time as the iPhone's shows it: Voice Memos' as 0:14, the screen's as 00:08.
     static func reading(_ seconds: TimeInterval, memo: Bool) -> String {
@@ -102,6 +103,9 @@ enum Recording: Equatable {
         case .screen(.saved(let length, let folder, _)):
             let time = NotchTimer.words(length.rounded(.down)) ?? Self.reading(length, memo: false)
             return String(localized: "Screen recording saved to \(folder), \(time)")
+        case .sharing(let sharing):
+            // Apple's own words, from its Audio and Video Live Activity.
+            return String(localized: "\(sharing.names) is capturing your screen.")
         }
     }
 }
@@ -198,6 +202,52 @@ enum RecordingLook {
 
     static func red(memo: Bool) -> Color { memo ? memoRed : screenRed }
 
+    /// The screen shared, as macOS 27.3's Audio and Video pill shows it in the menu bar: its symbol in
+    /// its blue, measured from the user's own screenshot of the pill (2026-12-09).
+    static let shareSymbol = "rectangle.inset.filled.and.person.filled"
+    static let shareBlue = Color(.sRGB, red: 113 / 255, green: 123 / 255, blue: 251 / 255)
+
+    /// The symbol's ink, wider than tall, as tall as the screen recording's dot beside the camera,
+    /// and the size it's drawn at for that.
+    @MainActor
+    static func shareInk(height: CGFloat) -> (size: CGFloat, ink: CGSize) {
+        let measured = SystemActivityView.symbolInk(shareSymbol, size: 100)
+        guard measured.height > 0 else { return (height, CGSize(width: height, height: height)) }
+        let size = 100 * height / measured.height
+        return (size, CGSize(width: measured.width * height / measured.height, height: height))
+    }
+    @MainActor static func shareInk(_ h: CGFloat) -> (size: CGFloat, ink: CGSize) { shareInk(height: h * dot) }
+    /// Opened, as tall as the screen recording's dot before its time.
+    @MainActor static var openShareInk: (size: CGFloat, ink: CGSize) { shareInk(height: NotchType.size * openDot) }
+    /// The longest the apps' names run beside the camera, opened, before they're cut short.
+    static let shareNamesMost: CGFloat = 160
+
+    /// Opened to the screen shared: as wide as the camera needs for the app's icon on one side and,
+    /// on the other, the symbol and the apps' names beside it, up to `shareNamesMost`; the words under
+    /// them run on under the camera.
+    @MainActor
+    static func sharingWidth(restingHeight h: CGFloat, camera: CGFloat, names: String) -> CGFloat {
+        let gap = LiveActivityView.cameraGap
+        let right = TimerLayout.content(h) + TimerLayout.buttonEdge(h)
+        let left = TimerLayout.buttonEdge(h) + sharingFirstLine(names) + gap
+        return (camera + max(gap + right, left) * 2).rounded(.up)
+    }
+
+    /// The symbol and the names, as long as they read, up to `shareNamesMost`.
+    @MainActor
+    static func sharingFirstLine(_ names: String) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NotchType.size, weight: .semibold)
+        let words = min(ceil((names as NSString).size(withAttributes: [.font: font]).width) + 1, shareNamesMost)
+        return openShareInk.ink.width + NotchType.size * openDotGap + words
+    }
+
+    /// Where the first line, the names, stands: as the screen recording's time does (see
+    /// `screenBaseline`).
+    static func sharingBaseline(_ names: String, restingHeight h: CGFloat) -> CGFloat {
+        let reach = UnderCamera.reach([names], font: .systemFont(ofSize: NotchType.size, weight: .semibold))
+        return (TimerLayout.rowHeight(h) - reach - NotchType.size * lines) / 2 + reach
+    }
+
     /// What brings the second line's baseline as close under the first's as the iPhone's.
     static var lineGap: CGFloat { NotchType.size * lines - LiveActivityView.lineHeight(NotchType.size) }
 
@@ -207,7 +257,7 @@ enum RecordingLook {
     static func openHeight(_ recording: Recording, restingHeight h: CGFloat) -> CGFloat {
         switch recording {
         case .voiceMemo: UnderCamera.oneLineHeight(middle: memoMiddle(h), side: TimerLayout.content(h), edge: TimerLayout.buttonEdge(h))
-        case .screen: TimerLayout.rowHeight(h)
+        case .screen, .sharing: TimerLayout.rowHeight(h)
         }
     }
 
@@ -298,6 +348,9 @@ enum RecordingLook {
             return LiveActivityView.concentric(h * dot, in: h) + h * dot + gap
         case .screen(.saving):
             return SystemActivityView.ringEdge(h) + h * TimerLayout.ring + gap
+        case .sharing:
+            let ink = shareInk(h).ink
+            return LiveActivityView.concentric(ink.height, in: h) + ink.width + gap
         }
     }
 
@@ -390,9 +443,28 @@ struct RecordingMark: View {
                     .padding(.trailing, SystemActivityView.ringEdge(h))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .islandFade(!leadingOnly)
+            case .sharing:
+                // The pill's symbol alone, as the screen recording's dot is alone.
+                let share = RecordingLook.shareInk(h)
+                ShareSymbol(size: share.size, ink: share.ink)
+                    .padding(.leading, LiveActivityView.concentric(share.ink.height, in: h))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// macOS's symbol for the screen shared, in the pill's blue, framed by its ink.
+struct ShareSymbol: View {
+    let size: CGFloat
+    let ink: CGSize
+
+    var body: some View {
+        SystemSymbol.glyph(RecordingLook.shareSymbol, size: size)
+            .foregroundStyle(RecordingLook.shareBlue)
+            .frame(width: ink.width, height: ink.height)
+            .accessibilityHidden(true)
     }
 }
 
@@ -801,6 +873,8 @@ struct ExpandedRecordingView: View {
                 memoRow(memo, h: h, tall: tall, grows: grows, rise: rise, spread: spread)
             case .screen(let screen):
                 screenRow(screen, h: h, grows: grows, rise: rise, spread: spread)
+            case .sharing(let sharing):
+                sharingRow(sharing, h: h, grows: grows, rise: rise, spread: spread)
             }
         }
         .frame(width: width, height: row)
@@ -929,6 +1003,91 @@ struct ExpandedRecordingView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
+    /// The screen shared: the symbol and the apps' names beside the camera, Apple's "Currently
+    /// Sharing" under them, and the first app's icon, which brings it forward to stop sharing there.
+    @ViewBuilder
+    private func sharingRow(_ sharing: ScreenSharing, h: CGFloat, grows: Bool, rise: CGFloat, spread: CGFloat) -> some View {
+        let edge = TimerLayout.buttonEdge(h)
+        let wordsWidth = max(width - edge - TimerLayout.buttonEdge(h) - TimerLayout.content(h) - edge, 0)
+        let open = RecordingLook.openShareInk
+        let closed = RecordingLook.shareInk(h).ink
+        let gap = NotchType.size * RecordingLook.openDotGap
+        // The names stop short of the camera.
+        let namesRoom = max((width - camera) / 2 - edge - open.ink.width - gap - LiveActivityView.cameraGap, 0)
+        let font = NSFont.systemFont(ofSize: NotchType.size, weight: .semibold)
+        let baseline = RecordingLook.sharingBaseline(sharing.names, restingHeight: h)
+        let lineMiddle = baseline - (font.ascender + font.descender) / 2
+        // The symbol slides out from beside the camera to before the names: down from the first line
+        // to the closed notch's middle.
+        let symbolFrom = CGSize(
+            width: bubbleCenter.map { $0 + width / 2 - edge - closed.width / 2 }
+                ?? (LiveActivityView.concentric(closed.height, in: h) - edge - spread), height: rise + TimerLayout.rowHeight(h) / 2 - lineMiddle)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(sharing.names)
+                .font(IslandType.title(restingHeight))
+                .foregroundStyle(RecordingLook.shareBlue)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: namesRoom, alignment: .leading)
+                .modifier(IslandReveal(hidden: !revealed))
+                .padding(.leading, open.ink.width + gap)
+                .overlay(alignment: .leading) {
+                    ShareSymbol(size: open.size, ink: open.ink)
+                        .modifier(GrowsOut(out: grows, scale: closed.height / open.ink.height, anchor: .leading, from: symbolFrom))
+                        .modifier(IslandReveal(hidden: !revealed))
+                }
+            Text("Currently Sharing")
+                .font(IslandType.title(restingHeight))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.top, RecordingLook.lineGap)
+                .modifier(IslandReveal(hidden: !revealed))
+        }
+        .frame(width: wordsWidth, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .firstBaseline(baseline)
+        .padding(.leading, edge)
+        SharingAppButton(app: sharing.apps.first, h: h) {
+            if let openAction { openAction() } else if let app = sharing.apps.first { ScreenSharingWatch.shared.open(app) }
+        }
+        .modifier(IslandReveal(hidden: !revealed))
+        .padding(.trailing, TimerLayout.buttonEdge(h))
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+}
+
+/// The app sharing the screen, by its icon, as large as the recordings' buttons: it brings the app
+/// forward, where the sharing is stopped.
+struct SharingAppButton: View {
+    let app: ScreenSharing.App?
+    let h: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        let side = TimerLayout.content(h)
+        let label = String(localized: "Open \(app?.name ?? "")")
+        Button(action: action) {
+            Image(nsImage: Self.icon(of: app))
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: side, height: side)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(IslandPress(highlight: false, contactSize: nil))
+        .notchControl(enabled: app != nil)
+        .keyControl(.activityFirst, outset: CGSize(width: 3, height: 3), spoken: label, action: action)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    static func icon(of app: ScreenSharing.App?) -> NSImage {
+        guard let app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundle) else {
+            return NSWorkspace.shared.icon(for: .application)
+        }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
 }
 
 /// Recording, what it's on fades and comes back; counting down or being saved, it stays faded; saved,
@@ -1095,6 +1254,9 @@ struct RecordingBubbleGlyph: View {
             RecordingDot(diameter: h * RecordingLook.dot, blinking: false)
         case .screen(.saving):
             SavingSpinner(diameter: h * TimerLayout.ring)
+        case .sharing:
+            let share = RecordingLook.shareInk(h)
+            ShareSymbol(size: share.size, ink: share.ink)
         }
     }
 }

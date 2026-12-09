@@ -123,6 +123,7 @@ final class Activities: ObservableObject {
         AirDropWatch.shared.start()
         CallWatch.shared.start()
         ScreenRecordingWatch.shared.start()
+        ScreenSharingWatch.shared.start()
         MenuBarLiveActivities.shared.start()
         VoiceMemoWatch.shared.start()
         AlarmActivity.shared.start()
