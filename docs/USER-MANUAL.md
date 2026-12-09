@@ -117,12 +117,16 @@ keeping the height, and letting go opens it. A pointer only passing over barely
 swells it, and nothing happens as it only comes near. The open notch takes no
 notice of the pointer.
 
-As the arrow touches the closed notch, or its bubble, it shrinks into it while
-the notch swells, and grows back as it leaves, more quickly the further it had
-gone. Moving it away fast brings it back to its full size within a short
-distance of the notch. Pressing on the notch keeps it shrunk until the notch
-opens, and a pointer coming onto it with a button held, such as while dragging
-a file to the tray, doesn't shrink.
+The moment the arrow touches the closed notch, or its bubble, it starts
+shrinking into it and the notch swells; the moment it leaves, it grows back and
+the notch settles. It grows back more quickly the less it had shrunk, and
+moving it away fast brings it back to its full size within a short distance of
+the notch. Flung up against the top of the screen under the notch, it's gone at
+once. It's the arrow as it shows on your screen, at the size set in **System
+Settings > Accessibility > Display**; other pointers, such as the text cursor,
+don't shrink. Pressing on the notch keeps it shrunk until the notch opens, and
+a pointer coming onto it with a button held, such as while dragging a file to
+the tray, doesn't shrink.
 
 Every opening, closing and switch moves on one spring, with a slight overshoot.
 What the notch shows grows straight into its open view and closes straight back

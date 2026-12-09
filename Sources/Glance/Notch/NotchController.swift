@@ -1204,7 +1204,7 @@ final class NotchController {
 
     func pointerMoved(to p: CGPoint) {
         guard !tornDown else { return }
-        defer { pointerShrink.moved() }
+        defer { pointerShrink.moved(to: p) }
         // Keep one geometry target through both legs. Re-evaluate the pointer once it settles.
         if model.activityControlsHidden {
             closeTask?.cancel()
@@ -1224,11 +1224,13 @@ final class NotchController {
         let button = alertButton(at: p)
         if model.hoveredButton != button { model.hoveredButton = button }
         model.pressedAlertButton = alertPress.highlight(over: button, alert: model.alert?.id)
+        // On the closed notch or its bubble once the arrow touches it, as the pointer starts shrinking.
+        let touch = model.state == .open ? (notch: false, bubble: false) : touching(at: p)
         switch model.state {
         case .closed, .peek:
-            let onBubble = button == nil && bubbleZone?.contains(p) == true
+            let onBubble = button == nil && touch.bubble
             if onBubble != model.bubbleHovered { hoverBubble(onBubble, at: p) }
-            let onNotch = button == nil && !onBubble && interactiveZone.contains(p)
+            let onNotch = button == nil && !onBubble && touch.notch
             // The outline swells under the pointer, leaning toward it, the notch's or the bubble's,
             // even with nothing to open (the user, 2026-12-07: "the notch should follow").
             model.hover(at: onNotch && model.swells ? IslandSwell.place(of: p, in: restingRect, rightToLeft: Self.readsRightToLeft) : nil)
@@ -1267,7 +1269,8 @@ final class NotchController {
         // open, with no pointer on it.
         if !model.pressed {
             let capture =
-                interactiveZone.contains(p) || (model.state == .open && holds.contains(.touch))
+                (model.state == .open ? interactiveZone.contains(p) : touch.notch || touch.bubble)
+                || (model.state == .open && holds.contains(.touch))
                 || (model.state == .open && besideBubbleZone?.contains(p) == true)
             if panel.ignoresMouseEvents == capture { panel.ignoresMouseEvents = !capture }
         }
@@ -1414,7 +1417,7 @@ final class NotchController {
         if opening.clickDelay > 0 {
             // Let go before a hold delay ran out: no open.
             if model.state != .open { openTask?.cancel() }
-        } else if opening.onClick, onBubble ? bubbleZone?.contains(p) == true : interactiveZone.contains(p) {
+        } else if opening.onClick, onBubble ? bubbleZone?.contains(p) == true || touching(at: p).bubble : interactiveZone.contains(p) || touching(at: p).notch {
             open(byClick: true)
         } else {
             Self.clicks.notice("Release opened nothing: on click \(opening.onClick, privacy: .public), on the notch \(self.interactiveZone.contains(p), privacy: .public)")
@@ -2981,7 +2984,12 @@ final class NotchController {
     /// What the pointer shrinks into, as they're drawn: the closed notch, swell and all, and the
     /// bubble beside it. Never the open notch, whose buttons it's needed for (see `PointerShrink`).
     var pointerShapes: [PointerShrink.Shape] {
-        guard !tornDown, !tucked, model.state != .open, !model.activityControlsHidden else { return [] }
+        guard let targets = pointerTargets else { return [] }
+        return [targets.notch] + (targets.bubble.map { [$0] } ?? [])
+    }
+
+    private var pointerTargets: (notch: PointerShrink.Shape, bubble: PointerShrink.Shape?)? {
+        guard !tornDown, !tucked, model.state != .open, !model.activityControlsHidden else { return nil }
         let m = model.metrics(for: model.state)
         let swell = model.outline, rightToLeft = Self.readsRightToLeft
         // Up past the top edge, which the pointer can't go beyond.
@@ -2989,18 +2997,22 @@ final class NotchController {
             x: centerX - m.bodyWidth / 2 - (rightToLeft ? swell.trailing : swell.leading), y: topY - m.height - swell.bottom,
             width: m.bodyWidth - m.fold + swell.across, height: m.height + swell.bottom + 4)
         let radius = model.corners.radii(forHeight: m.height, wingEnds: model.wing > 0 ? 1 : 0).bottom
-        var shapes = [PointerShrink.Shape(rect: notch, radius: radius)]
-        if let zone = bubbleZone {
-            let bubble = model.bubbleOutline, push = model.bubblePush * (rightToLeft ? -1 : 1)
-            let h = model.closedSize.height
-            shapes.append(
-                PointerShrink.Shape(
-                    rect: CGRect(
-                        x: zone.minX + 4 + push - (rightToLeft ? bubble.trailing : bubble.leading), y: topY - h - bubble.bottom,
-                        width: zone.width - 8 + bubble.across, height: h + bubble.bottom + 4),
-                    radius: h / 2))
-        }
-        return shapes
+        guard let zone = bubbleZone else { return (PointerShrink.Shape(rect: notch, radius: radius, top: topY), nil) }
+        let bubble = model.bubbleOutline, push = model.bubblePush * (rightToLeft ? -1 : 1)
+        let h = model.closedSize.height
+        let beside = CGRect(
+            x: zone.minX + 4 + push - (rightToLeft ? bubble.trailing : bubble.leading), y: topY - h - bubble.bottom,
+            width: zone.width - 8 + bubble.across, height: h + bubble.bottom + 4)
+        return (PointerShrink.Shape(rect: notch, radius: radius, top: topY), PointerShrink.Shape(rect: beside, radius: h / 2, top: topY))
+    }
+
+    /// Whether the arrow at a point touches the closed notch or the bubble beside it, as they're
+    /// drawn: the moment it starts shrinking into one is the moment that one swells, and the moment
+    /// it leaves, both go back (the user, 2026-12-09).
+    private func touching(at p: CGPoint) -> (notch: Bool, bubble: Bool) {
+        guard let targets = pointerTargets else { return (false, false) }
+        let bubble = targets.bubble.map { pointerShrink.touches(p, [$0]) } ?? false
+        return (!bubble && pointerShrink.touches(p, [targets.notch]), bubble)
     }
 
     /// Where the notch's own activity is, budded off beside a view opened from the bubble, on the

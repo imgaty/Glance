@@ -588,10 +588,12 @@
   and lean toward it, the nearer end reaching out. Pressing gives back the
   width before it opens. Nothing happens any more as the pointer only comes
   near.
-- Added the pointer shrinking into the closed notch as it touches it, while
-  the notch swells, and growing back as it leaves, faster the closer it was to
-  vanishing, at the pointer size set in **System Settings > Accessibility >
-  Display**.
+- Added the pointer shrinking into the closed notch the moment it touches it,
+  as the notch swells, and growing back the moment it leaves, faster the less
+  it had shrunk. It's the arrow as it shows on your screen, at the pointer size
+  set in **System Settings > Accessibility > Display**, and it's gone at once
+  when flung up against the top of the screen under the notch. The notch no
+  longer swells before the pointer touches it.
 - Added a soft shadow under the open notch.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to
   open or close, swipe to change songs or move through the tray, and touch

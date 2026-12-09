@@ -73,6 +73,106 @@ struct PointerShrinkTests {
         #expect(!state.changing(at: 3))
     }
 
+    @Test("Flung up against the top of the screen under the notch's flat bottom, it's gone at once")
+    func fling() {
+        // A screen whose top is at 980, the notch 38 points tall, reaching 4 past the top.
+        let notch = PointerShrink.Shape(rect: CGRect(x: 600, y: 942, width: 200, height: 42), radius: 10, top: 980)
+        let arrow = PointerShrink.Arrow(size: CGSize(width: 20, height: 30), spot: CGPoint(x: 4, y: 4), mask: [.zero])
+        func flung(_ pointer: CGPoint, _ dx: CGFloat, _ dy: CGFloat) -> Bool {
+            PointerShrink.flung(pointer: pointer, motion: CGVector(dx: dx, dy: dy), arrow: arrow, scale: 1, shapes: [notch])
+        }
+        #expect(flung(CGPoint(x: 700, y: 980), 0, 50))
+        #expect(flung(CGPoint(x: 700, y: 980), 20, 60))
+        // Not upward enough: three quarters of its move at least.
+        #expect(!flung(CGPoint(x: 700, y: 980), 50, 50))
+        #expect(!flung(CGPoint(x: 700, y: 980), 0, -50))
+        #expect(!flung(CGPoint(x: 700, y: 980), 0, 0))
+        // Not at the top yet, its box short of the edge.
+        #expect(!flung(CGPoint(x: 700, y: 960), 0, 50))
+        // Headed past the notch's end, or off its flat bottom, under its rounded corner.
+        #expect(!flung(CGPoint(x: 770, y: 980), 20, 60))
+        #expect(!flung(CGPoint(x: 601, y: 980), 0, 50))
+        #expect(flung(CGPoint(x: 610, y: 980), 0, 50))
+    }
+
+    @Test("Flung, there's no spring: it's gone at once, even partway through shrinking, and grows back on the whole spring")
+    func instantShrink() {
+        var state = PointerShrink.State()
+        state.touch(true, at: 1, flung: true)
+        #expect(state.scale(at: 1, distance: 0) == PointerShrink.smallest)
+        #expect(!state.changing(at: 1))
+        state.touch(false, at: 2)
+        #expect(state.spring == PointerShrink.Spring(from: PointerShrink.smallest, to: 1, start: 2, duration: 0.3))
+        // Shrinking, then flung.
+        var shrinking = PointerShrink.State()
+        shrinking.touch(true, at: 0)
+        #expect(shrinking.scale(at: 0.05, distance: 0) > 0.5)
+        shrinking.touch(true, at: 0.05, flung: true)
+        #expect(shrinking.scale(at: 0.05, distance: 0) == PointerShrink.smallest)
+    }
+
+    @Test("Only the arrow shrinks, in any colors and at any size, drawn as the user has it")
+    func usersArrow() throws {
+        _ = NSApplication.shared
+        #expect(PointerShrink.isArrow(NSCursor.arrow))
+        #expect(!PointerShrink.isArrow(NSCursor.iBeam))
+        #expect(!PointerShrink.isArrow(NSCursor.pointingHand))
+        let size = NSCursor.arrow.image.size, spot = NSCursor.arrow.hotSpot
+        let red = NSImage(size: size, flipped: false) { rect in
+            NSColor.red.setFill()
+            rect.fill()
+            return true
+        }
+        #expect(PointerShrink.isArrow(NSCursor(image: red, hotSpot: spot)))
+        let big = NSImage(size: CGSize(width: size.width * 2, height: size.height * 2), flipped: false) { _ in true }
+        #expect(PointerShrink.isArrow(NSCursor(image: big, hotSpot: CGPoint(x: spot.x * 2, y: spot.y * 2))))
+        // Drawn at half its size, from the picture it had, its point where it was.
+        let half = PointerShrink.arrow(NSCursor(image: red, hotSpot: spot), at: 0.5)
+        #expect(half.image.size == CGSize(width: size.width / 2, height: size.height / 2))
+        #expect(half.hotSpot == CGPoint(x: spot.x / 2, y: spot.y / 2))
+        let picture = try #require(half.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let color = try #require(NSBitmapImageRep(cgImage: picture).colorAt(x: picture.width / 2, y: picture.height / 2)?.usingColorSpace(.deviceRGB))
+        #expect(color.redComponent - color.greenComponent > 0.5)
+    }
+
+    @Test("It shrinks the pointer showing as it touches, if it's the arrow, and nothing else")
+    func shrinksWhatShows() {
+        _ = NSApplication.shared
+        let notch = PointerShrink.Shape(rect: CGRect(x: 600, y: 940, width: 200, height: 44), radius: 10, top: 980)
+        let size = NSCursor.arrow.image.size
+        let red = NSCursor(
+            image: NSImage(size: size, flipped: false) { rect in
+                NSColor.red.setFill()
+                rect.fill()
+                return true
+            }, hotSpot: NSCursor.arrow.hotSpot)
+        func run(showing: NSCursor) -> [(NSCursor?, Double)] {
+            var set: [(NSCursor?, Double)] = []
+            var at = CGPoint(x: 700, y: 900)
+            let shrink = PointerShrink(shapes: { [notch] }, pointer: { at }, current: { showing }, setCursor: { set.append(($0, $1)) })
+            shrink.moved(to: at)
+            at = CGPoint(x: 700, y: 950)
+            shrink.moved(to: at)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+            shrink.stop()
+            return set
+        }
+        let shrunk = run(showing: red)
+        #expect(shrunk.contains { $0.1 < 0.5 })
+        // The user's own arrow, drawn smaller: red here.
+        if let early = shrunk.first(where: { $0.1 < 1 && $0.1 > 0.5 })?.0,
+            let picture = early.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+            let color = NSBitmapImageRep(cgImage: picture).colorAt(x: picture.width / 2, y: picture.height / 2)?.usingColorSpace(.deviceRGB)
+        {
+            #expect(color.redComponent - color.greenComponent > 0.5)
+        } else {
+            Issue.record("The arrow was never drawn between half and its whole size")
+        }
+        // Back to the system's own as it stops.
+        #expect(shrunk.last.map { $0.0 == nil && $0.1 == 1 } == true)
+        #expect(run(showing: NSCursor.iBeam).isEmpty)
+    }
+
     @Test("The notch is a rectangle with its bottom corners rounded")
     func shapeCorners() {
         let shape = PointerShrink.Shape(rect: CGRect(x: 100, y: 900, width: 200, height: 40), radius: 10)
@@ -131,6 +231,16 @@ struct PointerShrinkTests {
         #expect(notch.contains(CGPoint(x: resting.centerX, y: top - 1)))
         #expect(!notch.contains(CGPoint(x: resting.centerX, y: top - resting.size.height - 1)))
         #expect(notch.radius > 0)
+        // Just under it, the arrow not yet touching it, nothing swells; the arrow's point on its
+        // bottom edge, it swells.
+        let bottom = top - resting.size.height
+        controller.pointerMoved(to: CGPoint(x: resting.centerX, y: bottom - 2))
+        #expect(controller.pointerShapes.first == notch)
+        controller.pointerMoved(to: CGPoint(x: resting.centerX, y: bottom + 0.5))
+        #expect(try #require(controller.pointerShapes.first).rect.height > notch.rect.height)
+        controller.pointerMoved(to: CGPoint(x: resting.centerX, y: top - 300))
+        try await Task.sleep(for: .seconds(0.6))
+        #expect(controller.pointerShapes.first == notch)
         // The pointer on it swells it, wider and lower.
         controller.pointerMoved(to: CGPoint(x: resting.centerX, y: top - resting.size.height / 2))
         let swollen = try #require(controller.pointerShapes.first)

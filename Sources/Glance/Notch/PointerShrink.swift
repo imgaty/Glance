@@ -15,10 +15,12 @@ import AppKit
 /// Core Animation's spring of 0.3 seconds with no bounce, and grows back on the same spring once
 /// none does. Leaving before it has finished shrinking, it grows back in the time it had been
 /// shrinking, but no less than 0.05 seconds; and while it grows, it's never smaller than a smooth
-/// step of how far it is from the island, over 64 points.
+/// step of how far it is from the island, over 64 points. Flung up against the top of the screen
+/// under the island, it's gone at once, with no spring.
 ///
-/// macOS does this for its island alone, so Glance sets the arrow itself, a frame at a time, at
-/// each size. A background app can set the pointer only with WindowServer's
+/// macOS does this for its island alone, so Glance sets the pointer itself, a frame at a time, at
+/// each size: the arrow as the user has it, read from the screen as it starts shrinking, colors
+/// and all. A background app can set the pointer only with WindowServer's
 /// `SetsCursorInBackground` on for its connection, which Glance turns on only while the pointer
 /// is shrunk or changing size.
 @MainActor
@@ -27,12 +29,14 @@ final class PointerShrink: NSObject {
     /// `cursor_animation_grow_duration`, `cursor_animation_spring_bounce`), how small it gets
     /// (`cursor_animation_shrink_scale`), the shortest growth back, how far from the island it's
     /// back to its size however its spring is doing (`cursor_roi_padding_sw_to_hw`, "scale_clamp"),
-    /// and which of its pixels count as touching (`cursor_intersection_alpha_threshold`).
+    /// which of its pixels count as touching (`cursor_intersection_alpha_threshold`), and how
+    /// upward a fling is to be gone at once (`top_bar_vertical_dot_threshold`).
     nonisolated static let duration = 0.3
     nonisolated static let smallest = 0.001
     nonisolated static let shortestGrowth = 0.05
     nonisolated static let reach: CGFloat = 64
     nonisolated static let opaque: CGFloat = 0.9
+    nonisolated static let upward: CGFloat = 0.75
 
     /// Where it shrinks into, in the screen's points, or nothing while it shouldn't.
     private let shapes: () -> [Shape]
@@ -40,33 +44,52 @@ final class PointerShrink: NSObject {
     /// real one stays as it is.
     nonisolated static let live = Bundle.main.bundleURL.pathExtension == "app"
 
-    /// Where the pointer is, and how the arrow is set: the system's, but not in a test.
+    /// Where the pointer is, the pointer on screen, and how it's set: the system's, but not in a test.
     private let pointer: () -> CGPoint
+    private let current: () -> NSCursor?
     private let setCursor: (NSCursor?, Double) -> Void
     private var state = State()
     private var frames: CADisplayLink?
-    /// The arrow at each size it's been drawn at, by thousandths.
+    /// The pointer as it was when it started shrinking, and drawn at each size since, by thousandths.
+    private var base: NSCursor?
     private var cursors: [Int: NSCursor] = [:]
     private var shown: Int?
     private var inBackground = false
     private var pointerSize: (scale: CGFloat, read: Double)?
+    /// Where the pointer was, and how it last moved, to tell a fling.
+    private var last: CGPoint?
+    private var motion = CGVector.zero
 
     init(
         shapes: @escaping () -> [Shape], pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation },
-        setCursor: ((NSCursor?, Double) -> Void)? = nil
+        current: (() -> NSCursor?)? = nil, setCursor: ((NSCursor?, Double) -> Void)? = nil
     ) {
         self.shapes = shapes
         self.pointer = pointer
+        self.current = current ?? (Self.live ? { NSCursor.currentSystem } : { NSCursor.arrow })
         self.setCursor = setCursor ?? (Self.live ? { cursor, _ in (cursor ?? NSCursor.arrow).set() } : { _, _ in })
     }
 
-    /// The pointer moved, or what's under it changed: it starts shrinking or growing if it should.
-    /// Shrunk, it's set again, as something else may have set the pointer since. While it changes
-    /// size, the screen's frames draw it, each for when it shows, and moves leave it to them.
-    func moved() {
-        guard frames == nil else { return }
-        step(again: true)
+    /// The pointer moved, to `point` if known, or what's under it changed: it starts shrinking or
+    /// growing if it should. Shrunk, it's set again, as something else may have set the pointer
+    /// since. While it changes size, the screen's frames draw it, each for when it shows, and moves
+    /// only tell how it moves.
+    func moved(to point: CGPoint? = nil) {
+        guard frames == nil else {
+            track(point ?? pointer())
+            return
+        }
+        step(at: point ?? pointer(), again: true)
         if state.changing(at: CACurrentMediaTime()) { follow() }
+    }
+
+    /// Whether it's touching the notch, shrunk or shrinking.
+    var touching: Bool { state.touching }
+
+    /// Whether the arrow, its point at `point`, touches any of `shapes`, at the pointer's size: as
+    /// it does, it shrinks, and the notch swells.
+    func touches(_ point: CGPoint, _ shapes: [Shape]) -> Bool {
+        Self.touches(pointer: point, arrow: Self.arrowShape, scale: pointerScale(at: CACurrentMediaTime()), shapes: shapes)
     }
 
     /// Back to its size at once, as when the notch goes away.
@@ -86,19 +109,32 @@ final class PointerShrink: NSObject {
     }
 
     @objc private func nextFrame(_ link: CADisplayLink) {
-        step(at: link.targetTimestamp)
+        step(at: pointer(), time: link.targetTimestamp)
         guard !state.changing(at: link.targetTimestamp) else { return }
         frames?.invalidate()
         frames = nil
     }
 
-    private func step(at time: Double = CACurrentMediaTime(), again: Bool = false) {
-        let pointer = pointer(), shapes = shapes()
-        let arrow = Self.arrowShape, size = pointerScale(at: time)
+    private func track(_ pointer: CGPoint) {
+        if let last, pointer != last { motion = CGVector(dx: pointer.x - last.x, dy: pointer.y - last.y) }
+        last = pointer
+    }
+
+    private func step(at pointer: CGPoint, time: Double = CACurrentMediaTime(), again: Bool = false) {
+        track(pointer)
+        let shapes = shapes(), arrow = Self.arrowShape, size = pointerScale(at: time)
         // A press on the notch keeps it as it is; something dragged onto it, the button held from
         // elsewhere, isn't the arrow.
-        let touching = Self.touches(pointer: pointer, arrow: arrow, scale: size, shapes: shapes)
-        state.touch(touching && (state.touching || NSEvent.pressedMouseButtons == 0), at: time)
+        var touching = Self.touches(pointer: pointer, arrow: arrow, scale: size, shapes: shapes)
+        touching = touching && (state.touching || NSEvent.pressedMouseButtons == 0)
+        // Only the arrow shrinks, as it is on screen as it touches: not a text cursor or a hand.
+        if touching, !state.touching, shown == nil {
+            base = current().flatMap { Self.isArrow($0) ? $0 : nil }
+            cursors = [:]
+            touching = base != nil
+        }
+        let flung = touching && Self.flung(pointer: pointer, motion: motion, arrow: arrow, scale: size, shapes: shapes)
+        state.touch(touching, at: time, flung: flung)
         let frame = Self.frame(of: pointer, arrow: arrow, scale: size)
         let distance = shapes.map { Self.distance(from: frame, to: $0) }.min()
         show(state.scale(at: time, distance: distance), again: again)
@@ -119,23 +155,37 @@ final class PointerShrink: NSObject {
         setInBackground(true)
         guard step != shown || again else { return }
         shown = step
-        let cursor = cursors[step] ?? Self.arrow(at: Double(step) / 1000)
+        let cursor = cursors[step] ?? Self.arrow(base ?? NSCursor.arrow, at: Double(step) / 1000)
         cursors[step] = cursor
         setCursor(cursor, Double(step) / 1000)
     }
 
-    private static func arrow(at scale: Double) -> NSCursor {
+    /// The pointer as it was, at a size, around its point. It's drawn at the system arrow's size,
+    /// whatever size its picture came in, as macOS makes it bigger itself for Accessibility.
+    nonisolated static func arrow(_ pointer: NSCursor, at scale: Double) -> NSCursor {
         let arrow = NSCursor.arrow, size = arrow.image.size
         let scaled = NSSize(width: size.width * scale, height: size.height * scale)
         // Less than a pixel's worth is nothing at all.
         guard scaled.height >= 0.5 else {
             return NSCursor(image: NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }, hotSpot: .zero)
         }
+        let picture = pointer.image
         let image = NSImage(size: scaled, flipped: false) { rect in
-            arrow.image.draw(in: rect)
+            picture.draw(in: rect)
             return true
         }
         return NSCursor(image: image, hotSpot: NSPoint(x: arrow.hotSpot.x * scale, y: arrow.hotSpot.y * scale))
+    }
+
+    /// Whether a pointer is the arrow, in any colors and at any size: shaped as the system's, its
+    /// point where the system arrow's is. The text cursor, a hand and the rest don't shrink.
+    nonisolated static func isArrow(_ pointer: NSCursor) -> Bool {
+        let arrow = NSCursor.arrow, size = pointer.image.size, own = arrow.image.size
+        guard size.width > 0, size.height > 0, own.width > 0, own.height > 0 else { return false }
+        let close = { (a: CGFloat, b: CGFloat) in abs(a - b) < 0.02 }
+        return close(size.width / size.height, own.width / own.height)
+            && close(pointer.hotSpot.x / size.width, arrow.hotSpot.x / own.width)
+            && close(pointer.hotSpot.y / size.height, arrow.hotSpot.y / own.height)
     }
 
     private func setInBackground(_ on: Bool) {
@@ -200,11 +250,21 @@ final class PointerShrink: NSObject {
     struct State: Equatable {
         private(set) var touching = false
         private(set) var spring: Spring?
+        /// Gone at once, flung into the notch.
+        private(set) var instant = false
 
         /// Touching the notch or not, at a moment: starting to shrink or grow from where it is.
-        mutating func touch(_ now: Bool, at time: Double) {
+        /// Flung into it, it's gone at once, there with no spring, even partway through shrinking.
+        mutating func touch(_ now: Bool, at time: Double, flung: Bool = false) {
+            if now, flung, !instant {
+                touching = true
+                instant = true
+                spring = Spring(from: PointerShrink.smallest, to: PointerShrink.smallest, start: time - 1, duration: PointerShrink.duration)
+                return
+            }
             guard now != touching else { return }
             touching = now
+            if !now { instant = false }
             let from = spring?.value(at: time) ?? 1
             if now {
                 spring = Spring(from: from, to: PointerShrink.smallest, start: time, duration: PointerShrink.duration)
@@ -247,10 +307,14 @@ final class PointerShrink: NSObject {
     // MARK: Where it touches
 
     /// The notch or a bubble, in the screen's points: a rectangle with its bottom corners rounded,
-    /// its top at the screen's edge.
+    /// its top at the screen's edge, or past it.
     struct Shape: Equatable {
         var rect: CGRect
         var radius: CGFloat
+        /// The screen's top edge, if the rectangle reaches past it.
+        var top: CGFloat?
+
+        var edge: CGFloat { top ?? rect.maxY }
 
         func contains(_ point: CGPoint) -> Bool {
             guard rect.contains(point) else { return false }
@@ -267,6 +331,32 @@ final class PointerShrink: NSObject {
         var size: CGSize
         var spot: CGPoint
         var mask: [CGPoint]
+    }
+
+    /// Whether the pointer was flung up into a shape, to be gone at once, as WindowServer tells: its
+    /// last move at least three quarters upward, its box poking past the screen's top edge over the
+    /// shape's bottom, between its rounded corners, and each of the box's corners headed, along that
+    /// move, through that stretch a box's height above the edge.
+    nonisolated static func flung(pointer: CGPoint, motion: CGVector, arrow: Arrow, scale: CGFloat, shapes: [Shape]) -> Bool {
+        let length = hypot(motion.dx, motion.dy)
+        guard length >= 1e-5, motion.dy / length >= upward else { return false }
+        let direction = CGVector(dx: motion.dx / length, dy: motion.dy / length)
+        let box = frame(of: pointer, arrow: arrow, scale: scale)
+        let corners = [
+            CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY),
+            CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.maxX, y: box.maxY),
+        ]
+        return shapes.contains { shape in
+            let inset = min(shape.radius, shape.rect.width) / 2
+            let left = shape.rect.minX + inset, right = shape.rect.maxX - inset
+            let strip = CGRect(x: left, y: shape.edge, width: right - left, height: box.height)
+            guard right > left, strip.intersects(box) else { return false }
+            return corners.allSatisfy { corner in
+                let along = (strip.maxY - corner.y) / direction.dy
+                let x = corner.x + along * direction.dx
+                return along >= 0 && x >= left && x <= right
+            }
+        }
     }
 
     /// Whether the arrow, its point at `pointer`, touches any shape: any of its opaque pixels in
