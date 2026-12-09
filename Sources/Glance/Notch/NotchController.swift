@@ -2371,8 +2371,9 @@ final class NotchController {
             }
             return
         }
-        // Scrolling with Shift held goes sideways between the pages, as Shift makes any scroll go
-        // sideways: toward the tray, which is to the right, or back to the player.
+        // Scrolling with Shift held goes sideways along the pages, as Shift makes any scroll go
+        // sideways: on toward the tray, which is to the right, or back toward the player and the live
+        // activities' own views.
         let switches = turnsPages(event.modifierFlags.contains(.shift))
         // A mouse's wheel on a tray with more than fits scrolls its row, as a wheel scrolls any row on
         // a Mac: down or with Shift, toward its end; up, back. A notch at a time, gliding there.
@@ -2383,7 +2384,7 @@ final class NotchController {
         // A wheel, a notch at a time.
         if switches, event.phase.isEmpty {
             let along = right != 0 ? right : down
-            if along != 0 { turn(to: along < 0 ? .tray : .player) }
+            if along != 0 { turnPage(by: Self.pageStep(along)) }
             return
         }
 
@@ -2417,11 +2418,11 @@ final class NotchController {
         }
     }
 
-    /// Whether a swipe goes between the pages, rather than changing songs or scrolling the tray: on
-    /// the open notch with the tray on, when asked for, by Shift on the trackpad or two fingers on
-    /// the display.
+    /// Whether a swipe goes along the pages, rather than changing songs or scrolling the tray: on
+    /// the open notch with more than one page, when asked for, by Shift on the trackpad or two
+    /// fingers on the display.
     private func turnsPages(_ asked: Bool) -> Bool {
-        asked && model.state == .open && Tray.isOn && UserDefaults.standard.bool(forKey: Preferences.swipeToSwitch)
+        asked && model.state == .open && pageRow.count > 1 && UserDefaults.standard.bool(forKey: Preferences.swipeToSwitch)
     }
 
     /// Fingers down on the notch, two on the trackpad or one on the display: a new swipe.
@@ -2453,8 +2454,9 @@ final class NotchController {
                 return scrollTray(by: scroll.x)
             }
             stretch(sideways: true)
-            // Songs change from the player, or the closed notch; never from the tray.
-            let skips = defaults.bool(forKey: Preferences.swipeToSkip) && (model.state != .open || model.page == .player)
+            // Songs change from the player, or the closed notch; never from the tray or a live
+            // activity's own view, where the song isn't what shows.
+            let skips = defaults.bool(forKey: Preferences.swipeToSkip) && (model.state != .open || model.spot == .player)
             return skips ? swiped(by: right) : ()
         }
         guard defaults.bool(forKey: Preferences.swipeToOpen) else { return }
@@ -2765,19 +2767,19 @@ final class NotchController {
         min(Shelf.peekWidth, screen.frame.width - 200)
     }
 
-    /// Whether a three-finger swipe starting here is the notch's: on it, open, with the tray on.
+    /// Whether a three-finger swipe starting here is the notch's: on it, open, with more than one page.
     func takesSwipe(at p: CGPoint) -> Bool {
         swipeZone?.contains(p) ?? false
     }
 
-    /// Where three-finger swipes are the notch's: all of it, while it's open with the tray on.
+    /// Where three-finger swipes are the notch's: all of it, while it's open with more than one page.
     private var swipeZone: CGRect? {
-        guard model.state == .open, !model.activityControlsHidden, Tray.isOn, UserDefaults.standard.bool(forKey: Preferences.swipeToSwitch) else { return nil }
+        guard model.state == .open, !model.activityControlsHidden, pageRow.count > 1, UserDefaults.standard.bool(forKey: Preferences.swipeToSwitch) else { return nil }
         return pageTurnZone ?? openZone
     }
 
-    /// Three fingers on the open notch: the page follows them, and turns as a pull down opens the
-    /// notch, past a point on the way; let go, it eases back into place.
+    /// Three fingers on the open notch: the page follows them, and turns to the next one along the
+    /// row past a point on the way; let go, it eases back into place.
     func swipe(_ motion: NotchSwipes.Motion) {
         guard !model.activityControlsHidden else {
             if case .ended = motion { swipeEnded() }
@@ -2792,12 +2794,8 @@ final class NotchController {
             swipedPage(by: Self.readsRightToLeft ? points : -points)
         case .ended(let flick):
             // Flicked, without getting that far.
-            if !pullFired, let flick {
-                let page: NotchPage = (Self.scrollsNaturally ? !flick : flick) != Self.readsRightToLeft ? .tray : .player
-                if page != model.page, canTurn(to: page) {
-                    turn(to: page)
-                    Opening.tap(.alignment)
-                }
+            if !pullFired, let flick, turnPage(by: Self.flickStep(flick, natural: Self.scrollsNaturally, rightToLeft: Self.readsRightToLeft)) {
+                Opening.tap(.alignment)
             }
             swipeEnded()
         }
@@ -2810,8 +2808,8 @@ final class NotchController {
     /// right with the fingers going right when scrolling is natural, going left when it isn't.
     /// macOS doesn't scroll with three fingers, so no app can turn them around: they go by the
     /// trackpad's own setting.
-    nonisolated static func scrolled(_ share: CGFloat) -> CGFloat {
-        scrollsNaturally ? -share : share
+    nonisolated static func scrolled(_ share: CGFloat, natural: Bool = scrollsNaturally) -> CGFloat {
+        natural ? -share : share
     }
 
     /// Whether this Mac scrolls naturally, as Trackpad settings keep it: on unless it's turned off.
@@ -2820,17 +2818,13 @@ final class NotchController {
     }
 
     /// Shift and a scroll, or three fingers: the pages move as a page scrolled sideways does, the
-    /// way this Mac scrolls, the tray to the right of the player. The notch stretches, and what's in
-    /// it with it, then the page turns, and it goes on stretching; past the last page, it only
-    /// stretches.
+    /// way this Mac scrolls, one page a swipe along the row: the live activities' own views, the
+    /// player, then the tray to its right. The notch stretches, and what's in it with it, then the
+    /// page turns, and it goes on stretching; past either end, it only stretches.
     private func swipedPage(by delta: CGFloat) {
         swipe += delta
-        // Scrolled toward the right, which macOS's scroll values already say the way this Mac
-        // scrolls: the tray.
-        let target: NotchPage = swipe < 0 ? .tray : .player
-        if !pullFired, abs(swipe) > Self.pageTurn, target != model.page, canTurn(to: target) {
+        if !pullFired, abs(swipe) > Self.pageTurn, turnPage(by: Self.pageStep(swipe)) {
             pullFired = true
-            turn(to: target)
             Opening.tap(.alignment)
         }
         guard !model.activityControlsHidden else { return }
@@ -2848,13 +2842,48 @@ final class NotchController {
         (swipe >= 0 ? 1 : -1) * 20 * (1 - 1 / (abs(swipe) * 0.012 + 1))
     }
 
+    /// Which way along the row a sideways swipe or scroll goes: toward the right, which macOS's
+    /// scroll values already say the way this Mac scrolls, natural or not, on toward the tray;
+    /// toward the left, back toward the live activities' own views.
+    nonisolated static func pageStep(_ swipe: CGFloat) -> Int {
+        swipe < 0 ? 1 : -1
+    }
+
+    /// Which way along the row three fingers flicked go: as they would have gone dragged that far,
+    /// the way `Natural scrolling` is set, and mirrored where the notch reads right to left.
+    nonisolated static func flickStep(_ flick: Bool, natural: Bool, rightToLeft: Bool) -> Int {
+        (natural ? !flick : flick) != rightToLeft ? 1 : -1
+    }
+
+    /// The open notch's pages, in order: see `NotchModel.pageRow`.
+    private var pageRow: [NotchSpot] {
+        NotchModel.pageRow(
+            activities: model.openableActivities, player: nowPlaying.hasMedia || model.activities.contains(.music), tray: Tray.isOn,
+            current: model.spot)
+    }
+
+    /// One page on along the row, or back; false past either end, where it only stretches.
+    @discardableResult
+    private func turnPage(by step: Int) -> Bool {
+        guard let next = NotchModel.spot(after: model.spot, by: step, in: pageRow) else { return false }
+        go(to: next)
+        return true
+    }
+
     /// Keep the same open surface while its page and width change.
     private func turn(to page: NotchPage) {
         guard canTurn(to: page) else { return }
+        go(to: page == .tray ? .tray : .player)
+    }
+
+    private func go(to spot: NotchSpot) {
         let previousZone = pageTurnZone ?? openZone
         closeTask?.cancel()
         closeTask = nil
-        model.turn(to: page)
+        // The ring on a button of a live activity's view goes, coming to the view or leaving it.
+        let toView = if case .activity = spot { true } else { false }
+        if model.spot != spot, toView || model.expanded != nil { model.keys.clear() }
+        model.go(to: spot)
         if model.state == .open {
             pageTurnZone = Self.pageNavigationZone(from: previousZone, to: openZone, pointer: NSEvent.mouseLocation)
         }
@@ -2871,15 +2900,16 @@ final class NotchController {
     }
 
     /// A wheel's notch: the row glides there, never past its ends. With Shift held, scrolling on
-    /// past its end toward the player turns back to it, as Shift turns the pages everywhere else;
-    /// only after a moment there, so a wheel spun along the row stops at its end first.
+    /// past its end toward the player turns back to the page before, as Shift turns the pages
+    /// everywhere else; only after a moment there, so a wheel spun along the row stops at its end
+    /// first.
     private func wheelTray(by delta: CGFloat, switches: Bool) {
         // Toward the player: back along the row.
         let towardPlayer = delta > 0
-        if switches, towardPlayer, abs(model.trayScroll) < 0.5, canTurn(to: .player) {
+        if switches, towardPlayer, abs(model.trayScroll) < 0.5, NotchModel.spot(after: model.spot, by: -1, in: pageRow) != nil {
             if let since = trayEdgeSince, Date.now.timeIntervalSince(since) > Self.edgePause {
                 trayEdgeSince = nil
-                turn(to: .player)
+                turnPage(by: -1)
             } else if trayEdgeSince == nil {
                 trayEdgeSince = .now
             }

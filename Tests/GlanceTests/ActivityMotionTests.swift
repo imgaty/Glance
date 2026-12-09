@@ -334,6 +334,66 @@ struct ActivityMotionTests {
         #expect(model.activityTransitionTask == nil)
     }
 
+    @Test("The pages go in one row: each live activity's own view in the order they started, the player, then the tray")
+    func pageRow() {
+        let row = NotchModel.pageRow(activities: [.music, .call, .timer], player: true, tray: true, current: .player)
+        #expect(row == [.activity(.call), .activity(.timer), .player, .tray])
+        // No song: the call, then the tray. The tray off: the call, then the player.
+        #expect(NotchModel.pageRow(activities: [.call], player: false, tray: true, current: .activity(.call)) == [.activity(.call), .tray])
+        #expect(NotchModel.pageRow(activities: [.call], player: true, tray: false, current: .activity(.call)) == [.activity(.call), .player])
+        // What shows is always in the row, even once it's gone.
+        #expect(NotchModel.pageRow(activities: [], player: true, tray: true, current: .activity(.timer)) == [.activity(.timer), .player, .tray])
+        #expect(NotchModel.pageRow(activities: [], player: false, tray: false, current: .tray) == [.tray])
+    }
+
+    @Test("Opened on a call, onward reaches the player before the tray, and back goes the same way; nothing past the ends")
+    func pageSteps() {
+        let row: [NotchSpot] = [.activity(.call), .player, .tray]
+        #expect(NotchModel.spot(after: .activity(.call), by: 1, in: row) == .player)
+        #expect(NotchModel.spot(after: .player, by: 1, in: row) == .tray)
+        #expect(NotchModel.spot(after: .tray, by: 1, in: row) == nil)
+        #expect(NotchModel.spot(after: .tray, by: -1, in: row) == .player)
+        #expect(NotchModel.spot(after: .player, by: -1, in: row) == .activity(.call))
+        #expect(NotchModel.spot(after: .activity(.call), by: -1, in: row) == nil)
+        #expect(NotchModel.spot(after: .activity(.timer), by: 1, in: row) == nil)
+    }
+
+    @Test("A live activity's own view is a page like the player and the tray: reached and left without folding")
+    func activityPages() {
+        let model = model()
+        defer { model.cancelActivityTransition() }
+        install(.music, in: model)
+        install(.call, in: model)
+        model.expanded = .call
+        model.open()
+        #expect(model.spot == .activity(.call))
+        for spot in [NotchSpot.player, .tray, .player, .activity(.call), .tray, .activity(.call)] {
+            model.go(to: spot)
+            #expect(model.spot == spot)
+            #expect(model.state == .open)
+            #expect(model.page == (spot == .tray ? .tray : .player))
+            #expect(model.expanded == (spot == .activity(.call) ? .call : nil))
+            #expect(!model.activityFolded && !model.activityOpening && !model.activityControlsHidden)
+            #expect(model.activityTransitionTask == nil)
+        }
+    }
+
+    @Test("Opened from the bubble, the notch's own activity beside it goes once its own page shows")
+    func activityPagesBesideBubble() {
+        let model = model()
+        defer { model.cancelActivityTransition() }
+        install(.music, in: model)
+        install(.call, in: model)
+        model.expanded = .call
+        model.openedFromBubble = true
+        model.open()
+        model.go(to: .tray)
+        #expect(model.openedFromBubble)
+        // Music has the notch: its player is its own page.
+        model.go(to: .player)
+        #expect(!model.openedFromBubble)
+    }
+
     @Test("A tray-to-player swipe preserves the pointer's old footprint until it leaves or enters the player")
     func pageNavigationPointer() {
         let tray = CGRect(x: 100, y: 0, width: 700, height: 180)

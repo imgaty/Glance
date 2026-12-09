@@ -174,6 +174,24 @@ struct PlayerKeysTests {
         #expect(!NotchController.scrollsNaturally && NotchController.scrolled(0.2) == 0.2)
     }
 
+    @Test("Along the row of pages, a swipe goes one way with natural scrolling and the other way without, mirrored right to left")
+    func pageDirections() {
+        // Toward the right, as the scroll's values say it the way the Mac scrolls: on toward the tray.
+        #expect(NotchController.pageStep(-60) == 1)
+        #expect(NotchController.pageStep(60) == -1)
+        // Three fingers moving the same way go along the row the other way once scrolling isn't
+        // natural: their share of a swipe turned around, as `scrolled` does it.
+        let natural = NotchController.pageStep(-NotchController.scrolled(0.2, natural: true))
+        let inverted = NotchController.pageStep(-NotchController.scrolled(0.2, natural: false))
+        #expect(natural == -inverted)
+        // And flicked, the same.
+        for flick in [true, false] {
+            #expect(NotchController.flickStep(flick, natural: true, rightToLeft: false) == -NotchController.flickStep(flick, natural: false, rightToLeft: false))
+            #expect(NotchController.flickStep(flick, natural: true, rightToLeft: false) == -NotchController.flickStep(flick, natural: true, rightToLeft: true))
+        }
+        #expect(NotchController.flickStep(true, natural: false, rightToLeft: false) == 1)
+    }
+
     @Test("Up and down go to an activity, through the lyrics' lines, or turn the sound up and down")
     func upAndDown() {
         let keys = keys([.lyrics, .line, .position, .playPause, .right])

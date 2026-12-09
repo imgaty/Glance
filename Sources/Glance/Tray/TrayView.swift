@@ -593,6 +593,12 @@ enum NotchPage {
     case player, tray
 }
 
+/// A place in the open notch's row of pages, as swipes go along it: a live activity's own view,
+/// which shows on the player's page in its place, the player, or the tray.
+enum NotchSpot: Hashable {
+    case activity(NotchModel.Activity), player, tray
+}
+
 /// A name legible on the glass, whatever's behind it, as names are on the desktop: a close dark edge
 /// around its letters and a wider, softer one that holds over a light window. Chosen, it has its own
 /// color behind it.

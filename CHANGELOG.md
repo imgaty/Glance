@@ -627,6 +627,12 @@
   change songs, to go the way your Mac scrolls, natural or not, with a
   trackpad or a mouse. Three fingers go as `Natural scrolling` is set for the
   trackpad.
+- Changed sideways swipes on the open notch to go along one row of pages: each
+  live activity's own view, in the order they started, then the player, then
+  the tray. Opened on a call, a swipe toward the tray now comes to the player
+  first, and a swipe the other way goes back to the call. Two fingers sideways
+  no longer change the song behind a live activity's own view, and the pages
+  turn with the tray off too.
 - Changed the notch to open no player while nothing plays: with no song and no
   live activity, it opens to the tray, or stays closed with the tray off.
 - Fixed the notch doing nothing under the pointer or a click with no song, no

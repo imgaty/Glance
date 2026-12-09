@@ -976,15 +976,48 @@ extension NotchMotion {
 extension NotchModel {
     /// The page turn used by gestures, shortcuts and Settings, including Tray's switch.
     func turn(to page: NotchPage, animated: Bool = true) {
-        guard self.page != page || expanded != nil else { return }
-        // The tray and player are pages of the same open surface, not separate arrivals.
-        // Interrupt a pending activity reveal without taking navigation through the housing.
+        go(to: page == .tray ? .tray : .player, animated: animated)
+    }
+
+    /// What the open notch shows, as its place in the row of pages.
+    var spot: NotchSpot {
+        if page == .tray { return .tray }
+        return expanded.map { $0 == .music ? .player : .activity($0) } ?? .player
+    }
+
+    /// The open notch's pages, in the order they read: each live activity's own view, in the order
+    /// they started, then the player, then the tray (the user, 2026-12-09). The player is only there
+    /// with something to play, and the tray only while it's on; what shows now is always there.
+    nonisolated static func pageRow(activities: [Activity], player: Bool, tray: Bool, current: NotchSpot) -> [NotchSpot] {
+        var row = activities.filter { $0 != .music }.map(NotchSpot.activity)
+        if player || current == .player { row.append(.player) }
+        if tray || current == .tray { row.append(.tray) }
+        if !row.contains(current) { row.insert(current, at: 0) }
+        return row
+    }
+
+    /// The page a step along the row goes to: onward, toward the tray, or back; nil past either end.
+    nonisolated static func spot(after current: NotchSpot, by step: Int, in row: [NotchSpot]) -> NotchSpot? {
+        guard let place = row.firstIndex(of: current), row.indices.contains(place + step) else { return nil }
+        return row[place + step]
+    }
+
+    /// Goes to a page of the open notch: a live activity's own view, the player or the tray. They're
+    /// pages of the same open surface, not separate arrivals, so all of them turn on the one motion.
+    /// Interrupt a pending activity reveal without taking navigation through the housing.
+    func go(to spot: NotchSpot, animated: Bool = true) {
+        let page: NotchPage = spot == .tray ? .tray : .player
+        let shown: Activity? = if case .activity(let activity) = spot, activity != .music { activity } else { nil }
+        guard self.page != page || expanded != shown else { return }
         let reduced = activityReducesMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         var transaction = Transaction(animation: animated && !reduced ? ToolMotion.open : nil)
         transaction.disablesAnimations = !animated || reduced
         withTransaction(transaction) {
+            // Beside a view opened from the bubble, the notch's own activity buds off: never beside
+            // its own view, or beside the player when it's music.
+            if openedFromBubble, (shown ?? (page == .player ? .music : nil)) == activities.first { openedFromBubble = false }
             if state == .open { cancelActivityTransition() }
-            expanded = nil
+            expanded = shown
             self.page = page
             toolPresentation = true
             pageStretch = 0

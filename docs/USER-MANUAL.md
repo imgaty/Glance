@@ -171,20 +171,25 @@ camera housing. Leaving full screen restores the compact activities and bubble.
 | Hover | Swells the notch toward the pointer, and with `Click` does nothing more, whatever live activity shows; with `Hover` or `Hover or click`, opens it after the hover delay, or extends a device or a Focus showing, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
 | Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge, or extends a device or a Focus showing; click and hold, if a hold time is set |
 | Swipe up with two fingers | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
-| Swipe left or right with two fingers | Changes songs; on the tray, scrolls it |
-| Swipe left or right with three fingers, on the open notch | Stretches the notch and what's in it with your fingers and switches to the tray, and back to the player, easing into place as you let go (with `Accessibility` allowed) |
-| Hold Shift and scroll sideways | Switches to the tray, and back to the player; a mouse's wheel scrolls a tray with more than fits instead, and, scrolled on past the row's end, goes back to the player |
+| Swipe left or right with two fingers | Changes songs; on the tray, scrolls it; on a live activity's own view, does nothing |
+| Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches (with `Accessibility` allowed) |
+| Hold Shift and scroll sideways | Goes one page along the notch's pages; a mouse's wheel scrolls a tray with more than fits instead, and, scrolled on past the row's end, goes back a page |
 | Right-click | Shows the menu: Check for Updates…, Settings, and Quit, with Recognize Music and Run Shortcut while their Live Activities are on |
 | Drag something near the notch and hold it there a moment | Opens the tray, to drop it there |
 | ⌥⇧1, from any app | Opens the notch with the player; again, closes it |
 | ⌥⇧2, from any app | Opens the notch with the tray; again, closes it |
 
-The notch opens on the player. The tray is to its right: swipe toward it with
-three fingers on the open notch, or hold Shift and scroll, and back to return.
-Three fingers anywhere else still move between desktops. Switching these pages
-in Settings, or turning the Tray off while it shows, uses the same slide.
+The open notch's pages are in one row: each live activity's own view, in the
+order they started, then the player, then the tray. The player is there while
+something plays, and the tray while it's on. Swipe toward the tray with three
+fingers on the open notch, or hold Shift and scroll, to go one page on, and the
+other way to go back. Opened on a call, for example, the player is the next
+page and the tray the one after. Swiping sideways never puts anything away:
+swipe up to close the notch. Three fingers anywhere else still move between
+desktops. Switching these pages in Settings, or turning the Tray off while it
+shows, uses the same slide.
 
-Swipes and scrolling go between these pages, and change songs, the way your Mac
+Swipes and scrolling go along these pages, and change songs, the way your Mac
 scrolls, natural or not, with a trackpad or a mouse. Three fingers go the way
 `Natural scrolling` is set in **System Settings > Trackpad**.
 
@@ -224,8 +229,8 @@ works with a finger:
 | --- | --- |
 | Tap | Opens the notch, whatever `Open with` is set to; on a bubble, opens its activity; on a ringing timer, presses its button |
 | Drag up | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording |
-| Drag left or right | Changes songs; on the tray, scrolls it, gliding on as you let go |
-| Drag left or right with two fingers, on the open notch | Switches to the tray, and back to the player |
+| Drag left or right | Changes songs; on the tray, scrolls it, gliding on as you let go; on a live activity's own view, does nothing |
+| Drag left or right with two fingers, on the open notch | Goes one page along the notch's pages |
 | Touch and hold | Shows the menu; on an item in the tray, the item's menu |
 
 A finger brings no pointer to leave the notch with, so once it opens the notch,
