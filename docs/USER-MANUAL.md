@@ -117,6 +117,13 @@ keeping the height, and letting go opens it. A pointer only passing over barely
 swells it, and nothing happens as it only comes near. The open notch takes no
 notice of the pointer.
 
+As the arrow touches the closed notch, or its bubble, it shrinks into it while
+the notch swells, and grows back as it leaves, more quickly the further it had
+gone. Moving it away fast brings it back to its full size within a short
+distance of the notch. Pressing on the notch keeps it shrunk until the notch
+opens, and a pointer coming onto it with a button held, such as while dragging
+a file to the tray, doesn't shrink.
+
 Every opening, closing and switch moves on one spring, with a slight overshoot.
 What the notch shows grows straight into its open view and closes straight back
 to it: an activity beside the camera, or the player with music there. Beside a

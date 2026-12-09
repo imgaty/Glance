@@ -245,6 +245,8 @@ final class NotchController {
 
     /// Slid up out of sight, while full screen.
     private var tucked = false
+    /// The pointer shrinking into the closed notch as it touches it (see `PointerShrink`).
+    private lazy var pointerShrink = PointerShrink { [weak self] in self?.pointerShapes ?? [] }
     /// With no camera, full screen hides the notch at once, so it can come while macOS is still
     /// sliding to the app, unseen, rather than once the app is in view (see `fullScreen`).
     var hidesAtOnceInFullScreen: Bool { !model.hasCamera }
@@ -609,6 +611,7 @@ final class NotchController {
     /// that has one, or up into the top edge on one that doesn't.
     func tearDown(collapsing: Bool = false) {
         tornDown = true
+        pointerShrink.stop()
         entryTask?.cancel()
         entryTask = nil
         giveBackKeys()
@@ -1201,6 +1204,7 @@ final class NotchController {
 
     func pointerMoved(to p: CGPoint) {
         guard !tornDown else { return }
+        defer { pointerShrink.moved() }
         // Keep one geometry target through both legs. Re-evaluate the pointer once it settles.
         if model.activityControlsHidden {
             closeTask?.cancel()
@@ -2973,6 +2977,31 @@ final class NotchController {
 
     /// A little forgiving margin before an open notch decides the pointer has left.
     private var openZone: CGRect { rect(for: .open).insetBy(dx: -8, dy: -8) }
+
+    /// What the pointer shrinks into, as they're drawn: the closed notch, swell and all, and the
+    /// bubble beside it. Never the open notch, whose buttons it's needed for (see `PointerShrink`).
+    var pointerShapes: [PointerShrink.Shape] {
+        guard !tornDown, !tucked, model.state != .open, !model.activityControlsHidden else { return [] }
+        let m = model.metrics(for: model.state)
+        let swell = model.outline, rightToLeft = Self.readsRightToLeft
+        // Up past the top edge, which the pointer can't go beyond.
+        let notch = CGRect(
+            x: centerX - m.bodyWidth / 2 - (rightToLeft ? swell.trailing : swell.leading), y: topY - m.height - swell.bottom,
+            width: m.bodyWidth - m.fold + swell.across, height: m.height + swell.bottom + 4)
+        let radius = model.corners.radii(forHeight: m.height, wingEnds: model.wing > 0 ? 1 : 0).bottom
+        var shapes = [PointerShrink.Shape(rect: notch, radius: radius)]
+        if let zone = bubbleZone {
+            let bubble = model.bubbleOutline, push = model.bubblePush * (rightToLeft ? -1 : 1)
+            let h = model.closedSize.height
+            shapes.append(
+                PointerShrink.Shape(
+                    rect: CGRect(
+                        x: zone.minX + 4 + push - (rightToLeft ? bubble.trailing : bubble.leading), y: topY - h - bubble.bottom,
+                        width: zone.width - 8 + bubble.across, height: h + bubble.bottom + 4),
+                    radius: h / 2))
+        }
+        return shapes
+    }
 
     /// Where the notch's own activity is, budded off beside a view opened from the bubble, on the
     /// compact's row (see `NotchView.bubble`).
