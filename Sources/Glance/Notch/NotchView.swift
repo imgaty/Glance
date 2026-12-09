@@ -86,13 +86,20 @@ enum FadingGlass {
     /// How much its glass blurs what's behind it, in points.
     static let blurPoints: CGFloat = 5
     /// That blur as the clear glass's own (see `GlassBlur`) gives it: through its own filter, its 5
-    /// points look as 3.75 do through the notch's, measured side by side on 2026-12-08.
+    /// points look as 3.75 do through the notch's, measured side by side on 2026-12-08 away from its
+    /// edge. What the clear glass eases to before the two swap.
     static let clearBlurPoints: CGFloat = 3.75
 
-    /// What Appearance's sliders show while it's on: the darkness whose black is its black layer's
-    /// on average, and its glass's blur, so the clear glass set to them looks as it does.
-    static let darkness = GlassLook.darkness(black: (topBlack + bottomBlack) / 2)
-    static let blur = GlassLook.amount(blur: clearBlurPoints)
+    /// What Appearance's sliders show while it's on: the clear glass set to them looks as it does,
+    /// measured side by side over light text and dark on 2026-12-09. Under black at 0.62 it's as
+    /// light as this glass on average down the notch; under the 0.75 this black layer averages, it
+    /// was darker, as this glass passes more than its black layer alone would. And with 2.25 points
+    /// of blur as much of what's behind shows through the notch as a whole: this glass refracts at
+    /// its bottom edge, which shows what's behind there sharper than its 3.75 points higher up.
+    static let sliderBlack = 0.62
+    static let sliderBlurPoints: CGFloat = 2.25
+    static let darkness = GlassLook.darkness(black: sliderBlack)
+    static let blur = GlassLook.amount(blur: sliderBlurPoints)
 
     /// For Settings' small pictures, which can't draw Liquid Glass: its glass maps what's behind it
     /// from black and white to 0.1 and 1, no brighter than 0.75 (the face of its `glassBackground`

@@ -74,12 +74,12 @@ struct GlassLookTests {
         #expect(zip(looks, looks.dropFirst()).allSatisfy { $0 > $1 })
     }
 
-    @Test("While Gradient glass is on, the sliders show its black on average and its blur as the clear glass's")
+    @Test("While Gradient glass is on, the sliders show the darkness and blur that look as it does")
     func gradientGlassOnSliders() {
-        #expect(isClose(GlassLook.black(FadingGlass.darkness), 0.75))
-        #expect(isClose(Double(GlassLook.blur(FadingGlass.blur)), 3.75))
-        #expect(isClose(GlassSlider.position(darkness: FadingGlass.darkness), 0.2155, tolerance: 1e-4))
-        #expect(isClose(FadingGlass.blur, 0.2901, tolerance: 1e-4))
+        #expect(isClose(GlassLook.black(FadingGlass.darkness), 0.62))
+        #expect(isClose(Double(GlassLook.blur(FadingGlass.blur)), 2.25))
+        #expect(isClose(GlassSlider.position(darkness: FadingGlass.darkness), 0.3555, tolerance: 1e-4))
+        #expect(isClose(FadingGlass.blur, 0.2063, tolerance: 1e-4))
     }
 
     @Test("Gradient glass turned on and off keeps the sliders' look")
