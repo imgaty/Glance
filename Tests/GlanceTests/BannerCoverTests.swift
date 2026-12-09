@@ -6,11 +6,12 @@
 //
 
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import Glance
 
-@Suite("Covering macOS's AirPods banner on macOS 27.3")
+@Suite("Covering macOS's banners on macOS 27.3")
 struct BannerCoverTests {
     /// The displays on 2026-12-04: a 2304 by 1296 point main display with a 30 point menu bar, and the
     /// built-in one to its left, lower, with a 32 point one.
@@ -34,6 +35,98 @@ struct BannerCoverTests {
     func nameWithCommas() {
         let posted = BannerCover.posted("PostingBanner: Type Connected, Name Sam's AirPods, Pro, Addr 00:11, PID 0x2024, Timeout 4.000")
         #expect(posted?.name == "Sam's AirPods, Pro")
+    }
+
+    /// Lines as audioaccessoryd and Control Center logged them on 2026-12-09.
+    private static let lines = (
+        connected: "PostingBanner: Type Connected, Name Airpods Pro, Addr 40:B3:FA:59:91:4A, PID 0x2024, Timeout 4.000",
+        budsLow: "Low Battery banner: DA 40:B3:FA:59:91:4A, PID 8228, Col 0, Name 'Airpods Pro', Battery 20% (Right)",
+        caseLow: "Low Battery banner: DA 40:B3:FA:59:91:4A, PID 8228, Col 0, Name 'Airpods Pro', Battery 10% (Case)",
+        shownConnected:
+            "Did activate assertion for SmartRoutingSystemBannerContent(event: connected, title: Airpods Pro, message: Connected, batteryLevel: Optional(SystemBannerBatteryLevel(level: 0.55, low: false)))",
+        shownCaseLow:
+            "Did activate assertion for SmartRoutingSystemBannerContent(event: lowBattery, title: Airpods Pro, message: Case Low Battery, batteryLevel: Optional(SystemBannerBatteryLevel(level: 0.1, low: true)))",
+        focus: "Did activate assertion for FocusModeSystemBannerContent(activity.name: Reduce Interruptions, isOn: false)",
+        volume: "Did activate assertion for VolumeSystemBannerContent(value: 0.6875, range: 0.0...1.0, isEnabled: true)",
+        brightness: "Did activate assertion for DisplayBrightnessSystemBannerContent(value: 0.5625, range: 0.0...1.0, isEnabled: true)",
+        listening:
+            "Did activate assertion for ListeningModeSystemBannerContent(mode: transparency, title: Airpods Pro, batteryLevel: Optional(SystemBannerBatteryLevel(level: 0.96, low: false)))"
+    )
+
+    @Test("AirPods or their case running low are said to come by audioaccessoryd, with the device's name")
+    func lowBatteryName() {
+        #expect(BannerCover.lowBatteryName(Self.lines.budsLow) == "Airpods Pro")
+        #expect(BannerCover.lowBatteryName(Self.lines.caseLow) == "Airpods Pro")
+        #expect(BannerCover.lowBatteryName("Low Battery banner: DA 00:11, PID 8228, Col 0, Name 'Sam's AirPods', Battery 9% (Left)") == "Sam's AirPods")
+        #expect(BannerCover.lowBatteryName("Low battery banner queued for device: [40:B3:FA:59:91:4A] Airpods Pro") == nil)
+        #expect(BannerCover.lowBatteryName("Low Battery notification icon 'Banner-PID-8212' found for pid: 8228") == nil)
+    }
+
+    @Test("Each banner the notch says too is told from its line, whichever says it first")
+    func announced() {
+        let device = BannerCover.announced(Self.lines.connected)
+        #expect(device?.banner == .device && device?.name == "Airpods Pro")
+        #expect(BannerCover.announced(Self.lines.budsLow)?.banner == .device)
+        #expect(BannerCover.announced(Self.lines.caseLow)?.name == "Airpods Pro")
+        let shown = BannerCover.announced(Self.lines.shownCaseLow)
+        #expect(shown?.banner == .device && shown?.name == "Airpods Pro")
+        #expect(BannerCover.announced(Self.lines.shownConnected)?.banner == .device)
+        let focus = BannerCover.announced(Self.lines.focus)
+        #expect(focus?.banner == .focus && focus?.name == "Reduce Interruptions")
+        #expect(BannerCover.announced("Did activate assertion for LowBatterySystemBannerContent(level: 0.1)")?.banner == .lowBattery)
+    }
+
+    @Test("Banners asking for something, or with nothing in the notch, are left")
+    func leftAlone() {
+        #expect(BannerCover.announced("PostingBanner: Type Reverse, Name Airpods Pro, Addr 00:11, PID 0x2024, Timeout 8.000") == nil)
+        #expect(BannerCover.announced("Did activate assertion for SmartRoutingSystemBannerContent(event: reverseRoute, title: Airpods Pro, message: Move to Mac)") == nil)
+        for line in [Self.lines.volume, Self.lines.brightness, Self.lines.listening, "Did present banner of type FocusModeSystemBannerContent: true"] {
+            #expect(BannerCover.announced(line) == nil)
+        }
+    }
+
+    @Test("The log is asked for each line a banner is said to come by, and nothing else")
+    func predicate() {
+        let predicate = NSPredicate(format: BannerCover.predicate)
+        func matches(_ process: String, _ message: String) -> Bool { predicate.evaluate(with: ["process": process, "eventMessage": message]) }
+        #expect(matches("audioaccessoryd", Self.lines.connected))
+        #expect(matches("audioaccessoryd", Self.lines.caseLow))
+        #expect(matches("ControlCenter", Self.lines.focus))
+        #expect(matches("ControlCenter", Self.lines.volume))
+        #expect(!matches("audioaccessoryd", "Low battery banner queued for device: [40:B3:FA:59:91:4A] Airpods Pro"))
+        #expect(!matches("ControlCenter", "Did present banner of type FocusModeSystemBannerContent: true"))
+        #expect(!matches("MenuBarAgent", Self.lines.focus))
+    }
+
+    @Test("A banner is covered only while the notch and its live activity are on")
+    func hides() throws {
+        let name = "BannerCoverTests.hides"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: Preferences.notchEnabled)
+        for (key, banner) in [(Preferences.activityDevices, MenuBarBanners.Banner.device), (Preferences.activityLowBattery, .lowBattery), (Preferences.activityFocus, .focus)] {
+            defaults.set(false, forKey: key)
+            #expect(!MenuBarBanners.hides(banner, defaults: defaults, atBench: false))
+            defaults.set(true, forKey: key)
+            #expect(MenuBarBanners.hides(banner, defaults: defaults, atBench: false))
+        }
+        // At the bench what's tried is shown, devices and a low battery among it, but no Focus.
+        defaults.set(false, forKey: Preferences.activityDevices)
+        #expect(MenuBarBanners.hides(.device, defaults: defaults, atBench: true))
+        #expect(!MenuBarBanners.hides(.focus, defaults: defaults, atBench: true))
+        defaults.set(false, forKey: Preferences.notchEnabled)
+        for banner in BannerCover.banners {
+            #expect(!MenuBarBanners.hides(banner, defaults: defaults, atBench: true))
+        }
+    }
+
+    @Test("What ScreenCaptureKit knew before the display woke names no display, so it's asked again")
+    func staleDisplays() {
+        let display = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        #expect(BannerCover.displayIndex(at: display, among: []) == nil)
+        #expect(BannerCover.displayIndex(at: display, among: [Self.main]) == nil)
+        #expect(BannerCover.displayIndex(at: display, among: [Self.main, CGRect(x: 0.2, y: 0, width: 1511.6, height: 982)]) == 1)
+        #expect(BannerCover.askings > 1)
     }
 
     @Test("Expected under the Sound item and in the middle, where it was seen at 13:54 and 14:01")

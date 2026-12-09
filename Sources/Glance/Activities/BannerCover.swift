@@ -10,21 +10,26 @@ import CoreMedia
 import ScreenCaptureKit
 import os
 
-/// On macOS 27.3 the menu bar holds the AirPods banner where it put it: moved out of sight, it's back
-/// within 20 ms, every time, for as long as it shows (seen 2026-12-04, 49 and 85 moves in 1.5 s). So
-/// it's covered instead, by a window of Glance's above it showing, live, what's behind the banner:
-/// ScreenCaptureKit pictures the screen without the menu bar's app, whose windows the banner is one
-/// of, and the cover is left out of every picture of the screen, its own included, so it never
-/// pictures itself. Clicks go through it.
+/// On macOS 27.3 the menu bar holds its banners where it put them: moved out of sight, the AirPods
+/// banner is back within 20 ms, every time, for as long as it shows (seen 2026-12-04, 49 and 85 moves
+/// in 1.5 s). So each banner the notch says too (see `MenuBarBanners.hides`) is covered instead, by a
+/// window of Glance's above it showing, live, what's behind the banner: ScreenCaptureKit pictures the
+/// screen without the menu bar's app, whose windows the banner is one of, and the cover is left out of
+/// every picture of the screen, its own included, so it never pictures itself. Clicks go through it.
 ///
-/// audioaccessoryd logs `PostingBanner: Type Connected, Name …` about 290 ms before the banner's
-/// window is made, which is time to start picturing and put the cover up first. The banner hangs under
-/// the Sound item in the menu bar, or in the middle of the display when it can't (both seen
-/// 2026-12-04), so both places are covered until the banner's own window says where it is; then only
-/// it is, until it's gone. One left for a device the notch doesn't show is uncovered at once (see
-/// `MenuBarBanners.leftShowing`). Only the Connected banner: the others audioaccessoryd posts ask
-/// for something, to move the sound or to pair, and stay. Without Screen Recording or Accessibility
-/// nothing is covered, as before.
+/// Each banner is said to come before its window is made, which is time to start picturing and put
+/// the cover up first. audioaccessoryd logs `PostingBanner: Type Connected, Name …` about 290 ms
+/// ahead of AirPods connecting, and `Low Battery banner: …` about 170 ms ahead of them or their case
+/// running low (seen 2026-12-09, when both low battery banners showed, uncovered). Control Center logs
+/// `Did activate assertion for …` about 35 ms ahead of every banner it really shows, naming its kind,
+/// which is all there is for a Focus or the Mac running low (the Focus banner showed beside the notch
+/// on 2026-12-09). A device's banner hangs under the Sound item in the menu bar, or in the middle of
+/// the display when it can't (both seen 2026-12-04), so both places are covered until the banner's own
+/// window says where it is; the others, the middle; then only the window is, until it's gone. One left
+/// for a device the notch doesn't show is uncovered at once (see `MenuBarBanners.leftShowing`). Of
+/// AirPods' banners only those saying they connected or run low: the others ask for something, to move
+/// the sound or to pair, and stay. Without Screen Recording or Accessibility nothing is covered, as
+/// before.
 @MainActor
 final class BannerCover {
     static let shared = BannerCover()
@@ -32,7 +37,11 @@ final class BannerCover {
     /// Each banner covered, how soon and for how long:
     /// `log stream --predicate 'subsystem == "dev.vibe.Glance" AND category == "bannerCover"'`.
     nonisolated static let log = Logger(subsystem: "dev.vibe.Glance", category: "bannerCover")
-    nonisolated static let predicate = #"process == "audioaccessoryd" AND eventMessage BEGINSWITH "PostingBanner: Type""#
+    nonisolated static let predicate =
+        #"(process == "audioaccessoryd" AND (eventMessage BEGINSWITH "PostingBanner: Type" OR eventMessage BEGINSWITH "Low Battery banner: "))"#
+        + #" OR (process == "ControlCenter" AND eventMessage BEGINSWITH "Did activate assertion for ")"#
+    /// Every banner the cover may be wanted for.
+    nonisolated static let banners: [MenuBarBanners.Banner] = [.device, .lowBattery, .focus]
     /// The menu bar's own app, whose windows are left out of the cover's picture.
     nonisolated static let menuBarAgent = "com.apple.MenuBarAgent"
     /// The banner's window as the menu bar made it on 2026-12-04, bigger than what shows in it.
@@ -73,6 +82,13 @@ final class BannerCover {
         center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { BannerCover.shared.stop() }
         }
+        // What ScreenCaptureKit knew of the screen before it slept doesn't name its displays as they
+        // wake: on 2026-12-09 the AirPods banner said to come as the display woke went uncovered.
+        for woke in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: woke, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { BannerCover.shared.fetchContent() }
+            }
+        }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) {
             note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -90,16 +106,11 @@ final class BannerCover {
         finish("Glance quit")
     }
 
-    /// The notch says what the banner does, so it's covered: as `MenuBarBanners` hides it.
-    nonisolated static var hides: Bool {
-        let defaults = UserDefaults.standard
-        // At the bench, devices are off, but what's tried isn't to be talked over.
-        let devices = defaults.bool(forKey: Preferences.activityDevices) || ActivityBench.scene != nil
-        return defaults.bool(forKey: Preferences.notchEnabled) && devices
-    }
+    /// The notch says what some banner does, so it's covered when it comes: as `MenuBarBanners` hides it.
+    nonisolated static var hidesAny: Bool { banners.contains { MenuBarBanners.hides($0) } }
 
     private func update() {
-        let on = Self.hides
+        let on = Self.hidesAny
         guard on != wanted else { return }
         wanted = on
         if on {
@@ -124,9 +135,13 @@ final class BannerCover {
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
             guard !chunk.isEmpty else { return }
-            let posted = buffer.lines(adding: chunk).compactMap(Self.message).compactMap(Self.posted)
-            guard !posted.isEmpty else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { for banner in posted { BannerCover.shared.said(banner) } } }
+            let messages = buffer.lines(adding: chunk).compactMap(Self.message)
+            for posted in messages.compactMap(Self.posted) where posted.type != "Connected" {
+                Self.log.notice("\(posted.type, privacy: .public) banner for \(posted.name, privacy: .public): left, it asks for something")
+            }
+            let announced = messages.compactMap(Self.announced)
+            guard !announced.isEmpty else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { for banner in announced { BannerCover.shared.said(banner) } } }
         }
         process.terminationHandler = { _ in
             pipe.fileHandleForReading.readabilityHandler = nil
@@ -167,7 +182,7 @@ final class BannerCover {
         }
     }
 
-    private func fetchContent() {
+    fileprivate func fetchContent() {
         guard wanted, CGPreflightScreenCaptureAccess() else { return }
         Task {
             let fetched = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -195,12 +210,48 @@ final class BannerCover {
         return (type, name)
     }
 
-    private func said(_ banner: (type: String, name: String)) {
-        guard banner.type == "Connected" else {
-            Self.log.notice("\(banner.type, privacy: .public) banner for \(banner.name, privacy: .public): left, it asks for something")
-            return
+    /// AirPods running low, or their case, as audioaccessoryd says it's about to show them:
+    /// `Low Battery banner: DA 40:B3:…, PID 8228, Col 0, Name 'Airpods Pro', Battery 10% (Case)`.
+    nonisolated static func lowBatteryName(_ message: String) -> String? {
+        let prefix = "Low Battery banner: "
+        guard message.hasPrefix(prefix), let start = message.range(of: ", Name '") else { return nil }
+        let rest = message[start.upperBound...]
+        // A name can hold an apostrophe: up to the last quote before the battery.
+        let end = rest.range(of: "', Battery ", options: .backwards)?.lowerBound ?? rest.endIndex
+        return String(rest[..<end])
+    }
+
+    /// A banner said to come that the notch may say too, what it is and whom it's for, from a line of
+    /// audioaccessoryd's or Control Center's; nil for any other. Control Center names each banner
+    /// it shows by its kind, then what it says:
+    /// `Did activate assertion for FocusModeSystemBannerContent(activity.name: Reduce Interruptions, isOn: false)`.
+    nonisolated static func announced(_ message: String) -> (banner: MenuBarBanners.Banner, name: String)? {
+        if let posted = posted(message) {
+            // The others ask for something, to move the sound or to pair, and stay.
+            return posted.type == "Connected" ? (.device, posted.name) : nil
         }
-        guard Self.hides else { return }
+        if let name = lowBatteryName(message) { return (.device, name) }
+        let prefix = "Did activate assertion for "
+        guard message.hasPrefix(prefix) else { return nil }
+        let content = message.dropFirst(prefix.count)
+        func field(_ name: String) -> String? {
+            guard let start = content.range(of: "(\(name): ") ?? content.range(of: ", \(name): ") else { return nil }
+            let rest = content[start.upperBound...]
+            let end = rest.firstIndex { $0 == "," || $0 == ")" } ?? rest.endIndex
+            return String(rest[..<end])
+        }
+        if content.hasPrefix("SmartRoutingSystemBannerContent(") {
+            guard let event = field("event"), event == "connected" || event == "lowBattery" else { return nil }
+            return (.device, field("title") ?? "")
+        }
+        if content.hasPrefix("AccessorySystemBannerContent(") { return (.device, field("title") ?? "an accessory") }
+        if content.hasPrefix("LowBatterySystemBannerContent(") { return (.lowBattery, "the Mac") }
+        if content.hasPrefix("FocusModeSystemBannerContent(") { return (.focus, field("activity.name") ?? "a Focus") }
+        return nil
+    }
+
+    private func said(_ banner: (banner: MenuBarBanners.Banner, name: String)) {
+        guard MenuBarBanners.hides(banner.banner) else { return }
         guard AXIsProcessTrusted() else {
             Self.log.notice("Banner for \(banner.name, privacy: .public) not covered: no Accessibility")
             return
@@ -210,7 +261,7 @@ final class BannerCover {
             Self.log.notice("Banner for \(banner.name, privacy: .public) not covered: no Screen Recording")
             return
         }
-        cover(banner.name)
+        cover(banner.name, under: banner.banner == .device)
     }
 
     // MARK: Where the banner goes
@@ -283,6 +334,15 @@ final class BannerCover {
         return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
     }
 
+    /// Which of ScreenCaptureKit's displays is the one at a frame, to the point.
+    nonisolated static func displayIndex(at frame: CGRect, among frames: [CGRect]) -> Int? {
+        frames.firstIndex { $0.integral == frame.integral }
+    }
+
+    /// How many times ScreenCaptureKit is asked for the screen's displays as a banner's picturing
+    /// starts, 100 ms apart, before the banner goes uncovered.
+    nonisolated static let askings = 5
+
     /// A window of the menu bar's made since it was said to come: the banner, if it hangs from the
     /// menu bar inside the strip. Moved out of sight for a moment, as `MenuBarBanners` does, it isn't.
     nonisolated static func isBanner(_ frame: CGRect, in strip: CGRect) -> Bool {
@@ -291,7 +351,9 @@ final class BannerCover {
 
     // MARK: Covering
 
-    private func cover(_ name: String) {
+    /// Covers a banner said to come, in the middle of the display, and under the Sound item too for a
+    /// device's, which hangs there.
+    private func cover(_ name: String, under sound: Bool) {
         guard current == nil else {
             Self.log.notice("Banner for \(name, privacy: .public) said again while one's covered")
             return
@@ -310,6 +372,10 @@ final class BannerCover {
         if content == nil { fetchContent() }
         let middle = Self.expected(sound: nil, displays: [display], menuBarHeight: { _ in top - display.minY })
         for place in middle { covering.add(place) }
+        guard sound else {
+            Self.log.notice("Banner for \(name, privacy: .public) said to come: covering \(middle.map { "\($0)" }.joined(separator: " and "), privacy: .public)")
+            return
+        }
         let heights = displays.map { Self.menuBarHeight($0) }
         Task.detached(priority: .userInitiated) {
             let sound = Self.soundItem()
@@ -411,6 +477,8 @@ private final class Covering {
                     guard let self else { return }
                     BannerCover.log.error("Banner \(number, privacy: .public) couldn't be pictured: \(error, privacy: .public)")
                     BannerCover.shared.finish("not pictured", of: self)
+                    // Known afresh for the next one.
+                    BannerCover.shared.fetchContent()
                 }
             }
         }
@@ -605,19 +673,26 @@ private final class Mirror: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     }
 
     func start(content known: SCShareableContent?, display frame: CGRect) async {
-        let content: SCShareableContent
-        if let known {
-            content = known
-        } else {
+        func display(in content: SCShareableContent?) -> SCDisplay? {
+            guard let content, let index = BannerCover.displayIndex(at: frame, among: content.displays.map(\.frame)) else { return nil }
+            return content.displays[index]
+        }
+        var content = known
+        var problem = "no display at \(frame)"
+        // What was known can be from before the displays changed or slept, as on 2026-12-09 when the
+        // banner came as the display woke: asked again, a few times while a display wakes, well
+        // within the time the banner takes to come.
+        for attempt in 0..<BannerCover.askings where display(in: content) == nil && lock.withLock({ !stopped }) {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(100)) }
             do {
                 content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                problem = "no display at \(frame)"
             } catch {
-                failed?("\(error)")
-                return
+                problem = "\(error)"
             }
         }
-        guard let display = content.displays.first(where: { $0.frame.integral == frame.integral }) else {
-            failed?("no display at \(frame)")
+        guard let content, let display = display(in: content) else {
+            if lock.withLock({ !stopped }) { failed?(problem) }
             return
         }
         let agent = content.applications.filter { $0.bundleIdentifier == BannerCover.menuBarAgent }

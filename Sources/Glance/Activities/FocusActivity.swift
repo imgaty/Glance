@@ -199,8 +199,9 @@ struct FocusBannerLedger<ID: Hashable> {
 
 /// Observes real Focus banner creation, and what Do Not Disturb's service logs as the Focus changes,
 /// which says so when Control Center keeps its banner to itself (see `FocusStateLine`). It does not
-/// open Control Center, request permission, infer Off from absence, read private Focus preferences,
-/// or suppress macOS's banner. The same change from both is told once.
+/// open Control Center, request permission, infer Off from absence or read private Focus preferences.
+/// macOS's banner is kept out of sight elsewhere, by `MenuBarBanners` and `BannerCover`, while the
+/// notch says Focus changes; it's read where it is. The same change from both is told once.
 final class FocusWatch: @unchecked Sendable {
     static let shared = FocusWatch()
     private static let menuBarAgent = "com.apple.MenuBarAgent"
@@ -244,8 +245,7 @@ final class FocusWatch: @unchecked Sendable {
         return loop!
     }()
 
-    /// The caller owns the activity preference and announcement queue. Receiving a change does
-    /// not mean it is visibly rendered, so this observer leaves the native banner available.
+    /// The caller owns the activity preference and announcement queue; this observer only reads.
     @MainActor
     func start(onChange: @escaping @MainActor @Sendable (FocusChange) -> Void) {
         lock.withLock {

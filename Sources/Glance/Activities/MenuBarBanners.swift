@@ -9,13 +9,14 @@ import AppKit
 import ApplicationServices
 import os
 
-/// macOS's banners under the menu bar, for AirPods, other accessories and a low battery, which Control
-/// Center shows in windows of the menu bar's own app and no setting turns off. They're taken off the
-/// screen the moment they're made, where the notch says the same, through Accessibility; without
-/// it, or for a device the notch doesn't show, they show as before. Its others, for the volume, the
-/// brightness, Focus and listening modes, have nothing to do with the notch. The menu bar tells of
-/// the window as it's made, on a thread of its own here: its first frames are a matter of
-/// milliseconds, and the main thread may be drawing.
+/// macOS's banners under the menu bar, for AirPods, other accessories, a low battery and Focus, which
+/// Control Center shows in windows of the menu bar's own app and no setting turns off. They're taken
+/// off the screen the moment they're made, where the notch says the same, through Accessibility;
+/// without it, or for a device the notch doesn't show, they show as before. On macOS 27.3 the menu bar
+/// puts them back, so `BannerCover` covers them too. Its others, for the volume, the brightness and
+/// listening modes, have nothing in the notch. The menu bar tells of the window as it's made, on a
+/// thread of its own here: its first frames are a matter of milliseconds, and the main thread may be
+/// drawing.
 final class MenuBarBanners: @unchecked Sendable {
     static let shared = MenuBarBanners()
 
@@ -30,6 +31,8 @@ final class MenuBarBanners: @unchecked Sendable {
         /// another device: it depends what it says, and on the device.
         case device
         case lowBattery
+        /// A Focus turning on or off, which the notch says too (see `FocusWatch`).
+        case focus
 
         init?(identifier: String?) {
             guard let identifier else { return nil }
@@ -37,9 +40,23 @@ final class MenuBarBanners: @unchecked Sendable {
                 self = .device
             } else if identifier == "low-battery-system-banner" {
                 self = .lowBattery
+            } else if identifier == FocusBannerSnapshot.identifier {
+                self = .focus
             } else {
                 return nil
             }
+        }
+    }
+
+    /// Whether the notch says what a banner does, so macOS's is kept out of sight: with the notch on
+    /// and its live activity on. At the bench, devices and a low battery are off, but what's tried
+    /// isn't to be talked over; Focus changes aren't told there at all (see `Activities`).
+    static func hides(_ banner: Banner, defaults: UserDefaults = .standard, atBench: Bool = ActivityBench.scene != nil) -> Bool {
+        guard defaults.bool(forKey: Preferences.notchEnabled) else { return false }
+        switch banner {
+        case .device: return defaults.bool(forKey: Preferences.activityDevices) || atBench
+        case .lowBattery: return defaults.bool(forKey: Preferences.activityLowBattery) || atBench
+        case .focus: return defaults.bool(forKey: Preferences.activityFocus) && !atBench
         }
     }
 
@@ -159,6 +176,7 @@ final class MenuBarBanners: @unchecked Sendable {
             guard let banner = Banner(identifier: values[0] as? String) else { continue }
             last = window
             Self.log.notice("Banner \(values[0] as? String ?? "", privacy: .public)")
+            let hides = Self.hides(banner)
             switch banner {
             case .device:
                 let taken = hides ? take(window, backTo: values[1]) : nil
@@ -166,20 +184,19 @@ final class MenuBarBanners: @unchecked Sendable {
                 let shown = lock.withLock { self.shown }
                 DispatchQueue.main.async { MainActor.assumeIsolated { shown?(taken) } }
             case .lowBattery:
-                guard hidesLowBattery else { continue }
-                var point = Self.away
-                if let away = AXValueCreate(.cgPoint, &point) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, away) }
+                guard hides else { continue }
+                if !Self.move(window, to: Self.away) { Self.log.error("Low battery banner couldn't be moved") }
                 let said = lock.withLock { saidLowBattery }
                 DispatchQueue.main.async { MainActor.assumeIsolated { said?() } }
+            case .focus:
+                // What it says is still read where it is (see `FocusWatch`).
+                if !hides {
+                    Self.log.notice("Focus banner left: notch or Focus off")
+                } else if !Self.move(window, to: Self.away) {
+                    Self.log.error("Focus banner couldn't be moved")
+                }
             }
         }
-    }
-
-    private var hides: Bool {
-        let defaults = UserDefaults.standard
-        // At the bench, devices are off, but what's tried isn't to be talked over.
-        let devices = defaults.bool(forKey: Preferences.activityDevices) || ActivityBench.scene != nil
-        return defaults.bool(forKey: Preferences.notchEnabled) && devices
     }
 
     private var hidesCalls: Bool {
@@ -277,11 +294,6 @@ final class MenuBarBanners: @unchecked Sendable {
         var rect = CGRect.zero
         AXValueGetValue(frame as! AXValue, .cgRect, &rect)
         return rect.width > 0 ? rect : nil
-    }
-
-    private var hidesLowBattery: Bool {
-        let defaults = UserDefaults.standard
-        return defaults.bool(forKey: Preferences.notchEnabled) && (defaults.bool(forKey: Preferences.activityLowBattery) || ActivityBench.scene != nil)
     }
 
     /// Taken away before there's anything to read in it, and put back unless it turns out to be one

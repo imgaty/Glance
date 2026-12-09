@@ -1518,7 +1518,8 @@ struct SystemBannersTests {
         #expect(MenuBarBanners.Banner(identifier: "low-battery-system-banner") == .lowBattery)
         #expect(MenuBarBanners.Banner(identifier: "smart-routing-system-banner") == .device)
         #expect(MenuBarBanners.Banner(identifier: "accessory-system-banner-keyboard") == .device)
-        for other in ["volume-system-banner", "display-brightness-system-banner", "focus-system-banner", "listening-mode-system-banner"] {
+        #expect(MenuBarBanners.Banner(identifier: "focus-system-banner") == .focus)
+        for other in ["volume-system-banner", "display-brightness-system-banner", "keyboard-brightness-system-banner", "listening-mode-system-banner"] {
             #expect(MenuBarBanners.Banner(identifier: other) == nil)
         }
         #expect(MenuBarBanners.Banner(identifier: nil) == nil)

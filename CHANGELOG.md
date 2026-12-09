@@ -74,6 +74,11 @@
   it with a live picture of what's behind it, from just before it appears
   until it's gone, once `Screen & System Audio Recording` is allowed.
 
+- Fixed more of macOS's banners under the menu bar showing beside the notch on
+  macOS 27.3: AirPods or their case running low, a Focus turning on or off,
+  and AirPods connecting just as the display woke. Glance now covers each the
+  way it covers AirPods connecting, and the Mac's own Low Battery banner too.
+
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
