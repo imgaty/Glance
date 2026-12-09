@@ -951,7 +951,8 @@ extension NotchMotion {
 
     /// The outline swelling under the pointer, and back: slower than the island's spring, with no
     /// bounce, so a pointer that only passes over it barely moves it.
-    static var hover: Animation { .spring(response: 0.42, dampingFraction: 1).paced }
+    static var hover: Animation { .spring(response: hoverResponse, dampingFraction: 1).paced }
+    static let hoverResponse = 0.42
     static var feedback: Animation { eased(duration: 0.18) }
 
     /// Starts and stops at rest, with one speed peak and no travel beyond either endpoint.

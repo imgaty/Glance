@@ -11,7 +11,7 @@ import AppKit
 /// leaves, as the Mac's own island has macOS draw it, while the island swells (the user,
 /// 2026-12-09, from the new MacBook Pro). WindowServer does it there (macOS 27.3,
 /// `WSCACursorManager::centerhud_intersection_changed`): once any pixel of the arrow at least 90%
-/// opaque touches the island, the arrow shrinks toward its point to a thousandth of its size on
+/// opaque touches the island, the arrow shrinks toward where it touches to a thousandth of its size on
 /// Core Animation's spring of 0.3 seconds with no bounce, and grows back on the same spring once
 /// none does. Leaving before it has finished shrinking, it grows back in the time it had been
 /// shrinking, but no less than 0.05 seconds; and while it grows, it's never smaller than a smooth
@@ -50,10 +50,16 @@ final class PointerShrink: NSObject {
     private let setCursor: (NSCursor?, Double) -> Void
     private var state = State()
     private var frames: CADisplayLink?
-    /// The pointer as it was when it started shrinking, and drawn at each size since, by thousandths.
+    /// The pointer as it was when it started shrinking, and drawn since, by size and where it
+    /// shrinks toward.
     private var base: NSCursor?
-    private var cursors: [Int: NSCursor] = [:]
-    private var shown: Int?
+    private var cursors: [Drawn: NSCursor] = [:]
+    private var shown: Drawn?
+    /// Where it touches, from its point, in points down from it at the pointer's own size: it
+    /// shrinks toward there, and grows back from there, as WindowServer anchors it where it touches
+    /// (`animate_intersection_anchor_points_to_layer`). Leaving, that's where it last touched, at the
+    /// notch's edge.
+    private var anchor = CGPoint.zero
     private var inBackground = false
     private var pointerSize: (scale: CGFloat, read: Double)?
     /// Where the pointer was, and how it last moved, to tell a fling.
@@ -125,14 +131,15 @@ final class PointerShrink: NSObject {
         let shapes = shapes(), arrow = Self.arrowShape, size = pointerScale(at: time)
         // A press on the notch keeps it as it is; something dragged onto it, the button held from
         // elsewhere, isn't the arrow.
-        var touching = Self.touches(pointer: pointer, arrow: arrow, scale: size, shapes: shapes)
-        touching = touching && (state.touching || NSEvent.pressedMouseButtons == 0)
+        let contact = Self.contact(pointer: pointer, arrow: arrow, scale: size, shapes: shapes)
+        var touching = contact != nil && (state.touching || NSEvent.pressedMouseButtons == 0)
         // Only the arrow shrinks, as it is on screen as it touches: not a text cursor or a hand.
         if touching, !state.touching, shown == nil {
             base = current().flatMap { Self.isArrow($0) ? $0 : nil }
             cursors = [:]
             touching = base != nil
         }
+        if touching, let contact { anchor = contact }
         let flung = touching && Self.flung(pointer: pointer, motion: motion, arrow: arrow, scale: size, shapes: shapes)
         state.touch(touching, at: time, flung: flung)
         let frame = Self.frame(of: pointer, arrow: arrow, scale: size)
@@ -144,6 +151,13 @@ final class PointerShrink: NSObject {
 
     /// The arrow at a size, drawn around its point. Back at its size, it's the system's own again,
     /// and Glance stops setting the pointer from the background.
+    /// A size, by thousandths, and where it shrinks toward, by quarter points.
+    private struct Drawn: Hashable {
+        var step: Int
+        var x: Int
+        var y: Int
+    }
+
     private func show(_ scale: Double, again: Bool = false) {
         let step = Int((min(max(scale, 0), 1) * 1000).rounded())
         guard step < 1000 else {
@@ -153,28 +167,33 @@ final class PointerShrink: NSObject {
             return
         }
         setInBackground(true)
-        guard step != shown || again else { return }
-        shown = step
-        let cursor = cursors[step] ?? Self.arrow(base ?? NSCursor.arrow, at: Double(step) / 1000)
-        cursors[step] = cursor
+        let drawn = Drawn(step: step, x: Int((anchor.x * 4).rounded()), y: Int((anchor.y * 4).rounded()))
+        guard drawn != shown || again else { return }
+        shown = drawn
+        if cursors.count > 300 { cursors = [:] }
+        let toward = CGPoint(x: CGFloat(drawn.x) / 4, y: CGFloat(drawn.y) / 4)
+        let cursor = cursors[drawn] ?? Self.arrow(base ?? NSCursor.arrow, at: Double(step) / 1000, toward: toward)
+        cursors[drawn] = cursor
         setCursor(cursor, Double(step) / 1000)
     }
 
-    /// The pointer as it was, at a size, around its point. It's drawn at the system arrow's size,
-    /// whatever size its picture came in, as macOS makes it bigger itself for Accessibility.
-    nonisolated static func arrow(_ pointer: NSCursor, at scale: Double) -> NSCursor {
-        let arrow = NSCursor.arrow, size = arrow.image.size
-        let scaled = NSSize(width: size.width * scale, height: size.height * scale)
-        // Less than a pixel's worth is nothing at all.
-        guard scaled.height >= 0.5 else {
-            return NSCursor(image: NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }, hotSpot: .zero)
-        }
+    /// The pointer as it was, at a size, shrunk toward a place on it, `toward` from its point in
+    /// points down, which stays where it is. It's drawn at the system arrow's size, whatever size its
+    /// picture came in, as macOS makes it bigger itself for Accessibility, on a picture as big as the
+    /// arrow's with its point where the arrow's is, so the pointer's point stays where it is too.
+    nonisolated static func arrow(_ pointer: NSCursor, at scale: Double, toward: CGPoint = .zero) -> NSCursor {
+        let arrow = NSCursor.arrow, size = arrow.image.size, spot = arrow.hotSpot
+        let s = CGFloat(min(max(scale, 0), 1))
+        let fixed = CGPoint(x: spot.x + toward.x, y: spot.y + toward.y)
         let picture = pointer.image
-        let image = NSImage(size: scaled, flipped: false) { rect in
-            picture.draw(in: rect)
+        let image = NSImage(size: size, flipped: true) { _ in
+            // Less than a pixel's worth is nothing at all.
+            guard size.height * s >= 0.5 else { return true }
+            let rect = CGRect(x: fixed.x * (1 - s), y: fixed.y * (1 - s), width: size.width * s, height: size.height * s)
+            picture.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             return true
         }
-        return NSCursor(image: image, hotSpot: NSPoint(x: arrow.hotSpot.x * scale, y: arrow.hotSpot.y * scale))
+        return NSCursor(image: image, hotSpot: spot)
     }
 
     /// Whether a pointer is the arrow, in any colors and at any size: shaped as the system's, its
@@ -357,6 +376,23 @@ final class PointerShrink: NSObject {
                 return along >= 0 && x >= left && x <= right
             }
         }
+    }
+
+    /// Where the arrow, its point at `pointer`, touches the shapes: the middle of its opaque pixels in
+    /// one, from its point in points down, at the arrow's own size, or nothing if none is.
+    nonisolated static func contact(pointer: CGPoint, arrow: Arrow, scale: CGFloat, shapes: [Shape]) -> CGPoint? {
+        let frame = Self.frame(of: pointer, arrow: arrow, scale: scale)
+        let near = shapes.filter { $0.rect.intersects(frame) }
+        guard !near.isEmpty else { return nil }
+        var sum = CGPoint.zero, count = 0
+        for offset in arrow.mask {
+            let point = CGPoint(x: pointer.x + offset.x * scale, y: pointer.y - offset.y * scale)
+            guard near.contains(where: { $0.contains(point) }) else { continue }
+            sum.x += offset.x
+            sum.y += offset.y
+            count += 1
+        }
+        return count > 0 ? CGPoint(x: sum.x / CGFloat(count), y: sum.y / CGFloat(count)) : nil
     }
 
     /// Whether the arrow, its point at `pointer`, touches any shape: any of its opaque pixels in

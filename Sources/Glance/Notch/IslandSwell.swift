@@ -58,4 +58,31 @@ struct IslandSwell: Equatable {
 
     /// How much wider it is, all told.
     var across: CGFloat { leading + trailing }
+
+    /// The outline as it's drawn, on its way to where it's going on the notch's hover spring
+    /// (`NotchMotion.hover`), followed outside the view, which can't be asked: critically damped,
+    /// stiffness (2π / response)², from where it was each time where it's going changes.
+    struct Drawn: Equatable {
+        var from = IslandSwell.zero
+        var to = IslandSwell.zero
+        var start = 0.0
+
+        mutating func follow(_ target: IslandSwell, at time: Double) -> IslandSwell {
+            if target != to {
+                from = value(at: time)
+                to = target
+                start = time
+            }
+            return value(at: time)
+        }
+
+        func value(at time: Double) -> IslandSwell {
+            let omega = 2 * Double.pi * max(NotchMotion.pace, 0.01) / NotchMotion.hoverResponse
+            let elapsed = max(time - start, 0)
+            let left = CGFloat((1 + omega * elapsed) * exp(-omega * elapsed))
+            return IslandSwell(
+                leading: to.leading + (from.leading - to.leading) * left, trailing: to.trailing + (from.trailing - to.trailing) * left,
+                bottom: to.bottom + (from.bottom - to.bottom) * left)
+        }
+    }
 }

@@ -126,13 +126,54 @@ struct PointerShrinkTests {
         #expect(PointerShrink.isArrow(NSCursor(image: red, hotSpot: spot)))
         let big = NSImage(size: CGSize(width: size.width * 2, height: size.height * 2), flipped: false) { _ in true }
         #expect(PointerShrink.isArrow(NSCursor(image: big, hotSpot: CGPoint(x: spot.x * 2, y: spot.y * 2))))
-        // Drawn at half its size, from the picture it had, its point where it was.
-        let half = PointerShrink.arrow(NSCursor(image: red, hotSpot: spot), at: 0.5)
-        #expect(half.image.size == CGSize(width: size.width / 2, height: size.height / 2))
-        #expect(half.hotSpot == CGPoint(x: spot.x / 2, y: spot.y / 2))
-        let picture = try #require(half.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
-        let color = try #require(NSBitmapImageRep(cgImage: picture).colorAt(x: picture.width / 2, y: picture.height / 2)?.usingColorSpace(.deviceRGB))
-        #expect(color.redComponent - color.greenComponent > 0.5)
+        // Drawn at half its size, from the picture it had, toward a place 4 points right of its
+        // point and 10 down, which stays where it is, as does its point, on a picture its size.
+        let half = PointerShrink.arrow(NSCursor(image: red, hotSpot: spot), at: 0.5, toward: CGPoint(x: 4, y: 10))
+        #expect(half.image.size == size)
+        #expect(half.hotSpot == spot)
+        let bitmap = try #require(half.image.cgImage(forProposedRect: nil, context: nil, hints: nil).map { NSBitmapImageRep(cgImage: $0) })
+        let perPoint = CGFloat(bitmap.pixelsWide) / size.width
+        func isRed(_ x: CGFloat, _ y: CGFloat) -> Bool {
+            guard let color = bitmap.colorAt(x: Int(x * perPoint), y: Int(y * perPoint))?.usingColorSpace(.deviceRGB) else { return false }
+            return color.alphaComponent > 0.5 && color.redComponent - color.greenComponent > 0.5
+        }
+        #expect(isRed(spot.x + 4, spot.y + 10))
+        // Half as big around that place: from (spot + toward) / 2 to that plus half the size.
+        let corner = CGPoint(x: (spot.x + 4) / 2, y: (spot.y + 10) / 2)
+        #expect(isRed(corner.x + 0.5, corner.y + 0.5))
+        #expect(!isRed(corner.x - 0.5, corner.y - 0.5))
+        #expect(isRed(corner.x + size.width / 2 - 0.5, corner.y + size.height / 2 - 0.5))
+        #expect(!isRed(corner.x + size.width / 2 + 0.5, corner.y + size.height / 2 + 0.5))
+    }
+
+    @Test("It touches where its opaque pixels on the notch are, in their middle: from below, at its point")
+    func contactPoint() {
+        let arrow = PointerShrink.arrowShape
+        let notch = PointerShrink.Shape(rect: CGRect(x: 100, y: 900, width: 200, height: 44), radius: 10, top: 940)
+        #expect(PointerShrink.contact(pointer: CGPoint(x: 200, y: 890), arrow: arrow, scale: 1, shapes: [notch]) == nil)
+        // Its point just under the bottom edge: only its tip's outline is on it.
+        let tip = PointerShrink.contact(pointer: CGPoint(x: 200, y: 899.5), arrow: arrow, scale: 1, shapes: [notch])
+        #expect(tip.map { abs($0.x) < 1.5 && abs($0.y) < 1.5 } == true)
+        // Coming in from the left, its right side touches first.
+        let side = PointerShrink.contact(pointer: CGPoint(x: 92, y: 930), arrow: arrow, scale: 1, shapes: [notch])
+        #expect(side.map { $0.x > 6 } == true)
+        // All of it on it: its middle.
+        let all = PointerShrink.contact(pointer: CGPoint(x: 200, y: 935), arrow: arrow, scale: 1, shapes: [notch])
+        #expect(all.map { $0.x > 1 && $0.y > 4 } == true)
+    }
+
+    @Test("The swell as drawn follows where it's going on the hover spring, from where it was")
+    func drawnSwell() {
+        var drawn = IslandSwell.Drawn()
+        let swollen = IslandSwell(leading: 2, trailing: 4, bottom: 3)
+        #expect(drawn.follow(swollen, at: 10) == .zero)
+        let partway = drawn.value(at: 10.1)
+        #expect(partway.trailing > 0.5 && partway.trailing < 3.5)
+        #expect(abs(drawn.value(at: 11).trailing - 4) < 0.01)
+        // Sent back partway, it starts back from where it was.
+        let back = drawn.follow(.zero, at: 10.1)
+        #expect(back == partway)
+        #expect(drawn.value(at: 11.1).trailing < 0.01)
     }
 
     @Test("It shrinks the pointer showing as it touches, if it's the arrow, and nothing else")
@@ -161,10 +202,15 @@ struct PointerShrinkTests {
         #expect(shrunk.contains { $0.1 < 0.5 })
         // The user's own arrow, drawn smaller: red here.
         if let early = shrunk.first(where: { $0.1 < 1 && $0.1 > 0.5 })?.0,
-            let picture = early.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-            let color = NSBitmapImageRep(cgImage: picture).colorAt(x: picture.width / 2, y: picture.height / 2)?.usingColorSpace(.deviceRGB)
+            let picture = early.image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         {
-            #expect(color.redComponent - color.greenComponent > 0.5)
+            let bitmap = NSBitmapImageRep(cgImage: picture)
+            let red = (0..<bitmap.pixelsHigh).contains { y in
+                (0..<bitmap.pixelsWide).contains { x in
+                    bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB).map { $0.alphaComponent > 0.5 && $0.redComponent - $0.greenComponent > 0.5 } == true
+                }
+            }
+            #expect(red)
         } else {
             Issue.record("The arrow was never drawn between half and its whole size")
         }
@@ -235,18 +281,16 @@ struct PointerShrinkTests {
         // bottom edge, it swells.
         let bottom = top - resting.size.height
         controller.pointerMoved(to: CGPoint(x: resting.centerX, y: bottom - 2))
-        #expect(controller.pointerShapes.first == notch)
+        #expect(controller.model.outline == .zero)
         controller.pointerMoved(to: CGPoint(x: resting.centerX, y: bottom + 0.5))
-        #expect(try #require(controller.pointerShapes.first).rect.height > notch.rect.height)
+        #expect(controller.model.outline.bottom > 0)
+        // What it shrinks into is the swell as drawn, which has only just set off. (The notch
+        // watches the real pointer while it peeks, so the test can't wait for it here; the swell
+        // as drawn has its own test.)
+        let setOff = try #require(controller.pointerShapes.first)
+        #expect(abs(setOff.rect.height - notch.rect.height) < 0.1)
         controller.pointerMoved(to: CGPoint(x: resting.centerX, y: top - 300))
-        try await Task.sleep(for: .seconds(0.6))
-        #expect(controller.pointerShapes.first == notch)
-        // The pointer on it swells it, wider and lower.
-        controller.pointerMoved(to: CGPoint(x: resting.centerX, y: top - resting.size.height / 2))
-        let swollen = try #require(controller.pointerShapes.first)
-        #expect(swollen.rect.width > notch.rect.width)
-        #expect(swollen.rect.minY < notch.rect.minY)
-        controller.pointerMoved(to: CGPoint(x: resting.centerX, y: top - 300))
+        #expect(controller.model.outline == .zero)
     }
 
     @Test("The arrow is read with its point among its opaque pixels")

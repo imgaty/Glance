@@ -118,8 +118,9 @@ swells it, and nothing happens as it only comes near. The open notch takes no
 notice of the pointer.
 
 The moment the arrow touches the closed notch, or its bubble, it starts
-shrinking into it and the notch swells; the moment it leaves, it grows back and
-the notch settles. It grows back more quickly the less it had shrunk, and
+shrinking into it, toward where it touches, and the notch swells; the moment it
+leaves the notch as drawn, it grows back out of its edge, where it last touched,
+and the notch settles. It grows back more quickly the less it had shrunk, and
 moving it away fast brings it back to its full size within a short distance of
 the notch. Flung up against the top of the screen under the notch, it's gone at
 once. It's the arrow as it shows on your screen, at the size set in **System

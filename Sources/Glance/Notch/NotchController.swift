@@ -2988,17 +2988,22 @@ final class NotchController {
         return [targets.notch] + (targets.bubble.map { [$0] } ?? [])
     }
 
+    /// The notch's and the bubble's swell as they're drawn, still on their way where they're going:
+    /// the pointer leaves the notch at the edge it sees.
+    private var drawnOutline = IslandSwell.Drawn()
+    private var drawnBubbleOutline = IslandSwell.Drawn()
+
     private var pointerTargets: (notch: PointerShrink.Shape, bubble: PointerShrink.Shape?)? {
         guard !tornDown, !tucked, model.state != .open, !model.activityControlsHidden else { return nil }
-        let m = model.metrics(for: model.state)
-        let swell = model.outline, rightToLeft = Self.readsRightToLeft
+        let m = model.metrics(for: model.state), now = CACurrentMediaTime()
+        let swell = drawnOutline.follow(model.outline, at: now), rightToLeft = Self.readsRightToLeft
         // Up past the top edge, which the pointer can't go beyond.
         let notch = CGRect(
             x: centerX - m.bodyWidth / 2 - (rightToLeft ? swell.trailing : swell.leading), y: topY - m.height - swell.bottom,
             width: m.bodyWidth - m.fold + swell.across, height: m.height + swell.bottom + 4)
         let radius = model.corners.radii(forHeight: m.height, wingEnds: model.wing > 0 ? 1 : 0).bottom
         guard let zone = bubbleZone else { return (PointerShrink.Shape(rect: notch, radius: radius, top: topY), nil) }
-        let bubble = model.bubbleOutline, push = model.bubblePush * (rightToLeft ? -1 : 1)
+        let bubble = drawnBubbleOutline.follow(model.bubbleOutline, at: now), push = swell.trailing / 2 * (rightToLeft ? -1 : 1)
         let h = model.closedSize.height
         let beside = CGRect(
             x: zone.minX + 4 + push - (rightToLeft ? bubble.trailing : bubble.leading), y: topY - h - bubble.bottom,
