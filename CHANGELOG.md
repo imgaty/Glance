@@ -714,6 +714,8 @@
 - Changed `Rebuild` in the menu bar to bring in what's new on Glance's branch
   on GitHub before it builds. It stops with the reason if this copy can't
   simply move forward to it.
+- Changed `Rebuild` in the menu bar to take seconds after a small change, not a
+  minute and a half, by building again only what changed.
 - Changed the Live Activities page's icon in the sidebar to macOS's own Live
   Activities icon, a clock on blue.
 - Added Glance's icon in the menu bar turning your accent color while a new

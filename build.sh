@@ -2,7 +2,8 @@
 # Builds Glance.app into ./build.
 #   --pull     first brings in what's new on this branch on GitHub (Rebuild uses it)
 #   --run      relaunches it afterwards, with the welcome tour
-#   --release  leaves out where it was built from (so no Rebuild menu item), for release.sh
+#   --release  builds what ships, optimized as one whole module, and leaves out where it was built
+#              from (so no Rebuild menu item), for release.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -22,7 +23,17 @@ if $PULL; then
     GIT_TERMINAL_PROMPT=0 git pull --ff-only
 fi
 
-swift build -c release
+if $RELEASE; then
+    # What ships: optimized as one whole module, which compiles all of Glance again each time.
+    swift build -c release
+    PRODUCTS=.build/release
+else
+    # Just as optimized (-O), but file by file and incremental, so a build after a small change
+    # recompiles only the files it touches: seconds instead of a minute and a half. In a folder of
+    # its own, so it and the tests' build in .build don't keep undoing each other.
+    swift build -c debug -Xswiftc -O --scratch-path .build/app
+    PRODUCTS=.build/app/debug
+fi
 
 APP=build/Glance.app
 PLIST="$APP/Contents/Info.plist"
@@ -30,31 +41,63 @@ FRAMEWORKS="$APP/Contents/Frameworks"
 SHARE="$APP/Contents/PlugIns/GlanceShare.appex"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$FRAMEWORKS" "$SHARE/Contents/MacOS"
-cp .build/release/Glance "$APP/Contents/MacOS/Glance"
+cp "$PRODUCTS/Glance" "$APP/Contents/MacOS/Glance"
 # Optional power control, registered only after the user chooses to enable it.
 mkdir -p "$APP/Contents/Library/HelperTools" "$APP/Contents/Library/LaunchDaemons"
-cp .build/release/GlancePowerHelper "$APP/Contents/Library/HelperTools/"
+cp "$PRODUCTS/GlancePowerHelper" "$APP/Contents/Library/HelperTools/"
 cp Resources/dev.vibe.Glance.PowerControl.plist "$APP/Contents/Library/LaunchDaemons/"
 # The Now Playing helper, which the app loads into /usr/bin/perl.
-cp .build/release/libGlanceNowPlaying.dylib "$FRAMEWORKS/"
+cp "$PRODUCTS/libGlanceNowPlaying.dylib" "$FRAMEWORKS/"
 # Sparkle, for Check for Updates…. Glance isn't sandboxed, so it needs none of Sparkle's XPC services.
-ditto .build/release/Sparkle.framework "$FRAMEWORKS/Sparkle.framework"
+ditto "$PRODUCTS/Sparkle.framework" "$FRAMEWORKS/Sparkle.framework"
 rm -rf "$FRAMEWORKS/Sparkle.framework/Versions/B/XPCServices" "$FRAMEWORKS/Sparkle.framework/XPCServices"
 install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/Glance"
+if ! $RELEASE; then
+    # The incremental build also sends them looking for frameworks in a folder of .build; like a
+    # release, the app looks only inside itself.
+    for binary in "$APP/Contents/MacOS/Glance" "$APP/Contents/Library/HelperTools/GlancePowerHelper" \
+        "$FRAMEWORKS/libGlanceNowPlaying.dylib"; do
+        rpaths=$(otool -l "$binary" | sed -n 's/^ *path \(\/.*\) (offset [0-9]*)$/\1/p')
+        for rpath in ${(f)rpaths}; do
+            install_name_tool -delete_rpath "$rpath" "$binary"
+        done
+    done
+fi
 cp Resources/Info.plist "$PLIST"
 # AirPods and Beats turning, drawn from their makers' 3D models (see Tools/DeviceClips), shown
 # beside the camera as they connect.
 mkdir -p "$APP/Contents/Resources"
 cp -R Resources/Headphones "$APP/Contents/Resources/"
-# Glance's words in every language macOS comes in, from the String Catalogs. macOS picks the language.
-xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "$APP/Contents/Resources" >/dev/null
-xcrun xcstringstool compile Resources/InfoPlist.xcstrings --output-directory "$APP/Contents/Resources" >/dev/null
-# The app icon's layers, which macOS lights as glass and redraws in each icon style.
-xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" --platform macosx \
-    --target-device mac --minimum-deployment-target 26.0 --app-icon AppIcon \
-    --output-partial-info-plist build/AppIcon-Info.plist >/dev/null
+compile_resources() {
+    # Glance's words in every language macOS comes in, from the String Catalogs. macOS picks the language.
+    xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "$1" >/dev/null
+    xcrun xcstringstool compile Resources/InfoPlist.xcstrings --output-directory "$1" >/dev/null
+    # The app icon's layers, which macOS lights as glass and redraws in each icon style.
+    xcrun actool Resources/AppIcon.icon --compile "$1" --platform macosx \
+        --target-device mac --minimum-deployment-target 26.0 --app-icon AppIcon \
+        --output-partial-info-plist build/AppIcon-Info.plist >/dev/null
+}
+if $RELEASE; then
+    compile_resources "$APP/Contents/Resources"
+else
+    # They take four seconds to compile, so what they compile to is kept, and compiled again only
+    # when the catalogs, the icon, the steps above or Xcode's SDK change.
+    COMPILED=.build/app/resources
+    SOURCES=$({
+        functions compile_resources
+        xcrun --show-sdk-build-version
+        find Resources/*.xcstrings Resources/AppIcon.icon -type f -print0 | sort -z | xargs -0 shasum
+    } | shasum)
+    if [[ "$(cat "$COMPILED.sources" 2>/dev/null)" != "$SOURCES" ]]; then
+        rm -rf "$COMPILED" "$COMPILED.sources"
+        mkdir -p "$COMPILED"
+        compile_resources "$COMPILED"
+        print -r -- "$SOURCES" >"$COMPILED.sources"
+    fi
+    ditto "$COMPILED" "$APP/Contents/Resources"
+fi
 # Glance Tray in the Share menu, an app extension, at the app's own version.
-cp .build/release/GlanceShare "$SHARE/Contents/MacOS/GlanceShare"
+cp "$PRODUCTS/GlanceShare" "$SHARE/Contents/MacOS/GlanceShare"
 cp Resources/GlanceShare-Info.plist "$SHARE/Contents/Info.plist"
 for key in CFBundleShortVersionString CFBundleVersion; do
     /usr/libexec/PlistBuddy -c "Set :$key $(/usr/libexec/PlistBuddy -c "Print :$key" "$PLIST")" "$SHARE/Contents/Info.plist"

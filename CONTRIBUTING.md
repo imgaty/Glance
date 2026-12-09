@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 4 December 2026`
+`Created: 11 October 2026` | `Last updated: 9 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -98,6 +98,17 @@ finishes, so a file the sharing app made only for the moment is kept first.
 Since macOS 15.4, MediaRemote, the private framework behind Control Center's
 media controls, only answers processes signed by Apple. `/usr/bin/perl` is one,
 and can load a library, so Glance runs its Now Playing reader inside it.
+
+### Why build.sh makes optimized debug builds
+
+A release build optimizes Glance as one whole module, which compiles all of it
+again each time and takes about a minute and a half. `build.sh` makes a debug
+build with `-O` instead: the same optimization level, applied file by file and
+incrementally, so a build after a small change compiles only the files it
+touches and takes seconds. It builds in `.build/app`, apart from the tests'
+build in `.build`, and compiles the String Catalogs and the icon again only
+when they change. `./build.sh --release`, which `release.sh` runs, still makes
+the whole-module release build that ships.
 
 <br>
 
