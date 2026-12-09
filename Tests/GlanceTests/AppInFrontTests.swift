@@ -89,6 +89,34 @@ struct AppInFrontTests {
         #expect(AppInFront.covering(windows: [("com.apple.Music", small)], screen: screen, visible: visible) == nil)
     }
 
+    /// The external display on 2026-12-09: Claude's window in front, over Discord zoomed, in a call.
+    @Test("A covering window other apps' windows hide much of doesn't count, but its own app's don't hide it")
+    func coveringHidden() {
+        let screen = CGRect(x: 0, y: 0, width: 2304, height: 1296)
+        let visible = CGRect(x: 0, y: 30, width: 2304, height: 1176)
+        let claude = CGRect(x: 372, y: 167, width: 1512, height: 898)
+        let discord = CGRect(x: 0, y: 30, width: 2304, height: 1176)
+        #expect(AppInFront.covering(windows: [("com.anthropic.claudefordesktop", claude), ("com.hnc.Discord", discord)], screen: screen, visible: visible) == nil)
+        #expect(AppInFront.covering(windows: [("com.hnc.Discord", claude), ("com.hnc.Discord", discord)], screen: screen, visible: visible) == "com.hnc.Discord")
+        // A quarter of the display hidden: still Discord's.
+        let quarter = CGRect(x: 0, y: 30, width: 1152, height: 588)
+        #expect(AppInFront.covering(windows: [("com.apple.finder", quarter), ("com.hnc.Discord", discord)], screen: screen, visible: visible) == "com.hnc.Discord")
+        // A window on another display hides nothing here.
+        let elsewhere = CGRect(x: -1512, y: 491, width: 1512, height: 949)
+        #expect(AppInFront.covering(windows: [("com.apple.Safari", elsewhere), ("com.hnc.Discord", discord)], screen: screen, visible: visible) == "com.hnc.Discord")
+    }
+
+    @Test("What shows of an area past windows in front of it")
+    func shown() {
+        let area = CGRect(x: 0, y: 0, width: 1000, height: 1000)
+        #expect(AppInFront.shown(area, under: []) == 1)
+        #expect(AppInFront.shown(area, under: [area]) == 0)
+        #expect(abs(AppInFront.shown(area, under: [CGRect(x: 0, y: 0, width: 500, height: 1000)]) - 0.5) < 0.03)
+        // Overlapping windows count once.
+        #expect(abs(AppInFront.shown(area, under: [CGRect(x: 0, y: 0, width: 500, height: 1000), CGRect(x: 0, y: 0, width: 500, height: 500)]) - 0.5) < 0.03)
+        #expect(AppInFront.shown(area, under: [CGRect(x: 2000, y: 0, width: 500, height: 500)]) == 1)
+    }
+
     @Test("An activity stepped aside leaves the notch; the others keep their order")
     @MainActor func model() {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)

@@ -30,6 +30,10 @@
   front, where macOS 27.3 places calls. It now steps aside for `Phone` and for
   `FaceTime`.
 
+- Fixed a live activity staying aside for an app filling the display while
+  another app's window in front of it hid much of it, such as a call missing
+  from the notch while you worked in another app over a zoomed `Discord`.
+
 - Changed music recognition's waveform to show what it hears as the player's
   waveform shows music, bass to treble, in Shazam's blue, and a song it finds
   to come in with its cover already loaded, the waveform fading into it. With

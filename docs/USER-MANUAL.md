@@ -550,8 +550,9 @@ doesn't show at all until you switch away. It steps aside only on the display
 that app's frontmost window is on, and the notch on any other display keeps
 showing it. On a display where one of that app's windows is full screen or fills
 it, the activity stays aside even with another app in front, and comes back on
-that display once the window is smaller, covered by another app's or gone. Only
-that activity steps aside; anything else going on stays. A call that rings and
+that display once the window is smaller or gone, or other apps' windows in
+front of it hide a third of the display or more. Only that activity steps
+aside; anything else going on stays. A call that rings and
 an alarm always show.
 
 ### What the Mac announces

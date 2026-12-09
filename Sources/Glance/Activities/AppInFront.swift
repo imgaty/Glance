@@ -63,10 +63,37 @@ enum AppInFront {
     }
 
     /// The app whose window covers the display: the frontmost such window's, so one covered in turn
-    /// by another app's doesn't count. Windows front to back.
+    /// by another app's doesn't count, nor one other apps' windows in front of it hide much of (see
+    /// `showingShare`). Windows front to back.
     nonisolated static func covering(windows: [(app: String?, frame: CGRect)], screen: CGRect, visible: CGRect) -> String? {
-        guard let window = windows.first(where: { covers($0.frame, screen: screen, visible: visible) }) else { return nil }
+        guard let index = windows.firstIndex(where: { covers($0.frame, screen: screen, visible: visible) }) else { return nil }
+        let window = windows[index]
+        let inFront = windows[..<index].filter { $0.app != window.app }.map(\.frame)
+        guard shown(visible, under: inFront) >= showingShare else { return nil }
         return window.app
+    }
+
+    /// How much of the display has to show the covering window, past other apps' windows in front of
+    /// it, for its app to count. A small window over it leaves it covering; on 2026-12-09 Claude's
+    /// window hid half the display over a zoomed Discord and, Claude in front, the call stayed aside
+    /// as if Discord were, though it had left focus (the user: the call "did not resume").
+    nonisolated static let showingShare = 2.0 / 3
+
+    /// The share of an area under none of some windows, sampled on a 48 by 27 grid.
+    nonisolated static func shown(_ area: CGRect, under windows: [CGRect]) -> Double {
+        let over = windows.filter { $0.intersects(area) }
+        guard !over.isEmpty, area.width > 0, area.height > 0 else { return 1 }
+        let columns = 48, rows = 27
+        var clear = 0
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let point = CGPoint(
+                    x: area.minX + (CGFloat(column) + 0.5) * area.width / CGFloat(columns),
+                    y: area.minY + (CGFloat(row) + 0.5) * area.height / CGFloat(rows))
+                if !over.contains(where: { $0.contains(point) }) { clear += 1 }
+            }
+        }
+        return Double(clear) / Double(columns * rows)
     }
 
     /// The display the app in front is in front on: the one most of its frontmost window is on. None
