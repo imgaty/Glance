@@ -172,27 +172,52 @@ final class PointerShrink: NSObject {
         shown = drawn
         if cursors.count > 300 { cursors = [:] }
         let toward = CGPoint(x: CGFloat(drawn.x) / 4, y: CGFloat(drawn.y) / 4)
-        let cursor = cursors[drawn] ?? Self.arrow(base ?? NSCursor.arrow, at: Double(step) / 1000, toward: toward)
+        let cursor = cursors[drawn] ?? Self.arrow(base ?? NSCursor.arrow, at: Double(step) / 1000, toward: toward, pixels: pixels)
         cursors[drawn] = cursor
         setCursor(cursor, Double(step) / 1000)
+    }
+
+    /// Pixels a point for the pointer's picture: the sharpest screen's, as big again as
+    /// Accessibility makes the pointer, which macOS scales its picture by.
+    private var pixels: CGFloat {
+        let screen = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
+        return min(max((screen * pointerScale(at: CACurrentMediaTime())).rounded(.up), 1), 10)
     }
 
     /// The pointer as it was, at a size, shrunk toward a place on it, `toward` from its point in
     /// points down, which stays where it is. It's drawn at the system arrow's size, whatever size its
     /// picture came in, as macOS makes it bigger itself for Accessibility, on a picture as big as the
     /// arrow's with its point where the arrow's is, so the pointer's point stays where it is too.
-    nonisolated static func arrow(_ pointer: NSCursor, at scale: Double, toward: CGPoint = .zero) -> NSCursor {
+    ///
+    /// It's drawn there and then, `pixels` a point, smoothly, into a bitmap of its own: WindowServer
+    /// passes over a pointer drawn only when asked for that looks to it like the one before, as the
+    /// smallest do to one another, and the last it took, a speck of the arrow's white outline, stays
+    /// on screen where the pointer should be gone (seen on macOS 27.3, the user, 2026-12-09).
+    nonisolated static func arrow(_ pointer: NSCursor, at scale: Double, toward: CGPoint = .zero, pixels: CGFloat = 2) -> NSCursor {
         let arrow = NSCursor.arrow, size = arrow.image.size, spot = arrow.hotSpot
         let s = CGFloat(min(max(scale, 0), 1))
         let fixed = CGPoint(x: spot.x + toward.x, y: spot.y + toward.y)
-        let picture = pointer.image
-        let image = NSImage(size: size, flipped: true) { _ in
-            // Less than a pixel's worth is nothing at all.
-            guard size.height * s >= 0.5 else { return true }
-            let rect = CGRect(x: fixed.x * (1 - s), y: fixed.y * (1 - s), width: size.width * s, height: size.height * s)
-            picture.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            return true
+        let image = NSImage(size: size)
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: max(Int((size.width * pixels).rounded(.up)), 1),
+                pixelsHigh: max(Int((size.height * pixels).rounded(.up)), 1), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0)?
+                .retagging(with: .sRGB)
+        else { return NSCursor(image: image, hotSpot: spot) }
+        bitmap.size = size
+        // Less than a pixel's worth is nothing at all.
+        if size.height * s >= 0.5, let context = NSGraphicsContext(bitmapImageRep: bitmap) {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            context.imageInterpolation = .high
+            // The bitmap counts up from its bottom.
+            let rect = CGRect(
+                x: fixed.x * (1 - s), y: size.height - fixed.y * (1 - s) - size.height * s, width: size.width * s, height: size.height * s)
+            pointer.image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
         }
+        image.addRepresentation(bitmap)
         return NSCursor(image: image, hotSpot: spot)
     }
 

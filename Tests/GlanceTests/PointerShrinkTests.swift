@@ -131,6 +131,9 @@ struct PointerShrinkTests {
         let half = PointerShrink.arrow(NSCursor(image: red, hotSpot: spot), at: 0.5, toward: CGPoint(x: 4, y: 10))
         #expect(half.image.size == size)
         #expect(half.hotSpot == spot)
+        // Drawn there and then into a bitmap, which WindowServer always takes, at twice its size.
+        #expect(half.image.representations.count == 1)
+        #expect((half.image.representations.first as? NSBitmapImageRep)?.pixelsWide == Int(size.width * 2))
         let bitmap = try #require(half.image.cgImage(forProposedRect: nil, context: nil, hints: nil).map { NSBitmapImageRep(cgImage: $0) })
         let perPoint = CGFloat(bitmap.pixelsWide) / size.width
         func isRed(_ x: CGFloat, _ y: CGFloat) -> Bool {
@@ -174,6 +177,21 @@ struct PointerShrinkTests {
         let back = drawn.follow(.zero, at: 10.1)
         #expect(back == partway)
         #expect(drawn.value(at: 11.1).trailing < 0.01)
+        // Going somewhere a little different with every move of the pointer, 120 a second, it carries
+        // on as fast as it was going, as SwiftUI's spring does: it swells as far as with the pointer
+        // resting, not barely at all.
+        var moving = IslandSwell.Drawn(), still = IslandSwell.Drawn()
+        _ = still.follow(swollen, at: 20)
+        for move in 0..<60 {
+            let wobble = CGFloat(move % 2) * 0.01
+            _ = moving.follow(IslandSwell(leading: 2 + wobble, trailing: 4 + wobble, bottom: 3 + wobble), at: 20 + Double(move) / 120)
+        }
+        #expect(abs(moving.value(at: 20.5).trailing - still.value(at: 20.5).trailing) < 0.05)
+        // Without a jump: where and how fast it is carry over each time.
+        let before = moving.value(at: 20.5), speed = moving.speed(at: 20.5)
+        _ = moving.follow(.zero, at: 20.5)
+        #expect(abs(moving.value(at: 20.5).trailing - before.trailing) < 1e-9)
+        #expect(abs(moving.speed(at: 20.5).trailing - speed.trailing) < 1e-9)
     }
 
     @Test("It shrinks the pointer showing as it touches, if it's the arrow, and nothing else")
