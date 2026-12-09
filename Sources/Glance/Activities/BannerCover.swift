@@ -15,7 +15,9 @@ import os
 /// in 1.5 s). So each banner the notch says too (see `MenuBarBanners.hides`) is covered instead, by a
 /// window of Glance's above it showing, live, what's behind the banner: ScreenCaptureKit pictures the
 /// screen without the menu bar's app, whose windows the banner is one of, and the cover is left out of
-/// every picture of the screen, its own included, so it never pictures itself. Clicks go through it.
+/// every picture of the screen, its own included, so it never pictures itself. The app is found among
+/// every window's, not only those on the screen, where it has none until the banner's made (see
+/// `askContent`). Clicks go through it.
 ///
 /// Each banner is said to come before its window is made, which is time to start picturing and put
 /// the cover up first. audioaccessoryd logs `PostingBanner: Type Connected, Name …` about 290 ms
@@ -185,7 +187,7 @@ final class BannerCover {
     fileprivate func fetchContent() {
         guard wanted, CGPreflightScreenCaptureAccess() else { return }
         Task {
-            let fetched = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            let fetched = try? await Self.askContent()
             guard self.wanted else { return }
             self.content = fetched
         }
@@ -339,9 +341,24 @@ final class BannerCover {
         frames.firstIndex { $0.integral == frame.integral }
     }
 
-    /// How many times ScreenCaptureKit is asked for the screen's displays as a banner's picturing
-    /// starts, 100 ms apart, before the banner goes uncovered.
+    /// How many times ScreenCaptureKit is asked for the screen's displays and the menu bar's app as a
+    /// banner's picturing starts, 100 ms apart, before the banner goes uncovered.
     nonisolated static let askings = 5
+
+    /// What ScreenCaptureKit knows of the screen: every window, on the screen or not. Asked for those
+    /// on the screen only, it left the menu bar's app out whenever no banner showed, all its windows
+    /// being off the screen then; nothing was left out of the picture, so the banner came into it and
+    /// each cover showed the banner over itself, logged as covered (found 2026-12-09). All windows
+    /// took 54 ms to know, against 45.
+    nonisolated static func askContent() async throws -> SCShareableContent {
+        try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+    }
+
+    /// Which of ScreenCaptureKit's apps is the menu bar's, as it runs now when that's known: one that's
+    /// quit since leaves nothing out.
+    nonisolated static func menuBarAppIndex(among apps: [(bundle: String, pid: pid_t)], running pid: pid_t?) -> Int? {
+        apps.firstIndex { $0.bundle == menuBarAgent && (pid == nil || $0.pid == pid) }
+    }
 
     /// A window of the menu bar's made since it was said to come: the banner, if it hangs from the
     /// menu bar inside the strip. Moved out of sight for a moment, as `MenuBarBanners` does, it isn't.
@@ -484,7 +501,7 @@ private final class Covering {
         }
         let mirror = self.mirror
         let display = self.display
-        Task.detached(priority: .userInitiated) { await mirror.start(content: content, display: display) }
+        Task.detached(priority: .userInitiated) { await mirror.start(content: content, display: display, menuBar: agent) }
         guard let agent else {
             BannerCover.shared.finish("no menu bar", of: self)
             return
@@ -672,31 +689,37 @@ private final class Mirror: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         lock.withLock { layers.removeAll { $0 === layer } }
     }
 
-    func start(content known: SCShareableContent?, display frame: CGRect) async {
+    func start(content known: SCShareableContent?, display frame: CGRect, menuBar pid: pid_t?) async {
         func display(in content: SCShareableContent?) -> SCDisplay? {
             guard let content, let index = BannerCover.displayIndex(at: frame, among: content.displays.map(\.frame)) else { return nil }
             return content.displays[index]
         }
+        func menuBar(in content: SCShareableContent?) -> SCRunningApplication? {
+            guard let content,
+                let index = BannerCover.menuBarAppIndex(among: content.applications.map { ($0.bundleIdentifier, $0.processID) }, running: pid)
+            else { return nil }
+            return content.applications[index]
+        }
         var content = known
         var problem = "no display at \(frame)"
         // What was known can be from before the displays changed or slept, as on 2026-12-09 when the
-        // banner came as the display woke: asked again, a few times while a display wakes, well
-        // within the time the banner takes to come.
-        for attempt in 0..<BannerCover.askings where display(in: content) == nil && lock.withLock({ !stopped }) {
+        // banner came as the display woke, or from before the menu bar's app started again: asked
+        // again, a few times while a display wakes, well within the time the banner takes to come.
+        for attempt in 0..<BannerCover.askings where (display(in: content) == nil || menuBar(in: content) == nil) && lock.withLock({ !stopped }) {
             if attempt > 0 { try? await Task.sleep(for: .milliseconds(100)) }
             do {
-                content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-                problem = "no display at \(frame)"
+                content = try await BannerCover.askContent()
+                problem = display(in: content) == nil ? "no display at \(frame)" : "the menu bar's app unknown, so the banner would be in the picture"
             } catch {
                 problem = "\(error)"
             }
         }
-        guard let content, let display = display(in: content) else {
+        // Without the menu bar's app to leave out, the cover would show the banner: left uncovered.
+        guard let content, let display = display(in: content), let menuBar = menuBar(in: content) else {
             if lock.withLock({ !stopped }) { failed?(problem) }
             return
         }
-        let agent = content.applications.filter { $0.bundleIdentifier == BannerCover.menuBarAgent }
-        let filter = SCContentFilter(display: display, excludingApplications: agent, exceptingWindows: [])
+        let filter = SCContentFilter(display: display, excludingApplications: [menuBar], exceptingWindows: [])
         let configuration = SCStreamConfiguration()
         configuration.sourceRect = strip.offsetBy(dx: -frame.minX, dy: -frame.minY)
         configuration.width = Int((strip.width * scale).rounded())

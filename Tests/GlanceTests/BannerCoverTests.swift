@@ -5,8 +5,10 @@
 //  Created by Gaty on 04/12/2026.
 //
 
+import AppKit
 import CoreGraphics
 import Foundation
+import ScreenCaptureKit
 import Testing
 
 @testable import Glance
@@ -127,6 +129,29 @@ struct BannerCoverTests {
         #expect(BannerCover.displayIndex(at: display, among: [Self.main]) == nil)
         #expect(BannerCover.displayIndex(at: display, among: [Self.main, CGRect(x: 0.2, y: 0, width: 1511.6, height: 982)]) == 1)
         #expect(BannerCover.askings > 1)
+    }
+
+    @Test("The menu bar's app left out is the one running now, or any of its name when that's not known")
+    func menuBarApp() {
+        let apps: [(bundle: String, pid: pid_t)] = [("com.apple.controlcenter", 676), ("com.apple.MenuBarAgent", 512), ("com.apple.MenuBarAgent", 646)]
+        #expect(BannerCover.menuBarAppIndex(among: apps, running: 646) == 2)
+        #expect(BannerCover.menuBarAppIndex(among: apps, running: 900) == nil)
+        #expect(BannerCover.menuBarAppIndex(among: apps, running: nil) == 1)
+        #expect(BannerCover.menuBarAppIndex(among: [("com.apple.controlcenter", 676)], running: 646) == nil)
+    }
+
+    /// The menu bar's app running, and Screen Recording to ask ScreenCaptureKit with.
+    static var canAsk: Bool {
+        CGPreflightScreenCaptureAccess() && !NSRunningApplication.runningApplications(withBundleIdentifier: BannerCover.menuBarAgent).isEmpty
+    }
+
+    /// Asked for windows on the screen only, ScreenCaptureKit knew no menu bar app on 2026-12-09
+    /// while no banner showed, and every cover showed the banner.
+    @Test("ScreenCaptureKit, as asked, knows the menu bar's app, banner or not", .enabled(if: BannerCoverTests.canAsk))
+    func menuBarAppKnown() async throws {
+        let pid = NSRunningApplication.runningApplications(withBundleIdentifier: BannerCover.menuBarAgent).first?.processIdentifier
+        let content = try await BannerCover.askContent()
+        #expect(BannerCover.menuBarAppIndex(among: content.applications.map { ($0.bundleIdentifier, $0.processID) }, running: pid) != nil)
     }
 
     @Test("Expected under the Sound item and in the middle, where it was seen at 13:54 and 14:01")

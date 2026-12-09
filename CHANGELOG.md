@@ -79,6 +79,9 @@
   and AirPods connecting just as the display woke. Glance now covers each the
   way it covers AirPods connecting, and the Mac's own Low Battery banner too.
 
+- Fixed the banners Glance covers on macOS 27.3 still showing, as the cover's
+  picture of what's behind a banner caught the banner too.
+
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
