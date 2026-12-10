@@ -190,4 +190,38 @@ struct BannerCoverTests {
         #expect(!BannerCover.isBanner(CGRect(x: 0, y: 0, width: 2304, height: 30), in: strip))
         #expect(!BannerCover.isBanner(CGRect(x: 903, y: 34, width: 408, height: 960), in: strip))
     }
+
+    /// The menu bar's "AV" Live Activity, which shows macOS's capture pill, as Control Center logs
+    /// it opening for an app since a moment, to the second.
+    private static func pillSessions(since start: Date) throws -> [String] {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
+        process.arguments = [
+            "show", "--style", "compact", "--start", formatter.string(from: start), "--predicate", #"process == "ControlCenter" AND category == "audioVideoLA""#,
+        ]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init).filter {
+            $0.contains("Updating menu bar session bundle IDs; [\"")
+        }
+    }
+
+    /// Streamed, the cover put macOS's capture pill in the menu bar beside every banner it covered
+    /// (the user saw it on 2026-12-10 as AirPods connected): Control Center opened its "AV" Live
+    /// Activity for Glance 60 ms after the stream started, and the pill showed about 0.3 s in.
+    @Test("The cover's pictures put no capture pill in the menu bar", .enabled(if: BannerCoverTests.canAsk))
+    @MainActor
+    func noCapturePill() async throws {
+        let start = Date()
+        let pictures = await BannerCover.pictureStrip(for: .seconds(2))
+        #expect(pictures >= 5)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(try Self.pillSessions(since: start).isEmpty)
+    }
 }

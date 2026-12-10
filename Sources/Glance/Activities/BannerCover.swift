@@ -6,14 +6,14 @@
 //
 
 import AppKit
-import CoreMedia
 import ScreenCaptureKit
 import os
 
 /// On macOS 27.3 the menu bar holds its banners where it put them: moved out of sight, the AirPods
 /// banner is back within 20 ms, every time, for as long as it shows (seen 2026-12-04, 49 and 85 moves
 /// in 1.5 s). So each banner the notch says too (see `MenuBarBanners.hides`) is covered instead, by a
-/// window of Glance's above it showing, live, what's behind the banner: ScreenCaptureKit pictures the
+/// window of Glance's above it showing what's behind the banner, pictured anew about 15 times a second
+/// (see `Mirror`): ScreenCaptureKit pictures the
 /// screen without the menu bar's app, whose windows the banner is one of, and the cover is left out of
 /// every picture of the screen, its own included, so it never pictures itself. The app is found among
 /// every window's, not only those on the screen, where it has none until the banner's made (see
@@ -50,8 +50,6 @@ final class BannerCover {
     nonisolated static let bannerSize = CGSize(width: 367, height: 151)
     /// Room round a place the banner is expected, for the point it's rounded to.
     nonisolated static let margin: CGFloat = 2
-    /// How far the recording light may push the Sound item to the left as picturing starts.
-    nonisolated static let pushedBy: CGFloat = 80
     /// How long a banner has to come after it's said to: it took 290 ms on 2026-12-04.
     nonisolated static let comesWithin: Duration = .milliseconds(1500)
     /// Past this the cover goes whatever happens: the banner's timeout is 4 s.
@@ -354,6 +352,21 @@ final class BannerCover {
         try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
     }
 
+    /// The strip under the menu bar of the main display pictured for a while as a banner's cover
+    /// pictures it, with no cover shown: how many pictures came. For the test that no capture pill
+    /// comes with them.
+    static func pictureStrip(for duration: Duration) async -> Int {
+        guard let display = displays().first else { return 0 }
+        let strip = CGRect(x: display.minX, y: display.minY + menuBarHeight(display), width: display.width, height: bannerSize.height + margin)
+        let mirror = Mirror(strip: strip, display: display)
+        let agent = NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgent).first?.processIdentifier
+        let picturing = Task.detached(priority: .userInitiated) { await mirror.start(content: nil, display: display, menuBar: agent) }
+        try? await Task.sleep(for: duration)
+        mirror.stop()
+        await picturing.value
+        return mirror.pictures
+    }
+
     /// Which of ScreenCaptureKit's apps is the menu bar's, as it runs now when that's known: one that's
     /// quit since leaves nothing out.
     nonisolated static func menuBarAppIndex(among apps: [(bundle: String, pid: pid_t)], running pid: pid_t?) -> Int? {
@@ -401,12 +414,7 @@ final class BannerCover {
             }
             await MainActor.run {
                 let shown = places.filter { strip.contains($0) }
-                // Picturing the screen puts macOS's recording light in the menu bar, which can push
-                // Sound, and the banner under it, to the left: covered that much further.
-                for place in shown {
-                    let pushed = middle.contains(place) ? place : CGRect(x: place.minX - Self.pushedBy, y: place.minY, width: place.width + Self.pushedBy, height: place.height)
-                    covering.add(pushed)
-                }
+                for place in shown { covering.add(place) }
                 if let sound, let other = displays.first(where: { $0.contains(CGPoint(x: sound.midX, y: sound.midY)) }) {
                     BannerCover.shared.lastDisplay = other
                 }
@@ -564,7 +572,7 @@ private final class Covering {
         covers = []
         let shown = shownAfter.map { "covered after \(Self.ms($0))" } ?? "never covered"
         BannerCover.log.notice(
-            "Banner \(self.number, privacy: .public) for \(self.name, privacy: .public): \(why, privacy: .public), \(shown, privacy: .public), for \(Self.ms(.now - self.said), privacy: .public)"
+            "Banner \(self.number, privacy: .public) for \(self.name, privacy: .public): \(why, privacy: .public), \(shown, privacy: .public), for \(Self.ms(.now - self.said), privacy: .public), \(self.mirror.pictures, privacy: .public) pictures"
         )
     }
 
@@ -644,44 +652,46 @@ private final class Cover {
     }
 }
 
-/// ScreenCaptureKit's live picture of the strip, without the menu bar's windows, given to each
-/// cover's layer as it comes, off the main thread, which may be drawing.
-private final class Mirror: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
+/// Pictures of the strip, without the menu bar's windows, taken one after another and given to each
+/// cover's layer as they come, off the main thread, which may be drawing. Still pictures, never a
+/// stream: macOS shows its screen-capture pill in the menu bar for as long as an app streams the
+/// screen, from about 0.3 s in, as Control Center opens an "AV" session for it (`audioVideoLA` in its
+/// log), so the stream that showed each banner's cover until 2026-12-10 put that pill up beside every
+/// banner it covered (the user saw it as AirPods connected). A still picture opens no such session:
+/// 100 taken back to back, 4.5 s of them, lit nothing (measured 2026-12-10), and the strip comes in
+/// about 65 ms (the main display's whole width).
+private final class Mirror: @unchecked Sendable {
     let strip: CGRect
     let scale: CGFloat
-    private let framesPerSecond: Int
     private let colorSpace: CFString?
     private let lock = NSLock()
     private var layers: [CALayer] = []
-    private var stream: SCStream?
     private var stopped = false
-    /// The frame showing, held so its surface isn't reused while it shows.
-    private var showing: CMSampleBuffer?
     private var still: CGImage?
     private var pictureCount = 0
-    private let queue = DispatchQueue(label: "Banner cover", qos: .userInteractive)
     var pictured: (@Sendable () -> Void)?
     var failed: (@Sendable (String) -> Void)?
 
     var hasPicture: Bool { lock.withLock { pictureCount > 0 } }
+    /// How many pictures have been shown.
+    var pictures: Int { lock.withLock { pictureCount } }
+
+    /// The soonest a picture is taken after the one before began: a picture usually takes longer.
+    static let every: Duration = .milliseconds(33)
+    /// Pictures that may fail in a row, the last one staying meanwhile, before the cover gives up.
+    static let failures = 3
 
     @MainActor init(strip: CGRect, display: CGRect) {
         self.strip = strip
         let screen = NSScreen.screens.first { BannerCover.flipped($0.frame) == display }
         scale = screen?.backingScaleFactor ?? 2
-        framesPerSecond = max(screen?.maximumFramesPerSecond ?? 60, 60)
         colorSpace = screen?.colorSpace?.cgColorSpace?.name
-        super.init()
     }
 
     func add(_ layer: CALayer) {
         lock.withLock {
             layers.append(layer)
-            if let showing, let surface = Self.surface(of: showing) {
-                layer.contents = surface
-            } else if let still {
-                layer.contents = still
-            }
+            if let still { layer.contents = still }
         }
     }
 
@@ -726,82 +736,46 @@ private final class Mirror: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         configuration.height = Int((strip.height * scale).rounded())
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.showsCursor = false
-        configuration.queueDepth = 4
-        configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(framesPerSecond))
         if let colorSpace { configuration.colorSpaceName = colorSpace }
-        // A still picture comes sooner than the stream's first frame, and sooner alone than beside it
-        // (about 45 ms against 130 on 2026-12-04): it covers meanwhile.
-        if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) { show(image) }
-        guard lock.withLock({ !stopped }) else { return }
-        let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
-        do {
-            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-            guard lock.withLock({ () -> Bool in
-                guard !stopped else { return false }
-                self.stream = stream
-                return true
-            }) else { return }
-            try await stream.startCapture()
-            if lock.withLock({ stopped }) { try? await stream.stopCapture() }
-        } catch {
-            failed?("\(error)")
+        var failedInARow = 0
+        while lock.withLock({ !stopped }) {
+            let began = ContinuousClock.now
+            do {
+                show(try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration))
+                failedInARow = 0
+            } catch {
+                failedInARow += 1
+                // The first picture failing leaves nothing to cover with; later ones, the last stays.
+                if !hasPicture || failedInARow >= Self.failures {
+                    if lock.withLock({ !stopped }) { failed?("\(error)") }
+                    return
+                }
+            }
+            let next = began + Self.every
+            if ContinuousClock.now < next { try? await Task.sleep(until: next) }
         }
     }
 
     private func show(_ image: CGImage) {
         let first: Bool = lock.withLock {
-            guard !stopped, pictureCount == 0 else { return false }
-            pictureCount = 1
-            still = image
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            for layer in layers { layer.contents = image }
-            CATransaction.commit()
-            return true
-        }
-        if first { pictured?() }
-    }
-
-    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen,
-            let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
-            let raw = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
-            let surface = Self.surface(of: sampleBuffer)
-        else { return }
-        let first: Bool = lock.withLock {
             guard !stopped else { return false }
-            showing = sampleBuffer
-            still = nil
+            still = image
             pictureCount += 1
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            for layer in layers { layer.contents = surface }
+            for layer in layers { layer.contents = image }
             CATransaction.commit()
             return pictureCount == 1
         }
         if first { pictured?() }
     }
 
-    func stream(_ stream: SCStream, didStopWithError error: any Error) {
-        guard lock.withLock({ !stopped }) else { return }
-        failed?("\(error)")
-    }
-
-    private static func surface(of sampleBuffer: CMSampleBuffer) -> IOSurfaceRef? {
-        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return nil }
-        return CVPixelBufferGetIOSurface(pixels)?.takeUnretainedValue()
-    }
-
     func stop() {
-        let stream: SCStream? = lock.withLock {
+        lock.withLock {
             stopped = true
             layers = []
-            showing = nil
             still = nil
-            return self.stream
         }
-        guard let stream else { return }
-        Task.detached { try? await stream.stopCapture() }
     }
 }
 

@@ -586,9 +586,10 @@ doesn't show. For every other device, Glance keeps macOS's banner under the
 menu bar out of sight, even while the device's battery level or model is still
 being read, and the notch shows the device once they're ready. On macOS 27.3,
 macOS holds the banner in place as AirPods connect or they or their case run
-low, so Glance covers it with a live picture of what's behind it, from just
-before it appears until it's gone, while clicks go through to whatever is
-underneath. This needs
+low, so Glance covers it with pictures of what's behind it, taken one after
+another from just before it appears until it's gone, while clicks go through
+to whatever is underneath. These are still pictures, so macOS shows no screen
+recording pill in the menu bar for them. This needs
 `Screen & System Audio Recording`; without it, the banner shows beside the
 notch.
 With Reduce Motion, the device stays face-on at its final position from the

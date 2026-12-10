@@ -86,6 +86,11 @@
 - Fixed the banners Glance covers on macOS 27.3 still showing, as the cover's
   picture of what's behind a banner caught the banner too.
 
+- Fixed macOS's screen recording pill showing in the menu bar each time Glance
+  covered one of its banners on macOS 27.3, as when AirPods connect. The cover
+  now shows still pictures of what's behind the banner, taken one after
+  another, which bring up no pill.
+
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
