@@ -379,6 +379,35 @@ final class BannerCover {
         abs(frame.minY - strip.minY) <= 3 && frame.height < 400 && strip.insetBy(dx: -1, dy: -4).contains(frame)
     }
 
+    /// The banners the menu bar has made since one was said to come, as its windows on the screen are
+    /// read again and again. A banner can take another's place: on 2026-12-10, as AirPods connected,
+    /// their listening mode's banner came first and their Connected banner took its place 200 ms
+    /// later, showing uncovered for 4 s once the first had gone, as only the first was followed. So
+    /// each new one is covered too, and the cover stays while any of them shows.
+    struct Banners {
+        let existing: Set<CGWindowID>
+        let strip: CGRect
+        private(set) var known: [CGWindowID]
+
+        init(existing: Set<CGWindowID>, strip: CGRect, known: [CGWindowID] = []) {
+            self.existing = existing
+            self.strip = strip
+            self.known = known
+        }
+
+        /// The windows on the screen now, read: where each banner new to it hangs, and whether any it
+        /// knows still shows.
+        mutating func read(_ windows: [(id: CGWindowID, frame: CGRect)]) -> (new: [CGRect], showing: Bool) {
+            var new: [CGRect] = []
+            for window in windows where !existing.contains(window.id) && !known.contains(window.id) && BannerCover.isBanner(window.frame, in: strip) {
+                known.append(window.id)
+                new.append(window.frame)
+            }
+            let onScreen = Set(windows.map(\.id))
+            return (new, known.contains(where: onScreen.contains))
+        }
+    }
+
     // MARK: Covering
 
     /// Covers a banner said to come, in the middle of the display, and under the Sound item too for a
@@ -529,9 +558,12 @@ private final class Covering {
                 return
             }
             await MainActor.run { self.seen(found.frame) }
+            var banners = BannerCover.Banners(existing: existing, strip: strip, known: [found.id])
             var missing = 0
             while !Task.isCancelled, ContinuousClock.now - said < BannerCover.longest, missing < 2 {
-                missing = Self.showing(found.id) ? 0 : missing + 1
+                let read = banners.read(Self.menuBarWindows(of: agent))
+                for frame in read.new { await MainActor.run { self.another(frame) } }
+                missing = read.showing ? 0 : missing + 1
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard !Task.isCancelled else { return }
@@ -561,6 +593,15 @@ private final class Covering {
         }
         BannerCover.log.notice(
             "Banner \(self.number, privacy: .public) made at \("\(frame)", privacy: .public), \(Self.ms(.now - self.said), privacy: .public) after it was said to come"
+        )
+    }
+
+    /// Another banner made while the first shows, which may take its place: covered too.
+    private func another(_ frame: CGRect) {
+        guard !closed else { return }
+        add(frame)
+        BannerCover.log.notice(
+            "Banner \(self.number, privacy: .public): another made at \("\(frame)", privacy: .public), \(Self.ms(.now - self.said), privacy: .public) after it was said to come"
         )
     }
 
@@ -595,12 +636,6 @@ private final class Covering {
             else { return nil }
             return (id, frame)
         }
-    }
-
-    /// Whether a window is still on the screen.
-    nonisolated static func showing(_ id: CGWindowID) -> Bool {
-        let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []
-        return list.contains { $0[kCGWindowIsOnscreen as String] as? Bool == true }
     }
 }
 

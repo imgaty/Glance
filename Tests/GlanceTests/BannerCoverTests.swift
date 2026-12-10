@@ -224,4 +224,25 @@ struct BannerCoverTests {
         try await Task.sleep(for: .milliseconds(500))
         #expect(try Self.pillSessions(since: start).isEmpty)
     }
+
+    /// As AirPods connected on 2026-12-10, their listening mode's banner came first, and their
+    /// Connected banner took its place 200 ms later, at the same spot; the menu bar itself, and an old
+    /// window, aren't banners.
+    @Test("A banner taking another's place keeps the cover up, and is covered too")
+    func bannerTakingAnothersPlace() {
+        let strip = CGRect(x: 0, y: 33, width: 1512, height: 153)
+        let menuBar: (id: CGWindowID, frame: CGRect) = (10, CGRect(x: 0, y: 0, width: 1512, height: 33))
+        let old: (id: CGWindowID, frame: CGRect) = (11, CGRect(x: 1083, y: 33, width: 367, height: 154))
+        let listening: (id: CGWindowID, frame: CGRect) = (20, CGRect(x: 1083, y: 33, width: 367, height: 154))
+        let connected: (id: CGWindowID, frame: CGRect) = (21, CGRect(x: 1083, y: 33, width: 367, height: 154))
+        var banners = BannerCover.Banners(existing: [menuBar.id, old.id], strip: strip, known: [listening.id])
+        var read = banners.read([menuBar, old, listening])
+        #expect(read.new.isEmpty && read.showing)
+        read = banners.read([menuBar, old, listening, connected])
+        #expect(read.new == [connected.frame] && read.showing)
+        read = banners.read([menuBar, old, connected])
+        #expect(read.new.isEmpty && read.showing)
+        read = banners.read([menuBar, old])
+        #expect(read.new.isEmpty && !read.showing)
+    }
 }
