@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 9 December 2026`
+`Created: 11 October 2026` | `Last updated: 10 December 2026`
 
 <br>
 
@@ -607,10 +607,12 @@
   near.
 - Added the pointer shrinking into the closed notch the moment it touches it,
   as the notch swells, and growing back out of the notch's edge the moment it
-  leaves, faster the less it had shrunk. It's the arrow as it shows on your screen, at the pointer size
-  set in **System Settings > Accessibility > Display**, and it's gone at once
-  when flung up against the top of the screen under the notch. The notch no
-  longer swells before the pointer touches it.
+  leaves, faster the less it had shrunk. It's the arrow as it shows on your
+  screen, at the pointer size set in
+  **System Settings > Accessibility > Display**. The part of it on the notch is
+  hidden under it, so moved fast it slides under the notch as it shrinks, and
+  it's gone at once when flung up against the top of the screen under the
+  notch. The notch no longer swells before the pointer touches it.
 - Added a soft shadow under the open notch.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to
   open or close, swipe to change songs or move through the tray, and touch

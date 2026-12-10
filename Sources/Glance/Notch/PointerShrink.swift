@@ -16,7 +16,8 @@ import AppKit
 /// none does. Leaving before it has finished shrinking, it grows back in the time it had been
 /// shrinking, but no less than 0.05 seconds; and while it grows, it's never smaller than a smooth
 /// step of how far it is from the island, over 64 points. Flung up against the top of the screen
-/// under the island, it's gone at once, with no spring.
+/// under the island, it's gone at once, with no spring. And whatever of it is on the island is
+/// hidden under it, so moved fast onto it, the arrow slides under it as it shrinks.
 ///
 /// macOS does this for its island alone, so Glance sets the pointer itself, a frame at a time, at
 /// each size: the arrow as the user has it, read from the screen as it starts shrinking, colors
@@ -50,6 +51,9 @@ final class PointerShrink: NSObject {
     private let setCursor: (NSCursor?, Double) -> Void
     private var state = State()
     private var frames: CADisplayLink?
+    /// When a frame last drew it, or the frames started, and for when it drew it.
+    private var drewFrame = 0.0
+    private var frameTarget = 0.0
     /// The pointer as it was when it started shrinking, and drawn since, by size and where it
     /// shrinks toward.
     private var base: NSCursor?
@@ -62,9 +66,12 @@ final class PointerShrink: NSObject {
     private var anchor = CGPoint.zero
     private var inBackground = false
     private var pointerSize: (scale: CGFloat, read: Double)?
+    private var screenList: (screens: [(frame: CGRect, rate: Int)], read: Double)?
     /// Where the pointer was, and how it last moved, to tell a fling.
     private var last: CGPoint?
     private var motion = CGVector.zero
+    /// Where the pointer has been lately, and when, to tell where it is as the picture shows.
+    private var trail: [(time: Double, point: CGPoint)] = []
 
     init(
         shapes: @escaping () -> [Shape], pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation },
@@ -79,10 +86,16 @@ final class PointerShrink: NSObject {
     /// The pointer moved, to `point` if known, or what's under it changed: it starts shrinking or
     /// growing if it should. Shrunk, it's set again, as something else may have set the pointer
     /// since. While it changes size, the screen's frames draw it, each for when it shows, and moves
-    /// only tell how it moves.
+    /// only tell how it moves, unless the frames are late, as the first can be by tens of
+    /// milliseconds: then the move draws it, so the notch is cut from it where it is.
     func moved(to point: CGPoint? = nil) {
         guard frames == nil else {
-            track(point ?? pointer())
+            let now = CACurrentMediaTime()
+            if now - drewFrame > 1.5 * frameInterval {
+                step(at: point ?? pointer(), time: max(now, frameTarget))
+            } else {
+                track(point ?? pointer())
+            }
             return
         }
         step(at: point ?? pointer(), again: true)
@@ -112,9 +125,12 @@ final class PointerShrink: NSObject {
         let link = screen.displayLink(target: self, selector: #selector(nextFrame(_:)))
         link.add(to: .main, forMode: .common)
         frames = link
+        drewFrame = CACurrentMediaTime()
     }
 
     @objc private func nextFrame(_ link: CADisplayLink) {
+        drewFrame = CACurrentMediaTime()
+        frameTarget = link.targetTimestamp
         step(at: pointer(), time: link.targetTimestamp)
         guard !state.changing(at: link.targetTimestamp) else { return }
         frames?.invalidate()
@@ -123,7 +139,35 @@ final class PointerShrink: NSObject {
 
     private func track(_ pointer: CGPoint) {
         if let last, pointer != last { motion = CGVector(dx: pointer.x - last.x, dy: pointer.y - last.y) }
+        if pointer != last || trail.isEmpty {
+            let now = CACurrentMediaTime()
+            trail.removeAll { now - $0.time > 0.05 }
+            trail.append((now, pointer))
+        }
         last = pointer
+    }
+
+    /// Where the pointer will be `lead` seconds on, going on as it has over the last 25 ms: where
+    /// it is, once it hasn't moved for 20. The picture shows a frame after it's set, and the pointer
+    /// moves on under it, so the notch is cut from it where the pointer will be by then.
+    private func ahead(of pointer: CGPoint, by lead: Double) -> CGPoint {
+        let now = CACurrentMediaTime()
+        guard let newest = trail.last, now - newest.time < 0.02,
+            let oldest = trail.first(where: { newest.time - $0.time <= 0.025 }), newest.time - oldest.time > 0.002
+        else { return pointer }
+        let scale = lead / (newest.time - oldest.time)
+        let ahead = CGPoint(x: pointer.x + (newest.point.x - oldest.point.x) * scale, y: pointer.y + (newest.point.y - oldest.point.y) * scale)
+        return Self.onScreen(ahead, from: pointer, screens: screens.map(\.frame))
+    }
+
+    /// Where the pointer can be on its way to `point`: it stops at the edges of the screen it's on,
+    /// unless another screen goes on from there.
+    nonisolated static func onScreen(_ point: CGPoint, from pointer: CGPoint, screens: [CGRect]) -> CGPoint {
+        guard !screens.contains(where: { $0.contains(point) }),
+            let screen = screens.first(where: { $0.contains(pointer) })
+                ?? screens.first(where: { $0.insetBy(dx: -1, dy: -1).contains(pointer) })
+        else { return point }
+        return CGPoint(x: min(max(point.x, screen.minX), screen.maxX), y: min(max(point.y, screen.minY), screen.maxY))
     }
 
     private func step(at pointer: CGPoint, time: Double = CACurrentMediaTime(), again: Bool = false) {
@@ -144,37 +188,91 @@ final class PointerShrink: NSObject {
         state.touch(touching, at: time, flung: flung)
         let frame = Self.frame(of: pointer, arrow: arrow, scale: size)
         let distance = shapes.map { Self.distance(from: frame, to: $0) }.min()
-        show(state.scale(at: time, distance: distance), again: again)
+        // On a frame, it shows at the frame's time; set on a move, at the screen's next frame.
+        let now = CACurrentMediaTime(), lead = time > now ? time - now : frameInterval
+        show(state.scale(at: time, distance: distance), again: again, at: ahead(of: pointer, by: lead), under: shapes)
+    }
+
+    /// How long a frame of the screen the pointer is on lasts.
+    private var frameInterval: Double {
+        let pointer = pointer(), screens = screens
+        let rate = screens.first(where: { $0.frame.contains(pointer) })?.rate ?? screens.first?.rate ?? 60
+        return 1 / Double(max(rate, 1))
+    }
+
+    /// The screens and their frame rates, asked for at most once a second: asked for on every
+    /// frame, the picture comes too late for it.
+    private var screens: [(frame: CGRect, rate: Int)] {
+        let now = CACurrentMediaTime()
+        if let screenList, now - screenList.read < 1 { return screenList.screens }
+        let screens = NSScreen.screens.map { ($0.frame, $0.maximumFramesPerSecond) }
+        screenList = (screens, now)
+        return screens
     }
 
     // MARK: Drawing the arrow
 
-    /// The arrow at a size, drawn around its point. Back at its size, it's the system's own again,
-    /// and Glance stops setting the pointer from the background.
-    /// A size, by thousandths, and where it shrinks toward, by quarter points.
+    /// A size, by thousandths, where it shrinks toward, by quarter points, and where the notch
+    /// covers it, in its picture's quarter points.
     private struct Drawn: Hashable {
         var step: Int
         var x: Int
         var y: Int
+        var under: [Int] = []
     }
 
-    private func show(_ scale: Double, again: Bool = false) {
+    /// The arrow at a size, drawn around its point, its point at `point`, with whatever of it is on
+    /// `shapes` hidden under them. Back at its size and off them, it's the system's own again, and
+    /// Glance stops setting the pointer from the background.
+    ///
+    /// Near the Mac's island, WindowServer stops using the display's own pointer and draws the arrow
+    /// itself, under the island (`SLCADisplay::supports_hardware_cursor`, off while
+    /// `cursor_in_centerhud`), so the island covers what of it is on it: moved fast onto the island,
+    /// the arrow slides under it as it shrinks, and never shows over it (the user's film of the
+    /// island, 120 frames a second). Touching, it's drawn even at its size, for that.
+    private func show(_ scale: Double, again: Bool = false, at point: CGPoint? = nil, under shapes: [Shape] = []) {
         let step = Int((min(max(scale, 0), 1) * 1000).rounded())
-        guard step < 1000 else {
+        // Less than a pixel's worth is nothing at all, whatever's over it.
+        let visible = CGFloat(step) / 1000 * NSCursor.arrow.image.size.height >= 0.5
+        let under =
+            visible && (step < 1000 || state.touching)
+            ? point.map { Self.covering(shapes, pointer: $0, scale: pointerScale(at: CACurrentMediaTime())) } ?? [] : []
+        guard step < 1000 || !under.isEmpty else {
             if shown != nil { setCursor(nil, 1) }
             shown = nil
             setInBackground(false)
             return
         }
         setInBackground(true)
-        let drawn = Drawn(step: step, x: Int((anchor.x * 4).rounded()), y: Int((anchor.y * 4).rounded()))
+        let drawn = Drawn(
+            step: step, x: Int((anchor.x * 4).rounded()), y: Int((anchor.y * 4).rounded()),
+            under: under.flatMap { [$0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height, $0.radius].map { Int(($0 * 4).rounded()) } })
         guard drawn != shown || again else { return }
         shown = drawn
         if cursors.count > 300 { cursors = [:] }
         let toward = CGPoint(x: CGFloat(drawn.x) / 4, y: CGFloat(drawn.y) / 4)
-        let cursor = cursors[drawn] ?? Self.arrow(base ?? NSCursor.arrow, at: Double(step) / 1000, toward: toward, pixels: pixels)
-        cursors[drawn] = cursor
+        let cursor =
+            cursors[drawn] ?? Self.arrow(base ?? NSCursor.arrow, at: Double(step) / 1000, toward: toward, pixels: pixels, under: under)
+        // Cut where the notch is, it's for this place alone.
+        if under.isEmpty { cursors[drawn] = cursor }
         setCursor(cursor, Double(step) / 1000)
+    }
+
+    /// The shapes over the arrow's picture, its point at `pointer`, at the pointer's size, in the
+    /// picture's own points, counted up from its bottom as it's drawn. macOS puts the picture's point
+    /// where the pointer is, and makes it as big again as the pointer.
+    nonisolated static func covering(_ shapes: [Shape], pointer: CGPoint, scale: CGFloat) -> [Shape] {
+        let arrow = NSCursor.arrow, size = arrow.image.size, spot = arrow.hotSpot
+        let picture = CGRect(
+            x: pointer.x - spot.x * scale, y: pointer.y - (size.height - spot.y) * scale, width: size.width * scale,
+            height: size.height * scale)
+        return shapes.filter { $0.rect.intersects(picture) }.map { shape in
+            Shape(
+                rect: CGRect(
+                    x: spot.x + (shape.rect.minX - pointer.x) / scale, y: size.height - spot.y + (shape.rect.minY - pointer.y) / scale,
+                    width: shape.rect.width / scale, height: shape.rect.height / scale),
+                radius: shape.radius / scale)
+        }
     }
 
     /// Pixels a point for the pointer's picture: the sharpest screen's, as big again as
@@ -193,7 +291,11 @@ final class PointerShrink: NSObject {
     /// passes over a pointer drawn only when asked for that looks to it like the one before, as the
     /// smallest do to one another, and the last it took, a speck of the arrow's white outline, stays
     /// on screen where the pointer should be gone (seen on macOS 27.3, the user, 2026-12-09).
-    nonisolated static func arrow(_ pointer: NSCursor, at scale: Double, toward: CGPoint = .zero, pixels: CGFloat = 2) -> NSCursor {
+    ///
+    /// Where `under` covers it, in the picture's points up from its bottom, it isn't drawn.
+    nonisolated static func arrow(_ pointer: NSCursor, at scale: Double, toward: CGPoint = .zero, pixels: CGFloat = 2, under: [Shape] = [])
+        -> NSCursor
+    {
         let arrow = NSCursor.arrow, size = arrow.image.size, spot = arrow.hotSpot
         let s = CGFloat(min(max(scale, 0), 1))
         let fixed = CGPoint(x: spot.x + toward.x, y: spot.y + toward.y)
@@ -215,6 +317,11 @@ final class PointerShrink: NSObject {
             let rect = CGRect(
                 x: fixed.x * (1 - s), y: size.height - fixed.y * (1 - s) - size.height * s, width: size.width * s, height: size.height * s)
             pointer.image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+            if !under.isEmpty {
+                context.cgContext.setBlendMode(.clear)
+                for shape in under { context.cgContext.addPath(shape.path) }
+                context.cgContext.fillPath()
+            }
             NSGraphicsContext.restoreGraphicsState()
         }
         image.addRepresentation(bitmap)
@@ -366,6 +473,20 @@ final class PointerShrink: NSObject {
             guard r > 0, point.y < rect.minY + r else { return true }
             let corner = CGPoint(x: min(max(point.x, rect.minX + r), rect.maxX - r), y: rect.minY + r)
             return hypot(point.x - corner.x, point.y - corner.y) <= r
+        }
+
+        /// Its outline, as `contains` has it.
+        var path: CGPath {
+            let r = max(min(radius, rect.width / 2, rect.height / 2), 0)
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+            path.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .pi, endAngle: .pi * 1.5, clockwise: false)
+            path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+            path.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .pi * 1.5, endAngle: 0, clockwise: false)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.closeSubpath()
+            return path
         }
     }
 

@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 9 December 2026`
+`Created: 11 October 2026` | `Last updated: 10 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -122,12 +122,13 @@ shrinking into it, toward where it touches, and the notch swells; the moment it
 leaves the notch as drawn, it grows back out of its edge, where it last touched,
 and the notch settles. It grows back more quickly the less it had shrunk, and
 moving it away fast brings it back to its full size within a short distance of
-the notch. Flung up against the top of the screen under the notch, it's gone at
-once. It's the arrow as it shows on your screen, at the size set in **System
-Settings > Accessibility > Display**; other pointers, such as the text cursor,
-don't shrink. Pressing on the notch keeps it shrunk until the notch opens, and
-a pointer coming onto it with a button held, such as while dragging a file to
-the tray, doesn't shrink.
+the notch. The part of the arrow on the notch is hidden under it, so moved onto
+it fast, the arrow slides under the notch as it shrinks. Flung up against the
+top of the screen under the notch, it's gone at once. It's the arrow as it shows
+on your screen, at the size set in **System Settings > Accessibility >
+Display**; other pointers, such as the text cursor, don't shrink. Pressing on
+the notch keeps it shrunk until the notch opens, and a pointer coming onto it
+with a button held, such as while dragging a file to the tray, doesn't shrink.
 
 Every opening, closing and switch moves on one spring, with a slight overshoot.
 What the notch shows grows straight into its open view and closes straight back

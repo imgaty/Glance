@@ -237,6 +237,95 @@ struct PointerShrinkTests {
         #expect(run(showing: NSCursor.iBeam).isEmpty)
     }
 
+    @Test("What of the arrow is on the notch isn't drawn, as the Mac's island covers it")
+    func hiddenUnderNotch() throws {
+        _ = NSApplication.shared
+        let size = NSCursor.arrow.image.size, spot = NSCursor.arrow.hotSpot
+        let red = NSCursor(
+            image: NSImage(size: size, flipped: false) { rect in
+                NSColor.red.setFill()
+                rect.fill()
+                return true
+            }, hotSpot: spot)
+        // The notch's bottom 10 points below the pointer's point, its rounded corner well to the left.
+        let notch = PointerShrink.Shape(rect: CGRect(x: 600, y: 890, width: 200, height: 44), radius: 10, top: 930)
+        let point = CGPoint(x: 700, y: 900)
+        let under = PointerShrink.covering([notch], pointer: point, scale: 1)
+        // In the picture's points, up from its bottom: the bottom edge 10 points down from its point.
+        let edge = try #require(under.first)
+        #expect(abs(edge.rect.minY - (size.height - spot.y - 10)) < 1e-9)
+        #expect(abs(edge.rect.minX - (spot.x - 100)) < 1e-9)
+        // Twice the size, from Accessibility: the notch is half as far into the picture.
+        #expect(abs((PointerShrink.covering([notch], pointer: point, scale: 2).first?.rect.minY ?? 0) - (size.height - spot.y - 5)) < 1e-9)
+        // Far from the picture, nothing.
+        #expect(PointerShrink.covering([notch], pointer: CGPoint(x: 700, y: 700), scale: 1).isEmpty)
+        let cut = PointerShrink.arrow(red, at: 1, under: under)
+        let bitmap = try #require(cut.image.cgImage(forProposedRect: nil, context: nil, hints: nil).map { NSBitmapImageRep(cgImage: $0) })
+        let perPoint = CGFloat(bitmap.pixelsWide) / size.width
+        // Down from the picture's top left.
+        func alpha(_ x: CGFloat, _ y: CGFloat) -> CGFloat { bitmap.colorAt(x: Int(x * perPoint), y: Int(y * perPoint))?.alphaComponent ?? 0 }
+        #expect(alpha(spot.x, spot.y) < 0.01)
+        #expect(alpha(spot.x + 10, spot.y + 9) < 0.01)
+        #expect(alpha(spot.x + 10, spot.y + 11) > 0.99)
+        #expect(alpha(spot.x, size.height - 1) > 0.99)
+    }
+
+    @Test("Moved fast onto the notch, the arrow shows none of itself over it, from the first picture on")
+    func movedFast() throws {
+        _ = NSApplication.shared
+        let notch = PointerShrink.Shape(rect: CGRect(x: 600, y: 940, width: 200, height: 44), radius: 10, top: 980)
+        var set: [(NSCursor?, Double)] = []
+        var at = CGPoint(x: 700, y: 900)
+        let shrink = PointerShrink(shapes: { [notch] }, pointer: { at }, current: { NSCursor.arrow }, setCursor: { set.append(($0, $1)) })
+        shrink.moved(to: at)
+        #expect(set.isEmpty)
+        // Long enough before that it isn't seen as moving on past where it is.
+        Thread.sleep(forTimeInterval: 0.03)
+        // From well below it to 10 points into it in one move: its point on it, its tail below.
+        at = CGPoint(x: 700, y: 950)
+        shrink.moved(to: at)
+        let first = try #require(set.first)
+        #expect(first.1 == 1)
+        let cursor = try #require(first.0)
+        let bitmap = try #require(cursor.image.cgImage(forProposedRect: nil, context: nil, hints: nil).map { NSBitmapImageRep(cgImage: $0) })
+        let size = NSCursor.arrow.image.size, spot = NSCursor.arrow.hotSpot, perPoint = CGFloat(bitmap.pixelsWide) / size.width
+        var over = 0, below = 0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 {
+                let screen = CGPoint(x: at.x - spot.x + (CGFloat(x) + 0.5) / perPoint, y: at.y + spot.y - (CGFloat(y) + 0.5) / perPoint)
+                if notch.contains(screen) { over += 1 } else { below += 1 }
+            }
+        }
+        #expect(over == 0)
+        #expect(below > 0)
+        shrink.stop()
+        #expect(set.last.map { $0.0 == nil && $0.1 == 1 } == true)
+    }
+
+    @Test("Where it's seen going, the pointer stops at the screen's edge, unless another screen goes on")
+    func aheadOnScreen() {
+        let laptop = CGRect(x: 0, y: 0, width: 1512, height: 982), above = CGRect(x: 0, y: 982, width: 1920, height: 1080)
+        // Flung up past the top: at the top, where it goes along.
+        #expect(PointerShrink.onScreen(CGPoint(x: 760, y: 1040), from: CGPoint(x: 760, y: 970), screens: [laptop]) == CGPoint(x: 760, y: 982))
+        #expect(PointerShrink.onScreen(CGPoint(x: 1600, y: 1000), from: CGPoint(x: 1500, y: 970), screens: [laptop]) == CGPoint(x: 1512, y: 982))
+        // On the screen, or on to one above it: where it's seen going.
+        #expect(PointerShrink.onScreen(CGPoint(x: 760, y: 975), from: CGPoint(x: 760, y: 960), screens: [laptop]) == CGPoint(x: 760, y: 975))
+        #expect(PointerShrink.onScreen(CGPoint(x: 760, y: 1040), from: CGPoint(x: 760, y: 970), screens: [laptop, above]) == CGPoint(x: 760, y: 1040))
+        // At the very top, where no screen holds it, it's still that screen's.
+        #expect(PointerShrink.onScreen(CGPoint(x: 760, y: 1040), from: CGPoint(x: 760, y: 982), screens: [laptop]) == CGPoint(x: 760, y: 982))
+    }
+
+    @Test("The notch's outline is its shape: its bottom corners rounded")
+    func shapeOutline() {
+        let shape = PointerShrink.Shape(rect: CGRect(x: 100, y: 900, width: 200, height: 40), radius: 10)
+        for point in [
+            CGPoint(x: 200, y: 920), CGPoint(x: 101, y: 939), CGPoint(x: 110, y: 900.5), CGPoint(x: 101, y: 901), CGPoint(x: 299, y: 901),
+            CGPoint(x: 200, y: 899), CGPoint(x: 103, y: 903), CGPoint(x: 297, y: 903),
+        ] {
+            #expect(shape.path.contains(point) == shape.contains(point))
+        }
+    }
+
     @Test("The notch is a rectangle with its bottom corners rounded")
     func shapeCorners() {
         let shape = PointerShrink.Shape(rect: CGRect(x: 100, y: 900, width: 200, height: 40), radius: 10)
