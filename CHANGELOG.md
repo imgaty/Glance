@@ -96,10 +96,6 @@
   bar on macOS 27.3, when a banner for their listening mode came first and the
   Connected banner took its place.
 
-- Fixed macOS's banner for AirPods connecting sometimes showing under the menu
-  bar on macOS 27.3, when a banner for their listening mode came first and the
-  Connected banner took its place.
-
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
   listens along with a search of its own, once microphone access is allowed,
