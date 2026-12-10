@@ -14,7 +14,9 @@ import AppKit
 /// that app is maximized on a monitor"). The others stay as they are. Only on the display the app's
 /// window is in front on: the notch on any other keeps showing it (the user, 2026-12-04: "if i have
 /// apple music on focus in monitor 1 and i am touching on it, monitor 1 shouldnt show but monitor 2
-/// should keep showing").
+/// should keep showing"). Now Playing never steps aside, as on Apple's own Mac island (the user,
+/// 2026-12-10: "remove the thing where if the app where the audio is comign from is in focus ... it
+/// doesnt show on the notch. the new mac doesnt have that").
 enum AppInFront {
     static let clock = "com.apple.clock"
     static let voiceMemos = "com.apple.VoiceMemos"
@@ -22,14 +24,13 @@ enum AppInFront {
     static let faceTime = "com.apple.FaceTime"
     static let phone = "com.apple.mobilephone"
 
-    /// Each activity going on, by the apps it shows in. A call that rings, an alarm, AirDrop, a song
-    /// search and a screen recording never step aside: a call or an alarm wants an answer, and the
-    /// rest come from no app with a window of its own.
+    /// Each activity going on, by the apps it shows in. Music, a call that rings, an alarm, AirDrop,
+    /// a song search and a screen recording never step aside: music stays whatever app is in front,
+    /// a call or an alarm wants an answer, and the rest come from no app with a window of its own.
     nonisolated static func sources(
-        music: String?, call: CallShown?, timer: Bool, stopwatch: Bool, voiceMemo: Bool, shortcut: Bool
+        call: CallShown?, timer: Bool, stopwatch: Bool, voiceMemo: Bool, shortcut: Bool
     ) -> [NotchModel.Activity: Set<String>] {
         var sources: [NotchModel.Activity: Set<String>] = [:]
-        if let music { sources[.music] = [music] }
         if let call, !call.rings, let app = call.app, !app.isEmpty { sources[.call] = callApps(app) }
         if timer { sources[.timer] = [clock] }
         if stopwatch { sources[.stopwatch] = [clock] }

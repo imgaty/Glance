@@ -93,7 +93,7 @@ struct SongAnnouncementTests {
         #expect(NotchModel.announcedFirst([.timer, .music], announcing: true) == [.music, .timer])
         #expect(NotchModel.announcedFirst([.timer, .stopwatch, .music], announcing: true) == [.music, .timer, .stopwatch])
         #expect(NotchModel.announcedFirst([.timer, .music], announcing: false) == [.timer, .music])
-        // Not playing, or stepped aside, there's no song to bring forward.
+        // Not playing, there's no song to bring forward.
         #expect(NotchModel.announcedFirst([.timer], announcing: true) == [.timer])
         let model = model()
         defer { model.cancelActivityTransition() }
@@ -107,8 +107,6 @@ struct SongAnnouncementTests {
         #expect(!model.songAnnouncedAhead)
         model.pop = true
         #expect(model.songAnnouncedAhead)
-        model.appHidden = [.music]
-        #expect(!model.songAnnouncedAhead && model.activities == [.timer])
     }
 
     @Test("Opening the player over a song announced ahead of its place goes through the housing, the notch's own activity beside it")

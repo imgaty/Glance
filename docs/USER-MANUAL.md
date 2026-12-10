@@ -547,19 +547,18 @@ paused or resumed.
 Turn both off with `Now Playing` in **Settings > Live Activities**.
 
 A live activity also steps aside while its own app is in front, as on the
-iPhone, and comes back once you switch away: music while the app playing it is
-in front, a call while you're in its app, `Phone` or `FaceTime` for a phone
-call, a timer or the stopwatch while `Clock` is, a voice memo while
-`Voice Memos` is, and a shortcut while `Shortcuts` is.
-One that starts while its app is in front, such as a song you play in that app,
+iPhone, and comes back once you switch away: a call while you're in its app,
+`Phone` or `FaceTime` for a phone call, a timer or the stopwatch while `Clock`
+is, a voice memo while `Voice Memos` is, and a shortcut while `Shortcuts` is.
+Music stays in the notch whatever app is in front, as on Apple's MacBook Pro.
+One that starts while its app is in front, such as a timer you start in `Clock`,
 doesn't show at all until you switch away. It steps aside only on the display
 that app's frontmost window is on, and the notch on any other display keeps
 showing it. On a display where one of that app's windows is full screen or fills
 it, the activity stays aside even with another app in front, and comes back on
-that display once the window is smaller or gone, or other apps' windows in
-front of it hide a third of the display or more. Only that activity steps
-aside; anything else going on stays. A call that rings and
-an alarm always show.
+that display once the window is smaller or gone, or other apps' windows in front
+of it hide a third of the display or more. Only that activity steps aside;
+anything else going on stays. A call that rings and an alarm always show.
 
 ### What the Mac announces
 

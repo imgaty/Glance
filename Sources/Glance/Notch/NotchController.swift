@@ -1103,8 +1103,7 @@ final class NotchController {
 
     /// A new song: the closed notch's wings widen for a few seconds to show its title and artist,
     /// whatever else shows beside it, which folds away with the notch and comes back after (see
-    /// `NotchModel.announcedFirst`). Not while the song has stepped aside for its app on this
-    /// display, where it's in front already.
+    /// `NotchModel.announcedFirst`).
     private func announceTrack() {
         let defaults = UserDefaults.standard
         guard Date.now.timeIntervalSince(createdAt) > 2, defaults.bool(forKey: Preferences.liveActivity),
@@ -1131,9 +1130,9 @@ final class NotchController {
         }
     }
 
-    /// A new song can be announced now: playing, with the notch closed, and not stepped aside.
+    /// A new song can be announced now: playing, with the notch closed.
     private var announces: Bool {
-        nowPlaying.isPlaying && nowPlaying.hasMedia && model.state == .closed && !model.appHidden.contains(.music)
+        nowPlaying.isPlaying && nowPlaying.hasMedia && model.state == .closed
     }
 
     // MARK: Full screen
@@ -2765,8 +2764,8 @@ final class NotchController {
     /// The activities going on whose app is in front on this display, or has a window covering it.
     private func activitiesForAppsInFront() -> Set<NotchModel.Activity> {
         let sources = AppInFront.sources(
-            music: model.activity ? nowPlaying.appBundleID : nil, call: model.call, timer: model.timer != nil,
-            stopwatch: model.stopwatch != nil, voiceMemo: model.voiceMemo != nil, shortcut: model.shortcut != nil)
+            call: model.call, timer: model.timer != nil, stopwatch: model.stopwatch != nil,
+            voiceMemo: model.voiceMemo != nil, shortcut: model.shortcut != nil)
         guard !sources.isEmpty else {
             if !model.appHidden.isEmpty { NotchModel.log.notice("Stepped aside for their app: [], nothing from an app") }
             return []

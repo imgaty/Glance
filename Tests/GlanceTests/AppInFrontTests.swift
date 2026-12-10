@@ -12,7 +12,7 @@ import Testing
 @testable import Glance
 
 /// A live activity steps aside while its own app is in front, or covers the display, and only that
-/// one; the rest stay.
+/// one; the rest stay. Music never does.
 @Suite("Activities stepping aside for their app")
 struct AppInFrontTests {
     private func call(_ app: String?, _ phase: CallShown.Phase) -> CallShown {
@@ -22,18 +22,18 @@ struct AppInFrontTests {
     @Test("Each activity's app, and those that never step aside")
     func sources() {
         let all = AppInFront.sources(
-            music: "com.spotify.client", call: call("com.apple.mobilephone", .connected(since: .now)), timer: true, stopwatch: true,
-            voiceMemo: true, shortcut: true)
-        #expect(all[.music] == ["com.spotify.client"])
+            call: call("com.apple.mobilephone", .connected(since: .now)), timer: true, stopwatch: true, voiceMemo: true, shortcut: true)
+        // Music stays whatever app is in front, as on Apple's own Mac island.
+        #expect(all[.music] == nil)
         #expect(all[.call] == [AppInFront.phone, AppInFront.faceTime])
         #expect(all[.timer] == [AppInFront.clock])
         #expect(all[.stopwatch] == [AppInFront.clock])
         #expect(all[.voiceMemo] == [AppInFront.voiceMemos])
         #expect(all[.shortcut] == [AppInFront.shortcuts])
         // A call that rings wants an answer; one without an app has nowhere to be.
-        let ringing = AppInFront.sources(music: nil, call: call("com.apple.FaceTime", .ringing), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
+        let ringing = AppInFront.sources(call: call("com.apple.FaceTime", .ringing), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
         #expect(ringing.isEmpty)
-        let nowhere = AppInFront.sources(music: nil, call: call(nil, .calling), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
+        let nowhere = AppInFront.sources(call: call(nil, .calling), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
         #expect(nowhere.isEmpty)
         // A helper's call shows in its app.
         #expect(AppInFront.callApps("com.hnc.Discord.helper.Renderer") == ["com.hnc.Discord"])
@@ -44,24 +44,24 @@ struct AppInFrontTests {
     @Test("A phone call steps aside with the Phone app in front, where macOS 27.3 places it, or FaceTime")
     func phoneCall() {
         let sources = AppInFront.sources(
-            music: nil, call: call("com.apple.mobilephone", .calling), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
+            call: call("com.apple.mobilephone", .calling), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.mobilephone", covering: nil) == [.call])
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.FaceTime", covering: nil) == [.call])
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: "com.apple.mobilephone") == [.call])
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: nil).isEmpty)
         // A FaceTime call doesn't step aside for the Phone app.
         let faceTime = AppInFront.sources(
-            music: nil, call: call("com.apple.FaceTime", .connected(since: .now)), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
+            call: call("com.apple.FaceTime", .connected(since: .now)), timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
         #expect(AppInFront.hidden(sources: faceTime, frontmost: "com.apple.mobilephone", covering: nil).isEmpty)
     }
 
     @Test("Only the activity whose app is in front, or covers the display, steps aside")
     func hidden() {
-        let sources: [NotchModel.Activity: Set<String>] = [.music: ["com.apple.Music"], .timer: [AppInFront.clock], .stopwatch: [AppInFront.clock]]
-        #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.Music", covering: nil) == [.music])
+        let sources: [NotchModel.Activity: Set<String>] = [.voiceMemo: [AppInFront.voiceMemos], .timer: [AppInFront.clock], .stopwatch: [AppInFront.clock]]
+        #expect(AppInFront.hidden(sources: sources, frontmost: AppInFront.voiceMemos, covering: nil) == [.voiceMemo])
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: AppInFront.clock) == [.timer, .stopwatch])
         #expect(AppInFront.hidden(sources: sources, frontmost: "com.apple.finder", covering: "com.apple.Safari").isEmpty)
-        #expect(AppInFront.hidden(sources: [:], frontmost: "com.apple.Music", covering: nil).isEmpty)
+        #expect(AppInFront.hidden(sources: [:], frontmost: AppInFront.voiceMemos, covering: nil).isEmpty)
     }
 
     @Test("Full screen, zoomed and filled windows cover the display; smaller ones don't")
@@ -133,29 +133,29 @@ struct AppInFrontTests {
     @Test("An activity that starts while its app is in front never comes in, and comes in once its app leaves")
     @MainActor func startsInFront() {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
-        var front: String? = "com.spotify.client"
+        var front: String? = AppInFront.clock
         model.appsInFront = {
-            AppInFront.hidden(sources: model.activity ? [.music: ["com.spotify.client"]] : [:], frontmost: front, covering: nil)
+            AppInFront.hidden(sources: model.timer != nil ? [.timer: [AppInFront.clock]] : [:], frontmost: front, covering: nil)
         }
-        model.changeActivityPresentation { model.activity = true }
+        model.changeActivityPresentation { model.timer = .running(until: .now + 60, total: 60) }
         #expect(model.activities.isEmpty)
-        #expect(model.appHidden == [.music])
+        #expect(model.appHidden == [.timer])
         // Nothing moved: no fold, no growth, no transition under way.
         #expect(!model.activityFolded && !model.activityOpening)
         #expect(model.activityTransitionTask == nil)
         // Its app gone from the front, the next change brings it in.
         front = "com.apple.finder"
         model.changeActivityPresentation {}
-        #expect(model.activities == [.music])
+        #expect(model.activities == [.timer])
         #expect(model.appHidden.isEmpty)
     }
 
     @Test("Opened, nothing steps aside or comes back until the notch closes")
     @MainActor func openStays() {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
-        model.activity = true
+        model.timer = .running(until: .now + 60, total: 60)
         model.state = .open
-        model.appsInFront = { [.music] }
+        model.appsInFront = { [.timer] }
         model.changeActivityPresentation {}
         #expect(model.appHidden.isEmpty)
     }
@@ -186,44 +186,14 @@ struct AppInFrontTests {
         #expect(AppInFront.display(of: nil, windows: onMain, screens: screens) == nil)
     }
 
-    @Test("Music in front on one display steps aside there, and keeps showing on the other")
+    @Test("Clock in front on one display steps its timer aside there, and it keeps showing on the other")
     func perDisplay() {
-        let sources = AppInFront.sources(music: "com.apple.Music", call: nil, timer: false, stopwatch: false, voiceMemo: false, shortcut: false)
-        let windows: [(app: String?, frame: CGRect)] = [("com.apple.Music", CGRect(x: 300, y: 200, width: 1000, height: 700))]
-        let front = AppInFront.display(of: "com.apple.Music", windows: windows, screens: [Self.main, Self.left])
+        let sources = AppInFront.sources(call: nil, timer: true, stopwatch: false, voiceMemo: false, shortcut: false)
+        let windows: [(app: String?, frame: CGRect)] = [(AppInFront.clock, CGRect(x: 300, y: 200, width: 1000, height: 700))]
+        let front = AppInFront.display(of: AppInFront.clock, windows: windows, screens: [Self.main, Self.left])
         for screen in [Self.main, Self.left] {
-            let hidden = AppInFront.hidden(sources: sources, frontmost: front == screen ? "com.apple.Music" : nil, covering: nil)
-            #expect(hidden == (screen == Self.main ? [.music] : []))
+            let hidden = AppInFront.hidden(sources: sources, frontmost: front == screen ? AppInFront.clock : nil, covering: nil)
+            #expect(hidden == (screen == Self.main ? [.timer] : []))
         }
-    }
-
-    @Test("A new song stepped aside never widens the notch with nothing in it; beside another activity it takes the notch")
-    @MainActor func announcementWithNothingShown() {
-        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
-        model.activity = true
-        model.popWing = 160
-        model.pop = true
-        #expect(model.wing == 160)
-        model.appHidden = [.music]
-        #expect(model.wing == 0)
-        // A timer with the notch and the song beside it: the song takes the notch while it's
-        // announced, and gives it back after.
-        let beside = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
-        beside.changeActivityPresentation { beside.timer = .running(until: .now + 60, total: 60) }
-        beside.changeActivityPresentation { beside.activity = true }
-        // Out of the housing, where the wings show.
-        beside.cancelActivityTransition()
-        beside.popWing = 160
-        beside.pop = true
-        #expect(beside.activities == [.music, .timer])
-        #expect(beside.wing == 160)
-        // Stepped aside for its app, the timer keeps the notch as wide as it needs.
-        beside.appHidden = [.music]
-        #expect(beside.activities == [.timer])
-        #expect(beside.wing != 160)
-        beside.appHidden = []
-        beside.pop = false
-        #expect(beside.activities == [.timer, .music])
-        beside.cancelActivityTransition()
     }
 }

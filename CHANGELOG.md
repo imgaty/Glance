@@ -10,6 +10,10 @@
 
 ### Live Activities
 
+- Changed music to stay in the notch whatever app is in front, as on Apple's
+  MacBook Pro, rather than stepping aside while the app playing it is in front
+  or fills the display.
+
 - Added calls through your iPhone as macOS 27.3 shows them, a banner under the
   menu bar and then a pill in it: the notch shows the call in their place,
   with Accept and Decline, and macOS's banner and pill stay out of sight. A
@@ -42,15 +46,12 @@
 
 - Added a live activity stepping aside while its own app is in front, as on
   the iPhone, on the display that app's frontmost window is on, and on a
-  display where one of that app's windows is full screen or fills it: music
-  for the app playing it, a call for its app, a timer or the stopwatch for
-  `Clock`, a voice memo for `Voice Memos` and a shortcut for `Shortcuts`. The
-  notch on any other display keeps showing it. One that starts while its app
-  is in front doesn't show at all, and each comes back once you switch away. A
-  call that rings and an alarm always show.
-
-- Fixed the notch widening with nothing in it as a new song started while the
-  music had stepped aside for its app.
+  display where one of that app's windows is full screen or fills it: a call
+  for its app, a timer or the stopwatch for `Clock`, a voice memo for
+  `Voice Memos` and a shortcut for `Shortcuts`. The notch on any other display
+  keeps showing it. One that starts while its app is in front doesn't show at
+  all, and each comes back once you switch away. A call that rings and an
+  alarm always show.
 
 - Changed a new song beside other live activities to fold them all into the
   notch together, show the song's cover, name and artist in the notch, and
@@ -90,6 +91,10 @@
   covered one of its banners on macOS 27.3, as when AirPods connect. The cover
   now shows still pictures of what's behind the banner, taken one after
   another, which bring up no pill.
+
+- Fixed macOS's banner for AirPods connecting sometimes showing under the menu
+  bar on macOS 27.3, when a banner for their listening mode came first and the
+  Connected banner took its place.
 
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
