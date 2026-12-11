@@ -202,7 +202,7 @@ final class DeviceWatch {
         BannerCover.shared.start()
         MenuBarBanners.shared.watch { [weak self] taken in
             self?.readBatteries()
-            if let taken { self?.bannerTaken(taken) } else { BannerCover.shared.release() }
+            if let taken { self?.bannerTaken(taken) }
         }
         readBatteries()
     }

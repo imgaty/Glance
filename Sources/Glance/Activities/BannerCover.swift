@@ -11,7 +11,7 @@ import os
 
 /// On macOS 27.3 the menu bar holds its banners where it put them: moved out of sight, the AirPods
 /// banner is back within 20 ms, every time, for as long as it shows (seen 2026-12-04, 49 and 85 moves
-/// in 1.5 s). So each banner the notch says too (see `MenuBarBanners.hides`) is covered instead, by a
+/// in 1.5 s). So every banner is covered instead, whatever the notch says of it (see `covers`), by a
 /// window of Glance's above it showing what's behind the banner, pictured anew about 15 times a second
 /// (see `Mirror`): ScreenCaptureKit pictures the
 /// screen without the menu bar's app, whose windows the banner is one of, and the cover is left out of
@@ -25,13 +25,11 @@ import os
 /// running low (seen 2026-12-09, when both low battery banners showed, uncovered). Control Center logs
 /// `Did activate assertion for …` about 35 ms ahead of every banner it really shows, naming its kind,
 /// which is all there is for a Focus or the Mac running low (the Focus banner showed beside the notch
-/// on 2026-12-09). A device's banner hangs under the Sound item in the menu bar, or in the middle of
-/// the display when it can't (both seen 2026-12-04), so both places are covered until the banner's own
-/// window says where it is; the others, the middle; then only the window is, until it's gone. One left
-/// for a device the notch doesn't show is uncovered at once (see `MenuBarBanners.leftShowing`). Of
-/// AirPods' banners only those saying they connected or run low: the others ask for something, to move
-/// the sound or to pair, and stay. Without Screen Recording or Accessibility nothing is covered, as
-/// before.
+/// on 2026-12-09). A banner hangs under the Sound item in the menu bar, or in the middle of the
+/// display (a device's seen in both on 2026-12-04, the sound's under Sound on 2026-12-10, where it
+/// showed a moment before its window was found, as only the middle was covered for it), so both
+/// places are covered until the banner's own window says where it is; then only the window is,
+/// until it's gone. Without Screen Recording or Accessibility nothing is covered, as before.
 @MainActor
 final class BannerCover {
     static let shared = BannerCover()
@@ -42,7 +40,7 @@ final class BannerCover {
     nonisolated static let predicate =
         #"(process == "audioaccessoryd" AND (eventMessage BEGINSWITH "PostingBanner: Type" OR eventMessage BEGINSWITH "Low Battery banner: "))"#
         + #" OR (process == "ControlCenter" AND eventMessage BEGINSWITH "Did activate assertion for ")"#
-    /// Every banner the cover may be wanted for.
+    /// Every banner the notch says too.
     nonisolated static let banners: [MenuBarBanners.Banner] = [.device, .lowBattery, .focus]
     /// The menu bar's own app, whose windows are left out of the cover's picture.
     nonisolated static let menuBarAgent = "com.apple.MenuBarAgent"
@@ -106,11 +104,14 @@ final class BannerCover {
         finish("Glance quit")
     }
 
-    /// The notch says what some banner does, so it's covered when it comes: as `MenuBarBanners` hides it.
-    nonisolated static var hidesAny: Bool { banners.contains { MenuBarBanners.hides($0) } }
+    /// Whether macOS's banners are covered: every one, whatever the notch says of it, while the notch
+    /// is on. The user, 2026-12-11: "I don't want to see any banner."
+    nonisolated static func covers(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: Preferences.notchEnabled)
+    }
 
     private func update() {
-        let on = Self.hidesAny
+        let on = Self.covers()
         guard on != wanted else { return }
         wanted = on
         if on {
@@ -136,9 +137,6 @@ final class BannerCover {
             let chunk = handle.availableData
             guard !chunk.isEmpty else { return }
             let messages = buffer.lines(adding: chunk).compactMap(Self.message)
-            for posted in messages.compactMap(Self.posted) where posted.type != "Connected" {
-                Self.log.notice("\(posted.type, privacy: .public) banner for \(posted.name, privacy: .public): left, it asks for something")
-            }
             let announced = messages.compactMap(Self.announced)
             guard !announced.isEmpty else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { for banner in announced { BannerCover.shared.said(banner) } } }
@@ -221,15 +219,13 @@ final class BannerCover {
         return String(rest[..<end])
     }
 
-    /// A banner said to come that the notch may say too, what it is and whom it's for, from a line of
-    /// audioaccessoryd's or Control Center's; nil for any other. Control Center names each banner
-    /// it shows by its kind, then what it says:
+    /// A banner said to come, what it is and whom it's for, from a line of audioaccessoryd's or Control
+    /// Center's; nil for any other. Every banner is covered (see `covers`), those asking for something
+    /// too, to move the sound or to pair, and any kind the notch has nothing for, its kind then its
+    /// name. Control Center names each banner it shows by its kind, then what it says:
     /// `Did activate assertion for FocusModeSystemBannerContent(activity.name: Reduce Interruptions, isOn: false)`.
-    nonisolated static func announced(_ message: String) -> (banner: MenuBarBanners.Banner, name: String)? {
-        if let posted = posted(message) {
-            // The others ask for something, to move the sound or to pair, and stay.
-            return posted.type == "Connected" ? (.device, posted.name) : nil
-        }
+    nonisolated static func announced(_ message: String) -> (banner: MenuBarBanners.Banner?, name: String)? {
+        if let posted = posted(message) { return (.device, posted.name) }
         if let name = lowBatteryName(message) { return (.device, name) }
         let prefix = "Did activate assertion for "
         guard message.hasPrefix(prefix) else { return nil }
@@ -240,18 +236,18 @@ final class BannerCover {
             let end = rest.firstIndex { $0 == "," || $0 == ")" } ?? rest.endIndex
             return String(rest[..<end])
         }
-        if content.hasPrefix("SmartRoutingSystemBannerContent(") {
-            guard let event = field("event"), event == "connected" || event == "lowBattery" else { return nil }
+        if content.hasPrefix("SmartRoutingSystemBannerContent(") || content.hasPrefix("ListeningModeSystemBannerContent(") {
             return (.device, field("title") ?? "")
         }
         if content.hasPrefix("AccessorySystemBannerContent(") { return (.device, field("title") ?? "an accessory") }
         if content.hasPrefix("LowBatterySystemBannerContent(") { return (.lowBattery, "the Mac") }
         if content.hasPrefix("FocusModeSystemBannerContent(") { return (.focus, field("activity.name") ?? "a Focus") }
-        return nil
+        guard let kind = content.range(of: "SystemBannerContent(") else { return nil }
+        return (nil, String(content[..<kind.lowerBound]))
     }
 
-    private func said(_ banner: (banner: MenuBarBanners.Banner, name: String)) {
-        guard MenuBarBanners.hides(banner.banner) else { return }
+    private func said(_ banner: (banner: MenuBarBanners.Banner?, name: String)) {
+        guard Self.covers() else { return }
         guard AXIsProcessTrusted() else {
             Self.log.notice("Banner for \(banner.name, privacy: .public) not covered: no Accessibility")
             return
@@ -261,7 +257,7 @@ final class BannerCover {
             Self.log.notice("Banner for \(banner.name, privacy: .public) not covered: no Screen Recording")
             return
         }
-        cover(banner.name, under: banner.banner == .device)
+        cover(banner.name)
     }
 
     // MARK: Where the banner goes
@@ -410,11 +406,13 @@ final class BannerCover {
 
     // MARK: Covering
 
-    /// Covers a banner said to come, in the middle of the display, and under the Sound item too for a
-    /// device's, which hangs there.
-    private func cover(_ name: String, under sound: Bool) {
-        guard current == nil else {
-            Self.log.notice("Banner for \(name, privacy: .public) said again while one's covered")
+    /// Covers a banner said to come, under the Sound item, where a device's and the sound's have hung,
+    /// and in the middle of the display, where a Focus's has, both until its window says where it is.
+    /// One said while another's covered may come anywhere, so both places are covered again at once.
+    private func cover(_ name: String) {
+        if let current {
+            current.renew()
+            place(current, for: name, again: true)
             return
         }
         nextNumber += 1
@@ -429,12 +427,17 @@ final class BannerCover {
         current = covering
         covering.start(content: content)
         if content == nil { fetchContent() }
-        let middle = Self.expected(sound: nil, displays: [display], menuBarHeight: { _ in top - display.minY })
-        for place in middle { covering.add(place) }
-        guard sound else {
-            Self.log.notice("Banner for \(name, privacy: .public) said to come: covering \(middle.map { "\($0)" }.joined(separator: " and "), privacy: .public)")
-            return
-        }
+        place(covering, for: name, again: false)
+    }
+
+    /// The places a banner's expected, covered: the middle at once, and under the Sound item once
+    /// it's read, which takes a few milliseconds.
+    private func place(_ covering: Covering, for name: String, again: Bool) {
+        let strip = covering.strip
+        let display = covering.display
+        let top = strip.minY
+        for place in Self.expected(sound: nil, displays: [display], menuBarHeight: { _ in top - display.minY }) { covering.add(place) }
+        let displays = Self.displays()
         let heights = displays.map { Self.menuBarHeight($0) }
         Task.detached(priority: .userInitiated) {
             let sound = Self.soundItem()
@@ -448,7 +451,7 @@ final class BannerCover {
                     BannerCover.shared.lastDisplay = other
                 }
                 Self.log.notice(
-                    "Banner for \(name, privacy: .public) said to come: covering \(shown.map { "\($0)" }.joined(separator: " and "), privacy: .public)"
+                    "Banner for \(name, privacy: .public) said to come\(again ? " while one's covered" : "", privacy: .public): covering \(shown.map { "\($0)" }.joined(separator: " and "), privacy: .public)"
                 )
                 if shown.count < places.count {
                     Self.log.notice("Sound is on another display than the one pictured: the banner waits for its window")
@@ -469,12 +472,6 @@ final class BannerCover {
         }
     }
 
-    /// A device's banner was left showing, for a device the notch doesn't show: uncovered at once.
-    func release() {
-        guard current != nil else { return }
-        finish("left showing for a device the notch doesn't show")
-    }
-
     fileprivate func finish(_ why: String, of covering: Covering? = nil) {
         guard let current, covering == nil || covering === current else { return }
         self.current = nil
@@ -491,7 +488,11 @@ private final class Covering {
     let strip: CGRect
     let display: CGRect
     let said: ContinuousClock.Instant
+    /// When it was last said to show, which keeps it covered up to `BannerCover.longest` after.
+    nonisolated private let lastSaid: OSAllocatedUnfairLock<ContinuousClock.Instant>
     private var covers: [Cover] = []
+    /// Where the banners were found: the covers are kept to these once none's expected elsewhere.
+    private var found: [CGRect] = []
     private let mirror: Mirror
     private var watching: Task<Void, Never>?
     private var shownAfter: Duration?
@@ -504,7 +505,13 @@ private final class Covering {
         self.strip = strip
         self.display = display
         self.said = said
+        lastSaid = OSAllocatedUnfairLock(initialState: said)
         mirror = Mirror(strip: strip, display: display)
+    }
+
+    /// Said to show again: covered as long again.
+    func renew() {
+        lastSaid.withLock { $0 = .now }
     }
 
     /// A place covered, kept inside the strip.
@@ -560,10 +567,15 @@ private final class Covering {
             await MainActor.run { self.seen(found.frame) }
             var banners = BannerCover.Banners(existing: existing, strip: strip, known: [found.id])
             var missing = 0
-            while !Task.isCancelled, ContinuousClock.now - said < BannerCover.longest, missing < 2 {
+            var wasWaiting = true
+            while !Task.isCancelled, ContinuousClock.now - lastSaid.withLock({ $0 }) < BannerCover.longest, missing < 2 {
                 let read = banners.read(Self.menuBarWindows(of: agent))
                 for frame in read.new { await MainActor.run { self.another(frame) } }
-                missing = read.showing ? 0 : missing + 1
+                // One said a moment ago may not be made yet; once it's late, its places are left.
+                let waiting = ContinuousClock.now - lastSaid.withLock({ $0 }) < BannerCover.comesWithin
+                if wasWaiting, !waiting { await MainActor.run { self.trim() } }
+                wasWaiting = waiting
+                missing = read.showing || waiting ? 0 : missing + 1
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard !Task.isCancelled else { return }
@@ -584,25 +596,34 @@ private final class Covering {
     /// Where the banner really is: covered there, and nowhere else.
     private func seen(_ frame: CGRect) {
         guard !closed else { return }
+        found.append(frame)
         add(frame)
-        let place = frame.insetBy(dx: -BannerCover.margin, dy: 0)
-        covers.removeAll { cover in
-            guard !cover.area.intersects(place) else { return false }
-            cover.close()
-            return true
-        }
+        trim()
         BannerCover.log.notice(
             "Banner \(self.number, privacy: .public) made at \("\(frame)", privacy: .public), \(Self.ms(.now - self.said), privacy: .public) after it was said to come"
         )
     }
 
-    /// Another banner made while the first shows, which may take its place: covered too.
+    /// Another banner made while the first shows, which may take its place: covered too, and the
+    /// places it was expected at are left.
     private func another(_ frame: CGRect) {
         guard !closed else { return }
+        found.append(frame)
         add(frame)
+        trim()
         BannerCover.log.notice(
             "Banner \(self.number, privacy: .public): another made at \("\(frame)", privacy: .public), \(Self.ms(.now - self.said), privacy: .public) after it was said to come"
         )
+    }
+
+    /// Only where banners were found stays covered.
+    private func trim() {
+        let places = found.map { $0.insetBy(dx: -BannerCover.margin, dy: 0) }
+        covers.removeAll { cover in
+            guard !places.contains(where: cover.area.intersects) else { return false }
+            cover.close()
+            return true
+        }
     }
 
     func close(_ why: String) {

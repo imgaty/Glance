@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 10 December 2026`
+`Created: 11 October 2026` | `Last updated: 11 December 2026`
 
 <br>
 
@@ -95,6 +95,12 @@
 - Fixed macOS's banner for AirPods connecting sometimes showing under the menu
   bar on macOS 27.3, when a banner for their listening mode came first and the
   Connected banner took its place.
+
+- Changed Glance to cover all of macOS's banners under the menu bar on macOS
+  27.3 while the notch is on, whatever live activities are turned on,
+  including those that ask for something, like moving AirPods' sound to the
+  Mac. Each is covered both under the Sound item and in the middle of the menu
+  bar, so none shows for a moment before Glance finds it.
 
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now

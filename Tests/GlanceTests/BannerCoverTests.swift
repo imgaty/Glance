@@ -78,13 +78,35 @@ struct BannerCoverTests {
         #expect(BannerCover.announced("Did activate assertion for LowBatterySystemBannerContent(level: 0.1)")?.banner == .lowBattery)
     }
 
-    @Test("Banners asking for something, or with nothing in the notch, are left")
-    func leftAlone() {
-        #expect(BannerCover.announced("PostingBanner: Type Reverse, Name Airpods Pro, Addr 00:11, PID 0x2024, Timeout 8.000") == nil)
-        #expect(BannerCover.announced("Did activate assertion for SmartRoutingSystemBannerContent(event: reverseRoute, title: Airpods Pro, message: Move to Mac)") == nil)
-        for line in [Self.lines.volume, Self.lines.brightness, Self.lines.listening, "Did present banner of type FocusModeSystemBannerContent: true"] {
+    @Test("Every banner is covered: those asking for something, and kinds the notch has nothing for")
+    func everyBanner() {
+        let reverse = BannerCover.announced("PostingBanner: Type Reverse, Name Airpods Pro, Addr 00:11, PID 0x2024, Timeout 8.000")
+        #expect(reverse?.banner == .device && reverse?.name == "Airpods Pro")
+        let move = BannerCover.announced("Did activate assertion for SmartRoutingSystemBannerContent(event: reverseRoute, title: Airpods Pro, message: Move to Mac)")
+        #expect(move?.banner == .device && move?.name == "Airpods Pro")
+        let listening = BannerCover.announced(Self.lines.listening)
+        #expect(listening?.banner == .device && listening?.name == "Airpods Pro")
+        let unknown = BannerCover.announced("Did activate assertion for GameControllerSystemBannerContent(title: Controller)")
+        #expect(unknown != nil && unknown?.banner == nil && unknown?.name == "GameController")
+        // What isn't a banner said to come.
+        for line in [
+            "Did present banner of type FocusModeSystemBannerContent: true", "Did present banner of type VolumeSystemBannerContent: true",
+            "Did activate assertion for MenuBarVisibility(reason: fullScreen)",
+        ] {
             #expect(BannerCover.announced(line) == nil)
         }
+    }
+
+    @Test("Banners are covered while the notch is on, whatever its live activities")
+    func covers() throws {
+        let name = "BannerCoverTests.covers"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: Preferences.notchEnabled)
+        for key in [Preferences.activityDevices, Preferences.activityLowBattery, Preferences.activityFocus] { defaults.set(false, forKey: key) }
+        #expect(BannerCover.covers(defaults: defaults))
+        defaults.set(false, forKey: Preferences.notchEnabled)
+        #expect(!BannerCover.covers(defaults: defaults))
     }
 
     @Test("The log is asked for each line a banner is said to come by, and nothing else")
