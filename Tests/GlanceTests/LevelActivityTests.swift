@@ -1,0 +1,107 @@
+import Foundation
+import SwiftUI
+import Testing
+
+@testable import Glance
+
+/// The sound and the brightness, as macOS 27.3's banner for them shows them and as Control Center
+/// logs their keys (seen 2026-12-09 and read from SystemBannerUI on 2026-12-10).
+@Suite("Volume and brightness")
+struct LevelActivityTests {
+    @Test("Each symbol changes where SystemBannerUI changes it")
+    func symbols() {
+        #expect(LevelKind.volume.symbol(at: 0) == "speaker.slash")
+        #expect(LevelKind.volume.symbol(at: 0.000_9) == "speaker.slash")
+        #expect(LevelKind.volume.symbol(at: 0.001) == "speaker.wave.1")
+        #expect(LevelKind.volume.symbol(at: 0.332) == "speaker.wave.1")
+        #expect(LevelKind.volume.symbol(at: 0.333) == "speaker.wave.2")
+        #expect(LevelKind.volume.symbol(at: 0.666) == "speaker.wave.2")
+        #expect(LevelKind.volume.symbol(at: 0.667) == "speaker.wave.3")
+        #expect(LevelKind.volume.symbol(at: 1) == "speaker.wave.3")
+        #expect(LevelKind.display.symbol(at: 0.332) == "sun.min")
+        #expect(LevelKind.display.symbol(at: 0.333) == "sun.max")
+        #expect(LevelKind.keyboard.symbol(at: 0.332) == "light.min")
+        #expect(LevelKind.keyboard.symbol(at: 0.333) == "light.max")
+    }
+
+    @Test("The symbol bounces only as the level it shows reaches an end")
+    func bounces() {
+        let half = LevelShown(kind: .volume, value: 0.5)
+        #expect(half.changed(to: .volume, value: 1, showing: true).bounces == 1)
+        #expect(half.changed(to: .volume, value: 0, showing: true).bounces == 1)
+        #expect(half.changed(to: .volume, value: 0.5625, showing: true).bounces == 0)
+        // Pressed again at the end, coming already at it, or another level taking its place: still.
+        let full = LevelShown(kind: .volume, value: 1, bounces: 3)
+        #expect(full.changed(to: .volume, value: 1, showing: true).bounces == 3)
+        #expect(half.changed(to: .volume, value: 1, showing: false).bounces == 0)
+        #expect(half.changed(to: .display, value: 1, showing: true).bounces == 0)
+        #expect(half.changed(to: .volume, value: 1.4, showing: true).value == 1)
+    }
+
+    @Test("Control Center's lines say which level changed, and to what as a banner starts")
+    func lines() {
+        let present = LevelWatch.said("Did present banner of type VolumeSystemBannerContent: true")
+        #expect(present?.kind == .volume && present?.value == nil)
+        let activate = LevelWatch.said("Did activate assertion for DisplayBrightnessSystemBannerContent(value: 0.5625, range: 0.0...1.0, isEnabled: true)")
+        #expect(activate?.kind == .display && activate?.value == 0.5625)
+        #expect(LevelWatch.said("Did present banner of type KeyboardBrightnessSystemBannerContent: true")?.kind == .keyboard)
+        #expect(LevelWatch.said("Did present banner of type VolumeSystemBannerContent: false") == nil)
+        #expect(LevelWatch.said("Did present banner of type FocusModeSystemBannerContent: true") == nil)
+        #expect(LevelWatch.said("Did activate assertion for FocusModeSystemBannerContent(activity.name: Work, isOn: true)") == nil)
+    }
+
+    @Test("The log is asked only for the sound's and the brightness's banners")
+    func predicate() {
+        let predicate = NSPredicate(format: LevelWatch.predicate)
+        func matches(_ process: String, _ message: String) -> Bool { predicate.evaluate(with: ["process": process, "eventMessage": message]) }
+        #expect(matches("ControlCenter", "Did present banner of type VolumeSystemBannerContent: true"))
+        #expect(matches("ControlCenter", "Did present banner of type DisplayBrightnessSystemBannerContent: true"))
+        #expect(matches("ControlCenter", "Did activate assertion for KeyboardBrightnessSystemBannerContent(value: 1.0, range: 0.0...1.0, isEnabled: true)"))
+        #expect(!matches("ControlCenter", "Did present banner of type FocusModeSystemBannerContent: true"))
+        #expect(!matches("ControlCenter", "Did activate assertion for FocusModeSystemBannerContent(activity.name: Work, isOn: true)"))
+        #expect(!matches("MenuBarAgent", "Did present banner of type VolumeSystemBannerContent: true"))
+    }
+
+    @Test("As wide as macOS's banner whatever the notch, and as tall as the notch twice and its row")
+    func layout() {
+        #expect(LevelLayout.height(restingHeight: 34) == 79)
+        #expect(LevelLayout.height(restingHeight: 32) == 75)
+        #expect(LevelLayout.wing(closedWidth: 59) == 125)
+        #expect(LevelLayout.wing(closedWidth: 185) == 62)
+        #expect(LevelLayout.symbolLeading + LevelLayout.symbolColumn + LevelLayout.symbolTrailing + LevelLayout.slider.width + 31 == LevelLayout.width)
+    }
+
+    @Test("Shown only with the notch and its switch on, and not at the bench")
+    func shows() throws {
+        let name = "LevelActivityTests.shows"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: Preferences.notchEnabled)
+        defaults.set(true, forKey: Preferences.activityLevels)
+        #expect(LevelWatch.shows(defaults: defaults, atBench: false))
+        #expect(!LevelWatch.shows(defaults: defaults, atBench: true))
+        defaults.set(false, forKey: Preferences.activityLevels)
+        #expect(!LevelWatch.shows(defaults: defaults, atBench: false))
+        defaults.set(true, forKey: Preferences.activityLevels)
+        defaults.set(false, forKey: Preferences.notchEnabled)
+        #expect(!LevelWatch.shows(defaults: defaults, atBench: false))
+    }
+
+    @Test("A level shows at once in place of what shows, which comes back after it")
+    @MainActor
+    func jumpsAhead() {
+        let activities = Activities()
+        let focus = NotchAlert(kind: .focus, content: .status(symbol: "moon.fill", tint: .indigo, text: "On"), spoken: "Do Not Disturb, On")
+        let charging = NotchAlert(kind: .charging, content: .status(symbol: "bolt.fill", tint: .green, text: "Charging"), spoken: "Charging")
+        activities.post(focus)
+        activities.post(charging)
+        let level = NotchAlert(kind: .level, content: .level, spoken: "Sound, 50%", seconds: LevelActivity.seconds)
+        activities.level(level)
+        #expect(activities.alert?.id == level.id)
+        #expect(activities.waiting.map(\.id) == [focus.id, charging.id])
+        // Pressed again, the same one stays.
+        activities.level(NotchAlert(kind: .level, content: .level, spoken: "Sound, 56%", seconds: LevelActivity.seconds))
+        #expect(activities.alert?.id == level.id)
+        #expect(activities.waiting.count == 2)
+    }
+}

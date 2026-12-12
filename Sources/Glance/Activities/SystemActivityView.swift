@@ -108,6 +108,11 @@ struct SystemActivityView: View {
                     // Its buttons inside, which VoiceOver can press.
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(alert.spoken)
+            } else if let alert = shownAlert, case .level = alert.content {
+                LiveLevelView(restingHeight: restingHeight)
+                    .modifier(IslandReveal(hidden: self.alert == nil))
+                    .id(alert.id)
+                    .transition(IslandMotion.fade)
             } else if let alert = shownAlert, case .lowBattery(let percent) = alert.content {
                 LowBatteryView(percent: percent, restingHeight: restingHeight, hovered: hoveredButton == .lowPower)
                     .modifier(IslandReveal(hidden: self.alert == nil))
@@ -352,7 +357,7 @@ struct SystemActivityView: View {
         case .status(let symbol, let tint, _, _):
             ArrivingSymbol(symbol: symbol, color: tint, size: size + 2, side: side)
         // Laid out on their own (see `TimerDoneView`, `LowBatteryView` and `IncomingCallView`).
-        case .timerDone, .lowBattery, .incomingCall, .alarm:
+        case .timerDone, .lowBattery, .incomingCall, .alarm, .level:
             EmptyView()
         }
     }
@@ -372,7 +377,7 @@ struct SystemActivityView: View {
         case .status(_, let tint, let text, _):
             MarqueeText(text: text, font: IslandType.font(size, weight: .semibold, restingHeight: restingHeight), active: true, alignment: .trailing)
                 .foregroundStyle(tint)
-        case .timerDone, .lowBattery, .incomingCall, .alarm:
+        case .timerDone, .lowBattery, .incomingCall, .alarm, .level:
             EmptyView()
         }
     }
@@ -485,6 +490,7 @@ struct SystemActivityView: View {
         if case .incomingCall(let call) = alert.content {
             return IncomingCallView.wing(for: call, restingHeight: restingHeight, closedWidth: closedWidth)
         }
+        if case .level = alert.content { return LevelLayout.wing(closedWidth: closedWidth) }
         if case .lowBattery(let percent) = alert.content {
             return LowBatteryLayout.wing(percent: percent, restingHeight: restingHeight, closedWidth: closedWidth)
         }
@@ -498,7 +504,7 @@ struct SystemActivityView: View {
         let (inset, outset) = insets(for: alert.content, restingHeight: restingHeight)
         let (left, right): (CGFloat, CGFloat) =
             switch alert.content {
-            case .device, .timerDone, .lowBattery, .incomingCall, .alarm:
+            case .device, .timerDone, .lowBattery, .incomingCall, .alarm, .level:
                 (0, 0)
             case .battery(let title, let level):
                 (

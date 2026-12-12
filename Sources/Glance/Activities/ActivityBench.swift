@@ -23,6 +23,8 @@ final class ActivityBench {
 
     enum Scene: String, CaseIterable {
         case focus
+        /// Made-up presses of the sound and brightness keys, nothing real changed.
+        case levels
         /// The made-up song, the player opened from it and closed again and again, as a click would.
         case musicOpened
         /// The made-up song with its background, the player opened and turned to the tray and back
@@ -67,12 +69,13 @@ final class ActivityBench {
         var playsMusic: Bool { self == .music || self == .musicOpened || self == .musicPaging || self == .volumeSweep || self == .volumeSlider || self == .lyrics }
 
         /// Said for a moment, with no view of its own to open to.
-        var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus].contains(self) }
+        var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus, .levels].contains(self) }
 
         /// How the menu names it, in English, as the menu is only in builds made from source.
         var title: String {
             switch self {
             case .focus: "Focus Change"
+            case .levels: "Volume and Brightness"
             case .music: "Music"
             case .musicOpened: "Music, Opened and Closed"
             case .musicPaging: "Music, Player and Tray"
@@ -154,7 +157,7 @@ final class ActivityBench {
                 ]
             ),
             ("Shortcuts", [.shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent]),
-            ("Announced", [.focus, .charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery]),
+            ("Announced", [.focus, .levels, .charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery]),
         ]
 
         /// What can be tried beside another: all but those that touch something real.
@@ -203,7 +206,7 @@ final class ActivityBench {
         var off: [String: Any] = [:]
         for key in [
             Preferences.liveActivity, Preferences.musicTrackPop, Preferences.lyrics, Preferences.tray, Preferences.swipeToSkip,
-            Preferences.activityAlarms, Preferences.activityFocus, Preferences.activityCharging, Preferences.activityLowBattery, Preferences.activityDevices, Preferences.activityAirDrop,
+            Preferences.activityAlarms, Preferences.activityFocus, Preferences.activityLevels, Preferences.activityCharging, Preferences.activityLowBattery, Preferences.activityDevices, Preferences.activityAirDrop,
             Preferences.activityClockTimers, Preferences.activityStopwatch, Preferences.activityScreenRecording, Preferences.activityVoiceMemos,
             Preferences.activityScreenSharing, Preferences.activityRecognition, Preferences.activityShortcuts,
         ] { off[key] = false }
@@ -295,11 +298,32 @@ final class ActivityBench {
         case .voiceMemo: await voiceMemo(paused: false)
         case .voiceMemoPaused: await voiceMemo(paused: true)
         case .focus: await announce([{ Self.focus() }], every: 6)
+        case .levels: await levels()
         case .charging: await announce(Self.charging(), every: 6)
         case .lowBattery, .lowBatteryReal: await announce(Self.lowBatteries(), every: 10)
         case .headphones: await announce(Self.headphones(), every: 6)
         case .deviceBattery: await announce(Self.deviceBatteries(), every: 6)
         case .caseBattery: await announce(Self.caseBatteries(), every: 6)
+        }
+    }
+
+    /// The keys pressed as macOS steps them, by sixteenths: the sound up to full and once more,
+    /// then down to nothing, bouncing at each end; the display's brightness up; the keyboard's down.
+    /// Each stops long enough to fold away. Only what's shown changes.
+    private func levels() async {
+        let presses: [(LevelKind, [Int])] = [
+            (.volume, Array(10...16) + [16, 16]), (.volume, Array((0...6).reversed())),
+            (.display, Array(3...9)), (.keyboard, Array((4...16).reversed())),
+        ]
+        while !Task.isCancelled {
+            for (kind, steps) in presses {
+                for step in steps {
+                    LevelActivity.shared.changed(kind, to: Double(step) / 16)
+                    await wait(0.25)
+                }
+                await wait(2.5)
+                guard !Task.isCancelled else { return }
+            }
         }
     }
 

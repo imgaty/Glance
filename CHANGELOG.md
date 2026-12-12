@@ -10,6 +10,12 @@
 
 ### Live Activities
 
+- Added the volume, the display's brightness and the keyboard's to the notch on
+  macOS 27.3 as you press their keys, as macOS's own banners show them: a symbol
+  and a slider in 16 steps. They come in place of whatever the notch shows,
+  which comes back a second after the last press. Turn them off with `Volume and
+  Brightness` in **Settings > Live Activities**.
+
 - Changed music to stay in the notch whatever app is in front, as on Apple's
   MacBook Pro, rather than stepping aside while the app playing it is in front
   or fills the display.

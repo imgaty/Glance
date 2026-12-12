@@ -382,6 +382,7 @@ enum Preferences {
             activityRecognition: true,
             activityShortcuts: true,
             activityFocus: true,
+            activityLevels: true,
             activityClockTimers: true,
             // Off: macOS keeps its timer out of the menu bar once it's taken out, after Glance is gone.
             clockTimerHidesMenuBar: false,
@@ -496,6 +497,9 @@ enum Preferences {
     static let activityRecognition = "activityRecognition"
     static let activityShortcuts = "activityShortcuts"
     static let activityFocus = "activityFocus"
+    /// The sound and the brightness, changed by their keys, show in place of macOS's banners for them
+    /// (see `LevelActivity`).
+    static let activityLevels = "activityLevels"
     /// Clock's timers show (see ClockActivity), and while one does, the menu bar's own is taken out;
     /// and Clock's stopwatch shows.
     static let activityClockTimers = "activityClockTimers"

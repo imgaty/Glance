@@ -25,11 +25,13 @@ import os
 /// running low (seen 2026-12-09, when both low battery banners showed, uncovered). Control Center logs
 /// `Did activate assertion for …` about 35 ms ahead of every banner it really shows, naming its kind,
 /// which is all there is for a Focus or the Mac running low (the Focus banner showed beside the notch
-/// on 2026-12-09). A banner hangs under the Sound item in the menu bar, or in the middle of the
-/// display (a device's seen in both on 2026-12-04, the sound's under Sound on 2026-12-10, where it
-/// showed a moment before its window was found, as only the middle was covered for it), so both
-/// places are covered until the banner's own window says where it is; then only the window is,
-/// until it's gone. Without Screen Recording or Accessibility nothing is covered, as before.
+/// on 2026-12-09), or the sound and the brightness, whose banner stays a second after each press of
+/// their keys, each logged as `Did present banner of type …`, and is covered as long. A banner hangs
+/// under the Sound item in the menu bar, or in the middle of the display (a device's seen in both on
+/// 2026-12-04, the sound's under Sound on 2026-12-10, where it showed a moment before its window was
+/// found, as only the middle was covered for it), so both places are covered until the banner's own
+/// window says where it is; then only the window is, until it's gone. Without Screen Recording or
+/// Accessibility nothing is covered, as before.
 @MainActor
 final class BannerCover {
     static let shared = BannerCover()
@@ -39,7 +41,7 @@ final class BannerCover {
     nonisolated static let log = Logger(subsystem: "dev.vibe.Glance", category: "bannerCover")
     nonisolated static let predicate =
         #"(process == "audioaccessoryd" AND (eventMessage BEGINSWITH "PostingBanner: Type" OR eventMessage BEGINSWITH "Low Battery banner: "))"#
-        + #" OR (process == "ControlCenter" AND eventMessage BEGINSWITH "Did activate assertion for ")"#
+        + #" OR (process == "ControlCenter" AND (eventMessage BEGINSWITH "Did activate assertion for " OR \#(LevelWatch.presented)))"#
         + #" OR (process == "MenuBarAgent" AND eventMessage BEGINSWITH "\#(upPrefix)")"#
         + #" OR (process == "donotdisturbd" AND eventMessage BEGINSWITH "\#(focusPrefix)")"#
     /// What macOS writes as a Focus turns on or off, 107 to 143 ms ahead of Control Center's line for
@@ -48,7 +50,7 @@ final class BannerCover {
     /// How the menu bar's line counting the banners up starts (see `up`).
     nonisolated static let upPrefix = "Active system banner assertions did update ["
     /// Every banner the notch says too.
-    nonisolated static let banners: [MenuBarBanners.Banner] = [.device, .lowBattery, .focus]
+    nonisolated static let banners: [MenuBarBanners.Banner] = [.device, .lowBattery, .focus, .level]
     /// The menu bar's own app, whose windows are left out of the cover's picture.
     nonisolated static let menuBarAgent = "com.apple.MenuBarAgent"
     /// The banner's window as the menu bar made it on 2026-12-04, bigger than what shows in it.
@@ -146,8 +148,14 @@ final class BannerCover {
             let up = messages.compactMap(Self.up).last
             defer { if let up { DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.shows(up) } } } }
             let announced = messages.compactMap(Self.announced)
-            guard !announced.isEmpty else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { for banner in announced { BannerCover.shared.said(banner) } } }
+            let renewed = messages.contains(where: Self.renews)
+            guard !announced.isEmpty || renewed else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    for banner in announced { BannerCover.shared.said(banner) }
+                    if renewed { BannerCover.shared.renew() }
+                }
+            }
         }
         process.terminationHandler = { _ in
             pipe.fileHandleForReading.readabilityHandler = nil
@@ -250,8 +258,24 @@ final class BannerCover {
         if content.hasPrefix("AccessorySystemBannerContent(") { return (.device, field("title") ?? "an accessory") }
         if content.hasPrefix("LowBatterySystemBannerContent(") { return (.lowBattery, "the Mac") }
         if content.hasPrefix("FocusModeSystemBannerContent(") { return (.focus, field("activity.name") ?? "a Focus") }
+        if let level = LevelKind.allCases.first(where: { content.hasPrefix($0.banner + "(") }) { return (.level, level.rawValue) }
         guard let kind = content.range(of: "SystemBannerContent(") else { return nil }
         return (nil, String(content[..<kind.lowerBound]))
+    }
+
+    /// A key pressed again while the sound's or the brightness's banner shows, which Control Center
+    /// writes for every press: `Did present banner of type VolumeSystemBannerContent: true`. Each
+    /// keeps the banner up a second more, so its cover stays as long.
+    nonisolated static func renews(_ message: String) -> Bool {
+        let prefix = "Did present banner of type "
+        guard message.hasPrefix(prefix) else { return false }
+        let rest = message.dropFirst(prefix.count)
+        return LevelKind.allCases.contains { rest == "\($0.banner): true" }
+    }
+
+    /// The level's banner covered stays as long as it's said to again.
+    private func renew() {
+        current?.renew()
     }
 
     /// What a banner up now is called, by the menu bar's own count of them, which it writes as one

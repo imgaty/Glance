@@ -76,6 +76,19 @@ struct BannerCoverTests {
         let focus = BannerCover.announced(Self.lines.focus)
         #expect(focus?.banner == .focus && focus?.name == "Reduce Interruptions")
         #expect(BannerCover.announced("Did activate assertion for LowBatterySystemBannerContent(level: 0.1)")?.banner == .lowBattery)
+        #expect(BannerCover.announced(Self.lines.volume)?.banner == .level)
+        #expect(BannerCover.announced(Self.lines.brightness)?.banner == .level)
+        #expect(BannerCover.announced("Did activate assertion for KeyboardBrightnessSystemBannerContent(value: 1.0, range: 0.0...1.0, isEnabled: true)")?.banner == .level)
+    }
+
+    @Test("Each press of the sound's or the brightness's keys keeps its banner covered, and nothing else does")
+    func renews() {
+        #expect(BannerCover.renews("Did present banner of type VolumeSystemBannerContent: true"))
+        #expect(BannerCover.renews("Did present banner of type DisplayBrightnessSystemBannerContent: true"))
+        #expect(BannerCover.renews("Did present banner of type KeyboardBrightnessSystemBannerContent: true"))
+        #expect(!BannerCover.renews("Did present banner of type VolumeSystemBannerContent: false"))
+        #expect(!BannerCover.renews("Did present banner of type FocusModeSystemBannerContent: true"))
+        #expect(!BannerCover.renews(Self.lines.volume))
     }
 
     @Test("Every banner is covered: those asking for something, and kinds the notch has nothing for")
@@ -118,6 +131,8 @@ struct BannerCoverTests {
         #expect(matches("ControlCenter", Self.lines.focus))
         #expect(matches("ControlCenter", Self.lines.volume))
         #expect(!matches("audioaccessoryd", "Low battery banner queued for device: [40:B3:FA:59:91:4A] Airpods Pro"))
+        #expect(matches("ControlCenter", "Did present banner of type VolumeSystemBannerContent: true"))
+        #expect(matches("ControlCenter", "Did present banner of type KeyboardBrightnessSystemBannerContent: true"))
         #expect(!matches("ControlCenter", "Did present banner of type FocusModeSystemBannerContent: true"))
         #expect(!matches("MenuBarAgent", Self.lines.focus))
     }
@@ -128,7 +143,10 @@ struct BannerCoverTests {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(true, forKey: Preferences.notchEnabled)
-        for (key, banner) in [(Preferences.activityDevices, MenuBarBanners.Banner.device), (Preferences.activityLowBattery, .lowBattery), (Preferences.activityFocus, .focus)] {
+        for (key, banner) in [
+            (Preferences.activityDevices, MenuBarBanners.Banner.device), (Preferences.activityLowBattery, .lowBattery), (Preferences.activityFocus, .focus),
+            (Preferences.activityLevels, .level),
+        ] {
             defaults.set(false, forKey: key)
             #expect(!MenuBarBanners.hides(banner, defaults: defaults, atBench: false))
             defaults.set(true, forKey: key)
@@ -138,6 +156,7 @@ struct BannerCoverTests {
         defaults.set(false, forKey: Preferences.activityDevices)
         #expect(MenuBarBanners.hides(.device, defaults: defaults, atBench: true))
         #expect(!MenuBarBanners.hides(.focus, defaults: defaults, atBench: true))
+        #expect(!MenuBarBanners.hides(.level, defaults: defaults, atBench: true))
         defaults.set(false, forKey: Preferences.notchEnabled)
         for banner in BannerCover.banners {
             #expect(!MenuBarBanners.hides(banner, defaults: defaults, atBench: true))

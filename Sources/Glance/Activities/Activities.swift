@@ -13,7 +13,7 @@ import SwiftUI
 /// comes back.
 struct NotchAlert: Identifiable, Equatable {
     enum Kind: Equatable {
-        case charging, lowBattery, device, deviceBattery, caseBattery, timerDone, incomingCall, focus, alarm
+        case charging, lowBattery, device, deviceBattery, caseBattery, timerDone, incomingCall, focus, alarm, level
 
         /// A device or its case running low: its ring red.
         var runsLow: Bool { self == .deviceBattery || self == .caseBattery }
@@ -43,12 +43,15 @@ struct NotchAlert: Identifiable, Equatable {
         /// An alarm ringing, as iOS 27's Clock shows one in the Dynamic Island (see `AlarmRingingView`).
         /// Its state is read live from the alarm; its name is here for its width.
         case alarm(title: String)
+        /// The sound or the brightness changed by its keys, as macOS's own banner shows it, taller than
+        /// the notch. What it shows is read live, as it changes in place (see `LevelActivity`).
+        case level
     }
 
     /// Taller than the notch, as the Dynamic Island's Alarm is, for what's to be acted on.
     var tall: Bool {
         switch content {
-        case .timerDone, .lowBattery, .incomingCall, .alarm: true
+        case .timerDone, .lowBattery, .incomingCall, .alarm, .level: true
         default: false
         }
     }
@@ -141,6 +144,7 @@ final class Activities: ObservableObject {
         MusicRecognitionActivity.shared.stopFollowed = { ShortcutActivity.shared.stopAbsorbed() }
         ShortcutProgressWatch.shared.published = { SystemRecognitionWatch.shared.lookClosely() }
         SystemRecognitionWatch.shared.start()
+        LevelWatch.shared.start()
         FocusWatch.shared.start { [weak self] change in
             guard ActivityBench.scene == nil,
                 UserDefaults.standard.bool(forKey: Preferences.notchEnabled),
@@ -162,6 +166,17 @@ final class Activities: ObservableObject {
         }
         // A short line: older news goes first.
         if waiting.count > 3 { waiting.removeFirst() }
+    }
+
+    /// A level the keys changed (see `LevelActivity`): shown at once, as macOS's banner takes the
+    /// island over, in place of what shows, which goes back to the front of the line to show again
+    /// after it. Changed again while it shows, it stays where it is a while longer.
+    func level(_ alert: NotchAlert) {
+        if self.alert?.kind == .level { return keep(.level, for: alert.seconds, holds: false) }
+        waiting.removeAll { $0.kind == .level }
+        if let shown = self.alert { waiting.insert(shown, at: 0) }
+        resting = false
+        show(alert)
     }
 
     /// What shows, of this kind, stays a while longer: what was done on it is seen.

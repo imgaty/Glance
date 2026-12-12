@@ -23,7 +23,7 @@ struct ActivitiesPage: View {
         (Preferences.activityCalls, .call), (Preferences.activityAirDrop, .airDrop),
         (Preferences.activityScreenRecording, .screenRecording), (Preferences.activityScreenSharing, .screenSharing), (Preferences.activityVoiceMemos, .voiceMemo),
         (Preferences.activityClockTimers, .timer), (Preferences.activityStopwatch, .stopwatch),
-        (Preferences.activityAlarms, .alarm), (Preferences.activityFocus, .focus), (Preferences.activityRecognition, .recognition),
+        (Preferences.activityAlarms, .alarm), (Preferences.activityFocus, .focus), (Preferences.activityLevels, .level), (Preferences.activityRecognition, .recognition),
         (Preferences.activityShortcuts, .shortcut),
     ]
 
@@ -55,6 +55,7 @@ struct ActivitiesPage: View {
             Kind(name: "Clock", symbol: "timer", color: .orange, keys: [Preferences.activityClockTimers, Preferences.activityStopwatch]),
             Kind(name: "Alarms", symbol: "alarm.fill", color: .orange, keys: [Preferences.activityAlarms]),
             Kind(name: "Focus", symbol: "moon.fill", color: .indigo, keys: [Preferences.activityFocus]),
+            Kind(name: "Volume and Brightness", symbol: "speaker.wave.2.fill", color: .pink, keys: [Preferences.activityLevels]),
             Kind(name: "Music Recognition", symbol: "shazam.logo.fill", color: .blue, keys: [Preferences.activityRecognition]),
             Kind(name: "Shortcuts", symbol: "square.2.layers.3d.fill", color: .indigo, keys: [Preferences.activityShortcuts]),
         ]

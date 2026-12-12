@@ -13,8 +13,9 @@ import os
 /// Control Center shows in windows of the menu bar's own app and no setting turns off. They're taken
 /// off the screen the moment they're made, where the notch says the same, through Accessibility;
 /// without it, or for a device the notch doesn't show, they show as before. On macOS 27.3 the menu bar
-/// puts them back, so `BannerCover` covers them too. Its others, for the volume, the brightness and
-/// listening modes, have nothing in the notch. The menu bar tells of the window as it's made, on a
+/// puts them back, so `BannerCover` covers them too. Those for the sound and the brightness are
+/// taken and covered as the notch shows them (see `LevelActivity`); listening modes have nothing in
+/// the notch. The menu bar tells of the window as it's made, on a
 /// thread of its own here: its first frames are a matter of milliseconds, and the main thread may be
 /// drawing.
 final class MenuBarBanners: @unchecked Sendable {
@@ -33,6 +34,11 @@ final class MenuBarBanners: @unchecked Sendable {
         case lowBattery
         /// A Focus turning on or off, which the notch says too (see `FocusWatch`).
         case focus
+        /// The sound, the display's brightness or the keyboard's, changed by their keys.
+        case level
+
+        /// The sound's banner and the brightness's, by their identifiers in macOS 27.3.
+        static let levels: Set<String> = ["volume-system-banner", "display-brightness-system-banner", "keyboard-brightness-system-banner"]
 
         init?(identifier: String?) {
             guard let identifier else { return nil }
@@ -42,6 +48,8 @@ final class MenuBarBanners: @unchecked Sendable {
                 self = .lowBattery
             } else if identifier == FocusBannerSnapshot.identifier {
                 self = .focus
+            } else if Self.levels.contains(identifier) {
+                self = .level
             } else {
                 return nil
             }
@@ -57,6 +65,7 @@ final class MenuBarBanners: @unchecked Sendable {
         case .device: return defaults.bool(forKey: Preferences.activityDevices) || atBench
         case .lowBattery: return defaults.bool(forKey: Preferences.activityLowBattery) || atBench
         case .focus: return defaults.bool(forKey: Preferences.activityFocus) && !atBench
+        case .level: return LevelWatch.shows(defaults: defaults, atBench: atBench)
         }
     }
 
@@ -198,6 +207,12 @@ final class MenuBarBanners: @unchecked Sendable {
                     Self.log.notice("Focus banner left: notch or Focus off")
                 } else if !Self.move(window, to: Self.away) {
                     Self.log.error("Focus banner couldn't be moved")
+                }
+            case .level:
+                if !hides {
+                    Self.log.notice("Level banner left: notch or Volume and Brightness off")
+                } else if !Self.move(window, to: Self.away) {
+                    Self.log.error("Level banner couldn't be moved")
                 }
             }
         }

@@ -11,7 +11,7 @@ import SwiftUI
 /// What the picture on the Live Activities page shows besides what's playing, in the order of the
 /// page's switches: each turned on there, made up, one after another.
 enum PreviewActivity: CaseIterable {
-    case announcement, charging, lowBattery, device, call, airDrop, screenRecording, screenSharing, voiceMemo, timer, stopwatch, alarm, focus, recognition, shortcut
+    case announcement, charging, lowBattery, device, call, airDrop, screenRecording, screenSharing, voiceMemo, timer, stopwatch, alarm, focus, level, recognition, shortcut
 
     private var key: String {
         switch self {
@@ -28,6 +28,7 @@ enum PreviewActivity: CaseIterable {
         case .voiceMemo: Preferences.activityVoiceMemos
         case .alarm: Preferences.activityAlarms
         case .focus: Preferences.activityFocus
+        case .level: Preferences.activityLevels
         case .recognition: Preferences.activityRecognition
         case .shortcut: Preferences.activityShortcuts
         }
@@ -42,7 +43,7 @@ enum PreviewActivity: CaseIterable {
             switch activity {
             case .announcement: on(activity.key) && on(Preferences.liveActivity)
             case .charging, .lowBattery: on(activity.key) && hasBattery
-            case .device, .call, .airDrop, .timer, .stopwatch, .screenRecording, .screenSharing, .voiceMemo, .alarm, .focus, .recognition, .shortcut: on(activity.key)
+            case .device, .call, .airDrop, .timer, .stopwatch, .screenRecording, .screenSharing, .voiceMemo, .alarm, .focus, .level, .recognition, .shortcut: on(activity.key)
             }
         }
     }
@@ -109,6 +110,19 @@ extension SettingsPreview {
         switch activity {
         case .focus:
             await say(ActivityBench.focus())
+        case .level:
+            // The sound turned up a few steps, as its key does.
+            let level = LevelActivity.preview
+            level.set(LevelShown(kind: .volume, value: 6.0 / 16))
+            let presses = Task {
+                for step in 7...10 {
+                    try? await Task.sleep(for: .seconds(0.4))
+                    guard !Task.isCancelled else { return }
+                    level.set(level.shown.changed(to: .volume, value: Double(step) / 16, showing: true))
+                }
+            }
+            await say(NotchAlert(kind: .level, content: .level, spoken: level.shown.spoken, seconds: 2.8))
+            presses.cancel()
         case .announcement:
             await announce(song)
         case .charging:

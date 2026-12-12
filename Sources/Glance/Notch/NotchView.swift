@@ -768,6 +768,7 @@ final class NotchModel: ObservableObject {
         case .timerDone: return TimerDoneView.height(restingHeight: h)
         case .alarm(let title): return AlarmRingingView.height(title: title, restingHeight: h)
         case .lowBattery(let percent): return LowBatteryLayout.height(percent: percent, restingHeight: h)
+        case .level: return LevelLayout.height(restingHeight: h)
         case .device: return ExpandedDeviceLayout.height(name: alert?.name ?? "", low: alert?.kind.runsLow == true, restingHeight: h)
         default: break
         }
