@@ -142,9 +142,9 @@ struct ArtworkFlowTests {
     @Test("The made-up song's bars come a reading at a time, as often as music's, the bass rising on each beat and falling away")
     func demoBarsEase() {
         let rate = WaveformGlyph.demoRate
-        #expect(abs(rate - 25) < 0.001)
+        #expect(abs(rate - 60) < 0.001)
         // One reading holds until the next is due.
-        #expect(WaveformGlyph.demoLevels(at: 1000.001) == WaveformGlyph.demoLevels(at: 1000.02))
+        #expect(WaveformGlyph.demoLevels(at: 1000.001) == WaveformGlyph.demoLevels(at: 1000.015))
         var bass: [Float] = []
         for i in 1...Int(rate * 4) {
             let levels = WaveformGlyph.demoLevels(at: 1000 + Double(i) / rate)

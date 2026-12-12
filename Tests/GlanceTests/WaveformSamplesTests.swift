@@ -143,12 +143,12 @@ struct WaveformSamplesTests {
         #expect(ring.nextWindow() == nil)
     }
 
-    @Test("The bars get 25 readings a second at the usual sample rates")
+    @Test("The bars get 60 readings a second at the usual sample rates")
     func readingRate() {
-        #expect(BinnedFFT.hop(sampleRate: 48_000) == 1920)
-        #expect(BinnedFFT.hop(sampleRate: 44_100) == 1764)
+        #expect(BinnedFFT.hop(sampleRate: 48_000) == 800)
+        #expect(BinnedFFT.hop(sampleRate: 44_100) == 735)
         for rate in [44_100.0, 48_000, 96_000] {
-            #expect(abs(rate / Double(BinnedFFT.hop(sampleRate: rate)) - 25) < 0.01)
+            #expect(abs(rate / Double(BinnedFFT.hop(sampleRate: rate)) - 60) < 0.01)
         }
     }
 
