@@ -26,6 +26,50 @@ struct ScreenRecordingDetectionTests {
         #expect(searches == 1)
     }
 
+    @Test("Left to the menu bar and chosen for the notch again, a recording shows how long it's really been", arguments: [true, false])
+    @MainActor
+    func switchedMeanwhile(beganInNotch: Bool) async throws {
+        let indicator = OSAllocatedUnfairLock(initialState: Optional<String>.none)
+        var enabled = beganInNotch
+        var searches = 0
+        let watch = ScreenRecordingWatch(
+            readIndicator: { indicator.withLock { $0 } },
+            isEnabled: { enabled }, captureIsRunning: { true },
+            access: RecordingAccess(isGranted: { true }, request: { false }),
+            stopRecording: {}, findSavedFile: { searches += 1 }, fileIsAvailable: { _ in false }, openFile: { _ in true }
+        )
+        func look(_ times: Int = 3) async throws {
+            for _ in 0..<times {
+                watch.refresh()
+                try await Task.sleep(for: .milliseconds(40))
+            }
+        }
+        indicator.withLock { $0 = "Stop Screen Recording" }
+        let before = Date.now
+        try await look()
+        let after = Date.now
+        #expect((watch.recording != nil) == beganInNotch)
+        enabled = false
+        try await look()
+        #expect(watch.recording == nil)
+        enabled = true
+        watch.refresh()
+        guard case .recording(let since)? = watch.recording else {
+            Issue.record("The recording didn't come back")
+            return
+        }
+        #expect(since >= before && since <= after)
+        // Stopped while it's macOS's to show, macOS says where it's saved, and nothing's left here.
+        enabled = false
+        try await look()
+        indicator.withLock { $0 = nil }
+        try await look()
+        enabled = true
+        try await look()
+        #expect(watch.recording == nil)
+        #expect(searches == 0)
+    }
+
     @Test("An indicator appearing after launch is found without a Screenshot app launch")
     @MainActor
     func recordingWithoutAppChange() async throws {

@@ -108,6 +108,29 @@ struct RecordingPermissionTests {
         #expect(requests == 1 && finishes == 1 && watch.canControl)
     }
 
+    @Test("Left to the menu bar and chosen for the notch again, a voice memo shows how long it's really been")
+    func memoSwitched() {
+        // A memo paused listens to nothing, so the test never turns the microphone on.
+        var enabled = false
+        let watch = VoiceMemoWatch(access: RecordingAccess(isGranted: { true }, request: { false }), isEnabled: { enabled })
+        let start = Date(timeIntervalSince1970: 1_000)
+        watch.heard(recording: true, resume: false, done: false, at: start)
+        #expect(watch.memo == nil)
+        watch.heard(recording: false, resume: true, done: false, at: start + 75)
+        #expect(watch.memo == nil)
+        enabled = true
+        watch.settingsChanged()
+        #expect(watch.memo == .paused(length: 75))
+        enabled = false
+        watch.settingsChanged()
+        #expect(watch.memo == nil)
+        // Done meanwhile, it doesn't come back.
+        watch.heard(recording: false, resume: false, done: false, at: start + 90)
+        enabled = true
+        watch.settingsChanged()
+        #expect(watch.memo == nil)
+    }
+
     @Test("An unavailable Voice Memos interface cannot imply that a memo finished")
     func memoPermissionLoss() {
         let now = Date(timeIntervalSince1970: 1_000)

@@ -94,6 +94,38 @@ struct SystemRecognitionTests {
         activity.dismiss()
     }
 
+    @Test("A search going on as the notch is chosen shows from there, from when it began, and one that's over doesn't")
+    func chosenMeanwhile() async throws {
+        let recognizer = Recognizer()
+        var enabled = true
+        let activity = MusicRecognitionActivity(
+            backend: recognizer.backend, isEnabled: { enabled }, followsElsewhere: { enabled }, listens: { false })
+        let watch = SystemRecognitionWatch()
+        watch.began = { activity.follow() }
+        watch.ended = { activity.followedEnded() }
+        activity.goingElsewhere = { watch.goingSince }
+        activity.settingsChanged()
+        watch.heard(true)
+        #expect(activity.mirroring)
+        let began = try #require(watch.goingSince)
+        enabled = false
+        activity.settingsChanged()
+        #expect(activity.state == .idle)
+        enabled = true
+        activity.settingsChanged()
+        #expect(activity.state == .recognizing && activity.mirroring)
+        // The song macOS finds is looked for from when its search began, not from the switch.
+        watch.heard(false)
+        try await settle("The search's end wasn't told") { recognizer.foundAskedSince != nil }
+        #expect(recognizer.foundAskedSince == began - 5)
+        try await settle("The search didn't end") { activity.state == .noMatch }
+        enabled = false
+        activity.settingsChanged()
+        enabled = true
+        activity.settingsChanged()
+        #expect(activity.state == .idle)
+    }
+
     /// The user's build on 2026-11-29, signed without a paid developer account: Control Center's
     /// search showed "Not available in this build" in the notch.
     @Test("A search ShazamKit refuses to follow is shown till it ends, and only shown after it")

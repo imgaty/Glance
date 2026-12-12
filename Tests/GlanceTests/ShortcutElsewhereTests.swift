@@ -127,16 +127,25 @@ struct ShortcutElsewhereTests {
         var shows = false
         let activity = ShortcutActivity(source: Source(), showsElsewhere: { shows })
         activity.progress(.began(publication: 1, shortcut: nil, fraction: 0))
-        #expect(activity.runs.isEmpty)
         #expect(activity.shown == nil)
+        #expect(!activity.hasRuns)
         // Its progress afterwards doesn't bring it in.
         activity.progress(.progressed(publication: 1, fraction: 0.5))
-        #expect(activity.runs.isEmpty)
+        #expect(activity.shown == nil)
+        // The notch chosen while it runs does, as far along as it is.
         shows = true
-        activity.progress(.began(publication: 2, shortcut: nil, fraction: 0))
-        #expect(activity.shown?.run.elsewhere == 2)
+        activity.settingsChanged()
+        #expect(activity.shown?.run.elsewhere == 1)
+        #expect(activity.shown?.run.progress == 0.5)
+        #expect(activity.hasRuns)
         shows = false
         activity.settingsChanged()
         #expect(activity.shown == nil)
+        // Over in the menu bar, it doesn't come back.
+        activity.progress(.ended(publication: 1, cancelled: false))
+        #expect(activity.shown == nil)
+        shows = true
+        activity.progress(.began(publication: 2, shortcut: nil, fraction: 0))
+        #expect(activity.shown?.run.elsewhere == 2)
     }
 }

@@ -609,9 +609,11 @@ sliding under the notch as it folds:
 Nothing else is announced: not other makers' headphones and speakers, nor
 keyboards, mice, trackpads or game controllers.
 Their native banners stay visible, as do those of AirPods and Beats the notch
-doesn't show. For every other device, Glance keeps macOS's banner under the
-menu bar out of sight, even while the device's battery level or model is still
-being read, and the notch shows the device once they're ready. On macOS 27.3,
+doesn't show, except on macOS 27.3, where Glance covers every banner it isn't
+leaving to the menu bar (see [Live Activities](#live-activities-1)). For every
+other device, Glance keeps macOS's banner under the menu bar out of sight, even
+while the device's battery level or model is still being read, and the notch
+shows the device once they're ready. On macOS 27.3,
 macOS holds the banner in place as AirPods connect or they or their case run
 low, so Glance covers it with pictures of what's behind it, taken one after
 another from just before it appears until it's gone, while clicks go through
@@ -1196,8 +1198,11 @@ AirDrop Live Activity shows only while a request someone sends you waits for an
 answer. `Menu Bar` shows none in the notch, not even the song's, and leaves them
 all to macOS, in the menu bar or as its own banners. `Custom` lists each kind,
 as in the table below, with `Notch` or `Menu Bar` beside it, all `Notch` at
-first: those set to `Menu Bar` stay macOS's. Each choice takes effect at once, even for an activity already
-showing. Turning the notch off or quitting Glance gives macOS back its own.
+first: those set to `Menu Bar` stay macOS's. On macOS 27.3, Glance covers
+macOS's banners for the kinds the notch shows, and for anything else unless
+`Menu Bar` is chosen. Each choice takes effect at once, even for an activity
+already showing, which goes on in the other place as it stands. Turning the
+notch off or quitting Glance gives macOS back its own.
 Glance never turns anything off in **System Settings > Menu Bar > Live
 Activities**, and turns back on what earlier versions turned off there.
 

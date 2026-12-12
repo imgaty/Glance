@@ -537,8 +537,10 @@ final class ShortcutActivity: ObservableObject {
 
     /// A run started outside Glance: shown as one of its own, by its name once Shortcuts' catalog
     /// gives it, stopped through its progress.
+    /// One begun with Menu Bar chosen is followed too, as Notch can be chosen while it runs (see
+    /// `publish`).
     private func beganElsewhere(publication: Int, shortcut: UUID?, fraction: Double) {
-        guard !benched, showsElsewhere() else { return }
+        guard !benched else { return }
         // Control Center's Recognize Music runs as a shortcut no one saved: a song search, which the
         // notch shows as music recognition (see `SystemRecognitionWatch`).
         if shortcut == nil, Self.isSongSearch(begunAt: recognitionBegan(), runAt: .now) {
@@ -698,6 +700,10 @@ final class ShortcutActivity: ObservableObject {
         publish()
         closeLater(id)
     }
+
+    /// Whether any run is the notch's or its menu's: those begun elsewhere are macOS's where they're
+    /// shown in the menu bar.
+    var hasRuns: Bool { runs.contains { $0.elsewhere == nil || (isEnabled() && showsElsewhere()) } }
 
     private func publish() {
         guard benched || isEnabled() else {

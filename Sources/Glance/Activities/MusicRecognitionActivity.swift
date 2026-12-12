@@ -235,6 +235,7 @@ final class MusicRecognitionActivity: ObservableObject {
     /// Observe only lifecycle preferences here. Starting Glance never starts recognition.
     func start() {
         guard settingsObserver == nil else { return }
+        wasEnabled = isEnabled()
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settingsChanged() }
         }
@@ -244,32 +245,42 @@ final class MusicRecognitionActivity: ObservableObject {
     }
 
     func settingsChanged() {
-        if !benched, !isEnabled() { dismiss() }
+        guard !benched else { return }
+        let enabled = isEnabled()
+        if !enabled { dismiss() }
+        defer { wasEnabled = enabled }
+        // Chosen for the notch while macOS listens for someone else: shown from here.
+        if enabled, wasEnabled == false, let since = goingElsewhere() { follow(since: since) }
     }
+
+    private var wasEnabled: Bool?
+    /// When a search macOS runs for someone else began, while one's going on (see
+    /// `SystemRecognitionWatch`).
+    var goingElsewhere: () -> Date? = { nil }
 
     /// A song search macOS began for someone else, from Control Center, Siri or another app, began
     /// listening (see `SystemRecognitionWatch`): Glance listens along with a search of its own, so the
     /// notch shows it as its own, with the song it finds. It never asks for the microphone itself:
     /// without access already given, or in a copy that can't match songs, it shows the search as it
     /// listens instead (see `mirroring`). With Menu Bar chosen, it's left to macOS.
-    func follow() {
+    func follow(since began: Date = .now) {
         guard !isWorking, !benched, followsElsewhere() else { return }
         guard listens(), !unavailable, backend.permission() == .authorized else {
             Self.log.notice("Showing a song search begun elsewhere: unavailable \(self.unavailable, privacy: .public), signed \(Self.signedForShazam, privacy: .public)")
-            return mirror()
+            return mirror(since: began)
         }
         recognize()
         following = isWorking
     }
 
     /// Shows the search macOS runs, listening to nothing to name the song.
-    private func mirror() {
+    private func mirror(since began: Date) {
         guard isEnabled(), !live || ActivityBench.scene == nil else { return }
         endRequest()
         closing?.cancel()
         cover = nil
         mirroring = true
-        mirroredSince = .now
+        mirroredSince = began
         following = true
         identity = UUID()
         actionFailure = nil

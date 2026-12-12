@@ -76,6 +76,35 @@ struct CallLiveActivityTests {
         #expect(told.count == 3 && told.last == .some(nil))
     }
 
+    @Test("A call under way goes back to the menu bar as it's chosen, and to the notch, as it stands, as that is, unless it's over")
+    @MainActor func switchedMeanwhile() {
+        var list: [String]? = ["com.example.kept"]
+        var added: [String] = []
+        let calls = CallLiveActivity(
+            denyList: MenuBarDenyList(
+                apps: [CallLiveActivity.bundle],
+                store: .init(list: { list }, setList: { list = $0 }, added: { added }, setAdded: { added = $0 })))
+        var hidden: Bool { list?.contains(CallLiveActivity.bundle) == true }
+        calls.follow(true)
+        calls.heard(Self.dialRequest + "\n" + Self.controlCenter("Sending") + "\n" + Self.controlCenter("Active") + "\n")
+        let started = calls.reading?.started
+        #expect(started != nil && hidden)
+        for _ in 0..<2 {
+            calls.follow(false)
+            #expect(!hidden)
+            calls.follow(true)
+            #expect(hidden)
+            #expect(calls.reading?.name == "Sam Taylor" && calls.reading?.started == started)
+        }
+        calls.follow(false)
+        calls.heard(Self.controlCenter("Disconnected") + "\n")
+        #expect(calls.reading == nil && !hidden)
+        calls.follow(true)
+        #expect(calls.reading == nil && !hidden)
+        calls.follow(false)
+        #expect(list == ["com.example.kept"] && added.isEmpty)
+    }
+
     @Test("The name, logged after Control Center's line, is put on the call; a FaceTime call isn't placed this way")
     @MainActor func namedLater() {
         let calls = CallLiveActivity()

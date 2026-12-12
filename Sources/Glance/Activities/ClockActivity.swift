@@ -116,12 +116,27 @@ final class ClockActivity: ObservableObject {
         poll.tolerance = 0.2
         RunLoop.main.add(poll, forMode: .common)
         self.poll = poll
+        // Chosen for the notch or the menu bar, they come or go at once.
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.readWith != Self.shown else { return }
+                self.read()
+            }
+        }
         read()
     }
+
+    /// Whether the notch shows the timer and the stopwatch.
+    private static var shown: [Bool] {
+        [Preferences.activityClockTimers, Preferences.activityStopwatch].map { UserDefaults.standard.bool(forKey: $0) && LiveActivityPlace.allows($0) }
+    }
+    /// What that was as they were last read.
+    private var readWith: [Bool] = []
 
     private func read() {
         guard !benched else { return }
         lastRead = .now
+        readWith = Self.shown
         let defaults = UserDefaults.standard
         CFPreferencesAppSynchronize(Self.domain)
         let timers =

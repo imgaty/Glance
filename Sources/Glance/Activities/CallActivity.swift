@@ -1469,7 +1469,15 @@ final class CallWatch: ObservableObject {
     private func refresh() {
         CallBanners.shared.hides = turnedOn
         if !benchesBanner { CallLiveActivity.shared.follow(turnedOn) }
-        guard turnedOn || benchesBanner else { return show(nil) }
+        guard turnedOn || benchesBanner else {
+            // Still known while it goes on, for when the notch shows calls again.
+            if microphone != nil {
+                _ = clock.going(shown: nil, at: .now, waitsForTime: false)
+            } else if popup == nil, pillPopup == nil {
+                forgetCall()
+            }
+            return show(nil)
+        }
         // Not yet answered, as Control Center says in the log: Apple's call service has the
         // microphone from the moment a call is placed, long before anyone picks up.
         let dialling = CallLiveActivity.shared.status?.dialling == true
@@ -1513,12 +1521,16 @@ final class CallWatch: ObservableObject {
                     name: discord?.name ?? who ?? app.name, over: app.name, app: app.bundle, phase: .connected(since: started),
                     canEnd: DiscordCall.shared.canEnd))
         } else {
-            who = nil
-            since = nil
-            clock.ended(at: .now)
-            DiscordCall.shared.forget()
+            forgetCall()
             show(nil)
         }
+    }
+
+    private func forgetCall() {
+        who = nil
+        since = nil
+        clock.ended(at: .now)
+        DiscordCall.shared.forget()
     }
 
     /// It's connected once it shows a time. Before it can be read, a call service using the

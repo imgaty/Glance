@@ -103,10 +103,20 @@
   Connected banner took its place.
 
 - Changed Glance to cover all of macOS's banners under the menu bar on macOS
-  27.3 while the notch is on, whatever live activities are turned on,
-  including those that ask for something, like moving AirPods' sound to the
-  Mac. Each is covered both under the Sound item and in the middle of the menu
-  bar, so none shows for a moment before Glance finds it.
+  27.3 unless you leave them to the menu bar, even those the notch has nothing
+  for or that ask for something, like moving AirPods' sound to the Mac. Each is
+  covered both under the Sound item and in the middle of the menu bar, so none
+  shows for a moment before Glance finds it.
+
+- Fixed macOS's banners staying covered on macOS 27.3 with `Menu Bar` chosen,
+  so pressing the keys for the volume or the brightness showed nothing
+  anywhere. Each now shows in the place chosen for it, with `Custom` too.
+
+- Fixed live activities already under way when you choose `Notch` or `Menu Bar`
+  and go back: a screen recording's and a voice memo's time began again at
+  zero, an AirDrop being sent stayed in the notch as it was, a call showed in
+  both places, and a song search or a shortcut begun in the meantime showed in
+  neither.
 
 - Fixed macOS's banners still showing under the menu bar on macOS 27.3: the
   sound's for seconds when its keys were pressed just as the last one left, the

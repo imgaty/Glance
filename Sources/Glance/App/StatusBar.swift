@@ -347,7 +347,7 @@ extension StatusBarController: NSMenuDelegate {
             items.append(recognize)
         }
         // Runs already going stay in reach even after the switch is turned off.
-        if UserDefaults.standard.bool(forKey: Preferences.activityShortcuts) || !ShortcutActivity.shared.runs.isEmpty {
+        if UserDefaults.standard.bool(forKey: Preferences.activityShortcuts) || ShortcutActivity.shared.hasRuns {
             let shortcuts = NSMenuItem(title: String(localized: "Run Shortcut"), action: nil, keyEquivalent: "")
             // The submenu revalidates availability only for launching a new shortcut.
             shortcuts.isEnabled = true

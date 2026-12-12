@@ -78,13 +78,23 @@ final class AirDropWatch: NSObject, ObservableObject {
     /// What's coming in as macOS 27.3's AirDrop publishes it in Downloads, which shows after what
     /// the observer tells of.
     private var receiving: AirDropShown?
+    private let isEnabled: () -> Bool
+    /// Not in tests, which leave macOS's own notices alone.
+    private let hidesNotices: Bool
+    private var wasEnabled: Bool
+
+    init(isEnabled: @escaping () -> Bool = { AirDropWatch.enabled }, hidesNotices: Bool = true) {
+        self.isEnabled = isEnabled
+        self.hidesNotices = hidesNotices
+        wasEnabled = isEnabled()
+    }
 
     func start() {
-        sends.changed = { [weak self] in
-            self?.outgoing = $0
-            self?.refresh()
-        }
+        sends.changed = { [weak self] in self?.sending($0) }
         sends.start()
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AirDropWatch.shared.settingsChanged() }
+        }
         receives.changed = { [weak self] in
             self?.receiving = $0
             self?.refresh()
@@ -128,8 +138,9 @@ final class AirDropWatch: NSObject, ObservableObject {
     /// moment after, when macOS says it's in. What's waiting to be accepted keeps macOS's own request
     /// in sight, to be answered there as well.
     private func hideNotice() {
-        guard ActivityBench.scene == nil else { return }
-        if transfer?.asking == true {
+        guard ActivityBench.scene == nil, hidesNotices else { return }
+        // Left to macOS, so are its notices.
+        if transfer?.asking == true || !isEnabled() {
             lettingGo?.cancel()
             lettingGo = nil
             NotificationWindow.shared.letGo(.airDrop)
@@ -173,10 +184,27 @@ final class AirDropWatch: NSObject, ObservableObject {
         refresh()
     }
 
+    nonisolated static var enabled: Bool { UserDefaults.standard.bool(forKey: Preferences.activityAirDrop) && LiveActivityPlace.allows(Preferences.activityAirDrop) }
+
+    /// What's going out, or nothing any more.
+    func sending(_ shown: AirDropShown?) {
+        outgoing = shown
+        refresh()
+    }
+
+    /// Chosen for the menu bar or the notch while files go or come: it goes or shows at once.
+    func settingsChanged() {
+        let enabled = isEnabled()
+        guard enabled != wasEnabled, !ActivityBench.fakes else { return }
+        wasEnabled = enabled
+        // With nothing under way there's nothing to show, nor any notice of macOS's to take away.
+        if transfer != nil || receiving != nil || outgoing != nil || !transfers.isEmpty { refresh() }
+    }
+
     /// The first under way, read again: shown from once it's accepted until it's in, which shows
     /// a moment full; gone once cancelled or failed.
     private func refresh() {
-        let enabled = UserDefaults.standard.bool(forKey: Preferences.activityAirDrop) && LiveActivityPlace.allows(Preferences.activityAirDrop)
+        let enabled = isEnabled()
         let incoming = enabled ? Dictionary(uniqueKeysWithValues: transfers.values.compactMap(shown).map { ($0.id, $0) }) : [:]
         let current = transfer?.sending == false ? transfer?.id : nil
         let first = order.first(in: Set(incoming.keys), keeping: current).flatMap { incoming[$0] }

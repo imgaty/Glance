@@ -35,6 +35,9 @@ final class SystemRecognitionWatch {
     /// When someone else's search last began, for a shortcut's run that's really one.
     private(set) var lastBegan: Date?
 
+    /// When someone else's search going on now began; nil with none.
+    private(set) var goingSince: Date?
+
     private var edge = RecognitionEdge()
     private var started = false
     nonisolated private static let queue = DispatchQueue(label: "Glance.SystemRecognition", qos: .utility)
@@ -50,10 +53,12 @@ final class SystemRecognitionWatch {
         // Glance's own search starting is no one else's, and neither is it ending.
         let own = isOwn()
         let was = edge.listening
+        if !listening { goingSince = nil }
         if listening != was { Self.log.notice("ShazamKit recording: \(listening, privacy: .public), Glance's own: \(own, privacy: .public)") }
         if edge.heard(listening) {
             guard !own else { return }
             lastBegan = .now
+            goingSince = lastBegan
             began()
         } else if was, !listening, !own {
             ended()

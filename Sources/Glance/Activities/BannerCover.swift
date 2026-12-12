@@ -11,7 +11,7 @@ import os
 
 /// On macOS 27.3 the menu bar holds its banners where it put them: moved out of sight, the AirPods
 /// banner is back within 20 ms, every time, for as long as it shows (seen 2026-12-04, 49 and 85 moves
-/// in 1.5 s). So every banner is covered instead, whatever the notch says of it (see `covers`), by a
+/// in 1.5 s). So each is covered instead, where the notch is to say it (see `covers`), by a
 /// window of Glance's above it showing what's behind the banner, pictured anew about 15 times a second
 /// (see `Mirror`): ScreenCaptureKit pictures the
 /// screen without the menu bar's app, whose windows the banner is one of, and the cover is left out of
@@ -67,13 +67,14 @@ final class BannerCover {
     /// What ScreenCaptureKit knows of the screen, fetched ahead, as it takes a while.
     private var content: SCShareableContent?
 
-    /// The banner being covered, from when it's said to come until it's gone.
+    /// The banner being covered, from when it's said to come until it's gone, and what it is.
     private var current: Covering?
+    private var kind: MenuBarBanners.Banner?
     private var nextNumber = 0
 
     // MARK: Following audioaccessoryd
 
-    /// Covers each AirPods banner from now on, while the notch says the same.
+    /// Covers each banner from now on, where the notch is to say it (see `covers`).
     func start() {
         guard !started else { return }
         started = true
@@ -111,15 +112,20 @@ final class BannerCover {
         finish("Glance quit")
     }
 
-    /// Whether macOS's banners are covered: every one, whatever the notch says of it, while the notch
-    /// is on. The user, 2026-12-11: "I don't want to see any banner."
-    nonisolated static func covers(defaults: UserDefaults = .standard) -> Bool {
-        defaults.bool(forKey: Preferences.notchEnabled)
+    /// Whether macOS's banner of a kind is covered: with the notch on and that kind shown there. Set to
+    /// the menu bar, its banner is the only place it shows: covered then too, the sound's and the
+    /// brightness's showed nowhere (the user, 2026-12-12). A kind the notch has nothing for, nil, is
+    /// covered unless `Menu Bar` is chosen, as the user wants no banner beside the notch (2026-12-11).
+    nonisolated static func covers(_ kind: MenuBarBanners.Banner?, defaults: UserDefaults = .standard, atBench: Bool = ActivityBench.scene != nil) -> Bool {
+        if let kind { return MenuBarBanners.hides(kind, defaults: defaults, atBench: atBench) }
+        return defaults.bool(forKey: Preferences.notchEnabled) && LiveActivityPlace.current(in: defaults) != .menuBar
     }
 
     private func update() {
-        let on = Self.covers()
+        let on = Self.covers(nil) || Self.banners.contains { Self.covers($0) }
         if on { LevelKeys.shared.start() }
+        // Chosen for the menu bar while it shows: it's macOS's from then.
+        if current != nil, !Self.covers(kind) { finish("shown in the menu bar now") }
         guard on != wanted else { return }
         wanted = on
         if on {
@@ -146,13 +152,13 @@ final class BannerCover {
             guard !chunk.isEmpty else { return }
             let messages = buffer.lines(adding: chunk).compactMap(Self.message)
             let up = messages.compactMap(Self.up).last
-            defer { if let up { DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.shows(up) } } } }
+            defer { if let up { DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.shows(up.banner, up.name) } } } }
             let announced = messages.compactMap(Self.announced)
             let renewed = messages.contains(where: Self.renews)
             guard !announced.isEmpty || renewed else { return }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    for banner in announced { BannerCover.shared.said(banner) }
+                    for banner in announced { BannerCover.shared.said(banner.banner, banner.name) }
                     if renewed { BannerCover.shared.renew() }
                 }
             }
@@ -236,7 +242,7 @@ final class BannerCover {
     }
 
     /// A banner said to come, what it is and whom it's for, from a line of audioaccessoryd's or Control
-    /// Center's; nil for any other. Every banner is covered (see `covers`), those asking for something
+    /// Center's; nil for any other. Every banner is told (see `covers`), those asking for something
     /// too, to move the sound or to pair, and any kind the notch has nothing for, its kind then its
     /// name. Control Center names each banner it shows by its kind, then what it says:
     /// `Did activate assertion for FocusModeSystemBannerContent(activity.name: Reduce Interruptions, isOn: false)`.
@@ -283,39 +289,52 @@ final class BannerCover {
     /// `Active system banner assertions did update [1]: […, accessibilityIdentifier: Optional("volume-system-banner"), …]`.
     /// A Focus's is about to be as macOS writes of the change. Nil for any other line, and when none is
     /// up.
-    nonisolated static func up(_ message: String) -> String? {
-        if message.hasPrefix(focusPrefix) { return "a Focus" }
+    nonisolated static func up(_ message: String) -> (banner: MenuBarBanners.Banner?, name: String)? {
+        if message.hasPrefix(focusPrefix) { return (.focus, "a Focus") }
         guard message.hasPrefix(upPrefix), let count = Int(message.dropFirst(upPrefix.count).prefix { $0.isNumber }), count > 0 else { return nil }
-        guard let name = message.range(of: #"accessibilityIdentifier: Optional(""#) else { return "a banner" }
-        return String(message[name.upperBound...].prefix { $0 != "\"" })
+        guard let name = message.range(of: #"accessibilityIdentifier: Optional(""#) else { return (nil, "a banner") }
+        let identifier = String(message[name.upperBound...].prefix { $0 != "\"" })
+        return (kind(of: identifier), identifier)
+    }
+
+    /// What a banner is, by its identifier: a listening mode's is a device's too, as Control Center's
+    /// line for it is taken (see `announced`).
+    nonisolated static func kind(of identifier: String) -> MenuBarBanners.Banner? {
+        identifier == "listening-mode-system-banner" ? .device : MenuBarBanners.Banner(identifier: identifier)
     }
 
     /// A banner is up, by the menu bar's count or its window just made: its cover stays, and is put
     /// up again if there's none. On 2026-12-12 the sound's banner was said to come in the very moment
     /// the last one's cover came down, and showed for 5 s, pressed again and again, with nothing to
     /// bring the cover back.
-    func shows(_ name: String) {
-        if let current { current.renew() } else { said((nil, name)) }
+    func shows(_ kind: MenuBarBanners.Banner?, _ name: String) {
+        guard Self.covers(kind) else { return }
+        if let current { current.renew() } else { said(kind, name) }
     }
 
     /// A banner is about to be asked for: told once it's covered, or won't be.
-    func cover(ahead name: String, then: @escaping () -> Void) {
-        shows(name)
+    func cover(ahead kind: MenuBarBanners.Banner?, _ name: String, then: @escaping () -> Void) {
+        shows(kind, name)
         if let current { current.whenCovered(then) } else { then() }
     }
 
-    private func said(_ banner: (banner: MenuBarBanners.Banner?, name: String)) {
-        guard Self.covers() else { return }
+    private func said(_ kind: MenuBarBanners.Banner?, _ name: String) {
+        guard Self.covers(kind) else {
+            // It takes the place of the one covered, and is to be seen.
+            finish("one for the menu bar came")
+            return
+        }
         guard AXIsProcessTrusted() else {
-            Self.log.notice("Banner for \(banner.name, privacy: .public) not covered: no Accessibility")
+            Self.log.notice("Banner for \(name, privacy: .public) not covered: no Accessibility")
             return
         }
         // What ScreenCaptureKit knows is only had with Screen Recording: asking again takes 17 ms.
         guard content != nil || CGPreflightScreenCaptureAccess() else {
-            Self.log.notice("Banner for \(banner.name, privacy: .public) not covered: no Screen Recording")
+            Self.log.notice("Banner for \(name, privacy: .public) not covered: no Screen Recording")
             return
         }
-        cover(banner.name)
+        self.kind = kind
+        cover(name)
     }
 
     // MARK: Where the banner goes

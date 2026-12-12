@@ -59,7 +59,9 @@ final class AirDropSendWatch {
     }
 
     private func tick() {
-        guard UserDefaults.standard.bool(forKey: Preferences.activityAirDrop), LiveActivityPlace.allows(Preferences.activityAirDrop) else { return }
+        // One under way is followed to its end though the menu bar is chosen meanwhile, as it's back in
+        // the notch should that be chosen again (see `AirDropWatch.settingsChanged`).
+        guard AirDropWatch.enabled || sending != nil else { return }
         let out = Self.bytesOut(of: "awdl0")
         let busy = out.flatMap { now in bytesOut.map { now > $0 + Self.busyBytes } } ?? false
         bytesOut = out

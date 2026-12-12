@@ -218,10 +218,12 @@ final class VoiceMemoWatch: ObservableObject {
 
     @Published private(set) var canControl: Bool
     private let access: RecordingAccess
+    private let isEnabled: @MainActor () -> Bool
     private let finishRecording: () -> Void
 
-    init(access: RecordingAccess = .system, finishRecording: (() -> Void)? = nil) {
+    init(access: RecordingAccess = .system, isEnabled: (@MainActor () -> Bool)? = nil, finishRecording: (() -> Void)? = nil) {
         self.access = access
+        self.isEnabled = isEnabled ?? { Self.enabled }
         canControl = access.isGranted()
         self.finishRecording =
             finishRecording ?? {
@@ -235,6 +237,9 @@ final class VoiceMemoWatch: ObservableObject {
     @Published private(set) var memo: VoiceMemo? {
         didSet { follow(memo) }
     }
+    /// The one going, shown here or not: left to the menu bar, it's still followed, without listening
+    /// to it, so chosen for the notch again it shows how long it's really been.
+    private var going: VoiceMemo?
     /// At the bench: made up.
     private var benching = false
     private var clock: Timer?
@@ -254,6 +259,16 @@ final class VoiceMemoWatch: ObservableObject {
         timer.tolerance = 0.2
         RunLoop.main.add(timer, forMode: .common)
         clock = timer
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.settingsChanged() }
+        }
+    }
+
+    /// Shown, or left to the menu bar, as soon as it's chosen.
+    func settingsChanged() {
+        guard !benching else { return }
+        let shown = isEnabled() ? going : nil
+        if shown != memo { memo = shown }
     }
 
     private static var enabled: Bool {
@@ -263,9 +278,9 @@ final class VoiceMemoWatch: ObservableObject {
     }
 
     private func look() {
-        guard Self.enabled, let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundle).first else {
-            if memo != nil { memo = nil }
-            return
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundle).first else {
+            going = nil
+            return settingsChanged()
         }
         guard !asking else { return }
         asking = true
@@ -285,17 +300,23 @@ final class VoiceMemoWatch: ObservableObject {
     private func heard(recording: Bool, app: NSRunningApplication) {
         canControl = access.isGranted()
         // Its buttons are only looked for while one is going and the microphone has stopped.
-        let looks = canControl && !recording && memo != nil
+        let looks = canControl && !recording && going != nil
         let resume = looks && Self.button(Self.resume, in: app) != nil
         let done = looks && !resume && Self.button(Self.done, in: app) != nil
-        let next = Self.next(after: memo, recording: recording, resume: resume, done: done, at: .now, controlsAvailable: canControl)
+        heard(recording: recording, resume: resume, done: done, at: .now)
+    }
+
+    /// What Voice Memos is doing: noted, and shown where the notch shows voice memos.
+    func heard(recording: Bool, resume: Bool, done: Bool, at now: Date) {
+        going = Self.next(after: going, recording: recording, resume: resume, done: done, at: now, controlsAvailable: canControl)
+        guard isEnabled() else { return settingsChanged() }
         if !recording && !canControl {
             // Losing access cannot tell us whether it paused or finished. Keep the last known
             // state, but don't keep listening to the microphone when Voice Memos isn't using it.
             RecordingLevels.shared.pause()
         }
-        if next != memo {
-            memo = next
+        if going != memo {
+            memo = going
         } else if recording {
             follow(memo)
         }
@@ -397,6 +418,9 @@ final class ScreenRecordingWatch: ObservableObject {
     private var lastLook = Date.distantPast
     private var startedAt = Date.distantPast
     private var savingSince = Date.distantPast
+    /// The recording left to the menu bar, still followed, so chosen for the notch again it shows how
+    /// long it's really been.
+    private var leftToMenuBar: ScreenRecording?
     private var files: NSMetadataQuery?
     private let readIndicator: @Sendable () -> String?
     private let isEnabled: @MainActor () -> Bool
@@ -464,9 +488,18 @@ final class ScreenRecordingWatch: ObservableObject {
     }
 
     func refresh() {
-        guard isEnabled() else {
-            recording = nil
-            return
+        let shows = isEnabled()
+        if shows, let left = leftToMenuBar {
+            leftToMenuBar = nil
+            recording = left
+        } else if !shows {
+            switch recording {
+            case .recording?, .countdown?: leftToMenuBar = recording
+            default: break
+            }
+            if recording != nil { recording = nil }
+            // Looked for only while Screenshot runs, or one's still going.
+            guard leftToMenuBar != nil || captureIsRunning() else { return }
         }
         guard !benching, !looking else { return }
         if case .saved? = recording { refreshSavedAvailability() }
@@ -475,7 +508,7 @@ final class ScreenRecordingWatch: ObservableObject {
         // state and explain the permission in its controls until observations are available again.
         guard canControl else { return }
         let now = Date.now
-        guard captureIsRunning() || recording != nil || now.timeIntervalSince(lastLook) >= 2 else { return }
+        guard captureIsRunning() || recording != nil || leftToMenuBar != nil || now.timeIntervalSince(lastLook) >= 2 else { return }
         lastLook = now
         looking = true
         let read = readIndicator
@@ -483,29 +516,23 @@ final class ScreenRecordingWatch: ObservableObject {
             let words = await Task.detached { read() }.value
             guard let self else { return }
             self.looking = false
-            guard !self.benching, self.isEnabled() else { return }
+            guard !self.benching else { return }
             self.canControl = self.access.isGranted()
             guard self.canControl else { return }
-            self.update(words: words, at: .now)
+            if self.isEnabled(), self.leftToMenuBar == nil {
+                self.update(words: words, at: .now)
+            } else {
+                // Stopped while it's macOS's to show, it's macOS's to say where it's saved.
+                self.leftToMenuBar = words.map { self.next(after: self.leftToMenuBar, words: $0, at: .now) }
+            }
         }
     }
 
     private func update(words: String?, at now: Date) {
         switch (words, recording) {
         case (let words?, let shown):
-            // Waiting to start, it counts down the seconds left; recording, it's a stop button.
-            if let seconds = Self.countdown(in: words) {
-                if case .countdown(let from, _)? = shown {
-                    recording = .countdown(from: max(from, seconds), until: now + Double(seconds))
-                } else {
-                    recording = .countdown(from: seconds, until: now + Double(seconds))
-                }
-            } else if case .recording? = shown {
-                break
-            } else {
-                startedAt = now
-                recording = .recording(since: now)
-            }
+            let next = next(after: shown, words: words, at: now)
+            if next != shown { recording = next }
         case (nil, .recording(let since)?):
             // Stopped: saved once its file shows up.
             savingSince = now
@@ -521,6 +548,18 @@ final class ScreenRecordingWatch: ObservableObject {
         case (nil, nil):
             break
         }
+    }
+
+    /// One showing in the menu bar, by what its item says: waiting to start, it counts down the seconds
+    /// left; recording, it's a stop button.
+    private func next(after shown: ScreenRecording?, words: String, at now: Date) -> ScreenRecording {
+        if let seconds = Self.countdown(in: words) {
+            if case .countdown(let from, _)? = shown { return .countdown(from: max(from, seconds), until: now + Double(seconds)) }
+            return .countdown(from: seconds, until: now + Double(seconds))
+        }
+        if case .recording(let since)? = shown { return .recording(since: since) }
+        startedAt = now
+        return .recording(since: now)
     }
 
     /// Screenshot's legacy stop item, or its Live Activity in either menu-bar tree.

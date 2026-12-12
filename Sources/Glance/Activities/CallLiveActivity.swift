@@ -49,10 +49,18 @@ final class CallLiveActivity {
     /// Told whenever that changes.
     var changed: ((CallPopup?) -> Void)?
 
-    private let denyList = MenuBarDenyList(apps: [bundle])
+    private let denyList: MenuBarDenyList
+
+    init(denyList: MenuBarDenyList? = nil) {
+        self.denyList = denyList ?? MenuBarDenyList(apps: [Self.bundle])
+    }
+
     /// The system log's lines on calls, followed while the notch shows calls.
     private var stream: Process?
     private var following = false
+    /// Whether the notch shows calls. One under way as they're left to the menu bar is still followed,
+    /// to its end.
+    private var shows = false
     private var partial = ""
     /// The last status heard, and when.
     private var heardStatus: (status: Status, at: Date)?
@@ -91,14 +99,30 @@ final class CallLiveActivity {
     }
 
     /// Follows the calls while the notch shows them, and stops, putting back anything hidden, when it
-    /// doesn't. Asked as often as anything changes; only a change does anything.
+    /// doesn't. One under way then is followed to its end, its Live Activity back in the menu bar: the
+    /// notch shows it as it stands, and hides that again, should it be chosen again. Asked as often as
+    /// anything changes; only a change does anything.
     func follow(_ on: Bool) {
-        guard on != following else { return }
-        following = on
+        guard on != shows else { return }
+        shows = on
         if on {
+            if following {
+                if reading != nil, !pressing, !benched { denyList.apply(hiding: true) }
+                return
+            }
+            following = true
             followStatus()
             return
         }
+        if reading != nil {
+            if !pressing { denyList.apply(hiding: false) }
+            return
+        }
+        stopFollowing()
+    }
+
+    private func stopFollowing() {
+        following = false
         stream?.terminate()
         stream = nil
         partial = ""
@@ -107,10 +131,6 @@ final class CallLiveActivity {
         afterEnd?.cancel()
         afterEnd = nil
         unanswered?.cancel()
-        if reading != nil {
-            reading = nil
-            changed?(nil)
-        }
         if !pressing { denyList.apply(hiding: false) }
     }
 
@@ -298,7 +318,8 @@ final class CallLiveActivity {
         followStatus()
     }
 
-    private func heard(_ text: String) {
+    /// The log's lines, as they come.
+    func heard(_ text: String) {
         let lines = (partial + text).split(separator: "\n", omittingEmptySubsequences: false)
         partial = text.hasSuffix("\n") ? "" : String(lines.last ?? "")
         for line in lines.dropLast(text.hasSuffix("\n") ? 0 : 1) {
@@ -373,6 +394,8 @@ final class CallLiveActivity {
         unanswered?.cancel()
         reading = nil
         changed?(nil)
+        // Over in the menu bar: macOS says so itself, and there's nothing more to follow.
+        guard shows || benched else { return stopFollowing() }
         if !pressing { keepOutAfterEnd() }
     }
 
@@ -413,7 +436,7 @@ final class CallLiveActivity {
             guard let self else { return }
             pressing = false
             Self.leaving.withLock { $0 = false }
-            guard following else { return denyList.apply(hiding: false) }
+            guard shows else { return denyList.apply(hiding: false) }
             denyList.apply(hiding: true)
             if reading == nil { keepOutAfterEnd() }
         }

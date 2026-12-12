@@ -110,16 +110,44 @@ struct BannerCoverTests {
         }
     }
 
-    @Test("Banners are covered while the notch is on, whatever its live activities")
+    @Test("Each kind's banner is covered where the notch shows it, and left to show where the menu bar does, switched either way and back")
     func covers() throws {
         let name = "BannerCoverTests.covers"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(true, forKey: Preferences.notchEnabled)
-        for key in [Preferences.activityDevices, Preferences.activityLowBattery, Preferences.activityFocus] { defaults.set(false, forKey: key) }
-        #expect(BannerCover.covers(defaults: defaults))
+        let kinds: [(key: String, banner: MenuBarBanners.Banner)] = [
+            (Preferences.activityDevices, .device), (Preferences.activityLowBattery, .lowBattery), (Preferences.activityFocus, .focus), (Preferences.activityLevels, .level),
+        ]
+        func covered() -> [Bool] { kinds.map { BannerCover.covers($0.banner, defaults: defaults, atBench: false) } + [BannerCover.covers(nil, defaults: defaults)] }
+        for _ in 0..<2 {
+            LiveActivityPlace.choose(.notch, in: defaults)
+            #expect(covered() == [true, true, true, true, true])
+            LiveActivityPlace.choose(.menuBar, in: defaults)
+            #expect(covered() == [false, false, false, false, false])
+        }
+        // Each on its own, with Custom; one the notch has nothing for stays covered.
+        LiveActivityPlace.choose(.custom, in: defaults)
+        for (index, kind) in kinds.enumerated() {
+            LiveActivityPlace.setCustom(false, for: [kind.key], in: defaults)
+            #expect(covered() == (0..<5).map { $0 != index })
+            LiveActivityPlace.setCustom(true, for: [kind.key], in: defaults)
+            #expect(covered() == [true, true, true, true, true])
+        }
         defaults.set(false, forKey: Preferences.notchEnabled)
-        #expect(!BannerCover.covers(defaults: defaults))
+        #expect(covered() == [false, false, false, false, false])
+    }
+
+    @Test("A banner is known by its identifier as by Control Center's line for it, so both follow the same choice")
+    func kinds() {
+        for (identifier, kind) in [
+            ("volume-system-banner", MenuBarBanners.Banner.level), ("display-brightness-system-banner", .level), ("keyboard-brightness-system-banner", .level),
+            ("smart-routing-system-banner", .device), ("listening-mode-system-banner", .device), ("low-battery-system-banner", .lowBattery),
+            (FocusBannerSnapshot.identifier, .focus),
+        ] {
+            #expect(BannerCover.kind(of: identifier) == kind, "\(identifier)")
+        }
+        #expect(BannerCover.kind(of: "game-controller-system-banner") == nil)
     }
 
     @Test("The log is asked for each line a banner is said to come by, and nothing else")
@@ -270,11 +298,12 @@ struct BannerCoverTests {
     func up() {
         let line =
             #"Active system banner assertions did update [1]: [MenuBarCore.SystemBannerServerAssertion(id: systemBannerId(904602B5), creationTime: 50470054272583, attachedItemID: Optional(ccItemId(85A18919)), kind: systemBannerKind(1), accessibilityIdentifier: Optional("volume-system-banner"), triggerSource: MenuBarCore.AlertTriggerSource.userInitiated)]"#
-        #expect(BannerCover.up(line) == "volume-system-banner")
-        #expect(BannerCover.up("Active system banner assertions did update [2]: [something new]") == "a banner")
+        let up = BannerCover.up(line)
+        #expect(up?.name == "volume-system-banner" && up?.banner == .level)
+        #expect(BannerCover.up("Active system banner assertions did update [2]: [something new]")?.name == "a banner")
         #expect(BannerCover.up("Active system banner assertions did update [0]: []") == nil)
         #expect(BannerCover.up("Releasing kept-alive system banner: C321F5D6") == nil)
-        #expect(BannerCover.up("Lifetime monitor says active assertions changed; monitor=0x7711106880") == "a Focus")
+        #expect(BannerCover.up("Lifetime monitor says active assertions changed; monitor=0x7711106880")?.banner == .focus)
         let predicate = NSPredicate(format: BannerCover.predicate)
         #expect(predicate.evaluate(with: ["process": "MenuBarAgent", "eventMessage": line]))
         #expect(!predicate.evaluate(with: ["process": "MenuBarAgent", "eventMessage": "Releasing kept-alive system banner: C321F5D6"]))

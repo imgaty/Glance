@@ -63,6 +63,45 @@ struct LiveActivityPlaceTests {
         #expect(PreviewActivity.turnedOn(in: custom, hasBattery: true) == PreviewActivity.allCases.filter { $0 != .call })
     }
 
+    /// The user, 2026-12-12: "make sure they all show as intended when switched to either one and back".
+    @Test("Each kind's own pill and banner in macOS is hidden with Notch and shows with Menu Bar, switched either way and back")
+    @MainActor
+    func everyKindBothWays() {
+        /// What macOS shows of each kind itself, by its switch.
+        let pills: [String: String] = [
+            Preferences.liveActivity: MenuBarLiveActivities.nowPlayingPill, Preferences.activityAirDrop: MenuBarLiveActivities.airDrop,
+            Preferences.activityScreenRecording: MenuBarLiveActivities.capture, Preferences.activityVoiceMemos: MenuBarLiveActivities.voiceMemos,
+            Preferences.activityRecognition: MenuBarLiveActivities.musicRecognition, Preferences.activityShortcuts: MenuBarLiveActivities.shortcutsPill,
+        ]
+        let banners: [String: MenuBarBanners.Banner] = [
+            Preferences.activityDevices: .device, Preferences.activityLowBattery: .lowBattery, Preferences.activityFocus: .focus, Preferences.activityLevels: .level,
+        ]
+        let defaults = defaults(nil)
+        defaults.set(true, forKey: Preferences.notchEnabled)
+        func check(_ hidden: (String) -> Bool, _ place: Comment) {
+            let denied = MenuBarLiveActivities.hidden(seen: [], in: defaults)
+            for (key, pill) in pills { #expect(denied.contains(pill) == hidden(key), place) }
+            for (key, banner) in banners {
+                #expect(BannerCover.covers(banner, defaults: defaults, atBench: false) == hidden(key), place)
+                #expect(MenuBarBanners.hides(banner, defaults: defaults, atBench: false) == hidden(key), place)
+            }
+            for key in LiveActivityPlace.switches { #expect((defaults.bool(forKey: key) && LiveActivityPlace.allows(key, in: defaults)) == hidden(key), place) }
+        }
+        for _ in 0..<2 {
+            LiveActivityPlace.choose(.notch, in: defaults)
+            check({ _ in true }, "Notch")
+            LiveActivityPlace.choose(.menuBar, in: defaults)
+            check({ _ in false }, "Menu Bar")
+        }
+        LiveActivityPlace.choose(.custom, in: defaults)
+        for kind in ActivitiesPage().kinds {
+            LiveActivityPlace.setCustom(false, for: kind.keys, in: defaults)
+            check({ !kind.keys.contains($0) }, "Custom without \(kind.id)")
+            LiveActivityPlace.setCustom(true, for: kind.keys, in: defaults)
+            check({ _ in true }, "Custom with all")
+        }
+    }
+
     @Test("macOS's own pills come back for what the notch doesn't show")
     func keptFollowsSwitches() {
         let none = defaults(.menuBar)

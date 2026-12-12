@@ -65,12 +65,12 @@ final class LevelKeys: @unchecked Sendable {
             if let tap = lock.withLock({ tap }), AXIsProcessTrusted() { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
-        guard type.rawValue == Self.systemDefined, BannerCover.covers(), let event = NSEvent(cgEvent: event),
+        guard type.rawValue == Self.systemDefined, BannerCover.covers(.level), let event = NSEvent(cgEvent: event),
             Self.presses(subtype: event.subtype.rawValue, data: event.data1)
         else { return }
         let began = ContinuousClock.now
         let covered = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.cover(ahead: "a key") { covered.signal() } } }
+        DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.cover(ahead: .level, "a key") { covered.signal() } } }
         let late = covered.wait(timeout: .now() + .milliseconds(Int(Self.longest.components.attoseconds / 1_000_000_000_000_000))) == .timedOut
         let held = ContinuousClock.now - began
         if late || held > .milliseconds(5) {
