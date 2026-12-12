@@ -40,6 +40,13 @@ final class BannerCover {
     nonisolated static let predicate =
         #"(process == "audioaccessoryd" AND (eventMessage BEGINSWITH "PostingBanner: Type" OR eventMessage BEGINSWITH "Low Battery banner: "))"#
         + #" OR (process == "ControlCenter" AND eventMessage BEGINSWITH "Did activate assertion for ")"#
+        + #" OR (process == "MenuBarAgent" AND eventMessage BEGINSWITH "\#(upPrefix)")"#
+        + #" OR (process == "donotdisturbd" AND eventMessage BEGINSWITH "\#(focusPrefix)")"#
+    /// What macOS writes as a Focus turns on or off, 107 to 143 ms ahead of Control Center's line for
+    /// its banner (5 of 5, 2026-12-10 and 11), which alone comes too late for the cover's first picture.
+    nonisolated static let focusPrefix = "Lifetime monitor says active assertions changed"
+    /// How the menu bar's line counting the banners up starts (see `up`).
+    nonisolated static let upPrefix = "Active system banner assertions did update ["
     /// Every banner the notch says too.
     nonisolated static let banners: [MenuBarBanners.Banner] = [.device, .lowBattery, .focus]
     /// The menu bar's own app, whose windows are left out of the cover's picture.
@@ -50,8 +57,6 @@ final class BannerCover {
     nonisolated static let margin: CGFloat = 2
     /// How long a banner has to come after it's said to: it took 290 ms on 2026-12-04.
     nonisolated static let comesWithin: Duration = .milliseconds(1500)
-    /// Past this the cover goes whatever happens: the banner's timeout is 4 s.
-    nonisolated static let longest: Duration = .seconds(8)
 
     private var started = false
     private var wanted = false
@@ -112,12 +117,13 @@ final class BannerCover {
 
     private func update() {
         let on = Self.covers()
+        if on { LevelKeys.shared.start() }
         guard on != wanted else { return }
         wanted = on
         if on {
             launch()
             fetchContent()
-            findSound()
+            findItems()
         } else {
             end()
             content = nil
@@ -137,6 +143,8 @@ final class BannerCover {
             let chunk = handle.availableData
             guard !chunk.isEmpty else { return }
             let messages = buffer.lines(adding: chunk).compactMap(Self.message)
+            let up = messages.compactMap(Self.up).last
+            defer { if let up { DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.shows(up) } } } }
             let announced = messages.compactMap(Self.announced)
             guard !announced.isEmpty else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { for banner in announced { BannerCover.shared.said(banner) } } }
@@ -246,6 +254,32 @@ final class BannerCover {
         return (nil, String(content[..<kind.lowerBound]))
     }
 
+    /// What a banner up now is called, by the menu bar's own count of them, which it writes as one
+    /// starts, as it changes while it shows, and as the last one goes:
+    /// `Active system banner assertions did update [1]: […, accessibilityIdentifier: Optional("volume-system-banner"), …]`.
+    /// A Focus's is about to be as macOS writes of the change. Nil for any other line, and when none is
+    /// up.
+    nonisolated static func up(_ message: String) -> String? {
+        if message.hasPrefix(focusPrefix) { return "a Focus" }
+        guard message.hasPrefix(upPrefix), let count = Int(message.dropFirst(upPrefix.count).prefix { $0.isNumber }), count > 0 else { return nil }
+        guard let name = message.range(of: #"accessibilityIdentifier: Optional(""#) else { return "a banner" }
+        return String(message[name.upperBound...].prefix { $0 != "\"" })
+    }
+
+    /// A banner is up, by the menu bar's count or its window just made: its cover stays, and is put
+    /// up again if there's none. On 2026-12-12 the sound's banner was said to come in the very moment
+    /// the last one's cover came down, and showed for 5 s, pressed again and again, with nothing to
+    /// bring the cover back.
+    func shows(_ name: String) {
+        if let current { current.renew() } else { said((nil, name)) }
+    }
+
+    /// A banner is about to be asked for: told once it's covered, or won't be.
+    func cover(ahead name: String, then: @escaping () -> Void) {
+        shows(name)
+        if let current { current.whenCovered(then) } else { then() }
+    }
+
     private func said(_ banner: (banner: MenuBarBanners.Banner?, name: String)) {
         guard Self.covers() else { return }
         guard AXIsProcessTrusted() else {
@@ -263,41 +297,46 @@ final class BannerCover {
     // MARK: Where the banner goes
 
     /// Where the banner is expected, in screen points from the top left of the main display: under
-    /// the Sound item, as wide as the display allows, and in the middle of its display, where it went
-    /// on 2026-12-04 at 14:01 though Sound was in the menu bar. Without the Sound item, the middle of
-    /// the display the menu bar's on.
-    nonisolated static func expected(sound: CGRect?, displays: [CGRect], menuBarHeight: (CGRect) -> CGFloat, size: CGSize = bannerSize)
+    /// one of macOS's items in the menu bar, from the first of them to the display's edge, and in the
+    /// middle of their display, where it went on 2026-12-04 at 14:01 though Sound was in the menu bar.
+    /// A device's and the sound's hang under Sound, the brightness's and a Focus's under Control
+    /// Center, the Mac's low battery under Battery (the menu bar's log, 2026-12-12). Without any item,
+    /// the middle of the display the menu bar's on.
+    nonisolated static func expected(items: [CGRect], displays: [CGRect], menuBarHeight: (CGRect) -> CGFloat, size: CGSize = bannerSize)
         -> [CGRect]
     {
+        func holds(_ display: CGRect, _ item: CGRect) -> Bool { display.contains(CGPoint(x: item.midX, y: item.midY)) }
         // The item's own frame stops short of the menu bar's bottom, where the banner starts.
-        guard let display = sound.flatMap({ sound in displays.first { $0.contains(CGPoint(x: sound.midX, y: sound.midY)) } }) ?? displays.first
-        else { return [] }
+        guard let display = items.lazy.compactMap({ item in displays.first { holds($0, item) } }).first ?? displays.first else { return [] }
         let top = display.minY + menuBarHeight(display)
         let middle = CGRect(x: (display.midX - size.width / 2).rounded(.down), y: top, width: size.width, height: size.height)
-        guard let sound, display.contains(CGPoint(x: sound.midX, y: sound.midY)) else { return [middle] }
-        let x = min(max((sound.midX - size.width / 2).rounded(.down), display.minX), display.maxX - size.width)
-        let under = CGRect(x: x, y: top, width: size.width, height: size.height)
-        return under == middle ? [under] : [under, middle]
+        guard let first = items.filter({ holds(display, $0) }).map(\.midX).min() else { return [middle] }
+        let x = min(max((first - size.width / 2).rounded(.down), display.minX), display.maxX - size.width)
+        let under = CGRect(x: x, y: top, width: display.maxX - x, height: size.height)
+        return under.contains(middle) ? [under] : [under, middle]
     }
 
-    /// The Sound item in the menu bar, by Accessibility. Its element is kept: found again, it takes
-    /// about 100 ms of the time there is before the banner shows, read again, a millisecond or two.
-    nonisolated static func soundItem() -> CGRect? {
-        if let item = soundElement.withLockUnchecked({ $0 }), let frame = frame(of: item) { return frame }
+    /// macOS's own items in the menu bar, by Accessibility. Their elements are kept: found again, they
+    /// take about 100 ms of the time there is before the banner shows, read again, a few. `anew` finds
+    /// them again, as one may have been added.
+    nonisolated static func items(anew: Bool = false) -> [CGRect] {
+        let kept = anew ? [] : itemElements.withLockUnchecked { $0 }
+        let frames = kept.compactMap(frame)
+        if !kept.isEmpty, frames.count == kept.count { return frames }
         guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgent).first?.processIdentifier else {
-            return nil
+            return []
         }
         let app = AXUIElementCreateApplication(agent)
         AXUIElementSetMessagingTimeout(app, 0.25)
-        guard let bar = SystemNotices.value(app, "AXExtrasMenuBar"), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return nil }
-        let item = SystemNotices.findAll(in: bar as! AXUIElement) {
-            SystemNotices.value($0, "AXIdentifier") as? String == "com.apple.menuextra.sound"
-        }.first
-        soundElement.withLockUnchecked { $0 = item }
-        return item.flatMap(frame)
+        guard let bar = SystemNotices.value(app, "AXExtrasMenuBar"), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+        let found = SystemNotices.findAll(in: bar as! AXUIElement) {
+            (SystemNotices.value($0, "AXIdentifier") as? String)?.hasPrefix("com.apple.menuextra.") == true
+        }.filter { frame(of: $0) != nil }
+        itemElements.withLockUnchecked { $0 = found }
+        return found.compactMap(frame)
     }
 
-    nonisolated private static let soundElement = OSAllocatedUnfairLock<AXUIElement?>(uncheckedState: nil)
+    nonisolated private static let itemElements = OSAllocatedUnfairLock<[AXUIElement]>(uncheckedState: [])
 
     nonisolated private static func frame(of element: AXUIElement) -> CGRect? {
         guard let frame = SystemNotices.value(element, "AXFrame"), CFGetTypeID(frame) == AXValueGetTypeID() else { return nil }
@@ -369,10 +408,14 @@ final class BannerCover {
         apps.firstIndex { $0.bundle == menuBarAgent && (pid == nil || $0.pid == pid) }
     }
 
-    /// A window of the menu bar's made since it was said to come: the banner, if it hangs from the
-    /// menu bar inside the strip. Moved out of sight for a moment, as `MenuBarBanners` does, it isn't.
+    /// Whether a window of the menu bar's is a banner: hanging from the menu bar, and no taller than the
+    /// strip. It's centered under its item, so it can hang past the display's edge: under Control
+    /// Center at x 1352 on a display 1512 wide, it ends at 1535, and wasn't taken for a banner until
+    /// 2026-12-12, so the brightness's and a Focus's showed. Moved out of sight for a moment, as
+    /// `MenuBarBanners` does, it isn't one.
     nonisolated static func isBanner(_ frame: CGRect, in strip: CGRect) -> Bool {
-        abs(frame.minY - strip.minY) <= 3 && frame.height < 400 && strip.insetBy(dx: -1, dy: -4).contains(frame)
+        abs(frame.minY - strip.minY) <= 3 && frame.maxY <= strip.maxY + 4 && frame.width < strip.width / 2
+            && (strip.minX...strip.maxX).contains(frame.midX)
     }
 
     /// The banners the menu bar has made since one was said to come, as its windows on the screen are
@@ -391,6 +434,12 @@ final class BannerCover {
             self.known = known
         }
 
+        /// As one's said to come, with the menu bar's windows then: those as wide as a banner aren't
+        /// left out, as it may be up already, or moved out of sight for a moment (see `MenuBarBanners`).
+        init(before windows: [(id: CGWindowID, frame: CGRect)], strip: CGRect) {
+            self.init(existing: Set(windows.filter { abs($0.frame.width - BannerCover.bannerSize.width) > 2 }.map(\.id)), strip: strip)
+        }
+
         /// The windows on the screen now, read: where each banner new to it hangs, and whether any it
         /// knows still shows.
         mutating func read(_ windows: [(id: CGWindowID, frame: CGRect)]) -> (new: [CGRect], showing: Bool) {
@@ -406,19 +455,18 @@ final class BannerCover {
 
     // MARK: Covering
 
-    /// Covers a banner said to come, under the Sound item, where a device's and the sound's have hung,
-    /// and in the middle of the display, where a Focus's has, both until its window says where it is.
-    /// One said while another's covered may come anywhere, so both places are covered again at once.
+    /// Covers a banner said to come wherever it may hang (see `expected`), until its window says where
+    /// it is. One said while another's covered may come anywhere, so it's all covered again at once.
     private func cover(_ name: String) {
         if let current {
-            current.renew()
+            current.expect()
             place(current, for: name, again: true)
             return
         }
         nextNumber += 1
         let said = ContinuousClock.now
         let displays = Self.displays()
-        // The display Sound was on last, as the picture can't wait for it to be read again.
+        // The display the items were on last, as the picture can't wait for them to be read again.
         guard let display = lastDisplay.flatMap({ last in displays.first { $0 == last } }) ?? displays.first else { return }
         // The display's whole width, as tall as the banner: any place along it can be covered at once.
         let top = display.minY + Self.menuBarHeight(display)
@@ -430,45 +478,49 @@ final class BannerCover {
         place(covering, for: name, again: false)
     }
 
-    /// The places a banner's expected, covered: the middle at once, and under the Sound item once
-    /// it's read, which takes a few milliseconds.
+    /// The places a banner's expected, covered: the middle at once, and under the menu bar's items once
+    /// they're read, which takes a few milliseconds. On another display than the one pictured, that
+    /// one is pictured instead.
     private func place(_ covering: Covering, for name: String, again: Bool) {
         let strip = covering.strip
         let display = covering.display
         let top = strip.minY
-        for place in Self.expected(sound: nil, displays: [display], menuBarHeight: { _ in top - display.minY }) { covering.add(place) }
+        for place in Self.expected(items: [], displays: [display], menuBarHeight: { _ in top - display.minY }) { covering.add(place) }
         let displays = Self.displays()
         let heights = displays.map { Self.menuBarHeight($0) }
         Task.detached(priority: .userInitiated) {
-            let sound = Self.soundItem()
-            let places = Self.expected(sound: sound, displays: displays) { display in
+            let items = Self.items()
+            let places = Self.expected(items: items, displays: displays) { display in
                 heights[displays.firstIndex(of: display) ?? 0]
             }
             await MainActor.run {
+                let cover = BannerCover.shared
+                if let on = displays.first(where: { display in items.contains { display.contains(CGPoint(x: $0.midX, y: $0.midY)) } }) {
+                    cover.lastDisplay = on
+                    if on != display, cover.current === covering {
+                        cover.finish("the menu bar's items are on another display")
+                        cover.cover(name)
+                        return
+                    }
+                }
                 let shown = places.filter { strip.contains($0) }
                 for place in shown { covering.add(place) }
-                if let sound, let other = displays.first(where: { $0.contains(CGPoint(x: sound.midX, y: sound.midY)) }) {
-                    BannerCover.shared.lastDisplay = other
-                }
                 Self.log.notice(
                     "Banner for \(name, privacy: .public) said to come\(again ? " while one's covered" : "", privacy: .public): covering \(shown.map { "\($0)" }.joined(separator: " and "), privacy: .public)"
                 )
-                if shown.count < places.count {
-                    Self.log.notice("Sound is on another display than the one pictured: the banner waits for its window")
-                }
             }
         }
     }
 
-    /// The display the Sound item was last on.
+    /// The display the menu bar's items were last on.
     private var lastDisplay: CGRect?
 
-    /// The Sound item found ahead, for the first banner's sake.
-    private func findSound() {
+    /// The menu bar's items found ahead, for the next banner's sake.
+    private func findItems() {
         Task.detached(priority: .utility) {
-            guard let sound = Self.soundItem() else { return }
-            let display = Self.displays().first { $0.contains(CGPoint(x: sound.midX, y: sound.midY)) }
-            await MainActor.run { BannerCover.shared.lastDisplay = display }
+            guard let item = Self.items(anew: true).first else { return }
+            let display = Self.displays().first { $0.contains(CGPoint(x: item.midX, y: item.midY)) }
+            await MainActor.run { if let display { BannerCover.shared.lastDisplay = display } }
         }
     }
 
@@ -476,21 +528,25 @@ final class BannerCover {
         guard let current, covering == nil || covering === current else { return }
         self.current = nil
         current.close(why)
+        findItems()
     }
 }
 
 /// One banner covered: the picture of the strip it goes in and the windows showing it.
 @MainActor
-private final class Covering {
+final class Covering {
     let number: Int
     let name: String
     /// The display's strip under the menu bar the banner shows in, in screen points.
     let strip: CGRect
     let display: CGRect
     let said: ContinuousClock.Instant
-    /// When it was last said to show, which keeps it covered up to `BannerCover.longest` after.
-    nonisolated private let lastSaid: OSAllocatedUnfairLock<ContinuousClock.Instant>
+    /// When a banner was last said to come or to show, and when the one still to be made was said to
+    /// come, none once it's made. Changed on the main thread only, and read off it.
+    nonisolated private let word: OSAllocatedUnfairLock<(last: ContinuousClock.Instant, awaited: ContinuousClock.Instant?)>
     private var covers: [Cover] = []
+    /// Told once the covers are up, or won't be.
+    private var untilCovered: [() -> Void] = []
     /// Where the banners were found: the covers are kept to these once none's expected elsewhere.
     private var found: [CGRect] = []
     private let mirror: Mirror
@@ -499,34 +555,53 @@ private final class Covering {
     /// Over: nothing's covered any more, whatever comes late.
     private var closed = false
 
-    init(number: Int, name: String, strip: CGRect, display: CGRect, said: ContinuousClock.Instant) {
+    fileprivate init(number: Int, name: String, strip: CGRect, display: CGRect, said: ContinuousClock.Instant) {
         self.number = number
         self.name = name
         self.strip = strip
         self.display = display
         self.said = said
-        lastSaid = OSAllocatedUnfairLock(initialState: said)
+        word = OSAllocatedUnfairLock(initialState: (said, said))
         mirror = Mirror(strip: strip, display: display)
     }
 
-    /// Said to show again: covered as long again.
+    /// Said to show still.
     func renew() {
-        lastSaid.withLock { $0 = .now }
+        word.withLock { $0.last = .now }
     }
 
-    /// A place covered, kept inside the strip.
-    func add(_ place: CGRect) {
-        guard !closed else { return }
+    /// Another banner said to come.
+    func expect() {
+        word.withLock { $0 = (.now, .now) }
+    }
+
+    /// Whether one said to come, or to show, a moment ago may not be on the screen yet.
+    nonisolated private var waits: Bool { ContinuousClock.now - word.withLock { $0.last } < BannerCover.comesWithin }
+
+    /// The part of the strip that covers a place.
+    private func area(covering place: CGRect) -> CGRect {
         let rect = place.insetBy(dx: -BannerCover.margin, dy: 0)
-        let area = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + BannerCover.margin).intersection(strip)
-        guard !area.isNull, !covers.contains(where: { $0.area.contains(area) }) else { return }
-        let cover = Cover(area: area.integral, strip: strip, mirror: mirror)
+        return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + BannerCover.margin).intersection(strip).integral
+    }
+
+    /// A place covered, kept inside the strip; `alone` by a cover of its own, though a bigger one holds
+    /// it already.
+    func add(_ place: CGRect, alone: Bool = false) {
+        guard !closed else { return }
+        let area = area(covering: place)
+        guard !area.isNull, !covers.contains(where: { alone ? $0.area == area : $0.area.contains(area) }) else { return }
+        let cover = Cover(area: area, strip: strip, mirror: mirror)
         covers.append(cover)
         if mirror.hasPicture { cover.show() }
     }
 
     func start(content: SCShareableContent?) {
-        let existing = Set(Self.menuBarWindows().map(\.id))
+        // A banner up already is covered too, as when what it's said by comes late.
+        var banners = BannerCover.Banners(before: Self.menuBarWindows(), strip: strip)
+        for frame in banners.read(Self.menuBarWindows()).new {
+            found.append(frame)
+            add(frame, alone: true)
+        }
         let agent = NSRunningApplication.runningApplications(withBundleIdentifier: BannerCover.menuBarAgent).first?.processIdentifier
         let number = self.number
         mirror.pictured = { [weak self] in
@@ -550,38 +625,43 @@ private final class Covering {
             BannerCover.shared.finish("no menu bar", of: self)
             return
         }
-        let strip = self.strip
-        let said = self.said
-        // Off the main thread, which may be drawing: the menu bar's windows are read every 10 ms.
-        watching = Task.detached(priority: .userInitiated) { [self] in
-            var found: (id: CGWindowID, frame: CGRect)?
-            while !Task.isCancelled, found == nil, ContinuousClock.now - said < BannerCover.comesWithin {
-                found = Self.menuBarWindows(of: agent).first { !existing.contains($0.id) && BannerCover.isBanner($0.frame, in: strip) }
-                if found == nil { try? await Task.sleep(for: .milliseconds(10)) }
-            }
-            guard !Task.isCancelled else { return }
-            guard let found else {
-                await MainActor.run { BannerCover.shared.finish("no banner came", of: self) }
-                return
-            }
-            await MainActor.run { self.seen(found.frame) }
-            var banners = BannerCover.Banners(existing: existing, strip: strip, known: [found.id])
+        // Off the main thread, which may be drawing: the menu bar's windows are read every 10 ms while
+        // one's to be made, and less often while it shows, for as long as it does.
+        watching = Task.detached(priority: .userInitiated) { [self, banners] in
+            var banners = banners
             var missing = 0
-            var wasWaiting = true
-            while !Task.isCancelled, ContinuousClock.now - lastSaid.withLock({ $0 }) < BannerCover.longest, missing < 2 {
+            while !Task.isCancelled {
                 let read = banners.read(Self.menuBarWindows(of: agent))
-                for frame in read.new { await MainActor.run { self.another(frame) } }
-                // One said a moment ago may not be made yet; once it's late, its places are left.
-                let waiting = ContinuousClock.now - lastSaid.withLock({ $0 }) < BannerCover.comesWithin
-                if wasWaiting, !waiting { await MainActor.run { self.trim() } }
-                wasWaiting = waiting
-                missing = read.showing || waiting ? 0 : missing + 1
-                try? await Task.sleep(for: .milliseconds(100))
+                for frame in read.new { await MainActor.run { self.seen(frame) } }
+                let awaited = word.withLock { $0.awaited }
+                if let awaited, ContinuousClock.now - awaited >= BannerCover.comesWithin { await MainActor.run { self.late(awaited) } }
+                missing = read.showing || waits ? 0 : missing + 1
+                if missing >= 2 {
+                    if await MainActor.run(body: { self.over() }) { return }
+                    missing = 0
+                }
+                try? await Task.sleep(for: .milliseconds(awaited == nil ? 50 : 10))
             }
-            guard !Task.isCancelled else { return }
-            let why = missing >= 2 ? "banner gone" : "covered as long as it may be"
-            await MainActor.run { BannerCover.shared.finish(why, of: self) }
         }
+    }
+
+    /// Nothing shows any more: uncovered, unless another was said to come or to show meanwhile, which
+    /// only happens on the main thread, as this does.
+    private func over() -> Bool {
+        guard !closed else { return true }
+        guard !waits else { return false }
+        BannerCover.shared.finish(found.isEmpty ? "no banner came" : "banner gone", of: self)
+        return true
+    }
+
+    /// The one said to come wasn't made: where it was expected is left.
+    private func late(_ awaited: ContinuousClock.Instant) {
+        guard !closed, word.withLock({ word in
+            guard word.awaited == awaited else { return false }
+            word.awaited = nil
+            return true
+        }) else { return }
+        trim()
     }
 
     /// The first picture: the covers go up.
@@ -590,37 +670,51 @@ private final class Covering {
         let after = ContinuousClock.now - said
         shownAfter = after
         for cover in covers { cover.show() }
+        CATransaction.flush()
+        tellCovered()
         BannerCover.log.notice("Banner \(self.number, privacy: .public) covered \(Self.ms(after), privacy: .public) after it was said to come")
     }
 
-    /// Where the banner really is: covered there, and nowhere else.
+    func whenCovered(_ then: @escaping () -> Void) {
+        if closed || shownAfter != nil { then() } else { untilCovered.append(then) }
+    }
+
+    private func tellCovered() {
+        let told = untilCovered
+        untilCovered = []
+        for tell in told { tell() }
+    }
+
+    /// Where a banner really is: covered there, and nowhere else but where others were found, as one
+    /// can take another's place.
     private func seen(_ frame: CGRect) {
         guard !closed else { return }
+        let another = !found.isEmpty
         found.append(frame)
-        add(frame)
+        add(frame, alone: true)
+        word.withLock { $0.awaited = nil }
         trim()
         BannerCover.log.notice(
-            "Banner \(self.number, privacy: .public) made at \("\(frame)", privacy: .public), \(Self.ms(.now - self.said), privacy: .public) after it was said to come"
+            "Banner \(self.number, privacy: .public)\(another ? ", another," : "", privacy: .public) made at \("\(frame)", privacy: .public), \(Self.ms(.now - self.said), privacy: .public) after it was said to come"
         )
     }
 
-    /// Another banner made while the first shows, which may take its place: covered too, and the
-    /// places it was expected at are left.
-    private func another(_ frame: CGRect) {
-        guard !closed else { return }
-        found.append(frame)
-        add(frame)
-        trim()
-        BannerCover.log.notice(
-            "Banner \(self.number, privacy: .public): another made at \("\(frame)", privacy: .public), \(Self.ms(.now - self.said), privacy: .public) after it was said to come"
-        )
-    }
-
-    /// Only where banners were found stays covered.
+    /// Only where banners were found stays covered: places away from them are left at once, and a wide
+    /// one over them once their own covers have surely been drawn, so nothing shows in between.
     private func trim() {
-        let places = found.map { $0.insetBy(dx: -BannerCover.margin, dy: 0) }
+        let areas = found.map(area(covering:))
+        drop { cover in !areas.contains(where: cover.area.intersects) }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self, !self.closed, self.word.withLock({ $0.awaited }) == nil else { return }
+            let areas = self.found.map(self.area(covering:))
+            self.drop { cover in !areas.contains(cover.area) }
+        }
+    }
+
+    private func drop(_ left: (Cover) -> Bool) {
         covers.removeAll { cover in
-            guard !places.contains(where: cover.area.intersects) else { return false }
+            guard left(cover) else { return false }
             cover.close()
             return true
         }
@@ -632,6 +726,7 @@ private final class Covering {
         mirror.stop()
         for cover in covers { cover.close() }
         covers = []
+        tellCovered()
         let shown = shownAfter.map { "covered after \(Self.ms($0))" } ?? "never covered"
         BannerCover.log.notice(
             "Banner \(self.number, privacy: .public) for \(self.name, privacy: .public): \(why, privacy: .public), \(shown, privacy: .public), for \(Self.ms(.now - self.said), privacy: .public), \(self.mirror.pictures, privacy: .public) pictures"
@@ -719,7 +814,6 @@ private final class Cover {
 private final class Mirror: @unchecked Sendable {
     let strip: CGRect
     let scale: CGFloat
-    private let colorSpace: CFString?
     private let lock = NSLock()
     private var layers: [CALayer] = []
     private var stopped = false
@@ -741,7 +835,6 @@ private final class Mirror: @unchecked Sendable {
         self.strip = strip
         let screen = NSScreen.screens.first { BannerCover.flipped($0.frame) == display }
         scale = screen?.backingScaleFactor ?? 2
-        colorSpace = screen?.colorSpace?.cgColorSpace?.name
     }
 
     func add(_ layer: CALayer) {
@@ -786,18 +879,24 @@ private final class Mirror: @unchecked Sendable {
             return
         }
         let filter = SCContentFilter(display: display, excludingApplications: [menuBar], exceptingWindows: [])
-        let configuration = SCStreamConfiguration()
+        // A screenshot's own configuration, not a stream's: with that one, a picture of a display has no
+        // window's shadow, nor the light line around each window that macOS draws with it, whatever it's
+        // asked for. The cover then turned that line dark at the top of the app in front, which the user
+        // saw as a black bar under the menu bar (found 2026-12-12). This one's is the screen, to the pixel.
+        let configuration = SCScreenshotConfiguration()
         configuration.sourceRect = strip.offsetBy(dx: -frame.minX, dy: -frame.minY)
         configuration.width = Int((strip.width * scale).rounded())
         configuration.height = Int((strip.height * scale).rounded())
-        configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.showsCursor = false
-        if let colorSpace { configuration.colorSpaceName = colorSpace }
+        configuration.ignoreShadows = false
+        configuration.dynamicRange = .sdr
         var failedInARow = 0
         while lock.withLock({ !stopped }) {
             let began = ContinuousClock.now
             do {
-                show(try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration))
+                let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: configuration)
+                guard let image = output.sdrImage else { throw CocoaError(.featureUnsupported) }
+                show(image)
                 failedInARow = 0
             } catch {
                 failedInARow += 1

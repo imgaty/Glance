@@ -1,0 +1,89 @@
+//
+//  LevelKeys.swift
+//  Glance
+//
+//  Created by Gaty on 12/12/2026.
+//
+
+import AppKit
+import os
+
+/// Holds back a press of the sound's or the brightness's keys until macOS's banner for it is covered
+/// (see `BannerCover`), a tenth of a second at most times, and only as no cover is up yet: macOS puts
+/// the banner on the screen 55 to 75 ms after it says so, and the cover's first picture takes about
+/// 95 ms when none was taken for a while, so 2 of 9 showed for a moment, 7 and 36 ms, on 2026-12-12.
+/// The press then goes on as it was: macOS still changes the level.
+///
+/// A tap on the session's events, as `NotchSwipes` has, for these keys' kind of event only and on a
+/// thread of its own. It needs Accessibility, as the cover does.
+final class LevelKeys: @unchecked Sendable {
+    static let shared = LevelKeys()
+
+    /// The longest a press waits, should the picture be slow.
+    static let longest: Duration = .milliseconds(200)
+    /// NSEvent's system-defined events, which CGEventType has no name for.
+    private static let systemDefined: UInt32 = 14
+
+    private let lock = NSLock()
+    private var thread: Thread?
+    private var tap: CFMachPort?
+
+    /// Taps once Accessibility is allowed; asked again as the settings change.
+    @MainActor func start() {
+        lock.withLock {
+            guard thread == nil, AXIsProcessTrusted() else { return }
+            let thread = Thread { [self] in run() }
+            thread.name = "Glance level keys"
+            thread.qualityOfService = .userInteractive
+            self.thread = thread
+            thread.start()
+        }
+    }
+
+    private func run() {
+        let told: CGEventTapCallBack = { _, type, event, _ in
+            LevelKeys.shared.handle(type, event)
+            return Unmanaged.passUnretained(event)
+        }
+        guard
+            let tap = CGEvent.tapCreate(
+                tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: CGEventMask(1 << Self.systemDefined),
+                callback: told, userInfo: nil)
+        else {
+            lock.withLock { thread = nil }
+            return
+        }
+        lock.withLock { self.tap = tap }
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        CFRunLoopRun()
+    }
+
+    private func handle(_ type: CGEventType, _ event: CGEvent) {
+        // Turned off for being slow, or by the system: back on, unless Accessibility was taken away.
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap = lock.withLock({ tap }), AXIsProcessTrusted() { CGEvent.tapEnable(tap: tap, enable: true) }
+            return
+        }
+        guard type.rawValue == Self.systemDefined, BannerCover.covers(), let event = NSEvent(cgEvent: event),
+            Self.presses(subtype: event.subtype.rawValue, data: event.data1)
+        else { return }
+        let began = ContinuousClock.now
+        let covered = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.cover(ahead: "a key") { covered.signal() } } }
+        let late = covered.wait(timeout: .now() + .milliseconds(Int(Self.longest.components.attoseconds / 1_000_000_000_000_000))) == .timedOut
+        let held = ContinuousClock.now - began
+        if late || held > .milliseconds(5) {
+            BannerCover.log.notice("Key held \(Covering.ms(held), privacy: .public)\(late ? ", not covered yet" : "", privacy: .public)")
+        }
+    }
+
+    /// Whether an event is a press of a key for the sound or the brightness, the display's or the
+    /// keyboard's.
+    static func presses(subtype: Int16, data: Int) -> Bool {
+        // IOKit's NX_SUBTYPE_AUX_CONTROL_BUTTONS, the key in the high half, then 0xA for down.
+        guard subtype == 8, (data & 0xFF00) >> 8 == 0xA else { return false }
+        // NX_KEYTYPE: sound up, down, brightness up, down, mute, keyboard's light up, down, toggled.
+        return [0, 1, 2, 3, 7, 21, 22, 23].contains((data & 0xFFFF_0000) >> 16)
+    }
+}

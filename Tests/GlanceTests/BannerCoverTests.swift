@@ -176,30 +176,47 @@ struct BannerCoverTests {
         #expect(BannerCover.menuBarAppIndex(among: content.applications.map { ($0.bundleIdentifier, $0.processID) }, running: pid) != nil)
     }
 
-    @Test("Expected under the Sound item and in the middle, where it was seen at 13:54 and 14:01")
+    @Test("Expected from the first of the menu bar's items to the display's edge, and in the middle")
     func expectedPlaces() {
-        let places = BannerCover.expected(sound: Self.sound, displays: [Self.main, Self.builtIn], menuBarHeight: Self.menuBar)
-        #expect(places == [CGRect(x: 1891, y: 30, width: 367, height: 151), CGRect(x: 968, y: 30, width: 367, height: 151)])
+        // Seen under Sound at 13:54 and in the middle at 14:01, on 2026-12-04.
+        let places = BannerCover.expected(items: [Self.sound], displays: [Self.main, Self.builtIn], menuBarHeight: Self.menuBar)
+        #expect(places == [CGRect(x: 1891, y: 30, width: 2304 - 1891, height: 151), CGRect(x: 968, y: 30, width: 367, height: 151)])
     }
 
-    @Test("Under a Sound item near the display's edge, the banner stays on the display")
+    /// The menu bar's items as they were on 2026-12-12: the sound's banner hung at x 1086, and the
+    /// brightness's and a Focus's hang under Control Center, past the display's edge.
+    @Test("Every item's banner is covered from the start, those past the display's edge too")
+    func underEachItem() {
+        let display = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let items = [(1221.0, 22.0), (1259, 22), (1297, 26), (1339, 26), (1381, 111)].map { CGRect(x: $0.0, y: 5.5, width: $0.1, height: 22) }
+        let places = BannerCover.expected(items: items, displays: [display], menuBarHeight: { _ in 33 })
+        let strip = CGRect(x: 0, y: 33, width: 1512, height: 153)
+        for item in items {
+            let banner = CGRect(x: (item.midX - 183.5).rounded(.down), y: 33, width: 367, height: 154)
+            #expect(BannerCover.isBanner(banner, in: strip))
+            let onDisplay = banner.intersection(CGRect(x: 0, y: 33, width: 1512, height: 151))
+            #expect(places.contains { $0.contains(onDisplay) })
+        }
+    }
+
+    @Test("Under an item near the display's edge, the places covered stay on the display")
     func nearTheEdge() {
-        let sound = CGRect(x: 2280, y: 0, width: 22, height: 26)
-        let places = BannerCover.expected(sound: sound, displays: [Self.main], menuBarHeight: Self.menuBar)
+        let item = CGRect(x: 2280, y: 0, width: 22, height: 26)
+        let places = BannerCover.expected(items: [item], displays: [Self.main], menuBarHeight: Self.menuBar)
         #expect(places.first == CGRect(x: 2304 - 367, y: 30, width: 367, height: 151))
     }
 
-    @Test("Sound on the built-in display: expected there, under its taller menu bar")
+    @Test("Items on the built-in display: expected there, under its taller menu bar")
     func otherDisplay() {
         let sound = CGRect(x: -400, y: 458, width: 22, height: 28)
-        let places = BannerCover.expected(sound: sound, displays: [Self.main, Self.builtIn], menuBarHeight: Self.menuBar)
+        let places = BannerCover.expected(items: [sound], displays: [Self.main, Self.builtIn], menuBarHeight: Self.menuBar)
         #expect(places.allSatisfy { $0.minY == 490 && Self.builtIn.contains($0) })
         #expect(places.count == 2)
     }
 
-    @Test("Without the Sound item, only the middle of the menu bar's display")
-    func noSound() {
-        let places = BannerCover.expected(sound: nil, displays: [Self.main, Self.builtIn], menuBarHeight: Self.menuBar)
+    @Test("Without any item, only the middle of the menu bar's display")
+    func noItems() {
+        let places = BannerCover.expected(items: [], displays: [Self.main, Self.builtIn], menuBarHeight: Self.menuBar)
         #expect(places == [CGRect(x: 968, y: 30, width: 367, height: 151)])
     }
 
@@ -207,10 +224,53 @@ struct BannerCoverTests {
     func banner() {
         let strip = CGRect(x: 0, y: 30, width: 2304, height: 153)
         #expect(BannerCover.isBanner(CGRect(x: 1891, y: 30, width: 367, height: 151), in: strip))
-        // Moved out of sight for a moment, a menu bar, or a Live Activity's tall window.
+        // Moved out of sight for a moment, a menu bar, a Live Activity's tall window, or another display's.
         #expect(!BannerCover.isBanner(CGRect(x: -20000, y: -20000, width: 367, height: 151), in: strip))
         #expect(!BannerCover.isBanner(CGRect(x: 0, y: 0, width: 2304, height: 30), in: strip))
         #expect(!BannerCover.isBanner(CGRect(x: 903, y: 34, width: 408, height: 960), in: strip))
+        #expect(!BannerCover.isBanner(CGRect(x: 2200, y: 30, width: 367, height: 151), in: strip))
+    }
+
+    @Test("A banner up already as one's said to come is found, and one moved aside once it's back")
+    func upAlready() {
+        let strip = CGRect(x: 0, y: 33, width: 1512, height: 153)
+        let menuBar: (id: CGWindowID, frame: CGRect) = (1, CGRect(x: 0, y: 0, width: 1512, height: 33))
+        let activity: (id: CGWindowID, frame: CGRect) = (2, CGRect(x: 500, y: 33, width: 408, height: 140))
+        let place = CGRect(x: 1086, y: 33, width: 367, height: 154)
+        let up: (id: CGWindowID, frame: CGRect) = (3, place)
+        var banners = BannerCover.Banners(before: [menuBar, activity, up], strip: strip)
+        #expect(banners.read([menuBar, activity, up]).new == [place])
+        let aside: (id: CGWindowID, frame: CGRect) = (3, CGRect(x: -20000, y: -20000, width: 367, height: 154))
+        banners = BannerCover.Banners(before: [menuBar, activity, aside], strip: strip)
+        #expect(banners.read([menuBar, activity, aside]).new.isEmpty)
+        let back = banners.read([menuBar, activity, up])
+        #expect(back.new == [place] && back.showing)
+    }
+
+    @Test("The menu bar's own count says a banner's up, and nothing else does")
+    func up() {
+        let line =
+            #"Active system banner assertions did update [1]: [MenuBarCore.SystemBannerServerAssertion(id: systemBannerId(904602B5), creationTime: 50470054272583, attachedItemID: Optional(ccItemId(85A18919)), kind: systemBannerKind(1), accessibilityIdentifier: Optional("volume-system-banner"), triggerSource: MenuBarCore.AlertTriggerSource.userInitiated)]"#
+        #expect(BannerCover.up(line) == "volume-system-banner")
+        #expect(BannerCover.up("Active system banner assertions did update [2]: [something new]") == "a banner")
+        #expect(BannerCover.up("Active system banner assertions did update [0]: []") == nil)
+        #expect(BannerCover.up("Releasing kept-alive system banner: C321F5D6") == nil)
+        #expect(BannerCover.up("Lifetime monitor says active assertions changed; monitor=0x7711106880") == "a Focus")
+        let predicate = NSPredicate(format: BannerCover.predicate)
+        #expect(predicate.evaluate(with: ["process": "MenuBarAgent", "eventMessage": line]))
+        #expect(!predicate.evaluate(with: ["process": "MenuBarAgent", "eventMessage": "Releasing kept-alive system banner: C321F5D6"]))
+        #expect(predicate.evaluate(with: ["process": "donotdisturbd", "eventMessage": "Lifetime monitor says active assertions changed; monitor=0x7711106880"]))
+    }
+
+    @Test("A press of the sound's or the brightness's keys is told from its release and from other keys")
+    func levelKeys() {
+        for key in [0, 1, 2, 3, 7, 21, 22, 23] {
+            #expect(LevelKeys.presses(subtype: 8, data: key << 16 | 0xA00))
+            #expect(!LevelKeys.presses(subtype: 8, data: key << 16 | 0xB00))
+        }
+        // Play, and another kind of event.
+        #expect(!LevelKeys.presses(subtype: 8, data: 16 << 16 | 0xA00))
+        #expect(!LevelKeys.presses(subtype: 1, data: 0xA00))
     }
 
     /// The menu bar's "AV" Live Activity, which shows macOS's capture pill, as Control Center logs

@@ -173,6 +173,10 @@ final class MenuBarBanners: @unchecked Sendable {
                 takeCall(window, backTo: values[1])
                 continue
             }
+            // Any banner is covered, should its cover be missing (see `BannerCover.shows`).
+            if let name = values[0] as? String, name.contains("system-banner") {
+                DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.shows(name) } }
+            }
             guard let banner = Banner(identifier: values[0] as? String) else { continue }
             last = window
             Self.log.notice("Banner \(values[0] as? String ?? "", privacy: .public)")

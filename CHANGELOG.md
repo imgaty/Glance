@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 11 December 2026`
+`Created: 11 October 2026` | `Last updated: 12 December 2026`
 
 <br>
 
@@ -101,6 +101,15 @@
   including those that ask for something, like moving AirPods' sound to the
   Mac. Each is covered both under the Sound item and in the middle of the menu
   bar, so none shows for a moment before Glance finds it.
+
+- Fixed macOS's banners still showing under the menu bar on macOS 27.3: the
+  sound's for seconds when its keys were pressed just as the last one left, the
+  brightness's and a Focus's for as long as they were up, and others for a
+  moment as they appeared. A press of a key for the sound or the brightness now
+  waits up to a fifth of a second for its banner to be covered first.
+
+- Fixed the light line at the top of a window turning dark where Glance covers
+  one of macOS's banners.
 
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
