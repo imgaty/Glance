@@ -219,12 +219,33 @@ struct PlayerScriptingTests {
             NowPlaying.holdsFavorite(true, against: read, sameTrack: sameTrack, until: pressed + 10, at: pressed + after) == holds)
     }
 
-    @Test("The position is asked for in whole milliseconds")
-    func positionScripts() {
-        let expected = "return (player position * 1000) as integer"
-        #expect(PlayerScripting.positionScript(for: music) == #"tell application "Music" to "# + expected)
-        #expect(PlayerScripting.positionScript(for: spotify) == #"tell application "Spotify" to "# + expected)
-        #expect(PlayerScripting.positionScript(for: other) == nil)
+    /// The lyrics ran late or early of Music's own by as much as a script took to answer (the user,
+    /// 2026-12-12): the position is now asked for as one event, the one AppleScript's `get player
+    /// position` sends.
+    @Test("The position is asked for as `get player position`")
+    func positionEvent() throws {
+        let event = PlayerScripting.positionEvent(for: music)
+        #expect(event.eventClass == AEEventClass(kAECoreSuite))
+        #expect(event.eventID == AEEventID(kAEGetData))
+        let property = try #require(event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)))
+        #expect(property.descriptorType == DescType(typeObjectSpecifier))
+        #expect(property.forKeyword(AEKeyword(keyAEKeyData))?.typeCodeValue == PlayerScripting.playerPosition)
+        #expect(PlayerScripting.playerPosition == OSType(UInt32(ascii: "pPos")))
+    }
+
+    @Test("No other app is asked for its position")
+    func positionOfOthers() async {
+        #expect(await PlayerScripting.position(of: other) == nil)
+    }
+
+    @Test(
+        "The player's own place replaces the one shown, but not for a hundredth of a second, or for the place a jump is leaving",
+        arguments: [
+            (60.2, 60.0, 100.0, true), (60.004, 60, 100, false), (12, 60, 100, true), (12, 60, 0.4, false), (59.8, 60, 0.4, true),
+            (12, 60, 2, true),
+        ])
+    func takesPosition(answer: Double, shown: Double, sinceSeek: Double, takes: Bool) {
+        #expect(NowPlaying.takes(answer, over: shown, sinceSeek: sinceSeek) == takes)
     }
 
     @Test("Telling an app a command")

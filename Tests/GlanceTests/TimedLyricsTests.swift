@@ -345,7 +345,7 @@ struct TimedLyricsTests {
         #expect(SungLine.pixels(1, scale: 2).part == 0)
         #expect(SungLine.pixels(0.25, scale: 1).low == 0)
         // Music's 2 points at 26 points, at the notch's 19, is 1.46: it rests at 3 pixels, or 1.
-        #expect(SungLine.rest(scale: 2) == 1.5)
+        #expect(SungLine.rest(scale: 2) == 1)
         #expect(SungLine.rest(scale: 1) == 1)
     }
 
@@ -387,27 +387,62 @@ struct TimedLyricsTests {
         #expect(TimedLyrics.words(syllables) == [[0], [1], [2], [4], [3], [5, 6, 7], [8]])
     }
 
-    /// Glyph by glyph, each a little after the one before, on a spring as long as the word; back
-    /// once it's sung.
+    /// Glyph by glyph, each a little after the one before, on a spring as long as the word, and back
+    /// on the same spring, two glyphs' share of the word later, however long the word still is.
     @Test func swell() {
-        // A two-second word of four glyphs: each starts 0.2 s after the one before.
-        #expect(TimedLyrics.swell(start: 10, end: 12, glyph: 0, of: 4, at: 10.2) == 0)
-        #expect(TimedLyrics.swell(start: 10, end: 12, glyph: 0, of: 4, at: 10.3) > 0)
-        #expect(TimedLyrics.swell(start: 10, end: 12, glyph: 1, of: 4, at: 10.4) == 0)
-        let first = TimedLyrics.swell(start: 10, end: 12, glyph: 0, of: 4, at: 12)
-        let last = TimedLyrics.swell(start: 10, end: 12, glyph: 3, of: 4, at: 12)
-        #expect(first > 0.9 && first < 1)
-        #expect(last < first)
-        // Critically damped: it never goes past full.
-        for step in 0...40 {
-            #expect(TimedLyrics.swell(start: 10, end: 12, glyph: 0, of: 4, at: 10 + Double(step) * 0.05) <= 1)
+        func swell(_ glyph: Int, at time: Double) -> (up: Double, back: Double) {
+            TimedLyrics.swell(start: 10, end: 12, glyph: glyph, of: 4, at: time)
         }
-        // Sung, it settles back over a second and a half or so.
-        #expect(TimedLyrics.swell(start: 10, end: 12, glyph: 0, of: 4, at: 12.5) < first)
-        #expect(TimedLyrics.swell(start: 10, end: 12, glyph: 0, of: 4, at: 14) < 0.01)
+        // A two-second word of four glyphs: each starts 0.2 s after the one before, and back 1 s on.
+        #expect(swell(0, at: 10.2).up == 0)
+        #expect(swell(0, at: 10.3).up > 0)
+        #expect(swell(1, at: 10.4).up == 0)
+        #expect(swell(0, at: 11.2).back == 0)
+        #expect(swell(0, at: 11.3).back > 0)
+        #expect(swell(1, at: 11.4).back == 0)
+        for glyph in 0..<4 {
+            // Critically damped: never past the end, each way, and back behind up all along.
+            let steps = (0...100).map { swell(glyph, at: 10 + Double($0) * 0.05) }
+            #expect(steps.allSatisfy { $0.up <= 1 && $0.back <= $0.up })
+            // The same spring, a second apart.
+            #expect(abs(swell(glyph, at: 13).back - swell(glyph, at: 12).up) < 1e-9)
+        }
         // The glyphs never wait more than 0.4 s each, and the spring is never longer than 3 s.
-        #expect(TimedLyrics.swell(start: 0, end: 10, glyph: 0, of: 2, at: 0.4) == 0)
-        #expect(TimedLyrics.swell(start: 0, end: 10, glyph: 0, of: 2, at: 3.4) > 0.95)
+        #expect(TimedLyrics.swell(start: 0, end: 10, glyph: 0, of: 2, at: 0.4).up == 0)
+        #expect(TimedLyrics.swell(start: 0, end: 10, glyph: 0, of: 2, at: 3.4).up > 0.95)
+    }
+
+    /// Given Up's "misery", sung from 2:25.2 to 2:43.5: in Music its letters are back at their size
+    /// by about 2:37, and it glows on until it's sung (the user, 2026-12-12).
+    @Test("A word held for long is back at its size well before it's sung, and still glows")
+    func heldForLong() {
+        let (start, end) = (145.161, 163.548)
+        func left(_ glyph: Int, at time: Double) -> Double {
+            let (up, back) = TimedLyrics.swell(start: start, end: end, glyph: glyph, of: 6, at: time)
+            return up - back
+        }
+        #expect((0..<6).allSatisfy { left($0, at: 149) > 0.75 })
+        // The first goes back first.
+        #expect(left(0, at: 154) < left(5, at: 154))
+        #expect((0..<6).allSatisfy { left($0, at: 157.5) < 0.1 })
+        #expect((0..<6).allSatisfy { left($0, at: 159.5) < 0.005 })
+        for time in stride(from: 150, through: 163.5, by: 0.5) { #expect(TimedLyrics.glow(start: start, end: end, at: time) > 0.99) }
+        #expect(TimedLyrics.glow(start: start, end: end, at: 165.5) < 0.05)
+    }
+
+    @Test("A held word's rise and glow go over a second and a half as its line is let go of")
+    func letGo() {
+        #expect(TimedLyrics.left(since: 0) == 1)
+        #expect(TimedLyrics.left(since: 0.25) > 0.6 && TimedLyrics.left(since: 0.25) < 0.8)
+        #expect(TimedLyrics.left(since: 1.5) < 0.02)
+    }
+
+    /// Music adds its lyrics to the cover's colors, so over a light cover the soft edge is white all
+    /// but at its far end; over a black one most of it shows.
+    @Test func edgeShown() {
+        #expect(abs(SungLine.edgeShown(over: 0) - 0.846) < 0.001)
+        #expect(abs(SungLine.edgeShown(over: 0.5) - 0.5) < 0.001)
+        #expect(abs(SungLine.edgeShown(over: 1) - 0.154) < 0.001)
     }
 
     @Test func glow() {
@@ -416,9 +451,9 @@ struct TimedLyricsTests {
         #expect(TimedLyrics.glow(start: 10, end: 12, at: 10.1) > 0)
         let sung = TimedLyrics.glow(start: 10, end: 12, at: 12)
         #expect(sung > 0.9 && sung < 1)
-        // Then fades on Music's 14/7 spring, a little slower than the glyphs settle.
+        // Then fades on Music's 14/7 spring.
         #expect(TimedLyrics.glow(start: 10, end: 12, at: 12.5) < sung)
-        #expect(TimedLyrics.glow(start: 10, end: 12, at: 12.5) > TimedLyrics.swell(start: 10, end: 12, glyph: 0, of: 4, at: 12.5))
+        #expect(TimedLyrics.glow(start: 10, end: 12, at: 12.5) > 0.3)
         #expect(TimedLyrics.glow(start: 10, end: 12, at: 14) < 0.05)
         // It never goes below nothing, though the spring swings past.
         for step in 0...60 { #expect(TimedLyrics.glow(start: 10, end: 12, at: 12 + Double(step) * 0.05) >= 0) }
@@ -450,8 +485,35 @@ struct TimedLyricsTests {
         #expect(frame(0.6, playing: true, at: 2.2) == 10)
         #expect(frame(1, playing: true, at: 2.6) == 10)
         #expect(frame(1.5, playing: true, at: 3.1) == 15)
-        // Moved to another place, it's as if it had never been paused.
-        #expect(frame(0.3, playing: true, at: 3.2) == 3)
+    }
+
+    /// Music sets off what it finds under way, moved into the middle of it, from its beginning and
+    /// for all of its length; a line it was singing already goes on as it was.
+    @Test("Moved into the middle of a syllable, it lights from its beginning; in the same line, it goes on")
+    func movedInto() {
+        var pauses = TimedLyrics.Pauses()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        func frame(_ time: Double, playing: Bool = true, at seconds: Double, taken: Double) -> Double {
+            pauses.follow(time: time, playing: playing, at: start + seconds)
+            return edge(at: time, pauses.ranOn.takenUp(at: start + taken))
+        }
+        // From another line into the second syllable, half sung.
+        _ = frame(30, at: 0, taken: 0)
+        #expect(frame(1.5, at: 0.1, taken: 0.1) == 10)
+        #expect(frame(1.8, at: 0.4, taken: 0.1) == 13)
+        // On in the line, the syllable keeps its pace.
+        #expect(frame(1.2, at: 0.5, taken: 0.1) == 14)
+        // Paused and moved there, it's set off all the same, and runs on.
+        _ = frame(30, playing: false, at: 0.6, taken: 0.6)
+        #expect(frame(1.5, playing: false, at: 0.7, taken: 0.7) == 10)
+        #expect(frame(1.5, playing: false, at: 1.1, taken: 0.7) == 14)
+        // A pause before the line was taken up is none of its own.
+        _ = frame(1.5, playing: false, at: 1.2, taken: 0.7)
+        _ = frame(30, at: 1.3, taken: 1.3)
+        #expect(frame(0.2, at: 1.4, taken: 1.4) == 0)
+        #expect(frame(0.7, at: 1.9, taken: 1.4) == 5)
+        // Set off late, it isn't done as the next syllable starts, which lights on from there.
+        #expect(frame(1.5, at: 2.7, taken: 1.4) == 14)
     }
 
     @Test("Paused twice, moved while paused, or paused out of sight, lyrics run on from where they were")
@@ -471,11 +533,14 @@ struct TimedLyricsTests {
         #expect(abs(pauses.ranOn.time(10.5, since: 9) - 11.5) < 0.001)
         #expect(abs(pauses.ranOn.time(10.5, since: 10.2) - 10.7) < 0.001)
         #expect(pauses.ranOn.time(10.8, since: 10.6) == 10.8)
-        // Moved while paused: from there, and from then.
+        // Moved while paused: what's there is set off from its beginning, and from then; what was
+        // under way goes on.
         follow(40, playing: false, at: 1.6)
-        #expect(pauses.ranOn.time(40, since: 39) == 40)
+        #expect(pauses.ranOn.time(40, since: 39) == 39)
+        #expect(abs(pauses.ranOn.time(40, since: 9) - 11.5) < 0.001)
         follow(40, playing: false, at: 1.9)
-        #expect(abs(pauses.ranOn.time(40, since: 39) - 40.3) < 0.001)
+        #expect(abs(pauses.ranOn.time(40, since: 39) - 39.3) < 0.001)
+        #expect(abs(pauses.ranOn.time(40, since: 9) - 11.8) < 0.001)
         // Seen again long after it was paused, all of it has finished.
         follow(40, playing: false, at: 60)
         #expect(pauses.ranOn.time(40, since: 39) > 600)

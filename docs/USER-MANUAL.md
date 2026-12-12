@@ -417,8 +417,9 @@ While the lyrics show, the player takes `Cover on top`, whatever `Layout` is set
 to, and goes back as they close.
 
 Scroll with the pointer on the lyrics' side of the notch to move through them.
-The notch stays open, and timed lyrics go back to the line being sung after
-three seconds left alone. Hold Shift to go along the pages from there instead.
+The notch stays open and every line turns sharp. Timed lyrics go back to the
+line being sung after three seconds left alone. Hold Shift to go along the pages
+from there instead.
 
 For songs playing in `Music` or `Spotify`, the lyrics are the app's own: the
 same lines, timed the same, with pauses in the singing where the app shows
@@ -431,8 +432,9 @@ the lyrics are the ones saved with it, which can't be timed.
 When `Music`'s lyrics time each word, the line being sung starts dim and each
 word lights as it's sung, sweeping across from its first letter, and lifts a
 little. Lines change when `Music` changes them: the next line comes a moment
-before it's sung, once the line before it has nearly finished. A short word held
-for more than a second swells and glows while it's sung.
+before it's sung, once the line before it has nearly finished. Lines sung at the
+same time light together. A short word held for more than a second swells letter
+by letter, settles back and glows until it ends.
 
 Background vocals in those songs have a smaller row of their own, below their
 line, or above it when they start first. In songs that say who sings each line,

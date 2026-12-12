@@ -280,25 +280,74 @@ enum MusicTTML {
     /// taken up as soon as it's that near, a break at the very start from the start. Timed by the
     /// word, each is taken up as far ahead as its own spring takes to settle, picked by the gap
     /// since the one before ended, or none for the first.
+    ///
+    /// A line that has started while the one before still has its half second left joins it: both
+    /// are sung, on the usual spring. The earlier is let go as far ahead of its end as the next
+    /// change takes, unless Music is already moving on from them all; they're then left together.
+    /// Moving on, Music lights the rest of every line still being sung, from a quarter of a second
+    /// before (`TimedLyrics.finishing`); one let go on its own isn't lit any further.
     nonisolated static func changes(_ entries: [TimedLyrics.Entry], mainEnds: [Double], byWord: Bool = false) -> [TimedLyrics.Entry] {
         var changed = entries
-        var last = -Double.infinity
+        // Those being sung, and how far the song has got.
+        var sung: [Int] = []
+        var moment = -Double.infinity
+        func isLine(_ index: Int) -> Bool {
+            if case .line = entries[index].item { return true }
+            return false
+        }
+        func left(_ index: Int) -> Double { min(entries[index].end, mainEnds[index]) - changeAllowance }
+        // Lets go of those being sung beside a later one that end before `limit`.
+        func drop(ahead: Double, before limit: Double) {
+            while sung.count > 1 {
+                let at = entries[sung[0]].end - ahead
+                guard at < limit else { return }
+                moment = max(moment, at)
+                changed[sung[0]].until = moment
+                changed[sung[0]].finishes = .infinity
+                sung.removeFirst()
+            }
+        }
         for index in changed.indices {
-            let entry = changed[index]
-            var ahead = changeAhead
+            let entry = entries[index]
+            var ahead = changeAhead, spring: TimedLyrics.Spring?
             if byWord {
-                let spring = TimedLyrics.Spring.lineChange(gap: index > 0 ? entry.start - entries[index - 1].end : 0)
+                let gap = sung.last.map { entry.start - entries[$0].end } ?? 0
+                spring = .lineChange(gap: gap)
+                ahead = spring?.settling ?? ahead
+            }
+            guard let last = sung.last else {
+                moment = entry.start <= 0 ? 0 : entry.start - ahead
+                changed[index].from = moment
                 changed[index].spring = spring
-                ahead = spring.settling
+                sung = [index]
+                continue
             }
-            var from = entry.start - ahead
-            if index == 0, entry.start <= 0 {
-                from = 0
-            } else if index > 0 {
-                from = max(from, min(mainEnds[index - 1] - changeAllowance, entry.start))
+            let lines = isLine(last) && isLine(index)
+            let ready = lines ? min(left(last), entry.start) : left(last)
+            let from = max(entry.start - ahead, ready, moment)
+            let joins = lines && from >= entry.start
+            drop(ahead: ahead, before: joins ? from : from - TimedLyrics.finishing)
+            moment = max(moment, from)
+            changed[index].from = moment
+            if joins {
+                sung.append(index)
+            } else {
+                changed[index].spring = spring
+                for old in sung {
+                    changed[old].finishes = moment - TimedLyrics.finishing
+                    if old != last { changed[old].until = moment }
+                }
+                sung = [index]
             }
-            last = max(last, from)
-            changed[index].from = last
+        }
+        // With nothing after it, Music lights the rest of the last as it would to move on from it.
+        if let last = sung.last, isLine(last) {
+            let finishes = left(last) - TimedLyrics.finishing
+            drop(ahead: byWord ? TimedLyrics.Spring.lineChange(gap: 0).settling : changeAhead, before: finishes)
+            for old in sung {
+                changed[old].finishes = finishes
+                if old != last { changed[old].until = .infinity }
+            }
         }
         return changed
     }

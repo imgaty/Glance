@@ -600,10 +600,16 @@
 - Added background vocals in a smaller row of their own, for songs in `Music`
   that time each word. They sit below their line, or above it when they start
   first.
-- Added a swell and a glow to short words held for more than a second.
+- Added a swell and a glow to short words held for more than a second. Each
+  letter grows and settles back by itself, and the word glows until it ends.
 - Added scrolling through the lyrics with the pointer on their side of the open
-  notch, which stays open. Timed lyrics go back to the line being sung after
-  three seconds left alone.
+  notch, which stays open. Every line is sharp while you scroll, and timed
+  lyrics go back to the line being sung after three seconds left alone.
+- Added lines sung at the same time showing together, each lighting as it's
+  sung.
+- Changed lyrics to slightly larger type.
+- Changed lyrics to keep closer time with the song, reading where the player is
+  more precisely and as soon as the notch opens.
 - Changed the player to `Cover on top` while the lyrics show, whatever `Layout`
   is set to.
 - Changed lyrics to keep their colors while the song is paused. A word being

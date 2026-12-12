@@ -366,25 +366,33 @@ final class NowPlaying: ObservableObject {
     }
 
     /// Spotify tells Now Playing where it is only now and then, and not exactly, so the clock drifts
-    /// from the song; the players' own scripting knows exactly. The player reads it while it shows.
+    /// from the song; the players themselves know exactly. The player reads it while it shows.
     func syncPosition() async {
-        guard !isDemo else { return }
-        guard let app = appBundleID, let script = PlayerScripting.positionScript(for: app) else { return }
-        let track = title, asked = Date.now
-        guard let reply = await PlayerScripting.run(script, for: app),
-            let milliseconds = Double(reply.trimmingCharacters(in: .whitespaces)),
-            app == appBundleID, track == title
+        guard !isDemo, isPlaying, let app = appBundleID else { return }
+        let track = title
+        guard let answer = await PlayerScripting.position(of: app), app == appBundleID, track == title, isPlaying,
+            Self.takes(answer.seconds, over: position(at: answer.at), sinceSeek: answer.at.timeIntervalSince(soughtAt))
         else { return }
-        // Halfway through the round trip is about when the player answered.
-        let answered = Date.now
-        elapsed = milliseconds / 1000 + (isPlaying ? answered.timeIntervalSince(asked) / 2 : 0)
-        reportedAt = answered
+        elapsed = answer.seconds
+        reportedAt = answer.at
     }
+
+    /// Whether the player's own place replaces the one shown. Within a hundredth of a second they're
+    /// the same: the words' light would only twitch. Just after a jump, the player may not have made
+    /// it yet, and a place far from it is the one it's leaving.
+    nonisolated static func takes(_ answer: Double, over shown: Double, sinceSeek: TimeInterval) -> Bool {
+        let apart = abs(answer - shown)
+        return apart > 0.01 && !(sinceSeek < 1.5 && apart > 1)
+    }
+
+    /// When the song was last moved from the notch.
+    private var soughtAt = Date.distantPast
 
     func seek(to seconds: Double) {
         if !recordDemo(.seek(seconds)) { command("seek \(seconds)", script: "set player position to \(seconds)") }
         elapsed = seconds
         reportedAt = .now
+        soughtAt = .now
     }
 
     /// Where it plays from: its tab, its playlist, or else the app (see `PlayingSource`).

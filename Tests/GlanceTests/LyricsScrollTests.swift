@@ -49,6 +49,45 @@ struct LyricsScrollTests {
         #expect(scroll.offset == 50)
     }
 
+    /// Every line goes sharp as a scroll begins and soft again as they go back to the line being
+    /// sung, as Music's do (the user, 2026-12-12).
+    @Test func sharpWhileScrolled() {
+        let scroll = LyricsScroll()
+        scroll.returns = true
+        scroll.limits = -400...400
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        #expect(scroll.softness(at: start) == 1)
+        #expect(!scroll.holds(at: start))
+        scroll.move(by: 50, at: start)
+        #expect(scroll.softness(at: start) == 1)
+        #expect(scroll.softness(at: start + 0.12) == 0)
+        // Scrolling on, they stay sharp and where they are, until left alone.
+        for step in 1...20 { scroll.move(by: 5, at: start + Double(step) * 0.5) }
+        #expect(scroll.softness(at: start + 10.1) == 0)
+        #expect(scroll.holds(at: start + 12.9))
+        #expect(scroll.softness(at: start + 12.9) == 0)
+        #expect(!scroll.holds(at: start + 13.1))
+        #expect(scroll.softness(at: start + 13.12) == 1)
+        #expect(scroll.offset == 150)
+    }
+
+    /// A line clicked while scrolled through is gone to at once, not after the rest.
+    @Test func letGo() {
+        let scroll = LyricsScroll()
+        scroll.returns = true
+        scroll.limits = -400...400
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        scroll.move(by: 200, at: start)
+        scroll.letGo(at: start + 0.5)
+        #expect(!scroll.holds(at: start + 0.5))
+        #expect(scroll.shown(at: start + 0.5) == 200)
+        #expect(scroll.shown(at: start + 0.5 + LyricsScroll.settling) == 0)
+        // Scrolled again on their way back, they go on from where they are.
+        let partway = scroll.shown(at: start + 0.7)
+        scroll.move(by: 10, at: start + 0.7)
+        #expect(abs(scroll.offset - partway - 10) < 0.001)
+    }
+
     /// A new song's lyrics start at the top.
     @Test func reset() {
         let scroll = LyricsScroll()

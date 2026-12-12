@@ -146,11 +146,19 @@ struct NowPlayingView: View {
             guard onScreen, let control = keys?.focus, usableControls.contains(control) else { return }
             announce(control)
         }
+        .task(id: ClockFollowed(visible: isVisible && !thumbnail, playing: nowPlaying.isPlaying, title: nowPlaying.title)) {
+            // Keeps the clock, and the lyrics with it, exact while the player shows: from the moment
+            // it opens or the song starts, and again as the player gets going, then every second.
+            guard isVisible, !thumbnail, nowPlaying.isPlaying else { return }
+            var waits = [0.1, 0.2, 0.3].makeIterator()
+            while !Task.isCancelled {
+                await nowPlaying.syncPosition()
+                try? await Task.sleep(for: .seconds(waits.next() ?? 1))
+            }
+        }
         .task(id: isVisible) {
-            // Keeps the clock, and the lyrics with it, exact while the player shows, and the star
-            // true to Music.
+            // Keeps the star true to Music, and the DJ's button to Spotify, while the player shows.
             while isVisible, !thumbnail, !Task.isCancelled {
-                if nowPlaying.isPlaying { await nowPlaying.syncPosition() }
                 await nowPlaying.syncFavorite()
                 nowPlaying.syncDJ()
                 // Soon while the DJ may have just stopped, so its button gives way to Shuffle quickly.
@@ -586,6 +594,13 @@ struct ControlMark: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: control)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: targeted)
     }
+}
+
+/// What the song's clock is followed for: read afresh whenever one of these changes.
+private struct ClockFollowed: Hashable {
+    let visible: Bool
+    let playing: Bool
+    let title: String
 }
 
 /// A transport button: a drawn glyph, with the same contact area as every other button, pressed as

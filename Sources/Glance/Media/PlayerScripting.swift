@@ -225,11 +225,6 @@ enum PlayerScripting {
             favorite: parts.count > 2 ? parts[2] == "true" : nil)
     }
 
-    /// In milliseconds, as a whole number, so no locale's decimal comma gets in the way.
-    static func positionScript(for app: String) -> String? {
-        [music, spotify].contains(app) ? tell(app, "return (player position * 1000) as integer") : nil
-    }
-
     static func setShuffle(_ on: Bool, app: String) -> String? {
         switch app {
         case music: "tell application \"Music\" to set shuffle enabled to \(on)"
@@ -363,24 +358,57 @@ enum PlayerScripting {
         }
     }
 
+    /// Where the song is, in seconds, and when that was. Music answers with its player's own place,
+    /// the one its lyrics follow (macOS 27.3). Read as the volume is, on a line of its own, since the
+    /// answer is only as exact as it's quick: about a millisecond, where a script took 25 to 180 and
+    /// waited its turn behind the others first (measured with Music on macOS 27.3).
+    static func position(of app: String) async -> (seconds: Double, at: Date)? {
+        guard [music, spotify].contains(app) else { return nil }
+        return await withCheckedContinuation { continuation in
+            positionQueue.async {
+                guard isRunning(app) else { return continuation.resume(returning: nil) }
+                let asked = Date.now
+                let reply = try? positionEvent(for: app).sendEvent(options: [.waitForReply], timeout: 2)
+                let took = Date.now.timeIntervalSince(asked)
+                guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil,
+                    let value = reply.paramDescriptor(forKeyword: keyDirectObject)?.coerce(toDescriptorType: DescType(typeIEEE64BitFloatingPoint))
+                else { return continuation.resume(returning: nil) }
+                // Halfway through the round trip is about when the player answered.
+                continuation.resume(returning: (value.doubleValue, asked.addingTimeInterval(took / 2)))
+            }
+        }
+    }
+
+    private static let positionQueue = DispatchQueue(label: "Glance.PlayerPosition", qos: .userInitiated)
+
+    /// `get player position`, as AppleScript sends it.
+    static func positionEvent(for app: String) -> NSAppleEventDescriptor { event(kAEGetData, playerPosition, for: app) }
+
     /// `set sound volume to …`, as AppleScript sends it, or with no volume, `get sound volume`.
     static func volumeEvent(_ volume: Int?, for app: String) -> NSAppleEventDescriptor {
+        let event = event(volume == nil ? kAEGetData : kAESetData, soundVolume, for: app)
+        if let volume { event.setParam(NSAppleEventDescriptor(int32: Int32(min(max(volume, 0), 100))), forKeyword: AEKeyword(keyAEData)) }
+        return event
+    }
+
+    /// `get` or `set`, about one of the app's own properties.
+    private static func event(_ verb: OSType, _ code: OSType, for app: String) -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
-            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(volume == nil ? kAEGetData : kAESetData),
+            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(verb),
             targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: app), returnID: AEReturnID(kAutoGenerateReturnID),
             transactionID: AETransactionID(kAnyTransactionID))
         let property = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
         property.setDescriptor(NSAppleEventDescriptor(typeCode: DescType(typeProperty)), forKeyword: AEKeyword(keyAEDesiredClass))
         property.setDescriptor(NSAppleEventDescriptor(enumCode: DescType(formPropertyID)), forKeyword: AEKeyword(keyAEKeyForm))
-        property.setDescriptor(NSAppleEventDescriptor(typeCode: soundVolume), forKeyword: AEKeyword(keyAEKeyData))
+        property.setDescriptor(NSAppleEventDescriptor(typeCode: code), forKeyword: AEKeyword(keyAEKeyData))
         property.setDescriptor(.null(), forKeyword: AEKeyword(keyAEContainer))
         event.setParam(property, forKeyword: AEKeyword(keyDirectObject))
-        if let volume { event.setParam(NSAppleEventDescriptor(int32: Int32(min(max(volume, 0), 100))), forKeyword: AEKeyword(keyAEData)) }
         return event
     }
 
-    /// `sound volume`'s code in both apps' scripting dictionaries.
+    /// `sound volume`'s and `player position`'s codes in both apps' scripting dictionaries.
     static let soundVolume: OSType = 0x7056_6F6C  // 'pVol'
+    static let playerPosition: OSType = 0x7050_6F73  // 'pPos'
 
     private static func isRunning(_ app: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }

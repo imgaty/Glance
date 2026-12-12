@@ -320,6 +320,55 @@ struct AppLyricsTests {
         #expect(TimedLyrics.current(in: lyrics.entries, at: 4) == 1)
     }
 
+    private static func overlapping(_ lines: [(String, Double, Double)]) -> String {
+        let lines = lines.map { "<p begin=\"\($0.1)\" end=\"\($0.2)\">\($0.0)</p>" }.joined()
+        return """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Line">\
+            <body dur="1:00.000"><div begin="1.000" end="30.000">\(lines)</div></body></tt>
+            """
+    }
+
+    /// Two lines sung over each other showed one at a time (the user, 2026-12-12); Music lights
+    /// both (LyricsX's `SyncedLyricsManager`, macOS 27.3).
+    @Test("Lines sung over each other are both being sung, until the earlier is nearly over")
+    func sungTogether() throws {
+        let ttml = Self.overlapping([("One", 1, 8), ("Two", 4, 14), ("Three", 18, 20)])
+        let entries = try timed(MusicTTML.content(ttml, duration: 60)).entries
+        #expect(TimedLyrics.sung(in: entries, at: 0.05) == nil)
+        #expect(TimedLyrics.sung(in: entries, at: 3.99) == 0...0)
+        #expect(TimedLyrics.sung(in: entries, at: 4) == 0...1)
+        // Let go as far ahead of its end as the next change takes.
+        #expect(entries[0].until == 8 - MusicTTML.changeAhead)
+        #expect(TimedLyrics.sung(in: entries, at: 7.1) == 0...1)
+        #expect(TimedLyrics.sung(in: entries, at: 7.11) == 1...1)
+        // Let go on its own, it isn't lit any further; the one after is, as Music moves on from it.
+        #expect(entries[0].finishes == .infinity)
+        #expect(entries[1].finishes == 18 - MusicTTML.changeAhead - TimedLyrics.finishing)
+        #expect(TimedLyrics.sung(in: entries, at: 17.2) == 2...2)
+    }
+
+    @Test("Music moving on from two lines at once lights the rest of both and leaves them together")
+    func leftTogether() throws {
+        let ttml = Self.overlapping([("One", 1, 8), ("Two", 4, 8.1), ("Three", 8.2, 12)])
+        let entries = try timed(MusicTTML.content(ttml, duration: 60)).entries
+        // The first would be let go 0.89 s before its end, 7.11; by then Music moves on, at 7.6.
+        #expect(entries[0].until == 8 - MusicTTML.changeAhead)
+        let close = try timed(MusicTTML.content(Self.overlapping([("One", 1, 8.4), ("Two", 4, 8.1), ("Three", 8.2, 12)]), duration: 60)).entries
+        #expect(close[2].from == 8.1 - MusicTTML.changeAllowance)
+        #expect(close[0].until == close[2].from)
+        #expect(close[0].finishes == close[2].from! - TimedLyrics.finishing)
+        #expect(close[0].finishes == close[1].finishes)
+        #expect(TimedLyrics.sung(in: close, at: 7.59) == 0...1)
+        #expect(TimedLyrics.sung(in: close, at: 7.6) == 2...2)
+    }
+
+    @Test("The last line lights to its end as Music would move on from it, though nothing follows")
+    func lastLineFinishes() throws {
+        let entries = try timed(MusicTTML.content(Self.overlapping([("One", 1, 3), ("Two", 4, 10)]), duration: 60)).entries
+        #expect(entries[1].finishes == 10 - MusicTTML.changeAllowance - TimedLyrics.finishing)
+        #expect(entries[1].until == nil)
+    }
+
     @Test("The line being sung follows Music's changes, not a tenth before each start")
     func currentFollowsChanges() throws {
         let lyrics = try timed(MusicTTML.content(Self.wordTTML, duration: 200))

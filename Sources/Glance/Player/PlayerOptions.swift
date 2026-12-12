@@ -376,7 +376,7 @@ enum NotchType {
     /// The times either side of the player's progress bar.
     static let timeline = Font.system(size: PlayerLayout.timeSize, weight: .semibold).monospacedDigit()
     /// The words of a song, a size of their own, large enough to read along with, and their credits.
-    static let lyricSize: CGFloat = 19
+    static let lyricSize: CGFloat = 21
     static let lyric = Font.system(size: lyricSize, weight: .bold)
     static let credits = Font.system(size: 12)
 

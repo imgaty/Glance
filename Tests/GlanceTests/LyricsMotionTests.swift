@@ -20,8 +20,8 @@ struct LyricsMotionTests {
     @Test("A new line glides on the spring: the line leaving at once, each below it 0.05 s after the one above")
     func glides() throws {
         let motion = LyricsMotion()
-        motion.follow(current: 0, focus: 0, targets: [0: 100, 1: 150, 2: 200], still: false, at: at(-5))
-        motion.follow(current: 1, focus: 1, targets: [0: 50, 1: 100, 2: 150, 3: 200], still: false, at: at(0))
+        motion.follow(sung: 0...0, focus: 0, targets: [0: 100, 1: 150, 2: 200], still: false, at: at(-5))
+        motion.follow(sung: 1...1, focus: 1, targets: [0: 50, 1: 100, 2: 150, 3: 200], still: false, at: at(0))
         // Where they were, at the moment it changes.
         #expect(try #require(motion.place(0, at: at(0))) == 100)
         #expect(try #require(motion.place(1, at: at(0))) == 150)
@@ -43,25 +43,39 @@ struct LyricsMotionTests {
         #expect(lowest > 49)
     }
 
-    @Test("The line being sung lights, and the one before dims, in under a fifth of a second")
+    /// Read from LyricsX on macOS 27.3: Glance's had all taken 0.18 s, so lines lit and dimmed
+    /// well before Music's did (the user, 2026-12-12).
+    @Test("The line being sung lights, and the one before dims, on the line-change spring; they change size in 0.28 s and blur in 0.12 s")
     func lights() {
         let motion = LyricsMotion()
-        motion.follow(current: 0, focus: 0, targets: [0: 100, 1: 150], still: false, at: at(-5))
+        motion.follow(sung: 0...0, focus: 0, targets: [0: 100, 1: 150], still: false, at: at(-5))
         #expect(motion.light(0, at: at(-1)) == 1)
-        motion.follow(current: 1, focus: 1, targets: [0: 50, 1: 100], still: false, at: at(0))
+        motion.follow(sung: 1...1, focus: 1, targets: [0: 50, 1: 100], still: false, at: at(0))
         #expect(motion.light(1, at: at(0)) == 0)
-        #expect(motion.light(1, at: at(0.1)) > 0.5)
-        #expect(motion.light(1, at: at(0.2)) == 1)
-        #expect(motion.light(0, at: at(0.2)) == 0)
-        #expect(motion.distance(0, at: at(0.2)) == -1)
+        let spring = LyricsMotion.Glide(to: 1, from: 0, start: at(0))
+        for seconds in [0.1, 0.2, 0.3, 0.5] {
+            let lit = Double(min(spring.value(at: at(seconds)).place, 1))
+            #expect(abs(motion.light(1, at: at(seconds)) - lit) < 1e-9)
+            #expect(abs(motion.light(0, at: at(seconds)) - (1 - lit)) < 1e-9)
+        }
+        #expect(motion.light(1, at: at(0.1)) < 0.5)
+        #expect(motion.light(1, at: at(1)) == 1)
+        #expect(motion.light(0, at: at(1)) == 0)
+        // Halfway through, halfway grown: its curve is even either side.
+        #expect(abs(motion.size(1, at: at(0.14)) - 0.5) < 0.01)
+        #expect(motion.size(1, at: at(0.28)) == 1)
+        #expect(motion.size(0, at: at(0.28)) == 0)
+        #expect(motion.blur(1, at: at(0)) > 0)
+        #expect(motion.blur(1, at: at(0.12)) == 0)
+        #expect(motion.blur(0, at: at(0.12)) > 0)
     }
 
     @Test("Lines glide on the spring the line taken up brings: timed by the word, slower after a longer gap")
     func glidesOnItsSpring() throws {
         func place(_ spring: TimedLyrics.Spring, at seconds: Double) throws -> CGFloat {
             let motion = LyricsMotion()
-            motion.follow(current: 0, focus: 0, targets: [0: 100], still: false, at: at(-5))
-            motion.follow(current: 1, focus: 1, targets: [0: 50], spring: spring, still: false, at: at(0))
+            motion.follow(sung: 0...0, focus: 0, targets: [0: 100], still: false, at: at(-5))
+            motion.follow(sung: 1...1, focus: 1, targets: [0: 50], spring: spring, still: false, at: at(0))
             return try #require(motion.place(0, at: at(seconds)))
         }
         // Quickest after no gap, slowest after three quarters of a second or more.
@@ -83,11 +97,11 @@ struct LyricsMotionTests {
     @Test("A line's background vocals come as it's taken up, on Music's spring of stiffness 30, damping 9, and go in a third of a second")
     func backingComesAndGoes() {
         let motion = LyricsMotion()
-        motion.follow(current: 0, focus: 0, targets: [0: 100, 1: 150], still: false, at: at(-5))
+        motion.follow(sung: 0...0, focus: 0, targets: [0: 100, 1: 150], still: false, at: at(-5))
         // There already for the line being sung as the lyrics show; none for the next.
         #expect(motion.backing(0, at: at(-5)) == 1)
         #expect(motion.backing(1, at: at(-5)) == 0)
-        motion.follow(current: 1, focus: 1, targets: [0: 50, 1: 100], still: false, at: at(0))
+        motion.follow(sung: 1...1, focus: 1, targets: [0: 50, 1: 100], still: false, at: at(0))
         #expect(motion.backing(1, at: at(0)) == 0)
         #expect(motion.backing(1, at: at(0.3)) > 0.3)
         // A touch past whole as they arrive, settled by 1.75 s.
@@ -99,8 +113,8 @@ struct LyricsMotionTests {
     @Test("With Reduce Motion on, nothing glides")
     func still() {
         let motion = LyricsMotion()
-        motion.follow(current: 0, focus: 0, targets: [0: 100, 1: 150], still: true, at: at(-5))
-        motion.follow(current: 1, focus: 1, targets: [0: 50, 1: 100], still: true, at: at(0))
+        motion.follow(sung: 0...0, focus: 0, targets: [0: 100, 1: 150], still: true, at: at(-5))
+        motion.follow(sung: 1...1, focus: 1, targets: [0: 50, 1: 100], still: true, at: at(0))
         #expect(motion.place(0, at: at(0)) == 50)
         #expect(motion.place(1, at: at(0)) == 100)
         #expect(motion.light(1, at: at(0)) == 1)
@@ -128,14 +142,62 @@ struct LyricsMotionTests {
     @Test("Before the song reaches a line, the first is as sharp as one being sung, though not lit")
     func waitingLine() {
         let motion = LyricsMotion()
-        motion.follow(current: -1, focus: 0, targets: [0: 60, 1: 110, 2: 160], still: false, at: at(0))
-        #expect(motion.distance(0, at: at(0)) == 0)
-        #expect(motion.distance(1, at: at(0)) == 1)
+        motion.follow(sung: nil, focus: 0, targets: [0: 60, 1: 110, 2: 160], still: false, at: at(0))
+        #expect(motion.blur(0, at: at(0)) == 0)
+        #expect(motion.blur(1, at: at(0)) > 0)
         #expect(motion.light(0, at: at(0)) == 0)
         // When it's sung, it lights and stays sharp.
-        motion.follow(current: 0, focus: 0, targets: [0: 60, 1: 110, 2: 160], still: false, at: at(1.5))
-        #expect(motion.distance(0, at: at(1.7)) == 0)
-        #expect(motion.light(0, at: at(1.7)) == 1)
+        motion.follow(sung: 0...0, focus: 0, targets: [0: 60, 1: 110, 2: 160], still: false, at: at(1.5))
+        #expect(motion.blur(0, at: at(1.7)) == 0)
+        #expect(motion.light(0, at: at(2.5)) == 1)
+    }
+
+    @Test("Lines after the one sung soften over three steps, and every line before it is as soft as the second")
+    func softening() {
+        let motion = LyricsMotion()
+        let targets = Dictionary(uniqueKeysWithValues: (0...8).map { ($0, CGFloat($0) * 50) })
+        motion.follow(sung: 3...4, focus: 3, targets: targets, still: false, at: at(0))
+        let blurs = (0...8).map { motion.blur($0, at: at(0)) }
+        // Both lines sung together are sharp.
+        #expect(blurs[3] == 0 && blurs[4] == 0)
+        #expect(blurs[5] > 0 && blurs[6] > blurs[5] && blurs[7] > blurs[6] && blurs[8] == blurs[7])
+        #expect(blurs[0] == blurs[6] && blurs[1] == blurs[6] && blurs[2] == blurs[6])
+    }
+
+    @Test("A line sung over another lights beside it, where it is; the first dims as it's let go")
+    func together() throws {
+        let motion = LyricsMotion()
+        let targets: [Int: CGFloat] = [0: 50, 1: 100, 2: 150]
+        motion.follow(sung: 0...0, focus: 0, targets: targets, still: false, at: at(-5))
+        motion.follow(sung: 0...1, focus: 0, targets: targets, still: false, at: at(0))
+        #expect(motion.light(0, at: at(1)) == 1 && motion.light(1, at: at(1)) == 1)
+        #expect(try #require(motion.place(1, at: at(0.3))) == 100)
+        motion.follow(sung: 1...1, focus: 1, targets: [0: 0, 1: 50, 2: 100], still: false, at: at(2))
+        #expect(motion.light(0, at: at(3)) == 0 && motion.light(1, at: at(2.2)) == 1)
+        #expect(abs(try #require(motion.place(1, at: at(3.5))) - 50) < 0.5)
+    }
+
+    @Test("Going back through the song, the last line that shows sets off first, each above it 0.025 s after")
+    func goesBack() throws {
+        let motion = LyricsMotion()
+        motion.follow(sung: 3...3, focus: 3, targets: [0: -100, 1: -50, 2: 0, 3: 50, 4: 100, 5: 150], bottom: 120, still: false, at: at(-5))
+        // 3 is the last that shows once they're back: it and those after it go at once.
+        motion.follow(sung: 1...1, focus: 1, targets: [0: 0, 1: 50, 2: 75, 3: 110, 4: 160, 5: 210], bottom: 120, still: false, at: at(0))
+        #expect(try #require(motion.place(3, at: at(0.02))) > 50)
+        #expect(try #require(motion.place(2, at: at(0.02))) > 0)
+        #expect(try #require(motion.place(1, at: at(0.02))) == -50)
+        #expect(try #require(motion.place(1, at: at(0.03))) > -50)
+        #expect(try #require(motion.place(0, at: at(0.045))) == -100)
+    }
+
+    @Test("Scrolled through by hand, the lines stay placed around the line they were, until they're left alone")
+    func settles() {
+        let motion = LyricsMotion()
+        #expect(motion.settle(on: 2, holding: false) == 2)
+        motion.follow(sung: 2...2, focus: 2, targets: [2: 50], still: false, at: at(0))
+        #expect(motion.settle(on: 2, holding: true) == 2)
+        #expect(motion.settle(on: 4, holding: true) == 2)
+        #expect(motion.settle(on: 4, holding: false) == 4)
     }
 
     @Test("The wait before the first line is there from 0:00; a pause later on fades in")

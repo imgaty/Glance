@@ -50,8 +50,10 @@ final class ArtworkFlow {
         return flow
     }
 
+    /// How bright the cover looks overall, 0 to 1.
+    let brightness: Double
     /// The cover is light overall: what's drawn over its colors has to be lighter too.
-    let isLight: Bool
+    var isLight: Bool { brightness > 0.55 }
     /// The cover itself, blurred, which the waveform shows through its bars laid across the whole of
     /// it, as Apple's own waveform does (see `bars(of:)`): a red cover's sides red, a blue middle blue.
     let bars: CGImage
@@ -68,7 +70,7 @@ final class ArtworkFlow {
         cover = small
         guard let bars = Self.bars(of: source) else { return nil }
         self.bars = bars
-        isLight = Self.brightness(of: CIImage(cgImage: cover)) > 0.55
+        brightness = Self.brightness(of: CIImage(cgImage: cover))
     }
 
     /// How dark a cover is, for its bars: 0 from `barsBright` up, 1 at black.

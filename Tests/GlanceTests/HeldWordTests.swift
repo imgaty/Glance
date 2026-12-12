@@ -17,9 +17,11 @@ import Testing
 @Suite("A word held long")
 struct HeldWordTests {
     /// The line drawn as the lyrics draw it, in white on black, two pixels to a point.
-    private func render(_ text: String, _ syllables: [TimedLyrics.Syllable], at time: Double, still: Bool = false) -> (bytes: [UInt8], width: Int, height: Int) {
+    private func render(
+        _ text: String, _ syllables: [TimedLyrics.Syllable], at time: Double, letGo: Double? = nil, still: Bool = false
+    ) -> (bytes: [UInt8], width: Int, height: Int) {
         let view = Text(text).font(NotchType.lyric).foregroundStyle(.white)
-            .textRenderer(SungLine(syllables: syllables, time: time, light: 1, still: still))
+            .textRenderer(SungLine(syllables: syllables, time: time, light: 1, letGo: letGo, still: still))
             .fixedSize()
             .padding(20)
             .background(Color.black)
@@ -65,6 +67,26 @@ struct HeldWordTests {
         #expect(jumps.max()! < 0.05)
         // And it does rise.
         #expect(heights.last! < heights.first! - 0.5)
+    }
+
+    /// The rows, in pixels, its solid letters reach from and to.
+    private func span(_ image: (bytes: [UInt8], width: Int, height: Int)) -> (top: Int, bottom: Int) {
+        let rows = (0..<image.height).filter { y in (0..<image.width).contains { image.bytes[(y * image.width + $0) * 4] > 70 } }
+        return (rows.first!, rows.last!)
+    }
+
+    @Test("Held on, its letters go back to their size by themselves, a pixel or two up, and it still glows")
+    func restsWhileSung() {
+        let before = span(render("misery", misery, at: 0.05)), grown = span(render("misery", misery, at: 5))
+        let rested = span(render("misery", misery, at: 14.5))
+        #expect(grown.bottom - grown.top > before.bottom - before.top + 1)
+        #expect(abs((rested.bottom - rested.top) - (before.bottom - before.top)) <= 1)
+        #expect(rested.top < before.top)
+        // The glow is in the gaps: black without it.
+        let held = render("misery", misery, at: 14.5, still: true)
+        let gone = render("misery", misery, at: 14.5, letGo: 3, still: true)
+        func light(_ image: (bytes: [UInt8], width: Int, height: Int)) -> Int { stride(from: 0, to: image.bytes.count, by: 4).reduce(0) { $0 + Int(image.bytes[$1]) } }
+        #expect(Double(light(held)) > Double(light(gone)) * 1.1)
     }
 
     @Test("It glows on the letters not lit yet too, as Music's word does")
