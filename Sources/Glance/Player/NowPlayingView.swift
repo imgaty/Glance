@@ -124,7 +124,6 @@ struct NowPlayingView: View {
         .animation(.easeInOut(duration: 0.4), value: leftSlot)
         .animation(.easeInOut(duration: 0.4), value: showsDJ)
         .animation(.easeInOut(duration: 0.4), value: rightSlot)
-        .animation(.easeInOut(duration: 0.3), value: nowPlaying.explicit)
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .onChange(of: isVisible) {

@@ -194,14 +194,27 @@ final class NowPlaying: ObservableObject {
     }
 
     func next() {
+        wentBackAt = nil
         guard !recordDemo(.next) else { return }
         command("next", script: "next track")
     }
 
     func previous() {
+        wentBackAt = .now
         guard !recordDemo(.previous) else { return }
         command("previous", script: "previous track")
     }
+
+    /// When previous was last pressed here: a new cover in the next few seconds is a song brought
+    /// back, so it turns in the other way (see `CoverTurn`). Every other new cover is a song brought
+    /// on, with next or by itself; what's pressed in the playing app itself can't be told apart.
+    private var wentBackAt: Date?
+    /// Longer than a player takes to bring the song before and its cover; shorter than any song,
+    /// for previous only starts the song again once it has played a few seconds.
+    nonisolated static let backReach: TimeInterval = 3
+
+    /// The new cover is a song brought back.
+    var cameBack: Bool { wentBackAt.map { Date.now.timeIntervalSince($0) < Self.backReach } ?? false }
 
     /// To the player shown: through the system's remote, or straight to Music or Spotify while
     /// they're followed directly (the system's remote would reach the app it reports instead).
@@ -687,7 +700,8 @@ final class NowPlaying: ObservableObject {
                 : await MotionArtworkStore.isExplicit(title: title, artist: artist, album: album)
             guard let marked else { return }
             catalogExplicit[track] = marked
-            if self.track == track { explicit = marked }
+            // Coming after the song, the badge fades in; with the song, it's there with its title.
+            if self.track == track { withAnimation(.easeInOut(duration: 0.3)) { explicit = marked } }
         }
     }
 

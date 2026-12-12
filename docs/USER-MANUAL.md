@@ -264,6 +264,16 @@ control changes. With Reduce Motion on, their symbols change without motion.
 The cover lifts gently under the pointer, with a soft shadow, squashes as it's
 pressed, and springs back as it's let go. Paused, it settles to 85% of its
 playing width and height.
+
+When the song changes, the new cover turns in: the last one turns over on its
+upright axis, as a card does, and the new one is on its back, clearing out of a
+blur. The next song turns one way, and one you go back to from Glance turns the
+other. Going back in the playing app itself turns the same way as the next song,
+as Glance can't tell the two apart. The title, artist and times change at once,
+and the waveform takes on the new cover's colors. A cover that comes after its
+title turns in when it comes, the last one staying until then, for up to two
+seconds. With Reduce Motion on, covers fade instead.
+
 Click the cover, or the app's icon, to go where the music plays from: the tab
 playing it in Safari, Chrome, Brave, Edge or Vivaldi, the playlist or album
 Spotify plays it from, or the song in the playlist Music plays it from. Other
@@ -530,8 +540,9 @@ aside for its app. With other live activities showing, they all fold into the
 notch together first, the new song comes out with its cover and name, and then
 they all come back as they were. Everything here comes and goes as on the
 iPhone's Dynamic Island: the notch widens and folds, and what it shows rides in
-and out with its ends, fading in out of a blur and away into one. A new song's
-cover comes in the same way as the last one goes. The notch and bubble widen
+and out with its ends, fading in out of a blur and away into one. A song that
+comes out with its name brings its cover with it; otherwise, its cover turns in
+where it is, as in [the player](#the-player). The notch and bubble widen
 with a small bounce and fold without one. With Reduce Motion on, they do not
 bounce, and what they show fades without a blur.
 

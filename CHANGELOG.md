@@ -457,6 +457,18 @@
 
 ### Player
 
+- Changed a new song's cover to turn in: the last cover turns over on its
+  upright axis, as a card does, and the new one is on its back, clearing out of
+  a blur and a brief light. The next song turns one way, and one gone back to
+  from Glance turns the other. The title, artist and times change at once, and
+  the waveform takes on the new cover's colors as it turns. A new song announced
+  beside the closed notch still comes out with its cover and name. With Reduce
+  Motion on, covers fade, as before.
+
+- Fixed a music note showing between two songs when the new song's cover came
+  after its title. The last cover now stays until the new one comes, for up to
+  two seconds.
+
 - Fixed the cover looking doubled as the player opened: the small cover beside
   the camera and the large one faded into each other as both grew. It now
   grows as one picture.

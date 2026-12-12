@@ -78,6 +78,23 @@ struct HeroArtwork: View {
     /// The last cover shown, which the closed notch keeps as it folds once the music has gone,
     /// rather than a disc.
     @State private var lastArtwork: NSImage?
+    /// A new song's cover turns in as the last one turns over (see `CoverTurn`): how far it has
+    /// turned, and the face showing, counted in half turns.
+    @State private var turn = 0.0
+    @State private var face = 0
+    /// The cover on that face, and its song, kept while the turn brings the next.
+    @State private var faceArtwork: NSImage?
+    @State private var faceSong = ""
+    /// The new cover and its song, waiting for the turn to bring its face round. Another that comes
+    /// on the way takes its place, on the same turn.
+    @State private var nextArtwork: NSImage?
+    @State private var nextSong = ""
+    /// The wait for a new song's cover, which the last cover keeps showing for (see
+    /// `CoverTurn.coverWait`).
+    @State private var coverDue: Task<Void, Never>?
+    /// The new cover's blur, as a share of its first, and its light, clearing.
+    @State private var revealBlur = 0.0
+    @State private var revealLight = 0.0
     /// Drawn from the full picture: while the player is open, opening or closing. Only at rest
     /// beside the camera is it the small one (see `SmallCover`). Swapped in the middle of the notch's
     /// motion, the two pictures faded into each other as each grew, a doubled cover (the user,
@@ -93,7 +110,6 @@ struct HeroArtwork: View {
     static let badgePast: CGFloat = 3
 
     var body: some View {
-        let size = layout.artwork
         let video =
             animated && !nowPlaying.isDemo && !reduceMotion && !nowPlaying.djTalking ? motion.video(artist: nowPlaying.artist, album: nowPlaying.album) : nil
         // Under the pointer, it lights and rises, with a soft shadow that spreads as it lifts and
@@ -105,57 +121,7 @@ struct HeroArtwork: View {
         let rise: CGFloat = coverHovered && !coverPressed && !reduceMotion ? -1.5 : 0
         // Exactly the square it's given: artwork that isn't square, like a video's thumbnail, is
         // cropped to fill it.
-        Color.clear
-            .overlay {
-                // A new song's cover comes in as the last one goes, as the Dynamic Island's activities
-                // come and go.
-                ZStack {
-                    if nowPlaying.djTalking {
-                        // Spotify gives no picture while its DJ talks: its ring, moving with its voice.
-                        DJCover(talking: nowPlaying.isPlaying && !paused)
-                            .transition(IslandMotion.fade)
-                    } else if let artwork = nowPlaying.artwork ?? (isOpen || nowPlaying.hasMedia ? nil : lastArtwork) {
-                        // Beside the camera, shrunk once to about the pixels it fills there (see `SmallCover`).
-                        // The swap follows `full`, set apart from the notch's motion, never `isOpen`, which changes
-                        // within it.
-                        let drawn = full ? artwork : SmallCover.image(artwork, side: restingSide, scale: displayScale)
-                        Image(nsImage: drawn).resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
-                            .id(ObjectIdentifier(artwork))
-                            .transition(IslandMotion.fade)
-                    } else {
-                        // A disc while nothing plays; a note for a song without artwork.
-                        GeometryReader { proxy in
-                            Image(systemName: nowPlaying.hasMedia ? "music.note" : "opticaldisc.fill")
-                                .font(.system(size: proxy.size.width * 0.34))
-                                .foregroundStyle(.white.opacity(0.5))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
-                        .background(.white.opacity(0.08))
-                        .transition(IslandMotion.fade)
-                    }
-                }
-                .animation(isOpen ? ToolMotion.bubble : IslandMotion.open, value: nowPlaying.artwork.map(ObjectIdentifier.init))
-                .onChange(of: nowPlaying.artwork.map(ObjectIdentifier.init), initial: true) {
-                    if let artwork = nowPlaying.artwork { lastArtwork = artwork }
-                }
-            }
-            .overlay {
-                // The moving cover, in the open player, once it can show its first frame.
-                if let video, !thumbnail {
-                    MotionArtworkView(url: video, playing: isOpen && nowPlaying.isPlaying) { motionReady = $0 }
-                        .id(video)
-                        .opacity(isOpen && motionReady ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.5), value: motionReady)
-                }
-            }
-            // Paused, the artwork dims and settles to 85 percent of its open size.
-            .overlay(Color.black.opacity(nowPlaying.hasMedia && !nowPlaying.isPlaying ? 1 - PausedLook.kept : 0))
-            .overlay(Color.white.opacity(light))
-            .clipShape(
-                ArtworkShape(
-                    small: restingSide, smallRadius: restingSide * ArtworkShape.restingRadius,
-                    large: size, largeRadius: layout.artworkRadius)
-            )
+        card(video: video, light: light)
             .shadow(color: .black.opacity(shadow), radius: shadowRadius, y: shadowY)
             // The light and the shadow ease in and out, without the cover's bounce.
             .animation(CoverMotion.light, value: coverHovered)
@@ -227,6 +193,154 @@ struct HeroArtwork: View {
                     coverPressed = false
                 }
             }
+    }
+
+    /// The cover cut to its corners, with the moving cover over it, dimmed while paused, lit under
+    /// the pointer, and turning over for a new song.
+    private func card(video: URL?, light: Double) -> some View {
+        Color.clear
+            .overlay { picture }
+            .overlay {
+                // The moving cover, in the open player, once it can show its first frame.
+                if let video, !thumbnail {
+                    MotionArtworkView(url: video, playing: isOpen && nowPlaying.isPlaying) { motionReady = $0 }
+                        .id(video)
+                        .opacity(isOpen && motionReady ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.5), value: motionReady)
+                }
+            }
+            // Paused, the artwork dims and settles to 85 percent of its open size.
+            .overlay(Color.black.opacity(nowPlaying.hasMedia && !nowPlaying.isPlaying ? 1 - PausedLook.kept : 0))
+            .overlay(Color.white.opacity(light))
+            .overlay(Rectangle().fill(Color.white.opacity(revealLight)).blendMode(.plusLighter))
+            .clipShape(
+                ArtworkShape(
+                    small: restingSide, smallRadius: restingSide * ArtworkShape.restingRadius,
+                    large: layout.artwork, largeRadius: layout.artworkRadius)
+            )
+            .modifier(CoverTurn(angle: turn, target: turn, face: face, reachedEdge: turnedToEdge))
+    }
+
+    /// The cover's picture: the song's cover, Spotify's DJ, or a disc while nothing plays.
+    private var picture: some View {
+        // A cover coming or going fades, as the Dynamic Island's activities come and go; a new
+        // song's turns in as the last one turns over, which keeps showing until it's edge on.
+        ZStack {
+            if nowPlaying.djTalking {
+                // Spotify gives no picture while its DJ talks: its ring, moving with its voice.
+                DJCover(talking: nowPlaying.isPlaying && !paused)
+                    .transition(IslandMotion.fade)
+            } else if let artwork = (holdsFace ? faceArtwork : nil) ?? nowPlaying.artwork
+                ?? (isOpen || nowPlaying.hasMedia ? nil : lastArtwork)
+            {
+                // Beside the camera, shrunk once to about the pixels it fills there (see `SmallCover`).
+                // The swap follows `full`, set apart from the notch's motion, never `isOpen`, which changes
+                // within it.
+                let drawn = full ? artwork : SmallCover.image(artwork, side: restingSide, scale: displayScale)
+                Image(nsImage: drawn).resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
+                    .id(ObjectIdentifier(artwork))
+                    .transition(IslandMotion.fade)
+            } else {
+                // A disc while nothing plays; a note for a song without artwork.
+                GeometryReader { proxy in
+                    Image(systemName: nowPlaying.hasMedia ? "music.note" : "opticaldisc.fill")
+                        .font(.system(size: proxy.size.width * 0.34))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .background(.white.opacity(0.08))
+                .transition(IslandMotion.fade)
+            }
+        }
+        .animation(isOpen ? ToolMotion.bubble : IslandMotion.open, value: nowPlaying.artwork.map(ObjectIdentifier.init))
+        .onChange(of: nowPlaying.artwork.map(ObjectIdentifier.init), initial: true) {
+            if let artwork = nowPlaying.artwork { lastArtwork = artwork }
+            coverChanged()
+        }
+        .onChange(of: song) {
+            // Its cover comes a moment after its title, and may be the same, for the next song on
+            // the same album.
+            if faceArtwork != nil, song != faceSong, nowPlaying.hasMedia { awaitCover() }
+        }
+        // As Apple's: blurred before it's cut to its corners.
+        .blur(radius: CoverTurn.blur(side: isOpen ? layout.artwork : restingSide) * revealBlur)
+    }
+
+    /// The song, as the cover turns for a new one.
+    private var song: String { nowPlaying.title + "\u{1F}" + nowPlaying.artist }
+
+    /// A new song's cover, which comes in as the last one turns over, rather than fading in: while
+    /// a cover shows and another song's comes, or while a turn is still bringing one. A cover coming
+    /// or going, Spotify's DJ, the same song's cover again, and Reduce Motion fade, as they did.
+    private func turnsOver(to artwork: NSImage?) -> Bool {
+        guard let artwork, let faceArtwork, artwork !== faceArtwork, !reduceMotion, !nowPlaying.djTalking else { return false }
+        return song != faceSong || nextArtwork != nil
+    }
+
+    /// The cover on the face stays: while the turn brings the next, and while a new song's is on
+    /// its way.
+    private var holdsFace: Bool { turnsOver(to: nowPlaying.artwork) || awaitsCover }
+
+    /// A new song with no cover yet, while the last one still shows: it waits for the new one, until
+    /// the wait gives the song the note.
+    private var awaitsCover: Bool {
+        nowPlaying.artwork == nil && faceArtwork != nil && song != faceSong && nowPlaying.hasMedia && !nowPlaying.djTalking
+    }
+
+    private func coverChanged() {
+        let artwork = nowPlaying.artwork
+        if awaitsCover { return awaitCover() }
+        if artwork != nil { coverDue?.cancel() }
+        guard turnsOver(to: artwork) else {
+            faceArtwork = artwork
+            faceSong = song
+            nextArtwork = nil
+            return
+        }
+        let turning = nextArtwork != nil
+        nextArtwork = artwork
+        nextSong = song
+        guard !turning else { return }
+        let step = CoverTurn.step(back: nowPlaying.cameBack)
+        withAnimation(CoverTurn.spring) { turn += step }
+    }
+
+    /// The last cover waits for a new song's. If none comes, the song has none, and the note fades
+    /// in; if the same is still there, it's the next song on the same album, and that song's now.
+    private func awaitCover() {
+        coverDue?.cancel()
+        coverDue = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(CoverTurn.coverWait / NotchMotion.pace))
+            guard !Task.isCancelled else { return }
+            let none = nowPlaying.artwork == nil
+            withAnimation(none ? (isOpen ? ToolMotion.bubble : IslandMotion.open) : nil) {
+                guard nextArtwork == nil else { return }
+                if none {
+                    faceArtwork = nil
+                    faceSong = song
+                } else if nowPlaying.artwork === faceArtwork {
+                    faceSong = song
+                }
+            }
+        }
+    }
+
+    /// Far enough round for the new cover: it goes on blurred and lit, which clear.
+    private func turnedToEdge(_ edge: Int) {
+        guard edge != face else { return }
+        face = edge
+        guard let next = nextArtwork else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            faceArtwork = next
+            faceSong = nextSong
+            nextArtwork = nil
+            revealBlur = 1
+            revealLight = CoverTurn.light
+        }
+        withAnimation(CoverTurn.unblur) { revealBlur = 0 }
+        withAnimation(CoverTurn.unlight) { revealLight = 0 }
     }
 
     /// Lifted under the pointer, squashed while held; with Reduce Motion on, it only lights.

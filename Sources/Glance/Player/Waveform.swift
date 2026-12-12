@@ -192,6 +192,11 @@ struct WaveformGlyph: View {
     static let settlingIn = 0.9
     static let settling = Animation.timingCurve(0.33, 1, 0.67, 1, duration: settlingIn)
     static let settlingCurve = CAMediaTimingFunction(controlPoints: 0.33, 1, 0.67, 1)
+    /// A new cover's colors come into the bars on a spring with no bounce, as the cover starts to
+    /// turn: half way in 0.13 seconds, nine tenths by 0.3, all there by 0.5, as measured frame by
+    /// frame in a recording of the iPhone's island (the user, 2026-12-10), four changes of song
+    /// alike.
+    static let newColorsResponse = 0.5
 
     /// The made-up song's bars, for the welcome tour and the test scenes: a made-up beat, as the
     /// analysis would hear it, a reading at a time, as often as music's come.
@@ -283,8 +288,8 @@ private struct LiveBars: NSViewRepresentable {
     func makeNSView(context: Context) -> LiveBarsView { LiveBarsView() }
 
     func updateNSView(_ view: LiveBarsView, context: Context) {
-        view.show(color: color, colors: flow?.bars)
         view.reduceMotion = reduceMotion
+        view.show(color: color, colors: flow?.bars)
         view.isPlaying = isPlaying
         view.demo = demo
     }
@@ -295,6 +300,8 @@ final class LiveBarsView: NSView {
     private let mask = CALayer()
     private let bars = (0..<AudioLevels.bands).map { _ in CALayer() }
     private let colors = CALayer()
+    /// The last cover's colors, fading out over a new one's.
+    private var fading: CALayer?
     private var hearing: AnyCancellable?
     /// For the made-up song: the screen's frames, and the reading last drawn.
     private var frames: CADisplayLink?
@@ -351,10 +358,44 @@ final class LiveBarsView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func show(color: NSColor, colors picture: CGImage?) {
+        let background = picture == nil ? color.cgColor : nil
+        let shown = colors.contents.map { $0 as AnyObject }
+        guard shown !== picture || colors.backgroundColor != background else { return }
+        // What was there fades out over the new colors, as the iPhone's waveform takes a new
+        // cover's; the first colors, and every change with Reduce Motion on, come at once.
+        let fades = (shown != nil || colors.backgroundColor != nil) && !reduceMotion && window != nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        fading?.removeFromSuperlayer()
+        fading = nil
+        if fades {
+            let last = CALayer()
+            last.frame = colors.bounds
+            last.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+            last.contentsGravity = .resize
+            last.contents = colors.contents
+            last.backgroundColor = colors.backgroundColor
+            last.opacity = 0
+            colors.addSublayer(last)
+            fading = last
+            let spring = CASpringAnimation(keyPath: "opacity")
+            let speed = 2 * Double.pi / WaveformGlyph.newColorsResponse
+            spring.mass = 1
+            spring.stiffness = speed * speed
+            spring.damping = 2 * speed
+            spring.fromValue = 1
+            spring.toValue = 0
+            spring.duration = spring.settlingDuration
+            spring.speed = Float(NotchMotion.pace)
+            CATransaction.setCompletionBlock { [weak self, weak last] in
+                guard let last, self?.fading === last else { return }
+                last.removeFromSuperlayer()
+                self?.fading = nil
+            }
+            last.add(spring, forKey: "fade")
+        }
         colors.contents = picture
-        colors.backgroundColor = picture == nil ? color.cgColor : nil
+        colors.backgroundColor = background
         CATransaction.commit()
     }
 
