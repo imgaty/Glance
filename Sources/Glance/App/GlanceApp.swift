@@ -612,6 +612,9 @@ final class NotchManager {
         fullScreenTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateFullScreen() }
         }
+        // Locked, every notch folds into its housing above the lock screen, and comes back once
+        // unlocked (see `NotchController.locked`).
+        ScreenLock.shared.changed = { [weak self] _ in self?.updateLock() }
 
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
         monitors = [
@@ -672,10 +675,40 @@ final class NotchManager {
         for old in previous where !controllers.contains(where: { $0 === old }) { old.tearDown(collapsing: switching) }
         madeFor = Self.displays
         updateFullScreen()
+        updateLock()
         pointerMoved()
     }
 
     func refreshFullScreen() { updateFullScreen() }
+
+    /// Each notch locked or not as the screen is, a new one included, and their layer above the lock
+    /// screen while it is. Unlocked, the notches come back at once, still above the lock screen as
+    /// it fades out, and go back with the desktop once it's gone: lowered at once, they went under
+    /// it and came back fading in with it (captured, 2026-12-10).
+    private func updateLock() {
+        let locked = ScreenLock.shared.isLocked
+        lockScreenWait?.invalidate()
+        lockScreenWait = nil
+        if locked { NotchSpace.aboveLockScreen(true) }
+        controllers.forEach { $0.locked = locked }
+        guard !locked else { return }
+        guard ScreenLock.lockScreenShowing() else { return NotchSpace.aboveLockScreen(false) }
+        // Checked every frame or so; past a second and a half, it's let go.
+        let since = Date()
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !ScreenLock.lockScreenShowing() || Date().timeIntervalSince(since) > 1.5 else { return }
+                self.lockScreenWait?.invalidate()
+                self.lockScreenWait = nil
+                NotchSpace.aboveLockScreen(false)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        lockScreenWait = timer
+    }
+
+    /// Waiting for the lock screen to fade out (see `updateLock`).
+    private var lockScreenWait: Timer?
 
     /// Every notch closes away, for Glance quitting; how long that takes, none if there's no notch.
     func closeAway() -> TimeInterval {

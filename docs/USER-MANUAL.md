@@ -167,6 +167,12 @@ it.
 With `Hide in full screen` enabled, entering full screen folds directly to the
 camera housing. Leaving full screen restores the compact activities and bubble.
 
+When the screen locks, the notch folds into the camera housing, above the lock
+screen, and stays there until you unlock. It still swells under the pointer and
+shrinks it, but a click, a swipe or a shortcut opens nothing, and no live
+activity comes out beside it. On a display without a camera, it goes up out of
+sight. Unlocked, it comes back as it was.
+
 | Gesture | Operation |
 | --- | --- |
 | Hover | Swells the notch toward the pointer, and with `Click` does nothing more, whatever live activity shows; with `Hover` or `Hover or click`, opens it after the hover delay, or extends a device or a Focus showing, or with two activities showing, opens the notch or the bubble once the pointer stops on it |

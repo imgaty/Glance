@@ -619,6 +619,12 @@
 
 ### Opening and displays
 
+- Fixed the notch fading away under the lock screen while its unseen sides
+  still shrank the pointer. As the screen locks, the notch now folds into the
+  camera housing, above the lock screen, where it still swells under the
+  pointer and shrinks it, but a click opens nothing. On a display without a
+  camera, it goes up out of sight. Unlocked, it comes back as it was.
+
 - Changed the notch to no longer open as two fingers swipe down on it, or a
   finger drags it down, nor stretch down after them. Swiping up still closes
   it, or swipes its live activity away.

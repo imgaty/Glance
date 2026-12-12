@@ -7,7 +7,7 @@
 
 import AppKit
 
-/// A layer of its own above every Space, which swiping between desktops and full-screen apps leaves
+/// A layer of its own beside every Space, which swiping between desktops and full-screen apps leaves
 /// in place, as it does the menu bar. A window that only joins all Spaces still slides out with the
 /// old one and back in with the new. macOS only makes such a layer through WindowServer's private
 /// Space calls, as other notch apps do; without them, the notch just keeps sliding.
@@ -22,6 +22,20 @@ enum NotchSpace {
         guard let calls, let space, window.windowNumber > 0 else { return }
         calls.remove(calls.connection(), [window.windowNumber] as CFArray, [space] as CFArray)
     }
+
+    /// While the screen is locked, the layer goes just above the lock screen, so the notch folds
+    /// into the housing in sight, rather than going under the lock screen as it comes, and swells
+    /// under the pointer there; back with the desktop once unlocked (see `ScreenLock`).
+    static func aboveLockScreen(_ above: Bool) {
+        guard let calls, let space else { return }
+        calls.setLevel(calls.connection(), space, above ? lockScreenLevel + 1 : desktopLevel)
+    }
+
+    /// WindowServer's levels for Spaces: the desktop's, and the one loginwindow shows the lock screen
+    /// in (`kSLSSpaceAbsoluteLevelScreenLock`, and its log: "screen lock space ... level=300"). It
+    /// takes levels up to 600 and turns down anything higher, keeping what the Space had.
+    static let desktopLevel: Int32 = 0
+    static let lockScreenLevel: Int32 = 300
 
     /// The displays, by their identifiers (see `NSScreen.notchID`), whose Space in view is a
     /// full-screen app's, as WindowServer keeps them; none, should it not say.
@@ -64,14 +78,16 @@ enum NotchSpace {
         return dlsym(skyLight, "SLSManagedDisplayIsAnimating").map { unsafeBitCast($0, to: IsAnimating.self) }
     }()
 
-    /// Made once, shown above every other Space, and kept for as long as Glance runs.
+    /// Made once, shown beside every other Space, and kept for as long as Glance runs.
     private static let space: UInt64? = {
         guard let calls else { return nil }
         let connection = calls.connection()
         // 1: a plain Space; other kinds have Finder draw the desktop icons in it.
         let space = calls.create(connection, 1, nil)
         guard space != 0 else { return nil }
-        calls.setLevel(connection, space, Int32.max)
+        // The desktop's level: Int32.max, asked for until 2026-12-10, was turned down, which left it
+        // there anyway, under the lock screen.
+        calls.setLevel(connection, space, desktopLevel)
         calls.show(connection, [space] as CFArray)
         return space
     }()

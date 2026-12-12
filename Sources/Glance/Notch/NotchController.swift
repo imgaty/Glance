@@ -234,7 +234,29 @@ final class NotchController {
                 // At once, as the menu bar goes with the app growing to fill the screen: a slide
                 // up showed the notch over the app as it came into view (the user, 2026-12-05).
                 tuck(atOnce: true)
-            } else {
+            } else if !locked {
+                untuck()
+            }
+        }
+    }
+
+    /// The screen is locked (see `ScreenLock`). The notch folds into the camera housing with its
+    /// usual close, as for a full-screen app, and waits there above the lock screen (see
+    /// `NotchSpace.aboveLockScreen`), so nothing it shows is on the lock screen, and no hit area is
+    /// left beside the camera with nothing drawn there (the user, 2026-12-10). The pointer still
+    /// shrinks into the housing and swells it as it does unlocked, and a press still gives the swell
+    /// back, but nothing opens: not a click, the pointer resting, a shortcut or an activity; nor its
+    /// menu, swipes or buttons. Unlocked, it comes back as it was. With no camera to fold into, it
+    /// goes up out of sight, as in full screen.
+    var locked = false {
+        didSet {
+            guard locked != oldValue else { return }
+            model.locked = locked
+            if model.hasCamera {
+                keepToCamera()
+            } else if locked {
+                tuck()
+            } else if !fullScreen {
                 untuck()
             }
         }
@@ -262,7 +284,7 @@ final class NotchController {
     /// An explicit activity command must have a visible destination before starting any work.
     var canLaunchActivity: Bool {
         UserDefaults.standard.bool(forKey: Preferences.notchEnabled)
-            && panel.isVisible && !tucked && !model.collapsed
+            && panel.isVisible && !tucked && !model.collapsed && !locked
             && (model.alert == nil || model.state == .open)
     }
     var screenID: String { screen.notchID }
@@ -351,7 +373,8 @@ final class NotchController {
             view.onTap = { [weak self] p in self?.tapped(at: p) }
             view.onPan = { [weak self] pan in self?.panned(pan) }
             view.contextMenu = { [weak self] in
-                guard let self, !self.model.activityControlsHidden else { return nil }
+                // None on the lock screen (see `locked`).
+                guard let self, !self.model.activityControlsHidden, !self.locked else { return nil }
                 return self.contextMenu?()
             }
         }
@@ -362,14 +385,14 @@ final class NotchController {
             return CGPoint(x: panel.frame.minX + frame.minX, y: panel.frame.maxY - Layout.pastTop - frame.maxY)
         }
         model.openBubble = { [weak self] in
-            guard let self, self.model.detached != nil, !self.tucked else { return }
+            guard let self, self.model.detached != nil, !self.tucked, !self.locked else { return }
             self.model.bubbleHovered = true
             self.open()
             self.holds.insert(.keyboard)
             self.takeKeys()
         }
         model.openNotch = { [weak self] in
-            guard let self, !self.tucked else { return }
+            guard let self, !self.tucked, !self.locked else { return }
             self.model.bubbleHovered = false
             self.open()
             self.holds.insert(.keyboard)
@@ -921,7 +944,7 @@ final class NotchController {
 
     /// Called only by an explicit Recognize Music command; opening an existing activity is inert.
     func recognizeMusic() {
-        guard !tucked else { return }
+        guard !tucked, !locked else { return }
         MusicRecognitionActivity.shared.recognize()
         guard MusicRecognitionActivity.shared.isPresented else { return }
         show(recognition: MusicRecognitionActivity.shared.state, identity: MusicRecognitionActivity.shared.identity)
@@ -1011,7 +1034,7 @@ final class NotchController {
             guard holds.contains(.presented) else { return }
             model.changeActivityPresentation(animation: NotchMotion.expand) { model.expanded = activity }
         } else {
-            guard !tucked, model.alert == nil, model.activities.contains(activity) else { return }
+            guard !tucked, !locked, model.alert == nil, model.activities.contains(activity) else { return }
             openTask?.cancel()
             closeTask?.cancel()
             closeTask = nil
@@ -1139,9 +1162,10 @@ final class NotchController {
 
     // MARK: Full screen
 
-    /// Back to the camera housing as a full-screen app comes, or out again as it goes.
+    /// Back to the camera housing as a full-screen app comes or the screen locks, or out again as
+    /// the app goes or it's unlocked, unless the other still holds it there.
     private func keepToCamera() {
-        if fullScreen {
+        if fullScreen || locked {
             close(holdUntilExit: false, intoHousing: true)
         } else {
             withAnimation(IslandMotion.open) { model.collapsed = false }
@@ -1252,6 +1276,11 @@ final class NotchController {
         }
         // Where three fingers turn the page: the open notch, kept up to date as it opens and closes.
         NotchSwipes.shared.set(swipeZone, for: self)
+        // Locked with no camera, it's up out of sight, and stays there (see `locked`).
+        if locked, !model.hasCamera {
+            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
+            return
+        }
         if fullScreen, !model.hasCamera, followMenuBar(p) { return }
         let button = alertButton(at: p)
         if model.hoveredButton != button { model.hoveredButton = button }
@@ -1328,7 +1357,7 @@ final class NotchController {
     /// The button of a timer that's done, or Low Battery's, in the closed notch, at a point on the
     /// screen.
     private func alertButton(at p: CGPoint) -> AlertButton? {
-        guard !model.activityControlsHidden, model.alert?.tall == true, model.state != .open, let view = panel.contentView else { return nil }
+        guard !model.activityControlsHidden, !locked, model.alert?.tall == true, model.state != .open, let view = panel.contentView else { return nil }
         let local = view.convert(panel.convertPoint(fromScreen: p), from: nil)
         let inNotch = CGPoint(x: local.x, y: local.y - Layout.pastTop)
         return model.alertButtons.first { $0.value.contains(inNotch) }?.key
@@ -1481,7 +1510,7 @@ final class NotchController {
     /// or not, a finger having no other way to open it. A bubble opens to what it shows; a done
     /// timer's buttons are pressed; off the open notch, in its window's margin, it closes.
     private func tapped(at p: CGPoint) {
-        guard !model.activityControlsHidden else { return }
+        guard !model.activityControlsHidden, !locked else { return }
         if let button = alertButton(at: p) { return perform(button) }
         guard model.state != .open else {
             if !openZone.contains(p) { close(holdUntilExit: false) }
@@ -1498,7 +1527,7 @@ final class NotchController {
     /// sideways on the open notch turn the page, as three do on the trackpad, where three on the
     /// display are the system's.
     private func panned(_ pan: NSPanGestureRecognizer) {
-        guard !model.activityControlsHidden else {
+        guard !model.activityControlsHidden, !locked else {
             if pan.state == .ended || pan.state == .cancelled { swipeEnded() }
             return
         }
@@ -1656,6 +1685,11 @@ final class NotchController {
     /// already pulling the notch down, which a wait would leave stretching it.
     private func open(on asked: NotchPage = .player, forDrop: Bool = false, byClick: Bool = false) {
         guard model.state != .open else { return }
+        // On the lock screen, nothing opens, a click included (see `locked`).
+        guard !locked else {
+            if byClick { Self.clicks.notice("Click on the lock screen: nothing opens") }
+            return
+        }
         // An announcement with an extended view opens to that, as clicking any live activity opens
         // its own; the keyboard still opens the player.
         if !forDrop, !holds.contains(.keyboard), let alert = model.alert, !model.collapsed,
@@ -1785,7 +1819,7 @@ final class NotchController {
             takeKeys()
             return
         }
-        guard !tucked else { return }
+        guard !tucked, !locked else { return }
         holds.insert(.keyboard)
         open(on: page)
         takeKeys()
@@ -1797,9 +1831,10 @@ final class NotchController {
     private var soundTurned = Date.distantPast
 
     /// The notch takes the keyboard, and every key typed comes to it, ahead of Glance's menus, so
-    /// ⌘Q or ⌘H can't quit or hide it from there.
+    /// ⌘Q or ⌘H can't quit or hide it from there. Never on the lock screen, whose password field
+    /// keeps it.
     private func takeKeys() {
-        guard !hasKeys else { return }
+        guard !hasKeys, !locked else { return }
         hasKeys = true
         panel.takesKeys = true
         panel.makeKey()
@@ -1995,7 +2030,7 @@ final class NotchController {
     }
 
     private func openActivity(_ activity: NotchModel.Activity) {
-        guard !tucked, model.openableActivities.contains(activity) else { return }
+        guard !tucked, !locked, model.openableActivities.contains(activity) else { return }
         model.keys.clear()
         if model.state != .open {
             present(activity, for: nil, onCollapse: activity == .music ? { Opening.tap() } : Opening.openingTap)
@@ -2377,7 +2412,7 @@ final class NotchController {
     // MARK: Scroll: push up to dismiss, swipe sideways to skip
 
     private func scrolled(_ event: NSEvent) {
-        guard !model.activityControlsHidden else {
+        guard !model.activityControlsHidden, !locked else {
             if event.phase == .ended || event.phase == .cancelled { swipeEnded() }
             return
         }

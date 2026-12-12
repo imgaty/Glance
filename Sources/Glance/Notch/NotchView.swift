@@ -260,8 +260,11 @@ final class NotchModel: ObservableObject {
     /// again from there, as the Dynamic Island switches between activities.
     @Published var switching = false
     /// A full-screen app covers this display: the notch keeps to the camera housing, with nothing
-    /// beside it, and opens from there as usual.
+    /// beside it, and opens from there as usual. Also while the screen is locked.
     @Published var collapsed = false
+    /// The screen is locked: kept to the housing, the notch still swells under the pointer (see
+    /// `NotchController.locked`).
+    @Published var locked = false
     /// Nothing shows beside the camera for now.
     var folded: Bool { activityFolded || switching || collapsed || entering }
     /// Holds every activity while an external display's housing slides into place.
@@ -840,9 +843,10 @@ final class NotchModel: ObservableObject {
     }
 
     /// The pointer swells the closed notch's outline, and not while it changes, as tall as the
-    /// Alarm, folded into a full-screen app's housing, or with Reduce Motion on.
+    /// Alarm, folded into a full-screen app's housing, or with Reduce Motion on. Folded into the
+    /// housing on the lock screen, it does swell, as nothing else there answers the pointer.
     var swells: Bool {
-        state != .open && !activityControlsHidden && !collapsed && !entering && !restingTall
+        state != .open && !activityControlsHidden && (!collapsed || locked) && !entering && !restingTall
             && !(activityReducesMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
