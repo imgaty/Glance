@@ -56,6 +56,46 @@ struct LyricsMotionTests {
         #expect(motion.distance(0, at: at(0.2)) == -1)
     }
 
+    @Test("Lines glide on the spring the line taken up brings: timed by the word, slower after a longer gap")
+    func glidesOnItsSpring() throws {
+        func place(_ spring: TimedLyrics.Spring, at seconds: Double) throws -> CGFloat {
+            let motion = LyricsMotion()
+            motion.follow(current: 0, focus: 0, targets: [0: 100], still: false, at: at(-5))
+            motion.follow(current: 1, focus: 1, targets: [0: 50], spring: spring, still: false, at: at(0))
+            return try #require(motion.place(0, at: at(seconds)))
+        }
+        // Quickest after no gap, slowest after three quarters of a second or more.
+        let quick = try place(.lineChange(gap: 0), at: 0.15), slow = try place(.lineChange(gap: 1), at: 0.15)
+        #expect(quick < slow)
+        #expect(try abs(place(.lineChange(gap: 0), at: 0.7) - 50) < 0.5)
+        #expect(try abs(place(.lineChange(gap: 1), at: 1.2) - 50) < 0.5)
+    }
+
+    @Test("A spring damped just enough not to swing back settles without passing its end")
+    func criticalSpring() {
+        let glide = LyricsMotion.Glide(to: 0, from: 100, start: at(0), spring: .backingOut)
+        let places = (0...60).map { glide.value(at: at(Double($0) / 100)).place }
+        #expect(places.allSatisfy { $0 >= 0 })
+        #expect(zip(places, places.dropFirst()).allSatisfy { $0 >= $1 })
+        #expect(places.last! < 1)
+    }
+
+    @Test("A line's background vocals come as it's taken up, on Music's spring of stiffness 30, damping 9, and go in a third of a second")
+    func backingComesAndGoes() {
+        let motion = LyricsMotion()
+        motion.follow(current: 0, focus: 0, targets: [0: 100, 1: 150], still: false, at: at(-5))
+        // There already for the line being sung as the lyrics show; none for the next.
+        #expect(motion.backing(0, at: at(-5)) == 1)
+        #expect(motion.backing(1, at: at(-5)) == 0)
+        motion.follow(current: 1, focus: 1, targets: [0: 50, 1: 100], still: false, at: at(0))
+        #expect(motion.backing(1, at: at(0)) == 0)
+        #expect(motion.backing(1, at: at(0.3)) > 0.3)
+        // A touch past whole as they arrive, settled by 1.75 s.
+        #expect((0...200).map { motion.backing(1, at: at(Double($0) / 100)) }.max()! > 1)
+        #expect(abs(motion.backing(1, at: at(1.75)) - 1) < 0.01)
+        #expect(motion.backing(0, at: at(0.35)) < 0.01)
+    }
+
     @Test("With Reduce Motion on, nothing glides")
     func still() {
         let motion = LyricsMotion()

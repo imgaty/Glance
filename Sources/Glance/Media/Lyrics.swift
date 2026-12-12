@@ -29,6 +29,74 @@ struct TimedLyrics: Hashable {
         /// When it becomes the one being sung, if not `lead` before it starts: Music moves on to a
         /// line a moment ahead of its singing (see `MusicTTML.changes`).
         var from: Double? = nil
+        /// The spring the lines move on as it's taken up, if not Music's usual one: for lyrics timed
+        /// by the word, Music picks it by the gap before the line (see `Spring.lineChange(gap:)`).
+        var spring: Spring? = nil
+        /// Sung by the other of two singers taking turns, or by someone else: Music sets it against
+        /// the far side (see `MusicTTML.sides`).
+        var trailing = false
+        /// Background vocals, which Music sets on a row of their own under the line, or over it,
+        /// smaller, while it's sung.
+        var backing: Backing? = nil
+    }
+
+    /// A line's background vocals, as Music shows them: their words without the brackets around
+    /// them, and their syllables, placed in `text`.
+    struct Backing: Hashable {
+        let text: String
+        var syllables: [Syllable] = []
+        /// Over the line rather than under it: they start before its own singing does, as Music
+        /// places them (LyricsX's `BackgroundVocalsPosition`, macOS 27.3: `top` when the
+        /// background vocals' start is before the first syllable of the line's first word).
+        var above = false
+    }
+
+    /// A spring of mass 1, by how much it's damped and how long it takes to swing, as Core
+    /// Animation and SwiftUI give them.
+    struct Spring: Hashable {
+        let ratio: Double
+        let response: Double
+
+        init(ratio: Double, response: Double) {
+            self.ratio = ratio
+            self.response = response
+        }
+
+        init(stiffness: Double, damping: Double) {
+            ratio = damping / (2 * stiffness.squareRoot())
+            response = 2 * .pi / stiffness.squareRoot()
+        }
+
+        var stiffness: Double { pow(2 * .pi / response, 2) }
+        var damping: Double { ratio * 2 * stiffness.squareRoot() }
+
+        /// How long it takes to settle, as Core Animation works it out (`settlingDuration`).
+        var settling: Double {
+            let spring = CASpringAnimation()
+            spring.mass = 1
+            spring.stiffness = stiffness
+            spring.damping = damping
+            return spring.settlingDuration
+        }
+
+        /// Music's line-change spring (LyricsX's `lineChangeSpringTimingParametersValues`, macOS
+        /// 27.3): mass 1, stiffness 100, damping 18.
+        static let lineChange = Spring(stiffness: 100, damping: 18)
+
+        /// The spring Music moves its lines on for lyrics timed by the word, by the gap between the
+        /// line it leaves and the one it takes up (LyricsX's `SyncedLyricsManager`, macOS 27.3): with
+        /// a fifth of a second or less, damped 0.9 and swinging in 0.48 s; with three quarters of a
+        /// second or more, damped 0.78 and swinging in 0.75 s; evenly between.
+        static func lineChange(gap: Double) -> Spring {
+            let t = gap >= 0.2 ? (min(gap, 0.75) - 0.2) / 0.55 : 0
+            return Spring(ratio: (1 - t) * 0.12 + 0.78, response: 0.48 + 0.27 * t)
+        }
+
+        /// Music's background vocals, coming as their line is taken up, on a spring of mass 1,
+        /// stiffness 30 and damping 9, and going as it's left, damped 1 and swinging in a fifth of a
+        /// second (LyricsX's line layer, macOS 27.3).
+        static let backingIn = Spring(stiffness: 30, damping: 9)
+        static let backingOut = Spring(ratio: 1, response: 0.2)
     }
 
     /// A stretch of a line's text sung over a time of its own.
@@ -52,6 +120,67 @@ struct TimedLyrics: Hashable {
         let start: Double
         let end: Double
         let to: Double
+    }
+
+    /// What's under way as the song is paused runs on to its end, and nothing new starts until it
+    /// plays again, as in Music (LyricsX, macOS 27.3): each syllable, held word, breath and dot is
+    /// set off once, as the song reaches it, as a Core Animation animation as long as it lasts
+    /// (`LayerPropertyAnimator`). Pausing only stops the display link that sets them off: no layer
+    /// is stopped, and a new time less than half a second from the last is ignored. Glance draws its
+    /// lyrics from the song's time, so what started before a pause is drawn further on than the
+    /// song, by how long it was paused.
+    struct RanOn: Hashable {
+        struct Pause: Hashable {
+            /// The song's time when it was paused, in the same time as what's drawn from it.
+            var from: Double
+            /// How long it was paused, so far.
+            var by: Double
+        }
+
+        var pauses: [Pause] = []
+
+        /// Where something that started at `start` has got to when the song is at `time`.
+        func time(_ time: Double, since start: Double) -> Double {
+            pauses.reduce(time) { $1.from >= start && $1.from <= time ? $0 + $1.by : $0 }
+        }
+
+        /// The same pauses, for a time counted from `origin`.
+        func counted(from origin: Double) -> RanOn {
+            RanOn(pauses: pauses.map { Pause(from: $0.from - origin, by: $0.by) })
+        }
+    }
+
+    /// The song's pauses, told from its time at each frame drawn.
+    struct Pauses {
+        private(set) var ranOn = RanOn()
+        private var last: (time: Double, now: Date, playing: Bool)?
+        /// A jump this long in the song's time is a move to another place in it, as for Music.
+        static let jump = 0.5
+        /// Longer than anything in the lyrics goes on for.
+        private static let finished = 600.0
+
+        mutating func follow(time: Double, playing: Bool, at now: Date) {
+            defer { last = (time, now, playing) }
+            // Paused while the lyrics weren't being drawn, what was under way has long finished.
+            guard let last, case let passed = now.timeIntervalSince(last.now), passed < 1 else {
+                ranOn.pauses = playing ? [] : [.init(from: time, by: Self.finished)]
+                return
+            }
+            let expected = last.time + (last.playing ? passed : 0)
+            guard abs(time - expected) <= Self.jump else {
+                ranOn.pauses = playing ? [] : [.init(from: time, by: 0)]
+                return
+            }
+            if !playing, last.playing { ranOn.pauses.append(.init(from: time, by: 0)) }
+            guard !ranOn.pauses.isEmpty else { return }
+            let end = ranOn.pauses.count - 1
+            // What's under way keeps its pace, though the player gives the place it paused at late.
+            if !playing || !last.playing {
+                ranOn.pauses[end].by = max(ranOn.pauses[end].by + passed - (time - last.time), 0)
+            }
+            ranOn.pauses[end].from = min(ranOn.pauses[end].from, time)
+            ranOn.pauses.removeAll { time - $0.from > Self.finished }
+        }
     }
 
     let entries: [Entry]
@@ -174,17 +303,34 @@ struct TimedLyrics: Hashable {
         return 0.12
     }
 
+    /// How long Music takes to light the rest of a line as it moves on from it, in seconds
+    /// (`lineFinishProgressAnimationDuration`): it starts this long before it takes up the next
+    /// line, so every line ends fully lit (LyricsX's `SyncedLyricsManager`, macOS 27.3).
+    static let finishing = 0.25
+
     /// Where the far end of a row's soft edge is, in points from where the row starts, as Music
     /// moves it (LyricsX, macOS 27.3): nowhere before the row's first syllable; as each syllable
     /// starts, on from wherever it is to that syllable's step, at an even pace over the syllable's
     /// own time; at `full` once the row's last syllable has ended. A syllable with no time of its
-    /// own is never a step: Music only moves on while a syllable is being sung.
-    static func sweep(_ steps: [Step], full: Double, at time: Double) -> Double {
+    /// own is never a step: Music only moves on while a syllable is being sung. From `finish`, as
+    /// Music moves on from the line, on to `full` from wherever it is, at an even pace over
+    /// `finishing`, however far the singing has got.
+    static func sweep(
+        _ steps: [Step], full: Double, at time: Double, finish: Double = .infinity, ranOn: RanOn = RanOn()
+    ) -> Double {
+        // Moving on, the rest lights at an even pace, from wherever the edge was.
+        if time > finish {
+            let from = sweep(steps, full: full, at: finish, ranOn: ranOn)
+            let moved = ranOn.time(time, since: finish)
+            return from + (full - from) * min((moved - finish) / finishing, 1)
+        }
         guard let first = steps.first, time >= first.start else { return 0 }
         if time >= steps.map(\.end).max() ?? first.end { return full }
         var from = 0.0, to = 0.0, start = 0.0, length = 0.0
+        // Each step's own animation, run on through a pause if it started before it.
         func place(at moment: Double) -> Double {
-            length > 0 ? from + (to - from) * min(max((moment - start) / length, 0), 1) : to
+            let moment = ranOn.time(moment, since: start)
+            return length > 0 ? from + (to - from) * min(max((moment - start) / length, 0), 1) : to
         }
         for step in steps where step.start <= time && step.end > step.start {
             from = place(at: step.start)
@@ -201,6 +347,68 @@ struct TimedLyrics: Hashable {
         let damped = omega * (1 - zeta * zeta).squareRoot()
         let fade = exp(-zeta * omega * start)
         return 1 - fade * (cos(damped * start) + zeta * omega / damped * sin(damped * start))
+    }
+
+    /// How much Music emphasizes a word held long, 0 for none to 1: a word sung for more than a
+    /// second, of fewer than 8 characters, by how far past a second it's held, up to two (LyricsX's
+    /// lyrics model, macOS 27.3).
+    static func emphasis(start: Double, end: Double, characters: Int) -> Double {
+        let length = end - start
+        guard length > 1, characters < 8 else { return 0 }
+        return min(length, 2) - 1
+    }
+
+    /// The words of a line's syllables, as runs of syllables with nothing between them, each the
+    /// syllables' indices.
+    static func words(_ syllables: [Syllable]) -> [[Int]] {
+        var words: [[Int]] = []
+        for index in syllables.indices.sorted(by: { syllables[$0].range.lowerBound < syllables[$1].range.lowerBound }) {
+            if let last = words.last?.last, syllables[last].range.upperBound == syllables[index].range.lowerBound,
+                syllables[last].background == syllables[index].background
+            {
+                words[words.count - 1].append(index)
+            } else {
+                words.append([index])
+            }
+        }
+        return words
+    }
+
+    /// How far one glyph of an emphasized word has swelled, 0 to 1. Music swells the glyphs one
+    /// after another, each `min(length / glyphs × 0.4, 0.4)` seconds after the one before, on a
+    /// critically damped spring as long as the word, up to 3 seconds; once the word is sung they
+    /// settle back on a critically damped 1.5-second spring (LyricsX's `SyncedLyricsLineLayer`,
+    /// macOS 27.3).
+    static func swell(start: Double, end: Double, glyph: Int, of glyphs: Int, at time: Double) -> Double {
+        let length = end - start
+        guard length > 0 else { return 0 }
+        let stagger = min(length / Double(max(glyphs, 1)) * 0.4, 0.4)
+        let begin = start + Double(glyph + 1) * stagger
+        let omega = 2 * Double.pi / min(length, 3)
+        func grow(_ time: Double) -> Double {
+            let since = time - begin
+            guard since > 0 else { return 0 }
+            return 1 - (1 + omega * since) * exp(-omega * since)
+        }
+        guard time > end else { return grow(time) }
+        let since = time - end, back = 2 * Double.pi / 1.5
+        return grow(end) * (1 + back * since) * exp(-back * since)
+    }
+
+    /// How bright an emphasized word's glow is, 0 to 1. Music turns it up for the whole word at
+    /// once as the word starts, on the glyphs' own spring, and turns it down once the word is sung
+    /// on a spring of mass 1, stiffness 14 and damping 7 (LyricsX's `SyncedLyricsLineLayer.Word`,
+    /// its glow and `deglowAnimator`, macOS 27.3).
+    static func glow(start: Double, end: Double, at time: Double) -> Double {
+        let length = end - start
+        guard length > 0, time > start else { return 0 }
+        let omega = 2 * Double.pi / min(length, 3)
+        func rise(_ time: Double) -> Double {
+            let since = time - start
+            return 1 - (1 + omega * since) * exp(-omega * since)
+        }
+        guard time > end else { return rise(time) }
+        return max(rise(end) * (1 - lift(since: time - end)), 0)
     }
 }
 
@@ -516,6 +724,54 @@ final class LyricsStore: ObservableObject {
     }
 }
 
+/// Scrolling through the lyrics by hand, with the pointer over their side of the open notch (the
+/// user, 2026-12-10): the notch hands each scroll here rather than closing or changing songs.
+/// Lines follow the fingers as anything scrolled on the Mac does, natural scrolling or not. Lyrics
+/// timed by the line go back to the line being sung a few seconds after the last scroll; lyrics
+/// without times stay where they're left until the song changes.
+@MainActor @Observable
+final class LyricsScroll {
+    /// How far the lines are moved down from where they'd be, in points: toward the start of the
+    /// song as it grows.
+    private(set) var offset: CGFloat = 0
+    /// How far they can be moved each way, as the lyrics are laid out.
+    var limits: ClosedRange<CGFloat> = 0...0
+    /// Whether they go back to the line being sung once left alone.
+    var returns = false
+    private(set) var moved = Date.distantPast
+
+    /// Left alone this long, timed lines start back to the line being sung, and are back after
+    /// `settling`, on a critically damped spring.
+    static let rest = 3.0
+    static let back = 0.5
+    static let settling = 1.2
+
+    /// A scroll, in the points it moves things by: a mouse's wheel moves a line or so a notch.
+    func move(by delta: CGFloat, precise: Bool = true, at now: Date = .now) {
+        if returns, now.timeIntervalSince(moved) > Self.rest + Self.settling { offset = 0 }
+        offset = min(max(offset + delta * (precise ? 1 : 16), limits.lowerBound), limits.upperBound)
+        moved = now
+    }
+
+    /// Where the lines are moved to at a moment: timed lines, on their way back once left alone.
+    func shown(at now: Date) -> CGFloat {
+        let since = now.timeIntervalSince(moved) - Self.rest
+        guard returns, since > 0 else { return min(max(offset, limits.lowerBound), limits.upperBound) }
+        guard since < Self.settling else { return 0 }
+        let omega = 2 * Double.pi / Self.back
+        return min(max(offset, limits.lowerBound), limits.upperBound) * (1 + omega * since) * exp(-omega * since)
+    }
+
+    func reset() {
+        offset = 0
+        moved = .distantPast
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var lyricsScroll: LyricsScroll? = nil
+}
+
 /// The lyrics beside the player, in Apple Music's style: large bold lines, the one being sung lit,
 /// the others dimmed and softly blurred, and the lines gliding up one after another as the song
 /// moves on. Click a line to jump to it.
@@ -529,6 +785,9 @@ struct LyricsView: View {
     /// Kept below the camera and above the notch's bottom edge. The lines fade away through the one
     /// at the top, rather than over the line being sung.
     static let gap: CGFloat = 12
+    /// How far the lines are in from the player's side.
+    static let inset: CGFloat = 12
+    @Environment(\.lyricsScroll) private var scroll
 
     let isVisible: Bool
     /// Where the line being sung is centered, from this view's top: level with the notch's middle.
@@ -538,8 +797,6 @@ struct LyricsView: View {
         let request = isVisible ? [nowPlaying.title, nowPlaying.artist] : []
         // Apple Music marks a break in the singing with its dots; every other player, with a note.
         let notes = nowPlaying.appBundleID != PlayerScripting.music
-        // Lyric content dims while paused; availability and error messages stay readable.
-        let kept = nowPlaying.hasMedia && !nowPlaying.isPlaying ? PausedLook.kept : 1
         GeometryReader { proxy in
             Group {
                 if isVisible || built {
@@ -551,10 +808,8 @@ struct LyricsView: View {
                         )
                         // Each song's own: the heights it keeps of its lines aren't the next song's.
                         .id(lyrics)
-                        .opacity(kept)
                     case .plain(let lines):
                         PlainLyricsView(lines: lines, credits: store.credits, isVisible: isVisible)
-                            .opacity(kept)
                     case .loading where notes:
                         LoadingDots(breathing: isVisible, note: true)
                             .position(x: proxy.size.width / 2, y: middle)
@@ -574,9 +829,8 @@ struct LyricsView: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
-        .animation(.easeInOut(duration: 0.4), value: kept)
         // A little apart from the player, the padding in from the notch's edge.
-        .padding(.leading, 12)
+        .padding(.leading, Self.inset)
         .padding(.trailing, PlayerLayout.padding)
         .onChange(of: request, initial: true) {
             if isVisible {
@@ -584,6 +838,8 @@ struct LyricsView: View {
                 nowPlaying.loadLyrics()
             }
         }
+        // Scrolled through, they're where they were left until the song changes.
+        .onChange(of: [nowPlaying.title, nowPlaying.artist]) { scroll?.reset() }
         .allowsHitTesting(isVisible)
         .accessibilityHidden(!isVisible)
     }
@@ -667,36 +923,52 @@ private enum LyricsStyle {
 
     /// Each line below the one being sung sets off this long after the one above it (`lineDelay`).
     static let lineDelay = 0.05
+
+    /// Background vocals, under the line being sung. Music sets them in the title 2 size, 17 points
+    /// to its lyrics' 26 (`backgroundVocalsFont`), 15 points under the line
+    /// (`backgroundVocalsTopSpacing`; LyricsX, macOS 27.3). In the notch's small type that read too
+    /// small and too far from the line, so they're 20 to 26 and 5 points under, as much for the
+    /// notch's type.
+    static let backingSize = size * 20 / 26
+    static let backingFont = Font.system(size: backingSize, weight: .bold)
+    static let backingGap = 5 * size / 26
+    /// While their line isn't sung, they're gone, at 90 percent of their size
+    /// (`backgroundVocalsDeselectedTransform`).
+    static let backingHidden: CGFloat = 0.9
 }
 
 /// Where each line is, and how lit, as the lines move on from one being sung to the next: worked
 /// out every frame from the time since each began to change, as Apple Music moves its line layers,
 /// on its line-change spring (LyricsX's `lineChangeSpringTimingParametersValues`: mass 1, stiffness
-/// 100, damping 18). Left to SwiftUI's own spring inside the lyrics' every-frame timeline, the lines
-/// jumped in an eighth of a second instead (filmed 2026-11-30). Not observed: it's changed while
-/// the view is being drawn, and only read there.
+/// 100, damping 18), or for lyrics timed by the word, the one it picks by the gap before the line.
+/// Left to SwiftUI's own spring inside the lyrics' every-frame timeline, the lines jumped in an
+/// eighth of a second instead (filmed 2026-11-30). Not observed: it's changed while the view is
+/// being drawn, and only read there.
 final class LyricsMotion {
-    /// A value moving to another on the spring, from where it was and how fast it was going.
+    /// A value moving to another on a spring, from where it was and how fast it was going.
     struct Glide {
         var to: CGFloat
         var from: CGFloat
         var velocity: CGFloat = 0
         var start: Date
         var delay: Double = 0
-
-        static let omega = (100.0 / 1.0).squareRoot()
-        static let zeta = 18.0 / (2 * (100.0 * 1.0).squareRoot())
-        static let damped = omega * (1 - zeta * zeta).squareRoot()
+        var spring = TimedLyrics.Spring.lineChange
 
         func value(at now: Date) -> (place: CGFloat, velocity: CGFloat) {
             let t = now.timeIntervalSince(start) - delay
             guard t > 0 else { return (from, delay > 0 ? 0 : velocity) }
-            let a = Double(from - to)
-            let b = (Double(velocity) + Self.zeta * Self.omega * a) / Self.damped
-            let fade = exp(-Self.zeta * Self.omega * t)
-            let (cosine, sine) = (cos(Self.damped * t), sin(Self.damped * t))
+            let omega = 2 * .pi / spring.response, zeta = min(spring.ratio, 1)
+            let a = Double(from - to), fade = exp(-zeta * omega * t)
+            // Damped just enough not to swing back.
+            guard zeta < 1 else {
+                let b = Double(velocity) + omega * a
+                return (CGFloat(Double(to) + (a + b * t) * fade), CGFloat((Double(velocity) - omega * b * t) * fade))
+            }
+            let damped = omega * (1 - zeta * zeta).squareRoot()
+            let b = (Double(velocity) + zeta * omega * a) / damped
+            let (cosine, sine) = (cos(damped * t), sin(damped * t))
             let place = Double(to) + fade * (a * cosine + b * sine)
-            let speed = fade * ((b * Self.damped - Self.zeta * Self.omega * a) * cosine - (a * Self.damped + Self.zeta * Self.omega * b) * sine)
+            let speed = fade * ((b * damped - zeta * omega * a) * cosine - (a * damped + zeta * omega * b) * sine)
             return (CGFloat(place), CGFloat(speed))
         }
     }
@@ -718,13 +990,18 @@ final class LyricsMotion {
     private var places: [Int: Glide] = [:]
     private var lights: [Int: Fade] = [:]
     private var distances: [Int: Fade] = [:]
+    private var backings: [Int: Glide] = [:]
+    /// The song's pauses, which what was under way runs on through.
+    var pauses = TimedLyrics.Pauses()
     private var current: Int?
     private var focus: Int?
 
-    /// Sets each line off for where it's to be now, when that's changed: the one that was being sung
-    /// and those above it at once, and each below it a moment after the one above, as filmed in
-    /// Apple Music (2026-11-30: 0, 51, 120 and 177 ms).
-    func follow(current: Int, focus: Int, targets: [Int: CGFloat], still: Bool, at now: Date) {
+    /// Sets each line off for where it's to be now, when that's changed, on `spring`: the one that
+    /// was being sung and those above it at once, and each below it a moment after the one above,
+    /// as filmed in Apple Music (2026-11-30: 0, 51, 120 and 177 ms).
+    func follow(
+        current: Int, focus: Int, targets: [Int: CGFloat], spring: TimedLyrics.Spring = .lineChange, still: Bool, at now: Date
+    ) {
         let moved = current != self.current
         let leaving = self.focus ?? focus
         self.current = current
@@ -734,16 +1011,26 @@ final class LyricsMotion {
             guard let glide = places[index], glide.to != target else { continue }
             let (place, velocity) = still ? (target, 0) : glide.value(at: now)
             let delay = delay(index)
-            places[index] = Glide(to: target, from: place, velocity: delay > 0 ? 0 : velocity, start: now, delay: delay)
+            places[index] = Glide(to: target, from: place, velocity: delay > 0 ? 0 : velocity, start: now, delay: delay, spring: spring)
         }
         // Coming into the range, a line moves along with its nearest neighbor already there.
         let known = places.filter { targets[$0.key] != nil }
         for (index, target) in targets where places[index] == nil {
             let neighbor = known.keys.min { abs($0 - index) < abs($1 - index) }
             let shift = neighbor.flatMap { k in known[k].map { $0.value(at: now).place - $0.to } } ?? 0
-            places[index] = Glide(to: target, from: still ? target : target + shift, start: now, delay: delay(index))
+            places[index] = Glide(to: target, from: still ? target : target + shift, start: now, delay: delay(index), spring: spring)
         }
         for index in places.keys where targets[index] == nil { places[index] = nil }
+        // A line's background vocals come as it's taken up and go as it's left, each on its spring.
+        for index in targets.keys {
+            let shown: CGFloat = index == current ? 1 : 0
+            guard backings[index]?.to != shown else { continue }
+            let (value, velocity) = backings[index]?.value(at: now) ?? (shown, 0)
+            backings[index] = Glide(
+                to: shown, from: still ? shown : value, velocity: still ? 0 : velocity, start: now,
+                spring: shown > 0 ? .backingIn : .backingOut)
+        }
+        for index in backings.keys where targets[index] == nil { backings[index] = nil }
         // Before the song reaches any, the first is as sharp as one being sung, though not lit.
         let sharpest = current < 0 ? focus : current
         for index in targets.keys {
@@ -769,6 +1056,9 @@ final class LyricsMotion {
     func light(_ index: Int, at now: Date) -> Double { lights[index]?.value(at: now) ?? 0 }
     /// How many lines away from the one being sung, on its way from one count to the next.
     func distance(_ index: Int, at now: Date) -> Double? { distances[index]?.value(at: now) }
+    /// How far a line's background vocals have come, 1 while it's sung, 0 when it isn't: on a
+    /// spring, so a little past 1 as they come.
+    func backing(_ index: Int, at now: Date) -> CGFloat { backings[index]?.value(at: now).place ?? 0 }
 }
 
 private struct TimedLyricsView: View {
@@ -789,6 +1079,7 @@ private struct TimedLyricsView: View {
     /// The line the keyboard moved to, until it's reached or the ring goes elsewhere.
     @State private var chosen: Int?
     @State private var motion = LyricsMotion()
+    @Environment(\.lyricsScroll) private var scroll
 
     /// The lines, then who wrote the song a moment after the last one has been sung. Without
     /// writers, the last line stays.
@@ -804,15 +1095,20 @@ private struct TimedLyricsView: View {
             let time = position + TimedLyrics.lead
             let current = TimedLyrics.current(in: entries, at: position)
             let focus = focus(current)
-            let shown = max(focus - 3, 0)..<min(focus + 9, entries.count)
             let now = context.date
+            // Scrolled through by hand, the lines move with the fingers, and those scrolled to are
+            // built as they come.
+            let browse = scroll?.shown(at: now) ?? 0
+            let look = browsed(focus, current: current, by: browse)
+            let shown = max(min(focus, look) - 3, 0)..<min(max(focus, look) + 9, entries.count)
             let _ = motion.follow(
                 current: current, focus: focus,
                 targets: Dictionary(uniqueKeysWithValues: shown.map { ($0, offset(of: $0, focus: focus, current: current)) }),
-                still: reduceMotion, at: now)
+                spring: (current >= 0 ? entries[current].spring : nil) ?? .lineChange, still: reduceMotion, at: now)
+            let _ = motion.pauses.follow(time: time, playing: nowPlaying.isPlaying, at: now)
             ZStack(alignment: .topLeading) {
                 ForEach(shown, id: \.self) { index in
-                    let y = motion.place(index, at: now) ?? offset(of: index, focus: focus, current: current)
+                    let y = (motion.place(index, at: now) ?? offset(of: index, focus: focus, current: current)) + browse
                     entry(index, current: current, time: time, now: now)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.size.height
@@ -824,6 +1120,7 @@ private struct TimedLyricsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .onChange(of: [focus, current, isVisible ? 1 : 0], initial: true) { limit(focus: focus, current: current) }
             // Each line's lines are their own then, the last ones fading out as these fade in.
             .id(reduceMotion ? current : 0)
             .transition(.opacity)
@@ -845,6 +1142,29 @@ private struct TimedLyricsView: View {
     }
 
     private var nowCurrent: Int { TimedLyrics.current(in: entries, at: nowPlaying.position(at: .now)) }
+
+    /// Scrolled by hand, as far as the first line, or the last, where the line being sung is. Left
+    /// alone, they go back to it.
+    private func limit(focus: Int, current: Int) {
+        guard let scroll, isVisible, !entries.isEmpty else { return }
+        let here = offset(of: focus, focus: focus, current: current)
+        scroll.returns = true
+        scroll.limits =
+            (here - offset(of: entries.count - 1, focus: focus, current: current))...(here - offset(of: 0, focus: focus, current: current))
+    }
+
+    /// The line scrolled to where the line being sung would be.
+    private func browsed(_ focus: Int, current: Int, by browse: CGFloat) -> Int {
+        guard browse != 0, !entries.isEmpty else { return focus }
+        let spot = offset(of: focus, focus: focus, current: current) - browse
+        var index = focus
+        if browse > 0 {
+            while index > 0, offset(of: index, focus: focus, current: current) > spot { index -= 1 }
+        } else {
+            while index < entries.count - 1, offset(of: index + 1, focus: focus, current: current) <= spot { index += 1 }
+        }
+        return index
+    }
 
     private func isLine(_ index: Int) -> Bool {
         if case .line = entries[index].item { return true }
@@ -889,7 +1209,7 @@ private struct TimedLyricsView: View {
         let entry = entries[index]
         switch entry.item {
         case .line(let text):
-            line(text, syllables: entry.syllables, time: time, index: index, current: current, now: now)
+            line(text, entry: entry, time: time, index: index, current: current, now: now)
                 .contentShape(Rectangle())
                 .onTapGesture { nowPlaying.seek(to: entry.start) }
                 .notchControl(enabled: isVisible)
@@ -919,28 +1239,60 @@ private struct TimedLyricsView: View {
             let ends = index + 1 < entries.count ? TimedLyrics.taken(entries[index + 1]) : entry.end - TimedLyrics.lead
             InterludeDots(
                 elapsed: time - TimedLyrics.lead - taken, length: max(ends, taken) - taken, isCurrent: index == current,
-                appears: entry.start > 0)
+                appears: entry.start > 0, ranOn: motion.pauses.ranOn.counted(from: TimedLyrics.lead + taken))
         }
     }
 
     /// Bright, sharp and full size while sung; the surrounding lines keep their ink as they soften
     /// and move, a touch smaller. A line timed by the syllable lights a syllable at a time, as each
-    /// is sung.
-    private func line(_ text: String, syllables: [TimedLyrics.Syllable] = [], time: Double = 0, index: Int, current: Int, now: Date) -> some View {
+    /// is sung, and all the rest of it as Music moves on from it. A line sung by the other of two
+    /// singers sits against the far side; its background vocals, under it while it's sung.
+    private func line(
+        _ text: String, entry: TimedLyrics.Entry? = nil, time: Double = 0, index: Int, current: Int, now: Date
+    ) -> some View {
+        let syllables = entry?.syllables ?? []
         let light = motion.light(index, at: now)
         let distance = motion.distance(index, at: now) ?? Double(index - (current < 0 ? focus(current) : current))
+        let side: HorizontalAlignment = entry?.trailing == true ? .trailing : .leading
+        let anchor: UnitPoint = side == .trailing ? .trailing : .leading
+        let finish = index + 1 < entries.count ? TimedLyrics.taken(entries[index + 1]) - TimedLyrics.finishing + TimedLyrics.lead : .infinity
         return Text(text)
             .font(LyricsStyle.font)
             .foregroundStyle(.white.opacity(syllables.isEmpty ? LyricsStyle.dim + (1 - LyricsStyle.dim) * light : 1))
+            .multilineTextAlignment(side == .trailing ? .trailing : .leading)
             // Only the line being sung changes from frame to frame; the rest stay as they're drawn.
             .textRenderer(
                 SungLine(
                     syllables: syllables, time: light > 0 && !syllables.isEmpty ? time : 0, light: syllables.isEmpty ? 0 : light,
-                    still: reduceMotion)
+                    finish: finish, ranOn: light > 0 && !syllables.isEmpty ? motion.pauses.ranOn : .init(), still: reduceMotion)
             )
             .fixedSize(horizontal: false, vertical: true)
-            .scaleEffect(reduceMotion ? 1 : LyricsStyle.unsungScale + (1 - LyricsStyle.unsungScale) * light, anchor: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .scaleEffect(reduceMotion ? 1 : LyricsStyle.unsungScale + (1 - LyricsStyle.unsungScale) * light, anchor: anchor)
+            .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center))
+            // Below the line, or over it when they start first, without taking room of their own:
+            // the room is made for them while the line is sung (see `size`).
+            .overlay(alignment: entry?.backing?.above == true ? .top : .bottom) {
+                if let backing = entry?.backing {
+                    let shown = motion.backing(index, at: now)
+                    Text(backing.text)
+                        .font(LyricsStyle.backingFont)
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(side == .trailing ? .trailing : .leading)
+                        .textRenderer(
+                            SungLine(
+                                syllables: backing.syllables, time: light > 0 ? time : 0, light: light, finish: finish,
+                                ranOn: light > 0 ? motion.pauses.ranOn : .init(), still: reduceMotion)
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
+                        .scaleEffect(reduceMotion ? 1 : LyricsStyle.backingHidden + (1 - LyricsStyle.backingHidden) * shown, anchor: anchor)
+                        .opacity(Double(min(max(shown, 0), 1)))
+                        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: backing.above ? .bottom : .top))
+                        // Hung from the line's bottom edge, or stood on its top one, the same gap away.
+                        .frame(height: 0, alignment: backing.above ? .bottom : .top)
+                        .offset(y: backing.above ? -LyricsStyle.backingGap : LyricsStyle.backingGap)
+                        .allowsHitTesting(false)
+                }
+            }
             .blur(radius: LyricsStyle.blur(distance: distance))
     }
 
@@ -964,18 +1316,27 @@ private struct TimedLyricsView: View {
 
     /// A pause's dots only take room while they're on; the note keeps its place as a line does.
     /// A line's height is worked out from its text before it's ever drawn, so nothing jumps when it
-    /// appears.
+    /// appears. Its background vocals take room under it, or over it, while it's sung, as Music's do.
     private func size(_ k: Int, current: Int) -> CGFloat {
         switch entries[k].item {
         case .interlude where notes: return heights[k] ?? Self.measure("♪", width: width)
         case .interlude: return k == current ? InterludeDots.height : 0
         case .credits: return heights[k] ?? 44
-        case .line(let text): return heights[k] ?? Self.measure(text, width: width)
+        case .line(let text):
+            let line = heights[k] ?? Self.measure(text, width: width)
+            guard k == current, let backing = entries[k].backing else { return line }
+            return line + LyricsStyle.backingGap + Self.measure(backing.text, width: width, size: LyricsStyle.backingSize)
         }
     }
 
-    private static func measure(_ text: String, width: CGFloat) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: LyricsStyle.size, weight: .bold)
+    /// The line's own height, without its background vocals.
+    private func lineSize(_ k: Int, current: Int) -> CGFloat {
+        guard case .line(let text) = entries[k].item else { return size(k, current: current) }
+        return heights[k] ?? Self.measure(text, width: width)
+    }
+
+    private static func measure(_ text: String, width: CGFloat, size: CGFloat = LyricsStyle.size) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: size, weight: .bold)
         return ceil(
             (text as NSString).boundingRect(
                 with: CGSize(width: max(width, 1), height: .greatestFiniteMagnitude),
@@ -984,18 +1345,22 @@ private struct TimedLyricsView: View {
             ).height)
     }
 
-    /// The line being sung is centered on the anchor; the rest stack above and below it.
+    /// The line being sung is centered on the anchor; the rest stack above and below it. Where
+    /// the entry's own text starts.
     private func offset(of index: Int, focus: Int, current: Int) -> CGFloat {
         func size(_ k: Int) -> CGFloat { self.size(k, current: current) }
         func room(_ k: Int) -> CGFloat { size(k) > 0 ? size(k) + LyricsStyle.spacing : 0 }
+        // The room background vocals over a line take.
+        func over(_ k: Int) -> CGFloat { entries[k].backing?.above == true ? size(k) - lineSize(k, current: current) : 0 }
         // Centered on the anchor, but kept whole inside the space when it's tall, like the credits.
-        var y = min(max(anchor - size(focus) / 2, 0), max(height - size(focus), 0))
+        // Its background vocals hang below it or stand over it, rather than moving it.
+        var y = min(max(anchor - lineSize(focus, current: current) / 2 - over(focus), 0), max(height - size(focus), 0))
         if index >= focus {
             for k in focus..<index { y += room(k) }
         } else {
             for k in index..<focus { y -= room(k) }
         }
-        return y
+        return y + over(index)
     }
 }
 
@@ -1010,6 +1375,11 @@ struct SungLine: TextRenderer, Equatable {
     let time: Double
     /// 1 while the line is being sung, 0 when it isn't, and between as it changes.
     let light: Double
+    /// When Music starts lighting the rest of the line, as it moves on from it, in the same time
+    /// as `time` (see `TimedLyrics.sweep`).
+    var finish = Double.infinity
+    /// The pauses what was under way ran on through.
+    var ranOn = TimedLyrics.RanOn()
     /// With Reduce Motion on, the syllables don't rise.
     var still = false
 
@@ -1019,6 +1389,23 @@ struct SungLine: TextRenderer, Equatable {
     static let feather = 30 * LyricsStyle.size / 26
     static let rise = 2 * LyricsStyle.size / 26
 
+    /// A word held long swells by up to 14 percent, glyph by glyph, and glows white, 5 points wide
+    /// at its 26-point type and up to 0.4 opaque, by how much it's emphasized (Music's
+    /// `emphasizingScaleRange`, `glowColor`, `glowRadius` and `glowRange`; see
+    /// `TimedLyrics.emphasis`). Music's glow is the word's own shadow, with no offset.
+    static let swollen = 0.14
+    static let glowRadius = 5 * LyricsStyle.size / 26
+    static let glow = 0.4
+
+    /// Room above and below the text for swelled glyphs and their glow, as Music leaves around its
+    /// rows. None at the sides: there, SwiftUI drew lines set to the right that much further right,
+    /// past the notch's edge, and the glow isn't cut off at the sides without it.
+    var displayPadding: EdgeInsets {
+        guard !syllables.isEmpty else { return EdgeInsets() }
+        let room = LyricsStyle.size * Self.swollen * 2 + 2 * Self.glowRadius
+        return EdgeInsets(top: room, leading: 0, bottom: room, trailing: 0)
+    }
+
     /// One syllable's glyphs on a row, and how far across the row they span.
     private struct Piece {
         let syllable: Int
@@ -1026,6 +1413,10 @@ struct SungLine: TextRenderer, Equatable {
         var minX = CGFloat.infinity
         var maxX = -CGFloat.infinity
     }
+
+    /// The time to draw something at that started at `start`: on through a pause if it was under
+    /// way before it.
+    private func clock(since start: Double) -> Double { ranOn.time(time, since: start) }
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         let starts = layout.flatMap { line in line.flatMap { run in run.indices.compactMap { run[$0].characterIndices.first } } }
@@ -1040,6 +1431,49 @@ struct SungLine: TextRenderer, Equatable {
             let offset = base.distance(to: first)
             return syllables.firstIndex { $0.range.contains(offset) }
         }
+        // The words held long enough to swell, and each of their glyphs' place among the word's.
+        var held: [Int: (factor: Double, start: Double, end: Double)] = [:], wordOf: [Int: Int] = [:]
+        for (number, word) in TimedLyrics.words(syllables).enumerated() {
+            let start = word.map { syllables[$0].start }.min()!, end = word.map { syllables[$0].end }.max()!
+            let factor = TimedLyrics.emphasis(start: start, end: end, characters: syllables[word[0]].wordCharacters)
+            guard factor > 0 else { continue }
+            held[number] = (factor, start, end)
+            for index in word { wordOf[index] = number }
+        }
+        var places: [Int: (word: Int, glyph: Int, of: Int, middle: CGFloat)] = [:]
+        if !held.isEmpty {
+            var members: [Int: [(offset: Int, rect: CGRect)]] = [:]
+            for line in layout {
+                for run in line {
+                    for index in run.indices {
+                        let slice = run[index]
+                        guard let at = syllable(of: slice), let word = wordOf[at], let first = slice.characterIndices.first else { continue }
+                        members[word, default: []].append((base.distance(to: first), slice.typographicBounds.rect))
+                    }
+                }
+            }
+            for (word, glyphs) in members {
+                let middle = (glyphs.map(\.rect.minX).min()! + glyphs.map(\.rect.maxX).max()!) / 2
+                for (place, glyph) in glyphs.sorted(by: { $0.offset < $1.offset }).enumerated() {
+                    places[glyph.offset] = (word, place, glyphs.count, middle)
+                }
+            }
+        }
+        // How much a glyph has swelled and how far it has moved, as Music moves it: grown from the
+        // middle of its foot, pushed out from its word's middle by half as much as the word would
+        // spread if it all grew, and raised by a quarter of its growth (LyricsX's glyph layers:
+        // anchor point (0.5, 1), macOS 27.3).
+        func swelling(_ slice: Text.Layout.RunSlice) -> (scale: CGFloat, x: CGFloat, y: CGFloat)? {
+            guard !still, let first = slice.characterIndices.first, let place = places[base.distance(to: first)],
+                let word = held[place.word]
+            else { return nil }
+            let swelled =
+                TimedLyrics.swell(
+                    start: word.start, end: word.end, glyph: place.glyph, of: place.of, at: clock(since: word.start)) * light
+            let grown = Self.swollen * word.factor * swelled
+            let rect = slice.typographicBounds.rect
+            return (1 + grown, (rect.minX - place.middle) * grown / 2, -rect.height * grown / 4)
+        }
         // A syllable set on two rows has its time shared between them by its glyphs, as Music does.
         let glyphs: [[Int: Int]] = layout.map { line in
             var counts: [Int: Int] = [:]
@@ -1050,6 +1484,7 @@ struct SungLine: TextRenderer, Equatable {
         var before: [Int: Int] = [:]
         let rest = Self.rest(scale: context.environment.displayScale)
         let unlit = LyricsStyle.dim, lit = LyricsStyle.dim + (1 - LyricsStyle.dim) * light
+        let everywhere = Path(CGRect(x: -10_000, y: -10_000, width: 20_000, height: 20_000))
         for (number, line) in layout.enumerated() {
             var pieces: [Int: Piece] = [:], loose: [Text.Layout.RunSlice] = []
             var backward = 0
@@ -1095,34 +1530,80 @@ struct SungLine: TextRenderer, Equatable {
                 }
                 .sorted { $0.start < $1.start }
                 let full = across(order.last!) + Self.feather
-                let edge = TimedLyrics.sweep(steps, full: full, at: time)
+                let edge = TimedLyrics.sweep(steps, full: full, at: time, finish: finish, ranOn: ranOn)
                 // The letters between the syllables go with the lead vocals, or the only vocals there.
                 let others = kind == (groups[0].isEmpty ? 1 : 0) ? loose : []
-                func drawGroup(opacity: Double, in context: GraphicsContext) {
-                    Self.draw(others, raised: 0, opacity: opacity, in: context)
-                    for piece in order {
-                        let raised = still ? 0 : rest * TimedLyrics.lift(since: time - times[piece.syllable]!.start) * light
-                        Self.draw(piece.slices, raised: raised, opacity: opacity, in: context)
+                // Each syllable risen as far as it has; the glyphs of words held long kept by word.
+                var plain: [(slices: [Text.Layout.RunSlice], raised: CGFloat)] = []
+                var heldWords: [Int: [(slice: Text.Layout.RunSlice, raised: CGFloat)]] = [:]
+                for piece in order {
+                    let start = times[piece.syllable]!.start
+                    let raised = still ? 0 : rest * TimedLyrics.lift(since: clock(since: start) - start) * light
+                    if let word = wordOf[piece.syllable] {
+                        heldWords[word, default: []] += piece.slices.map { ($0, raised) }
+                    } else {
+                        plain.append((piece.slices, raised))
                     }
                 }
-                // Nothing lit yet, or all of it: drawn once.
-                guard edge > 0, edge < full else {
-                    drawGroup(opacity: edge > 0 ? lit : unlit, in: context)
-                    continue
+                func drawGroup(opacity: Double, in context: GraphicsContext) {
+                    Self.draw(others, raised: 0, opacity: opacity, in: context)
+                    for (slices, raised) in plain { Self.draw(slices, raised: raised, opacity: opacity, in: context) }
                 }
-                // Dim, then lit as far as the edge: solid, then fading out over the edge's width.
-                drawGroup(opacity: unlit, in: context)
+                // Lit as far as the edge: solid, then fading out over the edge's width.
                 let from = isBackward ? origin - edge + Self.feather : origin + edge - Self.feather
                 let to = isBackward ? origin - edge : origin + edge
-                var swept = context
-                swept.clipToLayer { mask in
-                    mask.fill(
-                        Path(CGRect(x: -10_000, y: -10_000, width: 20_000, height: 20_000)),
-                        with: .linearGradient(
-                            Gradient(colors: [.white, .white.opacity(0)]), startPoint: CGPoint(x: from, y: 0),
-                            endPoint: CGPoint(x: to, y: 0)))
+                let partly = edge > 0 && edge < full
+                func sweep(_ opacity: Double) -> GraphicsContext.Shading {
+                    .linearGradient(
+                        Gradient(colors: [.white.opacity(opacity), .white.opacity(0)]), startPoint: CGPoint(x: from, y: 0),
+                        endPoint: CGPoint(x: to, y: 0))
                 }
-                drawGroup(opacity: light, in: swept)
+                if partly {
+                    drawGroup(opacity: unlit, in: context)
+                    var swept = context
+                    swept.clipToLayer { mask in mask.fill(everywhere, with: sweep(1)) }
+                    drawGroup(opacity: light, in: swept)
+                } else {
+                    // Nothing lit yet, or all of it: drawn once.
+                    drawGroup(opacity: edge > 0 ? lit : unlit, in: context)
+                }
+                // Each held word as Music draws it: its glyphs and their glow, the word's own shadow,
+                // make one mask, and the row's colors show through it, dim, then lit as far as the
+                // edge. So the glow lasts as long as the word, dim on what isn't lit yet (LyricsX's
+                // line layer, masked by its word layers, macOS 27.3). Its glyphs are drawn where they
+                // are, not snapped to whole pixels, so they swell and rise smoothly.
+                for (word, slices) in heldWords.sorted(by: { $0.key < $1.key }) {
+                    let held = held[word]!
+                    let glow = Self.glow * held.factor * TimedLyrics.glow(start: held.start, end: held.end, at: clock(since: held.start)) * light
+                    var masked = context
+                    masked.clipToLayer { mask in
+                        if glow > 0.004 { mask.addFilter(.shadow(color: .white.opacity(glow), radius: Self.glowRadius)) }
+                        mask.drawLayer { layer in
+                            for (slice, raised) in slices {
+                                var glyph = layer
+                                let rect = slice.typographicBounds.rect
+                                if let swell = swelling(slice) {
+                                    glyph.translateBy(x: rect.midX + swell.x, y: rect.maxY + swell.y - raised)
+                                    glyph.scaleBy(x: swell.scale, y: swell.scale)
+                                    glyph.translateBy(x: -rect.midX, y: -rect.maxY)
+                                } else {
+                                    glyph.translateBy(x: 0, y: -raised)
+                                }
+                                glyph.draw(slice, options: .disablesSubpixelQuantization)
+                            }
+                        }
+                    }
+                    if partly {
+                        // The two colors made one before the mask takes them, so the glow isn't
+                        // counted twice.
+                        masked.drawLayer { colors in
+                            colors.fill(everywhere, with: .color(.white.opacity(unlit)))
+                            colors.fill(everywhere, with: sweep(light))
+                        }
+                    } else {
+                        masked.fill(everywhere, with: .color(.white.opacity(edge > 0 ? lit : unlit)))
+                    }
+                }
             }
             // A row of only letters no syllable times.
             if pieces.isEmpty { Self.draw(loose, raised: 0, opacity: unlit, in: context) }
@@ -1189,6 +1670,9 @@ struct InterludeDots: View {
     var note = false
     /// Fading in as the pause comes; the wait before the first line is there from the start.
     var appears = true
+    /// The song's pauses, in the same seconds as `elapsed`: the breath and the dot under way then
+    /// run on to their end.
+    var ranOn = TimedLyrics.RanOn()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Not lit before a second in, all lit 1.8 seconds before the end, each taking a moment to light.
@@ -1203,7 +1687,7 @@ struct InterludeDots: View {
     static let leaving = 0.25
 
     var body: some View {
-        let look = Self.look(elapsed: elapsed, length: length, appears: appears)
+        let look = Self.look(elapsed: elapsed, length: length, appears: appears, ranOn: ranOn)
         Group {
             if note {
                 Text(verbatim: "♪")
@@ -1213,7 +1697,7 @@ struct InterludeDots: View {
             } else {
                 HStack(spacing: 7) {
                     ForEach(0..<3, id: \.self) { dot in
-                        let lit = lights ? Self.lit(dot, elapsed: elapsed, length: length) : 0
+                        let lit = lights ? Self.lit(dot, elapsed: elapsed, length: length, ranOn: ranOn) : 0
                         Circle()
                             .fill(.white.opacity(LyricsStyle.dim + (1 - LyricsStyle.dim) * lit))
                             .frame(width: 10, height: 10)
@@ -1234,25 +1718,30 @@ struct InterludeDots: View {
     }
 
     /// How far a dot has lit, 0 to 1.
-    static func lit(_ dot: Int, elapsed: Double, length: Double) -> Double {
+    static func lit(_ dot: Int, elapsed: Double, length: Double, ranOn: TimedLyrics.RanOn = .init()) -> Double {
         let window = max(length - lead - tail, 0.3)
         let turn = window / 3
-        let t = (elapsed - lead - Double(dot) * turn) / min(lighting, turn)
+        let start = lead + Double(dot) * turn
+        let t = (ranOn.time(elapsed, since: start) - start) / min(lighting, turn)
         return easeInOut(min(max(t, 0), 1))
     }
 
     /// The three's size and opacity at a moment of the pause.
-    static func look(elapsed: Double, length: Double, appears: Bool = true) -> (scale: CGFloat, opacity: Double) {
-        let appearing = appears ? min(max(elapsed / 0.3, 0), 1) : 1
+    static func look(
+        elapsed: Double, length: Double, appears: Bool = true, ranOn: TimedLyrics.RanOn = .init()
+    ) -> (scale: CGFloat, opacity: Double) {
+        let appearing = appears ? min(max(ranOn.time(elapsed, since: 0) / 0.3, 0), 1) : 1
         let breathing = max(length - tail, 0)
         var scale: CGFloat
         if !length.isFinite || elapsed < breathing {
             // Whole breaths, from small to full and back, filling the time before the tail.
-            let cycle = length.isFinite ? breathing / max((breathing / breath).rounded(.down), 1) : breath
-            let phase = elapsed / max(cycle, 0.1)
+            let cycle = max(length.isFinite ? breathing / max((breathing / breath).rounded(.down), 1) : breath, 0.1)
+            // Each way, in or out, is a movement of its own, which ends where it was going.
+            let way = (max(elapsed, 0) / (cycle / 2)).rounded(.down) * cycle / 2
+            let phase = min(ranOn.time(elapsed, since: way), max(way + cycle / 2, elapsed)) / cycle
             scale = smallest + (1 - smallest) * CGFloat((1 - cos(2 * .pi * phase)) / 2)
         } else {
-            scale = smallest + (1 - smallest) * CGFloat(easeInOut(min((elapsed - breathing) / swell, 1)))
+            scale = smallest + (1 - smallest) * CGFloat(easeInOut(min((ranOn.time(elapsed, since: breathing) - breathing) / swell, 1)))
         }
         let left = length - elapsed
         let going = left < leaving ? 1 - left / leaving : 0
@@ -1293,30 +1782,50 @@ private struct CreditsView: View {
     }
 }
 
-/// Lyrics without times: read through by scrolling.
+/// Lyrics without times: read through by scrolling (see `LyricsScroll`). Moved by hand rather than
+/// in a scroll view, which shifted them a little by itself each time the notch opened; they open
+/// where they were left.
 private struct PlainLyricsView: View {
     let lines: [String]
     let credits: LyricsStore.Credits
     let isVisible: Bool
+    @Environment(\.lyricsScroll) private var scroll
+    @State private var room: CGFloat = 0
+    @State private var length: CGFloat = 0
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(line.isEmpty ? " " : line)
-                        .font(LyricsStyle.font)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .fixedSize(horizontal: false, vertical: true)
+        // The space sets the size; the lines, as long as they are, move within it.
+        Color.clear
+            .overlay(alignment: .top) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(line.isEmpty ? " " : line)
+                            .font(LyricsStyle.font)
+                            .foregroundStyle(.white.opacity(0.85))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    CreditsView(credits: credits)
                 }
-                CreditsView(credits: credits)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 16)
+                .padding(.top, LyricsView.gap)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { length = $0 }
+                .offset(y: scroll?.shown(at: .now) ?? 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 16)
-            .padding(.top, LyricsView.gap)
-        }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+            .onChange(of: [room, length], initial: true) { limit() }
+        .onChange(of: isVisible, initial: true) { limit() }
         // Up into the gap, for the lines to fade away through it as they're scrolled.
         .padding(.top, -LyricsView.gap)
         .mask { LyricsStyle.edges(fadingBottom: true) }
         .notchControl(enabled: isVisible)
+    }
+
+    /// As far down as the end, and back up to the start.
+    private func limit() {
+        guard let scroll, isVisible else { return }
+        scroll.returns = false
+        scroll.limits = min(room - length, 0)...0
     }
 }

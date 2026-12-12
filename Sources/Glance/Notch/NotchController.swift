@@ -143,6 +143,8 @@ final class NotchController {
     private let createdAt = Date.now
     /// A trackpad gesture's direction, settled by its first movement.
     private var scrollAxis: Axis?
+    /// The scroll going on began over the lyrics, so it goes through them, momentum and all.
+    private var scrollingLyrics = false
     private var swipe: CGFloat = 0
     /// Whether the current click began on a closed notch, so letting go opens rather than closes it.
     private var pressBeganClosed = false
@@ -783,7 +785,7 @@ final class NotchController {
     /// or as the notch opens, if that's sooner.
     func relayout() {
         relayoutTask?.cancel()
-        guard PlayerLayout.current != model.layout else { return }
+        guard PlayerLayout.current != model.chosenLayout else { return }
         guard model.state == .open else {
             relayoutTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(0.6))
@@ -1707,7 +1709,7 @@ final class NotchController {
         withTransaction(still) {
             // What an announcement folded away for shows in the open notch.
             if model.alert == nil { model.switching = false }
-            if model.layout != PlayerLayout.current {
+            if model.chosenLayout != PlayerLayout.current {
                 relayoutTask?.cancel()
                 model.use(PlayerLayout.current)
             }
@@ -2379,6 +2381,21 @@ final class NotchController {
             if event.phase == .ended || event.phase == .cancelled { swipeEnded() }
             return
         }
+        // Over the lyrics, a scroll goes through them, and never closes or collapses the notch: from
+        // the middle of the gap between the player and the lyrics to the notch's right edge (the
+        // user, 2026-12-10). Shift still turns the pages. Decided as each gesture starts, so a swipe
+        // that wanders across keeps doing what it started doing.
+        if event.momentumPhase.isEmpty, event.phase == .began || event.phase == .mayBegin || event.phase.isEmpty {
+            scrollingLyrics = !event.modifierFlags.contains(.shift) && overLyrics(NSEvent.mouseLocation)
+        }
+        if scrollingLyrics {
+            guard model.state == .open, model.showsLyrics else {
+                scrollingLyrics = false
+                return
+            }
+            model.lyricsScroll.move(by: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas)
+            return
+        }
         // Which way the notch goes, from the scroll as every app sees it, so it follows how scrolling
         // goes for whoever uses this Mac: natural or not, a trackpad or a mouse, or turned around by
         // another app. Against what scrolls: with the fingers when scrolling isn't natural, against
@@ -2446,6 +2463,20 @@ final class NotchController {
             }
             swipeEnded()
         }
+    }
+
+    /// Whether the pointer is over the lyrics of the open player, the side they scroll from.
+    private func overLyrics(_ point: CGPoint) -> Bool {
+        guard model.state == .open, model.showsLyrics, model.spot == .player, openZone.contains(point) else { return false }
+        return Self.overLyrics(x: point.x, center: centerX, player: model.openSize.width, lyrics: model.lyricsWidth)
+    }
+
+    /// The player and the lyrics sit side by side, centered on the notch; their side begins at the
+    /// middle of the gap between them: the player's padding on its right, and the lyrics' inset on
+    /// their left.
+    nonisolated static func overLyrics(x: CGFloat, center: CGFloat, player: CGFloat, lyrics: CGFloat) -> Bool {
+        let left = center - (player + lyrics) / 2
+        return x >= left + player + (LyricsView.inset - PlayerLayout.padding) / 2
     }
 
     /// Whether a swipe goes along the pages, rather than changing songs or scrolling the tray: on

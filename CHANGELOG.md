@@ -534,8 +534,10 @@
   the music is paused, and a new cover fades in over the last. `Spotlight` moves
   in the cover's colors and holds still while paused, and the progress bar
   shares the background's colors.
-- Changed paused covers to shrink and dim with the background and lyrics.
-  Player buttons use native symbol transitions as their state changes.
+- Changed paused covers to shrink and dim with the background. Player buttons
+  use native symbol transitions as their state changes.
+- Fixed the cover's corners jumping as the player changed between `Cover on top`
+  and `Cover on the side`. They now change along with the cover's size.
 - Changed new installs to start with `Background` set to `None`,
   `Tint progress bar` off and `Show app icon on cover` on. Existing choices
   stay as they were. Removed `Fullscreen`, replacing it with `Tint`.
@@ -563,6 +565,21 @@
   light as they're sung, sweeping across each word, and lift a little. Lines
   change when `Music` changes them, the next coming a moment before it's sung
   once the line before it has nearly finished.
+- Added a side for each singer, for songs in `Music` that say who sings each
+  line: when another singer takes over, the lines go to the other side.
+- Added background vocals in a smaller row of their own, for songs in `Music`
+  that time each word. They sit below their line, or above it when they start
+  first.
+- Added a swell and a glow to short words held for more than a second.
+- Added scrolling through the lyrics with the pointer on their side of the open
+  notch, which stays open. Timed lyrics go back to the line being sung after
+  three seconds left alone.
+- Changed the player to `Cover on top` while the lyrics show, whatever `Layout`
+  is set to.
+- Changed lyrics to keep their colors while the song is paused. A word being
+  sung finishes lighting, and nothing new starts.
+- Fixed lines giving way to the next before their last word had lit all the way.
+- Fixed lyrics without times scrolling a little each time the notch opened.
 - Fixed lyrics jumping to the next line in an eighth of a second. The lines now
   glide over about half a second, each below the line that was sung setting
   off a moment after the one above it, and the line being sung grows a touch as

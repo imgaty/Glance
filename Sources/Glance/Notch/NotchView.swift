@@ -168,9 +168,12 @@ final class NotchModel: ObservableObject {
     /// The display has a camera housing at the top, which nothing should be drawn under.
     @Published private(set) var hasCamera: Bool
     /// The player's layout and its open size. They change together, animated, when the layout
-    /// changes in Settings.
+    /// changes in Settings, and as the lyrics open and close: while they're open, the cover is on
+    /// top, whatever Settings says.
     @Published var layout: PlayerLayout
     @Published var openSize: CGSize
+    /// The layout chosen, which the player takes while the lyrics aren't open.
+    private(set) var chosenLayout: PlayerLayout
     var corners: NotchCorners { NotchCorners(restingHeight: closedSize.height, radius: TimerLayout.tallHeight(closedSize.height) / 2) }
     /// Added to the open notch's width while the lyrics show beside the player.
     var lyricsWidth: CGFloat = 250
@@ -309,15 +312,21 @@ final class NotchModel: ObservableObject {
         didSet { arrived(.shortcut, shortcut != nil) }
     }
     /// The lyrics are wanted: the open notch widens to show them beside the player, while a song plays.
-    @Published var lyrics = false
+    @Published var lyrics = false {
+        didSet { if lyrics != oldValue { use(chosenLayout) } }
+    }
     /// What's playing is a song, which can have lyrics.
-    @Published var songPlaying = false
+    @Published var songPlaying = false {
+        didSet { if songPlaying != oldValue { use(chosenLayout) } }
+    }
     /// The welcome tour's pointer, showing how, in the notch's own points (see `demoPointer`).
     @Published var demoPointer: CGPoint?
     /// Which page the open notch shows: the player, or the tray.
     @Published var page: NotchPage = .player
     /// Where the keyboard is in the open player.
     let keys = PlayerKeys()
+    /// The lyrics scrolled through by hand.
+    let lyricsScroll = LyricsScroll()
     /// Something is being dragged over the notch, to be dropped in the tray.
     @Published var dropping = false
     /// How far the tray's row is scrolled.
@@ -675,6 +684,7 @@ final class NotchModel: ObservableObject {
         self.closedSize = closedSize
         self.hasCamera = hasCamera
         self.layout = layout
+        chosenLayout = layout
         let openSize = layout.size(closed: closedSize)
         self.openSize = openSize
     }
@@ -686,10 +696,13 @@ final class NotchModel: ObservableObject {
         openSize = layout.size(closed: size)
     }
 
-    /// Switches to another layout in place.
+    /// Switches to another layout in place; while the lyrics are open, once they close.
     func use(_ layout: PlayerLayout) {
-        self.layout = layout
-        openSize = layout.size(closed: closedSize)
+        chosenLayout = layout
+        let shown = lyrics && songPlaying ? PlayerLayout.top : layout
+        guard shown != self.layout else { return }
+        self.layout = shown
+        openSize = shown.size(closed: closedSize)
     }
 
     /// Each side of the camera while music plays: as wide as the artwork's square needs, right up to
@@ -1496,6 +1509,7 @@ struct NotchView: View {
         .environment(\.playerLayout, model.layout)
         .environment(\.lyricsControl, LyricsControl(shown: model.showsLyrics, available: model.songPlaying && lyricsOn, toggle: toggleLyrics))
         .environment(\.playerKeys, model.keys)
+        .environment(\.lyricsScroll, model.lyricsScroll)
         .environment(\.soundMenuChanged, SoundMenuAction(owner: model))
         // Turned off, any lyrics showing fold away.
         .onChange(of: lyricsOn) {

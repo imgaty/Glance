@@ -68,7 +68,7 @@ struct AppLyricsTests {
         let lyrics = try timed(MusicTTML.content(Self.wordTTML, duration: 200))
         #expect(
             summary(lyrics) == [
-                "0-30.569 ...", "30.569-32.924 Got back out", "33.068-35.715 un-rise (Wipe)",
+                "0-30.569 ...", "30.569-32.924 Got back out", "33.068-35.715 un-rise",
                 "35.715-62.552 ...", "62.552-68.117 Chorus", "72-80 Close",
             ])
     }
@@ -83,15 +83,140 @@ struct AppLyricsTests {
         }
     }
 
-    @Test("Each syllable is read with its time and its place in the line, background vocals among them")
+    /// Each syllable of a line's background vocals as "text start-end".
+    private func backing(_ entry: TimedLyrics.Entry) -> [String] {
+        guard let backing = entry.backing else { return [] }
+        let units = Array(backing.text.utf16)
+        func time(_ seconds: Double) -> String { String(format: "%g", (seconds * 1000).rounded() / 1000) }
+        return backing.syllables.map { syllable in
+            "\(String(utf16CodeUnits: Array(units[syllable.range]), count: syllable.range.count)) \(time(syllable.start))-\(time(syllable.end))"
+        }
+    }
+
+    @Test("Each syllable is read with its time and its place in the line, background vocals on a row of their own")
     func syllableTimes() throws {
         let lyrics = try timed(MusicTTML.content(Self.wordTTML, duration: 200))
         #expect(syllables(lyrics.entries[1]) == ["Got 30.569-31.146", "back 31.146-31.46", "out 31.46-31.721"])
-        #expect(syllables(lyrics.entries[2]) == ["un- 33.068-33.66", "rise 33.66-33.914", "(Wipe) 33.405-35.715"])
+        #expect(syllables(lyrics.entries[2]) == ["un- 33.068-33.66", "rise 33.66-33.914"])
         #expect(lyrics.entries[0].syllables.isEmpty)
         // Each syllable's letters, and its word's, as Music counts them to light short ones further.
-        #expect(lyrics.entries[2].syllables.map(\.characters) == [3, 4, 6])
-        #expect(lyrics.entries[2].syllables.map(\.wordCharacters) == [7, 7, 6])
+        #expect(lyrics.entries[2].syllables.map(\.characters) == [3, 4])
+        #expect(lyrics.entries[2].syllables.map(\.wordCharacters) == [7, 7])
+        #expect(lyrics.entries[2].backing?.text == "Wipe")
+        #expect(backing(lyrics.entries[2]) == ["Wipe 33.405-35.715"])
+        #expect(lyrics.entries[2].backing?.syllables.map(\.characters) == [4])
+        #expect(lyrics.entries[2].backing?.syllables.allSatisfy(\.background) == true)
+        #expect(lyrics.entries[1].backing == nil)
+    }
+
+    /// One line of word-timed TTML with `spans` in it, after "Main".
+    private func line(with spans: String) -> String {
+        """
+        <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" \
+        xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Word"><body dur="40"><div begin="1" end="30">\
+        <p begin="1" end="6"><span begin="1" end="2">Main</span> \(spans)</p></div></body></tt>
+        """
+    }
+
+    /// As Apple's own TTML reader (MediaServices' `MSVLyricsTTMLParser`) gave them, run on macOS 27.3.
+    @Test(
+        "Background vocals lose the brackets they open and close with, as Apple's reader takes them off",
+        arguments: [
+            (#"<span ttm:role="x-bg"><span begin="2.5" end="3">(ooh,</span> <span begin="3" end="4">yeah)</span></span>"#, "ooh, yeah"),
+            (#"<span ttm:role="x-bg"><span begin="2.5" end="3">ooh</span> <span begin="3" end="4">yeah</span></span>"#, "ooh yeah"),
+            (#"<span ttm:role="x-bg"><span begin="2.5" end="3">(ooh</span> <span begin="3" end="4">yeah</span></span>"#, "(ooh yeah"),
+            (#"<span ttm:role="x-bg"><span begin="2.5" end="3">ooh</span> <span begin="3" end="4">yeah)</span></span>"#, "ooh yeah)"),
+            (#"<span ttm:role="x-bg"><span begin="2.5" end="3">(oh</span> <span begin="3" end="4">(yeah))</span></span>"#, "oh (yeah)"),
+            (#"<span ttm:role="x-bg"><span begin="2.5" end="3">(Wo</span><span begin="3" end="4">ah)</span></span>"#, "Woah"),
+        ])
+    func backingBrackets(spans: String, shown: String) throws {
+        let entry = try timed(MusicTTML.content(line(with: spans), duration: 40)).entries[0]
+        #expect(entry.item == .line("Main"))
+        #expect(entry.backing?.text == shown)
+    }
+
+    @Test("Only a line's first background vocals take a row of their own; any after them are sung in the line")
+    func laterBackingStays() throws {
+        let entry = try timed(
+            MusicTTML.content(
+                line(
+                    with: #"<span ttm:role="x-bg"><span begin="2" end="2.4">(Hey)</span></span> <span begin="2.5" end="3">there</span> "#
+                        + #"<span ttm:role="x-bg"><span begin="3" end="4">(ooh)</span></span>"#), duration: 40)
+        ).entries[0]
+        #expect(entry.item == .line("Main there (ooh)"))
+        #expect(syllables(entry) == ["Main 1-2", "there 2.5-3", "(ooh) 3-4"])
+        #expect(entry.syllables.allSatisfy { !$0.background })
+        #expect(backing(entry) == ["Hey 2-2.4"])
+    }
+
+    @Test(
+        "Background vocals go over the line only when they start before its first syllable, as Music places them",
+        arguments: [(1.0, true), (1.6, false), (2.5, false)])
+    func backingAbove(starts: Double, above: Bool) throws {
+        let ttml = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" \
+            xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Word"><body dur="40"><div begin="1" end="30">\
+            <p begin="1" end="6"><span begin="1.6" end="2.2">Without</span> <span begin="2.2" end="3">love</span> \
+            <span ttm:role="x-bg" begin="\(starts)" end="4"><span begin="\(starts)" end="3.5">(Out</span> \
+            <span begin="3.5" end="4">love)</span></span></p></div></body></tt>
+            """
+        let entry = try timed(MusicTTML.content(ttml, duration: 40)).entries[0]
+        #expect(entry.item == .line("Without love"))
+        #expect(entry.backing?.text == "Out love")
+        #expect(entry.backing?.above == above)
+    }
+
+    @Test("Background vocals in the middle of a line leave one space where they were")
+    func backingInTheMiddle() throws {
+        let entry = try timed(
+            MusicTTML.content(
+                line(with: #"<span ttm:role="x-bg"><span begin="2" end="2.5">(Me)</span></span> <span begin="2.5" end="3">here</span>"#),
+                duration: 40)
+        ).entries[0]
+        #expect(entry.item == .line("Main here"))
+        #expect(syllables(entry) == ["Main 1-2", "here 2.5-3"])
+        #expect(entry.backing?.text == "Me")
+    }
+
+    @Test("A line of nothing but background vocals, and lyrics timed by the line, keep them in the line")
+    func backingKept() throws {
+        let only = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" \
+            xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Word"><body dur="40"><div begin="1" end="30">\
+            <p begin="1" end="6"><span ttm:role="x-bg"><span begin="1" end="2">(Ooh)</span></span></p></div></body></tt>
+            """
+        let alone = try timed(MusicTTML.content(only, duration: 40)).entries[0]
+        #expect(alone.item == .line("(Ooh)"))
+        #expect(alone.backing == nil)
+        let byLine = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" \
+            xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Line"><body dur="40"><div begin="1" end="30">\
+            <p begin="1" end="6">Main <span ttm:role="x-bg">(ooh)</span></p></div></body></tt>
+            """
+        let line = try timed(MusicTTML.content(byLine, duration: 40)).entries[0]
+        #expect(line.item == .line("Main (ooh)"))
+        #expect(line.backing == nil)
+    }
+
+    @Test("Lines go on their singer's side as Music sets them: each change of person moves over, a group stays near, anyone else far")
+    func sides() throws {
+        let ttml = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" \
+            xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Line"><head><metadata>\
+            <ttm:agent type="person" xml:id="v1"><ttm:name type="full">One</ttm:name></ttm:agent><ttm:agent type="person" xml:id="v2"/>\
+            <ttm:agent type="group" xml:id="v1000"/><ttm:agent type="other" xml:id="v2000"/></metadata></head>\
+            <body dur="1:00"><div begin="1" end="20"><p begin="1" end="2" ttm:agent="v1">One</p><p begin="3" end="4" ttm:agent="v2">Two</p>\
+            <p begin="5" end="6" ttm:agent="v2">Two again</p></div><div begin="7" end="20"><p begin="7" end="8" ttm:agent="v1000">All</p>\
+            <p begin="9" end="10">Nobody</p><p begin="11" end="12" ttm:agent="v2000">Else</p><p begin="13" end="14" ttm:agent="v1">One back</p>\
+            <p begin="15" end="16" ttm:agent="v9">Unknown</p></div></body></tt>
+            """
+        let lyrics = try timed(MusicTTML.content(ttml, duration: 60))
+        #expect(lyrics.entries.map(\.trailing) == [false, true, true, false, true, true, false, false])
+    }
+
+    @Test("Lyrics with one singer, or none named, stay on the near side")
+    func oneSide() throws {
+        #expect(try timed(MusicTTML.content(Self.wordTTML, duration: 200)).entries.allSatisfy { !$0.trailing })
     }
 
     @Test("A syllable's place counts UTF-16 units, and white space between the words is one space")
@@ -128,25 +253,58 @@ struct AppLyricsTests {
         #expect(abs(MusicTTML.changeAhead - spring.settlingDuration) < 1e-9)
     }
 
+    /// Music's spring for each gap, as Core Animation settles it: worked out by a probe that built
+    /// the spring LyricsX builds from each gap (macOS 27.3) and read its `settlingDuration`.
+    @Test(
+        "Timed by the word, Music's line spring is picked by the gap before the line, and settles as Core Animation works it out",
+        arguments: [(-1, 0.681414), (0, 0.681414), (0.2, 0.681414), (0.3, 0.762325), (0.4, 0.847334), (0.5, 0.936666), (0.6, 1.030614), (0.7, 1.129531), (0.75, 1.180976), (4, 1.180976)])
+    func lineSpring(gap: Double, settling: Double) {
+        #expect(abs(TimedLyrics.Spring.lineChange(gap: gap).settling - settling) < 1e-5)
+    }
+
+    @Test("Music's usual line spring is damped 0.9 and swings in 0.63 s")
+    func usualSpring() {
+        let spring = TimedLyrics.Spring.lineChange
+        #expect(abs(spring.stiffness - 100) < 1e-9)
+        #expect(abs(spring.damping - 18) < 1e-9)
+        #expect(abs(spring.settling - MusicTTML.changeAhead) < 1e-9)
+    }
+
     @Test("Music moves on to a line ahead of it, once the line before has half a second of its main vocals left")
     func lineChanges() throws {
         let lyrics = try timed(MusicTTML.content(Self.wordTTML, duration: 200))
         let from = lyrics.entries.map { try? #require($0.from) }
-        let ahead = MusicTTML.changeAhead
+        // Timed by the word: as far ahead as the spring for the gap before each line takes.
+        func ahead(_ gap: Double) -> Double { TimedLyrics.Spring.lineChange(gap: gap).settling }
         // The break at the start, from the start; the first line half a second before it's sung, as
         // the break before it ends then.
         #expect(from[0] == 0)
         #expect(from[1] == 30.569 - 0.5)
         // The next line comes as the first has half a second left: 32.424, and no earlier than
-        // `changeAhead` before it starts.
-        #expect(from[2] == max(33.068 - ahead, 32.924 - 0.5))
+        // its spring takes before it starts.
+        #expect(from[2] == max(33.068 - ahead(33.068 - 32.924), 32.924 - 0.5))
         // The break after waits on the main vocals only: "rise" ends at 33.914, though the
         // background vocals sing on to 35.715.
-        #expect(from[3] == max(35.715 - ahead, 33.914 - 0.5))
-        // After a break, half a second before the line; a line straight after one, as far ahead as
-        // the spring takes, when the one before has ended by then.
+        #expect(from[3] == max(35.715 - ahead(0), 33.914 - 0.5))
+        // After a break, half a second before the line; a line long after the one before, as far
+        // ahead as the slowest spring takes.
         #expect(from[4] == 62.552 - 0.5)
-        #expect(from[5] == 72 - ahead)
+        #expect(from[5] == 72 - ahead(72 - 68.117))
+        #expect(abs(72 - from[5]! - 1.180976) < 1e-5)
+        // Each moves the lines on its own spring.
+        #expect(lyrics.entries[5].spring == .lineChange(gap: 72 - 68.117))
+    }
+
+    @Test("Timed by the line, Music moves on as far ahead as its usual spring takes, on that spring")
+    func lineTimedChanges() throws {
+        let ttml = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Line">\
+            <body dur="1:00.000"><div begin="1.000" end="9.000"><p begin="1.000" end="2.000">One</p>\
+            <p begin="6.000" end="8.000">Two</p></div></body></tt>
+            """
+        let lyrics = try timed(MusicTTML.content(ttml, duration: 60))
+        #expect(lyrics.entries.map(\.from) == [1 - MusicTTML.changeAhead, 6 - MusicTTML.changeAhead])
+        #expect(lyrics.entries.allSatisfy { $0.spring == nil })
     }
 
     @Test("A line that starts while the one before is still being sung is taken up as it starts")

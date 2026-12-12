@@ -251,8 +251,8 @@ enum AccentWash {
     }
 }
 
-/// What dims while the song is paused, the cover, the colors behind the player and the lyrics, dims
-/// by the same amount, whatever is playing.
+/// What dims while the song is paused, the cover and the colors behind the player, dims by the
+/// same amount, whatever is playing. The lyrics keep their colors, as Music's do.
 enum PausedLook {
     /// How much of its brightness each keeps.
     static let kept = 0.6

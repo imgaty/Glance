@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 10 December 2026`
+`Created: 11 October 2026` | `Last updated: 12 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -391,8 +391,15 @@ another; sung lines leave through the top edge. In a pause in the singing, three
 dots breathe and light one by one, then make way for the next line. For players
 other than `Music`, a pause is a line with a note, lit while the singing waits.
 From the start of a song, the lyrics show the wait before the first line, or the
-first line itself. While the song is paused they dim, as the cover and the
-colors behind the player do.
+first line itself. While the song is paused they keep their colors: a word being
+sung finishes lighting, and nothing new starts.
+
+While the lyrics show, the player takes `Cover on top`, whatever `Layout` is set
+to, and goes back as they close.
+
+Scroll with the pointer on the lyrics' side of the notch to move through them.
+The notch stays open, and timed lyrics go back to the line being sung after
+three seconds left alone. Hold Shift to go along the pages from there instead.
 
 For songs playing in `Music` or `Spotify`, the lyrics are the app's own: the
 same lines, timed the same, with pauses in the singing where the app shows
@@ -405,19 +412,22 @@ the lyrics are the ones saved with it, which can't be timed.
 When `Music`'s lyrics time each word, the line being sung starts dim and each
 word lights as it's sung, sweeping across from its first letter, and lifts a
 little. Lines change when `Music` changes them: the next line comes a moment
-before it's sung, once the line before it has nearly finished.
+before it's sung, once the line before it has nearly finished. A short word held
+for more than a second swells and glows while it's sung.
+
+Background vocals in those songs have a smaller row of their own, below their
+line, or above it when they start first. In songs that say who sings each line,
+the lines go to the other side when another singer takes over.
 
 For other players, lyrics come from [LRCLIB](https://lrclib.net), found as each
 song starts so they're ready when you ask for them, and show only when a record
 matches the song's title, artist and length.
 
 After the last line, who wrote the song shows, when that's known.
-Messages about unavailable lyrics or a connection problem stay bright while
-paused. Only the lyrics themselves dim with the song. Closed lyrics stay out of
-VoiceOver and pointer navigation.
+Closed lyrics stay out of VoiceOver and pointer navigation.
 With Reduce Motion on, each line fades in where it rests rather than gliding
-up, words light without lifting, and the dots in a pause in the singing hold
-still.
+up, words light without lifting or swelling, and the dots in a pause in the
+singing hold still.
 
 <br>
 

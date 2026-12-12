@@ -296,6 +296,13 @@ struct ArtworkShape: Shape {
     var large: CGFloat
     var largeRadius: CGFloat
 
+    /// The open size and its corner go from one layout's to the next's with the cover's frame, the
+    /// cover beside the player to the cover over it: set at once, the corner jumped as it began.
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(large, largeRadius) }
+        set { (large, largeRadius) = (newValue.first, newValue.second) }
+    }
+
     func path(in rect: CGRect) -> Path {
         let progress = min(max((rect.width - small) / max(large - small, 1), 0), 1)
         let radius = smallRadius + (largeRadius - smallRadius) * progress
