@@ -173,14 +173,18 @@ struct IslandPress: ButtonStyle {
     var contactSize: CGFloat? = NowPlayingView.hitbox
     /// Lit as when pressed, without shrinking, while what it opened is open.
     var held = false
+    /// Pressed as the buttons in macOS's own Now Playing activity are, for play, pause and skip.
+    var transport = false
     /// Called as a press goes down.
     var onPress: (() -> Void)? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        IslandPressBody(label: configuration.label, pressed: configuration.isPressed, highlight: highlight, contactSize: contactSize, held: held)
-            .onChange(of: configuration.isPressed) { _, down in
-                if down { onPress?() }
-            }
+        IslandPressBody(
+            label: configuration.label, pressed: configuration.isPressed, highlight: highlight, contactSize: contactSize, held: held, transport: transport
+        )
+        .onChange(of: configuration.isPressed) { _, down in
+            if down { onPress?() }
+        }
     }
 }
 
@@ -220,13 +224,15 @@ private struct IslandPressBody<Label: View>: View {
     let highlight: Bool
     let contactSize: CGFloat?
     let held: Bool
+    let transport: Bool
     @State private var hovered = false
     @State private var frame = CGRect.zero
     @Environment(\.demoPointer) private var demoPointer
 
     var body: some View {
         IslandPressFeedback(
-            label: label, pressed: pressed, hovered: hovered || frame.holds(demoPointer), highlight: highlight, contactSize: contactSize, held: held
+            label: label, pressed: pressed, hovered: hovered || frame.holds(demoPointer), highlight: highlight, contactSize: contactSize, held: held,
+            transport: transport
         )
         .onHover { hovered = $0 }
         .onGeometryChange(for: CGRect.self) {
@@ -234,6 +240,20 @@ private struct IslandPressBody<Label: View>: View {
         } action: {
             frame = $0
         }
+    }
+}
+
+/// How a button in macOS's own Now Playing activity answers a press, read from its code: the glyph
+/// shrinks to 0.8 as a faint circle closes in around it from 1.75 times its size to 1.5, evenly in
+/// 0.2 seconds; let go, both spring back without bouncing and the circle fades as it spreads.
+enum TransportPress {
+    static let size: CGFloat = 0.8
+    static let light = 0.1
+    /// The circle let go, as a share of itself pressed, which is the button's contact area.
+    static let spread: CGFloat = 1.75 / 1.5
+
+    static func motion(down: Bool) -> Animation {
+        down ? .linear(duration: 0.2).paced : TransportGlyph.quick
     }
 }
 
@@ -247,23 +267,33 @@ struct IslandPressFeedback<Label: View>: View {
     var contactSize: CGFloat? = NowPlayingView.hitbox
     /// Lit as when pressed, without shrinking.
     var held = false
+    var transport = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let down = enabled && pressed
         let over = enabled && hovered
-        let lit = down || (enabled && held)
+        let lit = !transport && (down || (enabled && held))
         label
-            .scaleEffect(down && !reduceMotion ? 0.85 : 1)
+            .scaleEffect(down && !reduceMotion ? (transport ? TransportPress.size : 0.85) : 1)
             .opacity(down && !highlight ? 0.75 : 1)
-            .animation(reduceMotion ? nil : NotchMotion.spring(response: 0.3, dampingFraction: 0.7), value: down)
+            .animation(reduceMotion ? nil : transport ? TransportPress.motion(down: down) : NotchMotion.spring(response: 0.3, dampingFraction: 0.7), value: down)
             .frame(width: contactSize, height: contactSize)
             .background {
                 Circle()
                     .fill(.white.opacity(highlight ? (lit ? 0.14 : over ? 0.08 : 0) : 0))
                     .animation(.easeOut(duration: 0.15), value: lit)
                     .animation(.easeOut(duration: 0.15), value: over)
+            }
+            .background {
+                if transport {
+                    Circle()
+                        .fill(.white.opacity(TransportPress.light))
+                        .scaleEffect(down || reduceMotion ? 1 : TransportPress.spread)
+                        .opacity(down ? 1 : 0)
+                        .animation(TransportPress.motion(down: down), value: down)
+                }
             }
             .contentShape(Rectangle())
     }

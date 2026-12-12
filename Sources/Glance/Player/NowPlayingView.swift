@@ -279,12 +279,12 @@ struct NowPlayingView: View {
                     SkipSymbol(forward: false, skips: skipsBack)
                 }
                 .keyRing(.previous)
-                IslandButton(
-                    symbol: nowPlaying.isPlaying ? "pause.fill" : "play.fill", size: PlayerLayout.playGlyph,
-                    label: nowPlaying.isPlaying ? String(localized: "Pause") : String(localized: "Play")
-                ) {
+                GlyphButton(label: nowPlaying.isPlaying ? String(localized: "Pause") : String(localized: "Play")) {
                     press(.playPause)
+                } glyph: {
+                    PlayPauseSymbol(playing: nowPlaying.isPlaying)
                 }
+                .help(nowPlaying.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
                 .keyRing(.playPause)
                 GlyphButton(label: String(localized: "Next")) {
                     press(.next)
@@ -588,88 +588,8 @@ struct ControlMark: View {
     }
 }
 
-/// Apple's skip symbols, moving as they do in the Dynamic Island when pressed: the front arrow slips
-/// off ahead, fading, the back one slides into its place, and a new one grows in behind. Each arrow
-/// is forward.fill's own front arrow (its back one is the same, partly covered by it), so at rest
-/// it's exactly the symbol; backward.fill is its mirror image. Each press plays the motion once, and
-/// the end looks just like the start.
-struct SkipSymbol: View {
-    let forward: Bool
-    /// Presses so far.
-    let skips: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// forward.fill at the skip buttons' size: 28 by 18 points at 18.
-    private static let image: NSImage? = NSImage(systemSymbolName: "forward.fill", accessibilityDescription: nil)?
-        .withSymbolConfiguration(.init(pointSize: PlayerLayout.skipGlyph, weight: .semibold))
-
-    var body: some View {
-        if let image = Self.image {
-            SkipArrows(phase: Double(skips), image: image)
-                .frame(width: image.size.width, height: image.size.height)
-                .scaleEffect(x: forward ? 1 : -1)
-                // Settling without overshoot: past the end, the motion would start over. With Reduce
-                // Motion on, the arrows stay where they are.
-                .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 1), value: skips)
-        }
-    }
-}
-
-private struct SkipArrows: View, Animatable {
-    var phase: Double
-    let image: NSImage
-
-    /// Where forward.fill's front arrow starts, how far behind it the back one is, and where the
-    /// front one's tip is, as shares of the symbol's width.
-    static let split: CGFloat = 0.5337
-    static let step: CGFloat = 0.4535
-    static let tip: CGFloat = 0.987
-
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    var body: some View {
-        // How far through the current press, 0 to 1.
-        let p = CGFloat(phase - phase.rounded(.down))
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            if p < 0.001 {
-                // At rest, the symbol itself.
-                Image(nsImage: image).renderingMode(.template).foregroundStyle(.white)
-            } else {
-                ZStack(alignment: .topLeading) {
-                    // The new arrow, growing in behind.
-                    arrow(width: width)
-                        .scaleEffect(p, anchor: UnitPoint(x: Self.split, y: 0.5))
-                        .offset(x: -width * Self.step)
-                        .opacity(Double(p))
-                    // The back arrow, sliding into the front one's place.
-                    arrow(width: width)
-                        .offset(x: -width * Self.step * (1 - p))
-                    // The front arrow, slipping off ahead.
-                    arrow(width: width)
-                        .scaleEffect(1 - p * 0.6, anchor: UnitPoint(x: Self.tip, y: 0.5))
-                        .offset(x: width * Self.step * p * 0.5)
-                        .opacity(Double(1 - p))
-                }
-            }
-        }
-    }
-
-    /// The symbol's front arrow, the rest of it cut away.
-    private func arrow(width: CGFloat) -> some View {
-        Image(nsImage: image)
-            .renderingMode(.template)
-            .foregroundStyle(.white)
-            .mask(alignment: .trailing) {
-                Rectangle().frame(width: width * (1 - Self.split))
-            }
-    }
-}
-
-/// A button around a drawn glyph, with the same contact area and press as every other.
+/// A transport button: a drawn glyph, with the same contact area as every other button, pressed as
+/// macOS's own are.
 private struct GlyphButton<Glyph: View>: View {
     /// A drawn glyph has no name of its own: what VoiceOver and Voice Control call it.
     let label: String
@@ -678,7 +598,7 @@ private struct GlyphButton<Glyph: View>: View {
 
     var body: some View {
         Button(action: action) { glyph }
-            .buttonStyle(IslandPress())
+            .buttonStyle(IslandPress(transport: true))
             .notchControl()
             .accessibilityLabel(label)
     }

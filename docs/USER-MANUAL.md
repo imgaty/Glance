@@ -264,8 +264,11 @@ the controls. Drag the progress bar to move through the song. With
 **Show app icon on cover** on, the playing app's icon sits on the cover's
 corner.
 
-The buttons use the system's symbol transition when their state or assigned
-control changes. With Reduce Motion on, their symbols change without motion.
+Play, pause, back and forward move as the buttons in macOS's own Now Playing
+activity do: they shrink a little as a faint circle closes in around them, and
+spring back as they're let go. The other buttons use the system's symbol
+transition when their state or assigned control changes. With Reduce Motion on,
+all of their symbols change without motion.
 
 The cover lifts gently under the pointer, with a soft shadow, squashes as it's
 pressed, and springs back as it's let go. Paused, it settles to 85% of its

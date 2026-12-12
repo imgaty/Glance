@@ -564,6 +564,8 @@
   shares the background's colors.
 - Changed paused covers to shrink and dim with the background. Player buttons
   use native symbol transitions as their state changes.
+- Changed play, pause, back and forward to move as the buttons in macOS's own
+  Now Playing activity do, as they're pressed and as the song plays and pauses.
 - Fixed the cover's corners jumping as the player changed between `Cover on top`
   and `Cover on the side`. They now change along with the cover's size.
 - Changed new installs to start with `Background` set to `None`,

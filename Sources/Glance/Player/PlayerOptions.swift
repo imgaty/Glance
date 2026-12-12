@@ -57,9 +57,7 @@ enum PlayerLayout: String, CaseIterable, Identifiable {
     /// Between the timeline and the controls, on top and beside the cover.
     static let overTopControls: CGFloat = 8
     static let overSideControls: CGFloat = 4
-    /// Play and pause are the largest glyphs, back and forward next, the two option buttons smallest.
-    static let playGlyph: CGFloat = 28
-    static let skipGlyph: CGFloat = 18
+    /// The two option buttons' glyphs, smaller than the transport buttons' (see `TransportGlyph`).
     static let optionGlyph: CGFloat = 17.5
     /// The open notch's bottom corners, for the usual notch: half the height of what opens
     /// shortest, so anything round at its ends is concentric with them (see `NotchModel.corners`).
