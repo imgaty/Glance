@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 12 December 2026`
+`Created: 11 October 2026` | `Last updated: 13 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -1020,7 +1020,8 @@ While another app shares or captures the screen, such as on a call, macOS 27.3
 shows a pill in the menu bar with a blue screen and person. The notch shows it
 in its place: the same blue symbol at its left end, for as long as the app
 shares. It shows a second after sharing starts and goes a moment after it
-stops, so a capture that lasts only an instant doesn't show at all.
+stops, so a capture that lasts only an instant doesn't show at all. Recording
+your own screen with macOS's Screenshot shows only as a recording.
 
 Hover over or click the notch while the share has it, or click its bubble, and
 it opens to the symbol and the app's name in blue over `Currently Sharing`, and

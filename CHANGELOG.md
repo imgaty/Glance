@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 12 December 2026`
+`Created: 11 October 2026` | `Last updated: 13 December 2026`
 
 <br>
 
@@ -437,6 +437,8 @@
   bar, which Glance covers with what's behind it. Opening it names the app
   over `Currently Sharing`, with its icon to switch to it. A capture that
   lasts only an instant doesn't show, and a share stays when swiped away.
+- Fixed recording the screen with Shift-Command-5 also showing as screen
+  sharing on macOS 27.3. It now shows only as a recording.
 - Added charging and low-battery announcements on MacBooks. The low-battery
   alert includes a Low Power Mode button, using power control approved once
   in **Settings > General > Permissions**.

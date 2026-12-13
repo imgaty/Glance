@@ -48,6 +48,11 @@ struct ScreenSharingTests {
         let doubled = "Sorted active attributions from SystemStatus update: [[scr] Discord (com.hnc.Discord), [scr] Discord (com.hnc.Discord), "
             + "[scr] Screenshot (com.apple.screencaptureui)]"
         #expect(SensorAttributions.sharing(in: doubled, ignoring: Self.ignored) == [Self.discord])
+        // As macOS 27.3 has its own recorder, with Shift-Command-5 (2026-12-13).
+        let recording = "Sorted active attributions from SystemStatus update: [[scr] Screenshot (com.apple.systemuiserver)]"
+        #expect(SensorAttributions.sharing(in: recording, ignoring: ScreenSharingWatch.ignored) == [])
+        let both = "Sorted active attributions from SystemStatus update: [[scr] Screenshot (com.apple.systemuiserver), [scr] Discord (com.hnc.Discord)]"
+        #expect(SensorAttributions.sharing(in: both, ignoring: ScreenSharingWatch.ignored) == [Self.discord])
         let microphone = "Sorted active attributions from SystemStatus update: [[mic] Discord (com.hnc.Discord)]"
         #expect(SensorAttributions.sharing(in: microphone, ignoring: Self.ignored) == [])
         #expect(SensorAttributions.sharing(in: "Removing charging banner.", ignoring: Self.ignored) == nil)

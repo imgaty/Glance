@@ -132,9 +132,10 @@ final class ScreenSharingWatch: ObservableObject {
     nonisolated static let predicate = #"process == "ControlCenter" AND eventMessage BEGINSWITH "\#(SensorAttributions.prefix)""#
     /// How far back Glance looks as it starts: about 4 s of reading.
     nonisolated static let history = "1h"
-    /// macOS's screen recording, Glance's own activity.
-    nonisolated static let screenshot = "com.apple.screencaptureui"
-    nonisolated static var ignored: Set<String> { [Bundle.main.bundleIdentifier ?? "dev.vibe.Glance", "dev.vibe.Glance", screenshot] }
+    /// macOS's screen recording, Glance's own activity. The list has it by the app its toolbar is or
+    /// as `Screenshot (com.apple.systemuiserver)`, as macOS 27.3 does (the user's, 2026-12-13).
+    nonisolated static let screenshot: Set<String> = ["com.apple.screencaptureui", "com.apple.systemuiserver"]
+    nonisolated static var ignored: Set<String> { screenshot.union([Bundle.main.bundleIdentifier ?? "dev.vibe.Glance", "dev.vibe.Glance"]) }
 
     private var tracker = SharingTracker()
     private var started = false
