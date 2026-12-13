@@ -1854,16 +1854,29 @@ struct NotchView: View {
     /// The lyrics keep the same space below the camera as above the notch's bottom edge.
     private var lyricsTop: CGFloat { model.closedSize.height + LyricsView.gap }
 
-    /// Laid out once at the largest the open notch gets, centered, reaching past its sides (the top
-    /// corners flare out beyond the body) and below it, so no edge of it ever shows.
+    /// Laid out once at the largest the open notch gets, the player with its lyrics or the tray,
+    /// centered, reaching past its sides (the top corners flare out beyond the body) and below it, so
+    /// no edge of it ever shows.
     private var lightSize: CGSize {
-        CGSize(width: model.openSize.width + model.lyricsWidth + 160, height: model.openSize.height + 80)
+        CGSize(
+            width: max(model.openSize.width + model.lyricsWidth, model.trayWidth) + 160,
+            height: max(model.openSize.height, model.trayHeight) + 80)
     }
 
-    /// All of the colors, across the open notch and a little past its corners, as wide as it is
-    /// with the lyrics or without.
-    private var lightSpread: CGSize {
-        CGSize(width: model.openSize.width + (model.showsLyrics ? model.lyricsWidth : 0) + 60, height: model.openSize.height + 40)
+    /// The open notch's page, as large as the notch is for it: the player, with the lyrics or
+    /// without, or the tray.
+    private func pageRoom(onTray: Bool) -> CGSize {
+        onTray
+            ? CGSize(width: model.trayWidth, height: model.trayHeight)
+            : CGSize(width: model.openSize.width + (model.showsLyrics ? model.lyricsWidth : 0), height: model.openSize.height)
+    }
+
+    /// All of the colors, across the open notch and a little past its corners, as large as it is
+    /// for the page: tinting the glass, they're on all of it as it widens for the tray, or they'd end
+    /// inside it (the user, 2026-12-13).
+    private func lightSpread(onTray: Bool) -> CGSize {
+        let room = pageRoom(onTray: onTray)
+        return CGSize(width: room.width + 60, height: room.height + 40)
     }
 
     /// The rendered colors aren't dimmed again for the player's controls: Apple's own black and
@@ -1882,7 +1895,10 @@ struct NotchView: View {
 
     /// The song's colors behind the player, and only the player: they grow out of the middle as the
     /// notch opens, and turning to the tray and back, they go and come with the player's own page,
-    /// sliding and fading with it, rather than shrinking into the middle and growing out again.
+    /// fading with it, rather than shrinking into the middle and growing out again. Tinting the glass,
+    /// they stay on all of it, edge to edge, as it reshapes for the tray: slid with the page, and as
+    /// wide as the player alone, their end showed inside the glass as it widened (the user,
+    /// 2026-12-13). The spotlight, round the cover, slides with the page.
     @ViewBuilder
     private func artworkBackground(_ m: NotchMetrics, open: Bool, onTray: Bool) -> some View {
         let lit = open && background != .none
@@ -1897,15 +1913,16 @@ struct NotchView: View {
         let dim = accessibility.increasesContrast ? Self.contrastDim : (fills ? Self.colorsDim : 0)
         LightClock(running: travels && shown && !paused && nowPlaying.isPlaying, shown: lit) { travelled in
             let spot = spotlight(m, travelled: reduceMotion ? 0 : travelled)
-            ArtworkLight(dim: fills ? 1 - (1 - dim) * kept : dim, active: shown && !paused, spread: lightSpread)
+            // The spotlight keeps the player's room, so the colors under it don't change as it goes.
+            ArtworkLight(dim: fills ? 1 - (1 - dim) * kept : dim, active: shown && !paused, spread: lightSpread(onTray: onTray && fills))
             // Keep the painted plane on the notch while its soft mask moves and shrinks.
             // Moving the plane with the spotlight exposed its rectangular edge mid-morph.
             .frame(width: lightSize.width, height: lightSize.height)
-            // The colors slide with the player's page, inside the notch's edges and away from the
+            // The spotlight slides with the player's page, inside the notch's edges and away from the
             // camera, which stay where they are.
-            .offset(x: onTray ? -pageShift : 0)
+            .offset(x: onTray && !fills ? -pageShift : 0)
             .mask {
-                lightShape(m, grown: lit, fills: fills, spot: spot)
+                lightShape(m, grown: lit, fills: fills, spot: spot, room: pageRoom(onTray: onTray && fills))
                     .animation(reduceMotion ? nil : lightGrowth(lit, fills: fills), value: lit)
             }
             .mask { insideTheEdges(m, spotlight: !fills) }
@@ -1937,12 +1954,12 @@ struct NotchView: View {
     /// One circle: for the background, centered on the notch at the top, from the notch's own
     /// width to large enough to fill everything; for the spotlight, a soft glow at `spot`, from
     /// nothing. The same circle changes size and position as the background mode changes.
-    private func lightShape(_ m: NotchMetrics, grown: Bool, fills: Bool, spot: Spotlight.Spot) -> some View {
+    private func lightShape(_ m: NotchMetrics, grown: Bool, fills: Bool, spot: Spotlight.Spot, room: CGSize) -> some View {
         let size = lightSize
         // The background grows out of the middle of the open notch, evenly to both sides, to just
         // past its far corners, so the whole growth is seen.
-        let middle = CGPoint(x: size.width / 2, y: model.openSize.height / 2)
-        let reach = hypot(model.openSize.width / 2 + (model.showsLyrics ? model.lyricsWidth / 2 : 0) + 40, model.openSize.height / 2 + 40)
+        let middle = CGPoint(x: size.width / 2, y: room.height / 2)
+        let reach = hypot(room.width / 2 + 40, room.height / 2 + 40)
         let diameter = fills ? (grown ? reach * 2 + 80 : 0) : (grown ? spot.diameter : 0)
         return Circle()
             .frame(width: diameter, height: diameter)

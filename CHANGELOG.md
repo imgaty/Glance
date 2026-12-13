@@ -587,6 +587,9 @@
 - Fixed `Tint` leaving bare glass at the notch's ends while it changed
   between `Cover on top` and `Cover on the side`. The colors now reach the
   ends all the way, in the notch and in Settings' picture of it.
+- Fixed `Tint` ending inside the glass as the notch widened for the tray,
+  leaving bare glass at its ends. The colors now cover the glass as it widens
+  and narrows back.
 
 ### Lyrics
 
