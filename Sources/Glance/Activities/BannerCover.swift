@@ -146,7 +146,7 @@ final class BannerCover {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
-        let buffer = LineBuffer()
+        let buffer = LogLines()
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
             guard !chunk.isEmpty else { return }
@@ -974,19 +974,5 @@ private final class Mirror: @unchecked Sendable {
             layers = []
             still = nil
         }
-    }
-}
-
-/// Bytes from log, read off the main thread, cut into lines.
-private final class LineBuffer: @unchecked Sendable {
-    private var pending = Data()
-    func lines(adding chunk: Data) -> [Data] {
-        pending.append(chunk)
-        var lines: [Data] = []
-        while let end = pending.firstIndex(of: 0x0A) {
-            lines.append(Data(pending[pending.startIndex..<end]))
-            pending.removeSubrange(pending.startIndex...end)
-        }
-        return lines
     }
 }

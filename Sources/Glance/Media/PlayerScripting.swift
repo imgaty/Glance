@@ -410,7 +410,7 @@ enum PlayerScripting {
     static let soundVolume: OSType = 0x7056_6F6C  // 'pVol'
     static let playerPosition: OSType = 0x7050_6F73  // 'pPos'
 
-    private static func isRunning(_ app: String) -> Bool {
+    static func isRunning(_ app: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }
     }
 

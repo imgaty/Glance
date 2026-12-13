@@ -49,7 +49,7 @@ enum AlarmLook {
     }
 
     /// Hours and minutes in the Mac's locale and its 12 or 24 hour setting.
-    private nonisolated(unsafe) static let clock: DateFormatter = {
+    private static let clock: DateFormatter = {
         let formatter = DateFormatter()
         formatter.setLocalizedDateFormatFromTemplate("jmm")
         return formatter

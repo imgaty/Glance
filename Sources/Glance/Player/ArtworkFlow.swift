@@ -218,7 +218,7 @@ final class BackdropEngine: @MainActor ObservableObject {
     static var referenceWidth: Double { Double(NSScreen.main?.frame.width ?? 1512) }
     /// Apple's background is at its liveliest behind lyrics, which is how it's seen in Apple Music
     /// unless the cover is chosen instead: the warp in, the pulse in full.
-    static let exciting = true
+    nonisolated static let exciting = true
 
     private final class Picture {
         var renderer: ArtworkBackdrop?

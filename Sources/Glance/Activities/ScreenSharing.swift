@@ -203,11 +203,11 @@ final class ScreenSharingWatch: ObservableObject {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
-        let lines = SharingLines()
+        let lines = LogLines()
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
             guard !chunk.isEmpty else { return }
-            let messages = lines.adding(chunk).compactMap(Self.message)
+            let messages = lines.lines(adding: chunk).compactMap(Self.message)
             guard !messages.isEmpty else { return }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -304,12 +304,15 @@ final class ScreenSharingWatch: ObservableObject {
     }
 
     /// log's time: `2026-12-09 22:47:29.588826+0000`.
-    nonisolated static func timestamp(_ text: String) -> Date? {
+    nonisolated static func timestamp(_ text: String) -> Date? { logTime.date(from: text) }
+
+    /// Made once, as an hour of history can have many lines.
+    private nonisolated static let logTime: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSSSSSZ"
-        return formatter.date(from: text)
-    }
+        return formatter
+    }()
 
     /// Brings an app sharing the screen forward, a window of its own opened again if none shows, as
     /// it's there the sharing is stopped. At the bench, the made-up one stops.
@@ -323,20 +326,5 @@ final class ScreenSharingWatch: ObservableObject {
     func bench(_ sharing: ScreenSharing?) {
         benching = true
         self.sharing = sharing
-    }
-}
-
-/// Bytes from log, read off the main thread, cut into lines.
-private final class SharingLines: @unchecked Sendable {
-    private var pending = Data()
-
-    func adding(_ chunk: Data) -> [Data] {
-        pending.append(chunk)
-        var lines: [Data] = []
-        while let end = pending.firstIndex(of: 0x0A) {
-            lines.append(Data(pending[pending.startIndex..<end]))
-            pending.removeSubrange(pending.startIndex...end)
-        }
-        return lines
     }
 }

@@ -754,7 +754,7 @@ final class NotchController {
         if let app {
             musicSource = app
             musicSourceQuit = false
-        } else if let source = musicSource, !Self.isRunning(source) {
+        } else if let source = musicSource, !PlayerScripting.isRunning(source) {
             appQuit(source)
         }
     }
@@ -769,10 +769,6 @@ final class NotchController {
 
     /// Whether an app quitting folds the closed player at once: only the app the music came from.
     nonisolated static func quitFoldsAtOnce(quit: String, source: String?) -> Bool { quit == source }
-
-    private static func isRunning(_ app: String) -> Bool {
-        NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }
-    }
 
     /// The closed notch's live activity follows playback. A pause waits a couple of seconds before
     /// it folds away, as on the iPhone, so skipping between tracks doesn't make it blink; the

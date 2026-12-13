@@ -45,7 +45,6 @@ final class AirDropReceiveWatch {
         guard subscriber == nil else { return }
         subscriber = Progress.addSubscriber(forFileURL: folder) { [weak self] progress in
             // Called on a queue of Foundation's own, where the progress changes too.
-            nonisolated(unsafe) let progress = progress
             let watch = self
             let publish = { MainActor.assumeIsolated { watch?.published(progress) ?? 0 } }
             let publication = Thread.isMainThread ? publish() : DispatchQueue.main.sync(execute: publish)

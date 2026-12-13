@@ -59,7 +59,7 @@ final class AirDropRequests {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
-        let buffer = LineBuffer()
+        let buffer = LogLines()
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
             guard !chunk.isEmpty else { return }
@@ -168,20 +168,6 @@ final class AirDropRequests {
     nonisolated private static func sharingdHasWords() -> Bool {
         guard let binary = try? Data(contentsOf: URL(fileURLWithPath: "/usr/libexec/sharingd"), options: .alwaysMapped) else { return false }
         return [askStarted, askEnded].allSatisfy { binary.range(of: Data($0.utf8)) != nil }
-    }
-
-    /// Bytes from log, read off the main thread, cut into lines.
-    private final class LineBuffer: @unchecked Sendable {
-        private var pending = Data()
-        func lines(adding chunk: Data) -> [Data] {
-            pending.append(chunk)
-            var lines: [Data] = []
-            while let end = pending.firstIndex(of: 0x0A) {
-                lines.append(Data(pending[pending.startIndex..<end]))
-                pending.removeSubrange(pending.startIndex...end)
-            }
-            return lines
-        }
     }
 
     /// What sharingd's log says of the files coming in, by transfer.

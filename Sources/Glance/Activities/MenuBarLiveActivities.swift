@@ -121,7 +121,7 @@ final class MenuBarLiveActivities {
         // hides it again.
         AirDropRequests.shared.changed = { MenuBarLiveActivities.shared.refreshIntent() }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { Self.opened?.forceTerminate() }
+            MainActor.assumeIsolated { _ = Self.opened?.forceTerminate() }
         }
         // Off a full-screen app, System Settings' window opens where it can be seen.
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in

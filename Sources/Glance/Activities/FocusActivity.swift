@@ -524,23 +524,28 @@ struct FocusExtendedView: View {
     }
 }
 
-/// Whole lines from a stream of the system log's newline-delimited JSON, each line's message.
+/// Whole lines from a stream of the system log's newline-delimited JSON, read off the main thread.
 final class LogLines: @unchecked Sendable {
     private let lock = NSLock()
     private var pending = Data()
 
-    func take(_ data: Data) -> [String] {
+    /// The lines this chunk completes, without their newlines.
+    func lines(adding chunk: Data) -> [Data] {
         lock.withLock {
-            pending.append(data)
-            var messages: [String] = []
+            pending.append(chunk)
+            var lines: [Data] = []
             while let end = pending.firstIndex(of: 0x0A) {
-                let line = pending[pending.startIndex..<end]
+                lines.append(Data(pending[pending.startIndex..<end]))
                 pending.removeSubrange(pending.startIndex...end)
-                if let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let message = object["eventMessage"] as? String {
-                    messages.append(message)
-                }
             }
-            return messages
+            return lines
+        }
+    }
+
+    /// Each line's message.
+    func take(_ data: Data) -> [String] {
+        lines(adding: data).compactMap { line in
+            (try? JSONSerialization.jsonObject(with: line) as? [String: Any])?["eventMessage"] as? String
         }
     }
 }
