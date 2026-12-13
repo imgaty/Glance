@@ -54,11 +54,11 @@ cd Glance && ./build.sh --run
 The app is built into `build/Glance.app`. See [Contributing](../CONTRIBUTING.md)
 for more.
 
-In builds made from source, right-click the notch and choose **Try a Live
-Activity** to try made-up activities. **Add a Second** places another beside
-the first. Choose **None** to return to your usual activities. Test timers,
-calls and recordings change only their made-up activity. **Sound Output**
-still shows your Mac's actual outputs.
+In builds made from source, click Glance's icon in the menu bar and choose
+**Try a Live Activity** to try made-up activities. **Add a Second** places
+another beside the first. Choose **None** to return to your usual activities.
+Test timers, calls and recordings change only their made-up activity.
+**Sound Output** still shows your Mac's actual outputs.
 
 ### The welcome tour
 
@@ -181,7 +181,7 @@ sight. Unlocked, it comes back as it was.
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it; on a live activity's own view, does nothing |
 | Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches (with `Accessibility` allowed) |
 | Hold Shift and scroll sideways | Goes one page along the notch's pages; a mouse's wheel scrolls a tray with more than fits instead, and, scrolled on past the row's end, goes back a page |
-| Right-click | Shows the menu: Check for Updates…, Settings, and Quit, with Recognize Music and Run Shortcut while their Live Activities are on |
+| Right-click | On an item in the tray, shows the item's menu; the notch itself has no menu |
 | Drag something near the notch and hold it there a moment | Opens the tray, to drop it there |
 | ⌥⇧1, from any app | Opens the notch with the player; again, closes it |
 | ⌥⇧2, from any app | Opens the notch with the tray; again, closes it |
@@ -238,7 +238,7 @@ works with a finger:
 | Drag up | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording |
 | Drag left or right | Changes songs; on the tray, scrolls it, gliding on as you let go; on a live activity's own view, does nothing |
 | Drag left or right with two fingers, on the open notch | Goes one page along the notch's pages |
-| Touch and hold | Shows the menu; on an item in the tray, the item's menu |
+| Touch and hold | On an item in the tray, shows the item's menu |
 
 A finger brings no pointer to leave the notch with, so once it opens the notch,
 the notch stays open until you swipe it up, tap just outside it, switch to
@@ -571,10 +571,7 @@ again, a timer or the stopwatch when it's started, paused or ended, and AirDrop
 with the next file. A call or a recording is something you're doing rather than
 news, so it isn't swiped away: it stays beside the camera for as long as it
 lasts. On the open notch, swiping up only closes it, back to what shows beside
-the camera. Without swiping, right-click the notch and choose **Hide** with what
-it shows, such as **Hide Music**, **Hide Call** or **Hide Low Battery**. That
-hides a call or a recording too, until a call is answered or a voice memo is
-paused or resumed.
+the camera.
 
 Turn both off with `Now Playing` in **Settings > Live Activities**.
 
@@ -677,7 +674,7 @@ are taken away as it shows, since the notch says so. On macOS 27.3 the banner is
 covered instead, as AirPods' is, which needs `Screen & System Audio Recording`.
 Low Battery stays while the
 pointer is on it, and with VoiceOver or Switch Control on, it stays until you
-press its button or choose **Hide Low Battery**.
+press its button or swipe it up.
 On macOS 27.3, macOS's own banners for the volume and the brightness are covered
 the same way while the notch shows them. Glance reads macOS's log to know when
 you press the keys, which needs an administrator account.
@@ -705,14 +702,8 @@ tray controls hidden behind it.
 On compact music, activate **Open Player** to reach its playback controls.
 In a call, Tab also reaches **Show in [app]** when the calling app can be opened.
 
-The notch's right-click menu keeps to the core: **Hide**, then
-**Recognize Music** and **Run Shortcut**, which only the notch starts, then
-Check for Updates…, Settings and Quit. What an activity does once it shows, such
-as pausing a timer, is on the activity itself. The **Hide** command names the
-activity currently open. Hiding it closes the notch and puts that activity away
-without stopping it. If the activity ends or changes while the menu is open, the
-old command leaves its replacement alone. Reopen the menu to hide the
-replacement.
+The notch has no menu of its own. What an activity does once it shows, such as
+pausing a timer, is on the activity itself.
 
 ### Timer and stopwatch
 
@@ -820,7 +811,7 @@ pending, its button dims and the time gives way to `Snoozing…` or
 `Stopping…`; a failed one shows `Not confirmed`, with the details under the
 pointer, so you can retry or use Clock.
 
-Swipe up, or choose **Hide Alarm** in the notch's menu, to put the alert away.
+Swipe up to put the alert away.
 The alarm keeps ringing and stays beside the camera, its clock and name in
 orange. Opening the notch shows the alert again, with the keys reaching the
 clock, which opens Clock, and the buttons.
@@ -830,26 +821,23 @@ invent a countdown after snoozing, and leaves Clock's native alert available.
 
 ### Music recognition
 
-Right-click the notch and choose **Recognize Music**. Glance requests microphone
-permission at that point and uses ShazamKit to identify the song. ShazamKit
-sends an audio signature to Shazam. It shows as the iPhone's Music Recognition
-does. Started from the notch's menu, the notch opens to it: Shazam's mark on a
-blue disc, `Listening…`, a waveform of what it hears, and **Cancel** in blue.
-It then settles beside the camera, the mark at the left with light passing
-through it and the waveform at the right. Started elsewhere, from Control
-Center, Siri or another app, Glance listens along with a search of its own, once
-microphone access is allowed, and it stays beside the camera until you click it.
-It never asks for the microphone for a search started elsewhere, and with
-`Menu Bar` chosen, or Music Recognition set to `Menu Bar` with `Custom`, those
-stay macOS's own. Opened again later, it says `Working on it…`, then
-`Still trying…`.
+Start a song search from Control Center, Siri or another app, and the notch
+shows it as the iPhone's Music Recognition does: beside the camera, Shazam's
+mark at the left with light passing through it, and a waveform of what it hears
+at the right. Glance listens along with a search of its own, once microphone
+access is allowed, and uses ShazamKit to identify the song. ShazamKit sends an
+audio signature to Shazam. It stays beside the camera until you click it, which
+opens it to Shazam's mark on a blue disc, `Listening…`, the waveform, and
+**Cancel** in blue. It never asks for the microphone for a search started
+elsewhere, and with `Menu Bar` chosen, or Music Recognition set to `Menu Bar`
+with `Custom`, searches stay macOS's own. Opened again later, it says
+`Working on it…`, then `Still trying…`.
 
 A copy of Glance built from source on a Mac without a paid Apple developer
-account can't match songs, as ShazamKit needs that account. It says
-`Music Recognition Unavailable` when asked. A song search started elsewhere
-shows listening for as long as macOS listens, then the song macOS found, read
-from your Shazam library, where macOS saves it, or `No song found.` The same
-goes for one started elsewhere before microphone access is allowed.
+account can't match songs, as ShazamKit needs that account. A song search
+then shows listening for as long as macOS listens, then the song macOS found,
+read from your Shazam library, where macOS saves it, or `No song found.` The
+same goes for a search before microphone access is allowed.
 
 When no song was found, it says `No song found.` with **Try Again** when
 opened, for a few seconds, then the activity goes by itself, as a canceled
@@ -867,40 +855,28 @@ Center remain separate.
 
 ### Running shortcuts
 
-Right-click the notch and choose **Run Shortcut**, then a shortcut. The submenu
-also lists runs already started in Glance; choosing one opens that run without
-starting it again. A shortcut started anywhere else, from the Shortcuts app,
-Terminal or another app, shows in the notch too while it runs. A run shows as
-the iPhone shows a shortcut running: beside the camera, the shortcut's own icon
-at the left and a ring in its color at the right, filling from the top as
-Shortcuts reports how far the run has got. Until Shortcuts reports anything, the
-ring is a dot at the top; beside the camera it appears after a second, or as
-soon as the run moves. Open the activity to see the icon laid flat at the left
-end, which opens Shortcuts, the shortcut's name beside the camera, and at the
-right end the ring, with the square inside it: **Stop**. With another activity
-beside it, the run's bubble shows its icon.
+A shortcut started from the Shortcuts app, Terminal or another app shows in the
+notch while it runs, as the iPhone shows a shortcut running: beside the camera,
+the shortcut's own icon at the left and a ring in its color at the right,
+filling from the top as Shortcuts reports how far the run has got. Until
+Shortcuts reports anything, the ring is a dot at the top; beside the camera it
+appears after a second, or as soon as the run moves. Open the activity to see
+the icon laid flat at the left end, which opens Shortcuts, the shortcut's name
+beside the camera, and at the right end the ring, with the square inside it:
+**Stop**. With another activity beside it, the run's bubble shows its icon.
 
 When the shortcut finishes, the ring turns white with a check and the activity
 closes by itself a moment later; one you stopped closes the same way. A run that
-couldn't finish shows an exclamation mark and stays until **Done**. One with a
-result leaves the notch too, but stays in the **Run Shortcut** menu: choose it
-there, then **Show Result**, or **Show Activity** to open it again. The first
+couldn't finish shows an exclamation mark and stays until **Done**. The first
 time, macOS asks to let Glance control `Shortcuts Events`, which gives each
 shortcut's icon and color. Without it, runs show as a new shortcut does, in cyan
 with Shortcuts' layers.
 
-Runs started elsewhere aren't listed in the **Run Shortcut** menu, and a
-shortcut with no actions to count, such as one Spotlight runs for itself, isn't
-shown. **Stop** stops a run as Shortcuts' own Stop does, and the activity keeps
-showing that request until the run ends. Turning this activity off hides it
-without interrupting a running shortcut. Existing runs keep their **Stop**,
-**Show Result** and **Done** commands in the menu even when their display is
-off. Shortcuts may ask for their own permissions or input.
-
-Results are temporary. Copy or move a result elsewhere to keep it. Unchanged
-results are eligible for cleanup the next time Glance starts after 24 hours;
-edited or exported files are preserved. Done removes empty completed results,
-not a nonempty result you may still want to keep.
+A shortcut with no actions to count, such as one Spotlight runs for itself,
+isn't shown. **Stop** stops a run as Shortcuts' own Stop does, and the activity
+keeps showing that request until the run ends. Turning this activity off hides
+it without interrupting a running shortcut. Shortcuts may ask for their own
+permissions or input.
 
 ### Focus
 
@@ -1063,12 +1039,14 @@ Glance's icon in the menu bar opens a menu:
 | `Glance` switch | Turns the notch off on every display, until it's turned back on |
 | `Check for Updates…` | Opens **Settings > General > Software Update** and looks for a new version; reads `Update…`, with a dot, while a new version waits |
 | `Rebuild` | Brings in what's new on Glance's branch on GitHub, then builds Glance again from its source and relaunches it (builds made from source only) |
+| `Try a Live Activity` | Opens a list of made-up activities beside it, to try one, or two side by side (builds made from source only; see [From source](#from-source)) |
 | `Glance Settings…` | Opens Settings |
 | `Quit Glance` | Closes the notch away, then quits Glance, as any other way of quitting it does but `Force Quit` |
 
 The menu works from the keyboard too: the up and down arrows go from row to
-row, the switch among them, **Return** or **Space** chooses the one lit, a
-letter goes to the next row starting with it, and **Escape** closes it.
+row, the switch among them, **Return** or **Space** chooses the one lit, the
+right arrow opens **Try a Live Activity**'s list, a letter goes to the next row
+starting with it, and **Escape** closes it.
 Unavailable actions are disabled for VoiceOver as well as the pointer.
 
 <br>

@@ -183,8 +183,8 @@ struct ShortcutRun: Identifiable, Equatable, Sendable {
     var progress: Double?
 
     var canStop: Bool { state == .running || state == .stopDelayed }
-    /// Over with nothing more to see in the notch: done, its result in the Run Shortcut menu, or
-    /// stopped. One that failed stays, to be read.
+    /// Over with nothing more to see in the notch: done, its result kept, or stopped. One that
+    /// failed stays, to be read.
     var closesByItself: Bool { state == .completed || state == .stopped || state == .endedAfterStop }
     var spoken: String { "\(shortcut.name), \(state.title)" }
 
@@ -226,7 +226,6 @@ struct ShortcutRun: Identifiable, Equatable, Sendable {
 
 struct ShortcutShown: Equatable {
     var run: ShortcutRun
-    var additionalRuns = 0
     /// The shortcut's color and icon, once Shortcuts has given them.
     var look: ShortcutLook? = nil
     /// What shows: its own look, or a new shortcut's until then.
@@ -359,8 +358,8 @@ final class ShortcutActivity: ObservableObject {
     /// be read.
     private let closeDelay: Duration
     private var closing: [UUID: Task<Void, Never>] = [:]
-    /// Done with a result: gone from the notch, but kept in the Run Shortcut menu with Show Result
-    /// until Done, or shown again from there.
+    /// Done with a result: gone from the notch, its result kept until Done (see `showResult`), or
+    /// shown again (see `select`).
     private var putAway: Set<UUID> = []
     /// Which run each published progress belongs to.
     private var progressRuns: [Int: UUID] = [:]
@@ -682,16 +681,6 @@ final class ShortcutActivity: ObservableObject {
         return entries
     }
 
-    /// Supply this submenu to an ordinary NSMenuItem. Selecting a catalog item launches it;
-    /// selecting an existing run only selects that exact run and calls the host's opening action.
-    func makeRunMenu(canRun: @escaping () -> Bool = { true }, open: @escaping (UUID) -> Void = { _ in }) -> NSMenu {
-        ShortcutRunMenu(
-            activity: self, cached: catalogCache,
-            canRun: { [weak self] in
-                self?.isEnabled() == true && canRun()
-            }, open: open)
-    }
-
     private func finished(_ id: UUID, exit: ShortcutExit) {
         guard let index = runs.firstIndex(where: { $0.id == id }), runs[index].state.active else { return }
         runs[index].finish(exit)
@@ -701,9 +690,6 @@ final class ShortcutActivity: ObservableObject {
         closeLater(id)
     }
 
-    /// Whether any run is the notch's or its menu's: those begun elsewhere are macOS's where they're
-    /// shown in the menu bar.
-    var hasRuns: Bool { runs.contains { $0.elsewhere == nil || (isEnabled() && showsElsewhere()) } }
 
     private func publish() {
         guard benched || isEnabled() else {
@@ -716,7 +702,7 @@ final class ShortcutActivity: ObservableObject {
             selected.flatMap { id in showing.first { $0.id == id } }
             ?? showing.first(where: { $0.state.active }) ?? showing.last
         selected = run?.id
-        shown = run.map { ShortcutShown(run: $0, additionalRuns: max(0, showing.count - 1), look: $0.identified ? look(for: $0.shortcut) : nil) }
+        shown = run.map { ShortcutShown(run: $0, look: $0.identified ? look(for: $0.shortcut) : nil) }
     }
 
     /// The shortcut's look: one of Shortcuts' colors on the bench, never asking Shortcuts; read from
@@ -728,126 +714,4 @@ final class ShortcutActivity: ObservableObject {
         ShortcutLooks.shared.load(shortcut.id) { [weak self] in self?.publish() }
         return nil
     }
-}
-
-@MainActor
-private final class ShortcutRunMenu: NSMenu, NSMenuDelegate {
-    private weak var activity: ShortcutActivity?
-    private var entries: [ShortcutDefinition]
-    private let open: (UUID) -> Void
-    private let canRun: () -> Bool
-    private var loading: Task<Void, Never>?
-
-    init(activity: ShortcutActivity, cached: [ShortcutDefinition], canRun: @escaping () -> Bool, open: @escaping (UUID) -> Void) {
-        self.activity = activity
-        entries = cached
-        self.open = open
-        self.canRun = canRun
-        super.init(title: String(localized: "Run Shortcut"))
-        autoenablesItems = false
-        delegate = self
-        populate(loading: true)
-    }
-    required init(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    func menuWillOpen(_ menu: NSMenu) {
-        loading?.cancel()
-        populate(loading: true)
-        loading = Task { [weak self] in
-            guard let self, let activity else { return }
-            do {
-                let entries = try await activity.loadCatalog()
-                guard !Task.isCancelled else { return }
-                self.entries = entries
-                populate(loading: false)
-            } catch {
-                guard !Task.isCancelled else { return }
-                populate(loading: false, failed: true)
-            }
-        }
-    }
-    func menuDidClose(_ menu: NSMenu) {
-        loading?.cancel()
-        loading = nil
-    }
-
-    private func populate(loading: Bool, failed: Bool = false) {
-        removeAllItems()
-        if let runs = activity?.runs.filter({ $0.elsewhere == nil }), !runs.isEmpty {
-            disabled(String(localized: "Runs Started in Glance"))
-            for run in runs {
-                let item = NSMenuItem(title: "\(run.shortcut.name) — \(run.state.title)", action: nil, keyEquivalent: "")
-                item.representedObject = run.id
-                let controls = NSMenu(title: run.shortcut.name)
-                controls.autoenablesItems = false
-                func command(_ title: String, _ action: Selector, id: String, enabled: Bool = true) {
-                    let command = NSMenuItem(title: title, action: action, keyEquivalent: "")
-                    command.target = self
-                    command.representedObject = run.id
-                    command.identifier = NSUserInterfaceItemIdentifier(id)
-                    command.isEnabled = enabled
-                    controls.addItem(command)
-                }
-                command(String(localized: "Show Activity"), #selector(selectRun(_:)), id: "show-shortcut-activity", enabled: canRun())
-                if run.exit?.output != nil {
-                    command(String(localized: "Show Result"), #selector(showResult(_:)), id: "show-shortcut-result")
-                }
-                if run.state.active {
-                    let title = run.state == .stopDelayed ? String(localized: "Try Stopping Again") : String(localized: "Stop")
-                    command(title, #selector(stopRun(_:)), id: "stop-shortcut", enabled: run.canStop)
-                } else {
-                    command(String(localized: "Done"), #selector(dismissRun(_:)), id: "dismiss-shortcut")
-                }
-                item.submenu = controls
-                addItem(item)
-            }
-            addItem(.separator())
-        }
-        if failed {
-            disabled(String(localized: "Couldn't Load Shortcuts"))
-        } else if entries.isEmpty {
-            disabled(loading ? String(localized: "Loading Shortcuts…") : String(localized: "No Shortcuts"))
-        } else {
-            for entry in entries {
-                let item = NSMenuItem(title: entry.name, action: #selector(runShortcut(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = entry
-                item.isEnabled = canRun()
-                addItem(item)
-            }
-        }
-        addItem(.separator())
-        let editor = NSMenuItem(title: String(localized: "Open Shortcuts"), action: #selector(openEditor), keyEquivalent: "")
-        editor.target = self
-        addItem(editor)
-        update()
-    }
-
-    private func disabled(_ title: String) {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        addItem(item)
-    }
-    @objc private func selectRun(_ item: NSMenuItem) {
-        guard canRun(), let id = item.representedObject as? UUID, let activity else { return }
-        activity.select(id)
-        open(id)
-    }
-    @objc private func stopRun(_ item: NSMenuItem) {
-        guard let id = item.representedObject as? UUID else { return }
-        activity?.stop(id)
-    }
-    @objc private func dismissRun(_ item: NSMenuItem) {
-        guard let id = item.representedObject as? UUID else { return }
-        activity?.dismiss(id)
-    }
-    @objc private func showResult(_ item: NSMenuItem) {
-        guard let id = item.representedObject as? UUID else { return }
-        activity?.showResult(id)
-    }
-    @objc private func runShortcut(_ item: NSMenuItem) {
-        guard canRun(), let shortcut = item.representedObject as? ShortcutDefinition, let activity else { return }
-        open(activity.run(shortcut))
-    }
-    @objc private func openEditor() { activity?.openShortcuts() }
 }

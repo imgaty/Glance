@@ -89,7 +89,6 @@ struct ScreenLockTests {
         controller.toggleFromKeyboard(.player)
         controller.model.openNotch()
         #expect(controller.model.state == .closed)
-        #expect(!controller.canLaunchActivity)
 
         controller.locked = false
         #expect(!controller.model.collapsed && !controller.model.locked)

@@ -42,10 +42,16 @@ struct StatusMenuTests {
         #expect(StatusMenu.step(rows, from: .settings, by: -1) == .toggle)
     }
 
-    @Test("Rebuild is among the rows only in builds from source")
+    @Test("Rebuild and Try a Live Activity are among the rows only in builds from source")
     func rebuild() {
         #expect(!rows().map(\.action).contains(.rebuild))
+        #expect(!rows().map(\.action).contains(.tryActivity))
         #expect(StatusMenu.step(rows(rebuild: true), from: .checkForUpdates, by: 1) == .rebuild)
+        #expect(StatusMenu.step(rows(rebuild: true), from: .rebuild, by: 1) == .tryActivity)
+        #expect(StatusMenu.step(rows(rebuild: true), from: .tryActivity, by: 1) == .settings)
+        // It opens its scenes beside it, as a submenu; no other row does.
+        #expect(rows(rebuild: true).filter(\.submenu).map(\.action) == [.tryActivity])
+        #expect(StatusMenu.typed("t", in: rows(rebuild: true), from: nil) == .tryActivity)
     }
 
     @Test("A letter goes to the next row it starts, round from the end")

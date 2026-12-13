@@ -31,27 +31,17 @@ enum BuildInfo {
 
 /// The menu bar button. Clicked, it opens a menu made as Control Center's are (the Wi-Fi menu's
 /// among them): "Glance" with a switch that turns the notch off on every display (to get it out of
-/// the way for a while), then Check for Updates…, Settings and Quit, with Rebuild in builds made
-/// from source. The icon gets a slash while the notch is off. Right-clicking the notch shows the
-/// same choices as an ordinary menu.
+/// the way for a while), then Check for Updates…, Settings and Quit, with Rebuild and Try a Live
+/// Activity in builds made from source. The icon gets a slash while the notch is off. It's Glance's
+/// only menu of its own: the notch has none, only what's in it, as the tray's items (the user,
+/// 2026-12-13).
 @MainActor
 final class StatusBarController: NSObject {
-    /// For the notch's right-click.
-    let menu = NSMenu()
     var onOpenSettings: (() -> Void)?
-    var canLaunchActivity: (() -> Bool)?
-    var onRecognizeMusic: (() -> Void)?
-    var onOpenShortcut: ((UUID) -> Void)?
-    /// A named command captured from the notch under the pointer when the menu opens.
-    var putAway: (() -> (title: String, action: () -> Void)?)?
-    private var offeredPutAway: (() -> Void)?
 
     /// Square, as an icon in the menu bar is: macOS's pill around it comes out the size of the
     /// system's own icons', and the icons beside it as far away. Any wider, the pill is wider still.
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let updatesItem = NSMenuItem(title: String(localized: "Check for Updates…"), action: #selector(updatesFromMenu), keyEquivalent: "")
-    private let rebuildItem = NSMenuItem(title: "Rebuild", action: #selector(rebuildFromMenu), keyEquivalent: "")
-    private var canCheckWatch: AnyCancellable?
     private var updateWatch: AnyCancellable?
     private var buildProcess: Process?
     private var enabledWatch: NSKeyValueObservation?
@@ -73,35 +63,11 @@ final class StatusBarController: NSObject {
             MainActor.assumeIsolated { self.clicked() }
             return nil
         }
-
-        let settings = NSMenuItem(title: String(localized: "Glance Settings…"), action: #selector(settingsFromMenu), keyEquivalent: "")
-        settings.target = self
-        updatesItem.target = self
-        rebuildItem.target = self
-        let quit = NSMenuItem(title: String(localized: "Quit Glance"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
-        menu.autoenablesItems = false
-        menu.delegate = self
-        menu.addItem(updatesItem)
         state.canRebuild = BuildInfo.sourceDirectory != nil
-        if state.canRebuild {
-            menu.addItem(rebuildItem)
-            menu.addItem(benchItem())
-        }
-        menu.addItem(settings)
-        menu.addItem(.separator())
-        menu.addItem(quit)
-        if #available(macOS 27, *) {
-            for item in menu.items { item.preferredImageVisibility = .hidden }
-        }
 
-        // It opens Settings, so it's there whenever Glance can update, busy or not.
-        canCheckWatch = Updater.shared.$isAvailable.sink { [weak self] can in self?.updatesItem.isEnabled = can }
         Updater.shared.onShow = { [weak self] in self?.showUpdates() }
-        // The icon in the accent color, and Update… in the menus, while a new version waits.
-        updateWatch = Updater.shared.$foundVersion.sink { [weak self] version in
-            self?.icon?.setTinted(version != nil)
-            self?.updatesItem.title = StatusMenu.updatesTitle(waiting: version != nil)
-        }
+        // The icon in the accent color while a new version waits.
+        updateWatch = Updater.shared.$foundVersion.sink { [weak self] version in self?.icon?.setTinted(version != nil) }
         panel.onClose = { [weak self] window in self?.statusItem.endPresenting(window) }
 
         // A slash across the icon while the notch is off.
@@ -124,16 +90,17 @@ final class StatusBarController: NSObject {
         }
     }
 
-    /// A row chosen. The switch flips and the menu stays, as Control Center's do; anything else
-    /// closes it first.
+    /// A row chosen. The switch flips and the menu stays, as Control Center's do, and Try a Live
+    /// Activity opens its scenes beside it, as a submenu; anything else closes it first.
     private func perform(_ action: StatusMenu.Action) {
         if action == .toggle {
             UserDefaults.standard.set(!UserDefaults.standard.notchEnabled, forKey: Preferences.notchEnabled)
             return
         }
+        if action == .tryActivity { return showScenes() }
         panel.close()
         switch action {
-        case .toggle: break
+        case .toggle, .tryActivity: break
         case .checkForUpdates: openUpdates()
         case .rebuild: rebuild()
         case .settings: onOpenSettings?()
@@ -151,6 +118,10 @@ final class StatusBarController: NSObject {
         switch event.specialKey {
         case .downArrow?: next = StatusMenu.step(rows, from: state.lit, by: 1)
         case .upArrow?: next = StatusMenu.step(rows, from: state.lit, by: -1)
+        // Into the submenu, as in a menu.
+        case .rightArrow? where state.lit == .tryActivity:
+            perform(.tryActivity)
+            return true
         case .carriageReturn?, .enter?:
             guard let lit = state.lit else { return true }
             perform(lit)
@@ -178,8 +149,6 @@ final class StatusBarController: NSObject {
         return true
     }
 
-    @objc private func updatesFromMenu() { openUpdates() }
-
     /// Check for Updates… opens Settings on Software Update, where Glance looks, as the Apple menu's
     /// Software Update badge opens System Settings there.
     private func openUpdates() {
@@ -192,15 +161,18 @@ final class StatusBarController: NSObject {
         SettingsCommands.shared.open(SettingsPlace(.softwareUpdate))
         onOpenSettings?()
     }
-    @objc private func recognizeMusicFromMenu() {
-        guard canLaunchActivity?() == true, UserDefaults.standard.bool(forKey: Preferences.activityRecognition) else { return }
-        onRecognizeMusic?()
+    /// Try a Live Activity's scenes, beside its row as a submenu opens: the first one level with
+    /// the row, past the menu's edge. Waits for the row's own click to finish first.
+    private func showScenes() {
+        guard let row = state.submenuAnchor else { return }
+        let scenes = scenesMenu()
+        DispatchQueue.main.async {
+            scenes.popUp(positioning: nil, at: NSPoint(x: row.bounds.maxX + StatusMenu.inset, y: -5), in: row)
+        }
     }
-    @objc private func rebuildFromMenu() { rebuild() }
 
     /// Each live activity to try alone, in a build from source (see `ActivityBench`), and none.
-    private func benchItem() -> NSMenuItem {
-        let item = NSMenuItem(title: String(localized: "Try a Live Activity"), action: nil, keyEquivalent: "")
+    private func scenesMenu() -> NSMenu {
         let scenes = NSMenu()
         scenes.autoenablesItems = false
         func entry(_ title: String, tries chosen: [ActivityBench.Scene], on: Bool) -> NSMenuItem {
@@ -239,14 +211,12 @@ final class StatusBarController: NSObject {
         scenes.addItem(second)
         scenes.addItem(.separator())
         scenes.addItem(entry(String(localized: "None"), tries: [], on: first == nil))
-        item.submenu = scenes
-        return item
+        return scenes
     }
 
     @objc private func benchFromMenu(_ entry: NSMenuItem) {
         ActivityBench.change(to: (entry.representedObject as? [String] ?? []).compactMap(ActivityBench.Scene.init(rawValue:)))
     }
-    @objc private func settingsFromMenu() { onOpenSettings?() }
 
     // MARK: Rebuild
 
@@ -314,8 +284,6 @@ final class StatusBarController: NSObject {
 
     private func setBuilding(_ building: Bool) {
         state.rebuilding = building
-        rebuildItem.title = building ? "Rebuilding…" : "Rebuild"
-        rebuildItem.isEnabled = !building
         icon?.setSymbol(building ? Self.hammerIcon : Self.notchIcon)
     }
 
@@ -329,53 +297,6 @@ final class StatusBarController: NSObject {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: description) ?? NSImage()
         return image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)) ?? image
     }
-}
-
-extension StatusBarController: NSMenuDelegate {
-    /// The notch's right-click menu keeps to the core: hiding what it shows, as a swipe up does, and
-    /// starting what only the notch starts, Music Recognition and a shortcut. What an activity does
-    /// once it shows is on the activity itself. Made afresh each time it opens.
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        for item in menu.items where item.tag == Self.activityItem { menu.removeItem(item) }
-        var items: [NSMenuItem] = []
-        func add(_ title: String, _ action: Selector) {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.target = self
-            items.append(item)
-        }
-        let hide = putAway?()
-        offeredPutAway = hide?.action
-        if let hide { add(hide.title, #selector(putAwayActivity)) }
-        // Each only with its switch on in Live Activities, so the menu offers nothing that can't run.
-        if UserDefaults.standard.bool(forKey: Preferences.activityRecognition) {
-            let recognize = NSMenuItem(title: String(localized: "Recognize Music"), action: #selector(recognizeMusicFromMenu), keyEquivalent: "")
-            recognize.target = self
-            recognize.isEnabled = canLaunchActivity?() == true
-            items.append(recognize)
-        }
-        // Runs already going stay in reach even after the switch is turned off.
-        if UserDefaults.standard.bool(forKey: Preferences.activityShortcuts) || ShortcutActivity.shared.hasRuns {
-            let shortcuts = NSMenuItem(title: String(localized: "Run Shortcut"), action: nil, keyEquivalent: "")
-            // The submenu revalidates availability only for launching a new shortcut.
-            shortcuts.isEnabled = true
-            shortcuts.submenu = ShortcutActivity.shared.makeRunMenu(
-                canRun: { [weak self] in self?.canLaunchActivity?() == true },
-                open: { [weak self] id in self?.onOpenShortcut?(id) }
-            )
-            items.append(shortcuts)
-        }
-        guard !items.isEmpty else { return }
-        items.append(.separator())
-        for (index, item) in items.enumerated() {
-            item.tag = Self.activityItem
-            menu.insertItem(item, at: index)
-        }
-    }
-
-    @objc private func putAwayActivity() { offeredPutAway?() }
-
-    /// Marks the items made for what the notch shows, to take them out before it's made again.
-    private static let activityItem = 7_000
 }
 
 extension NSStatusItem {
@@ -534,10 +455,13 @@ final class StatusIcon {
 @MainActor
 @Observable
 final class StatusMenuState {
+    /// Built from source: Rebuild and Try a Live Activity are there.
     var canRebuild = false
     var rebuilding = false
     /// The row lit, by the pointer or by the arrow keys: one at a time, as in a menu.
     var lit: StatusMenu.Action?
+    /// Try a Live Activity's row, which its scenes open beside.
+    @ObservationIgnored weak var submenuAnchor: NSView?
 }
 
 /// What Glance's menus share, its own in the menu bar and Sound: rows lit, and lines drawn, alike
@@ -567,7 +491,7 @@ struct StatusMenu: View {
     enum Action {
         /// The switch at the top.
         case toggle
-        case checkForUpdates, rebuild, settings, quit
+        case checkForUpdates, rebuild, tryActivity, settings, quit
     }
 
     /// A row, as the keys go through them: the switch first, then the rest in order.
@@ -577,6 +501,8 @@ struct StatusMenu: View {
         var enabled = true
         /// A dot at its end, for a new version waiting.
         var dot = false
+        /// A chevron at its end: it opens a submenu.
+        var submenu = false
     }
 
     let state: StatusMenuState
@@ -589,9 +515,9 @@ struct StatusMenu: View {
     /// Room around the menu, in its window, for its shadow.
     static let shadowRoom: CGFloat = 40
 
-    /// Every row, the switch's among them, with whether it can be chosen now. Rebuild is only in
-    /// builds made from source, which know where it is. With a new version waiting, Check for
-    /// Updates… reads Update…, with a dot.
+    /// Every row, the switch's among them, with whether it can be chosen now. Rebuild and Try a Live
+    /// Activity are only in builds made from source, which know where it is. With a new version
+    /// waiting, Check for Updates… reads Update…, with a dot.
     static func rows(_ state: StatusMenuState, canCheck: Bool, updateWaiting: Bool = false) -> [Row] {
         var rows = [
             Row(action: .toggle, title: "Glance"),
@@ -599,6 +525,7 @@ struct StatusMenu: View {
         ]
         if state.canRebuild {
             rows.append(Row(action: .rebuild, title: state.rebuilding ? "Rebuilding…" : "Rebuild", enabled: !state.rebuilding))
+            rows.append(Row(action: .tryActivity, title: String(localized: "Try a Live Activity"), submenu: true))
         }
         return rows + [Row(action: .settings, title: String(localized: "Glance Settings…")), Row(action: .quit, title: String(localized: "Quit Glance"))]
     }
@@ -697,10 +624,20 @@ private struct StatusMenuRow: View {
                         .frame(width: 6, height: 6)
                         .accessibilityHidden(true)
                 }
+                if row.submenu {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 9)
             .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
             .background { StatusMenuLight(lit: row.enabled && state.lit == row.action) }
+            .background {
+                if row.submenu { SubmenuAnchor { state.submenuAnchor = $0 } }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -714,6 +651,25 @@ private struct StatusMenuRow: View {
             }
         }
     }
+}
+
+/// Where a row that opens a submenu is, for the submenu to open beside it: a view of its size, with
+/// its top at 0, as the row's.
+private struct SubmenuAnchor: NSViewRepresentable {
+    let made: (NSView) -> Void
+
+    final class Anchor: NSView {
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> Anchor {
+        let anchor = Anchor()
+        made(anchor)
+        return anchor
+    }
+
+    func updateNSView(_ anchor: Anchor, context: Context) {}
 }
 
 /// A row's light, under the pointer or the arrow keys.

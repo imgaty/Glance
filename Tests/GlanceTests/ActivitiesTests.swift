@@ -1344,16 +1344,20 @@ struct SystemBannersTests {
         }
     }
 
-    @Test("What a swipe puts away, and a call or a recording too, can be put away from the menu by name")
-    func putAwayFromMenu() {
-        #expect(NotchController.putAwayTitle(alert: nil, first: .music) == "Hide Music")
-        #expect(NotchController.putAwayTitle(alert: nil, first: .airdrop) == "Hide AirDrop")
-        #expect(NotchController.putAwayTitle(alert: .incomingCall, first: .music) == "Hide Call")
-        #expect(NotchController.putAwayTitle(alert: .lowBattery, first: nil) == "Hide Low Battery")
-        // A rung timer has the menu's own Stop; an announcement that's gone in a moment, nothing.
-        #expect(NotchController.putAwayTitle(alert: .timerDone, first: .timer) == nil)
-        #expect(NotchController.putAwayTitle(alert: .charging, first: .music) == nil)
-        #expect(NotchController.putAwayTitle(alert: nil, first: nil) == nil)
+    @Test("Dismissing one announcement by name keeps a queued one of the same kind")
+    @MainActor func queuedAnnouncement() {
+        let activities = Activities()
+        let first = NotchAlert(kind: .lowBattery, content: .lowBattery(percent: 20), spoken: "Low battery", stays: true)
+        let next = NotchAlert(kind: .lowBattery, content: .lowBattery(percent: 10), spoken: "Low battery", stays: true)
+        activities.post(first)
+        activities.post(next)
+        activities.dismiss(id: UUID())
+        #expect(activities.alert?.id == first.id)
+        #expect(activities.waiting.map(\.id) == [next.id])
+        activities.dismiss(id: first.id)
+        #expect(activities.alert == nil)
+        #expect(activities.waiting.map(\.id) == [next.id])
+        activities.dismiss(id: next.id)
     }
 
     @Test("Low Battery waits while its button's being reached; announcements without one don't")
@@ -1931,8 +1935,6 @@ struct RecordingTests {
         #expect(Recording.screen(saved).spoken().hasPrefix("Screen recording saved to Desktop"))
         // Saved, it keeps the dot's side by the camera.
         #expect(RecordingLook.wing(for: .screen(saved), restingHeight: 32) == RecordingLook.wing(for: .screen(.recording(since: .now)), restingHeight: 32))
-        #expect(NotchController.putAwayTitle(alert: nil, first: .screenRecording) == "Hide Screen Recording")
-        #expect(NotchController.putAwayTitle(alert: nil, first: .voiceMemo) == "Hide Voice Memo")
         #expect(ScreenRecordingWatch.savedFor >= 3)
     }
 

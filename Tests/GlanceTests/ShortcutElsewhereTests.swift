@@ -128,7 +128,6 @@ struct ShortcutElsewhereTests {
         let activity = ShortcutActivity(source: Source(), showsElsewhere: { shows })
         activity.progress(.began(publication: 1, shortcut: nil, fraction: 0))
         #expect(activity.shown == nil)
-        #expect(!activity.hasRuns)
         // Its progress afterwards doesn't bring it in.
         activity.progress(.progressed(publication: 1, fraction: 0.5))
         #expect(activity.shown == nil)
@@ -137,7 +136,6 @@ struct ShortcutElsewhereTests {
         activity.settingsChanged()
         #expect(activity.shown?.run.elsewhere == 1)
         #expect(activity.shown?.run.progress == 0.5)
-        #expect(activity.hasRuns)
         shows = false
         activity.settingsChanged()
         #expect(activity.shown == nil)

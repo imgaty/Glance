@@ -32,7 +32,9 @@ struct ActivityStatusPresentationTests {
         #expect(ShortcutRunGlyph.status(for: .fixture(state: .endedAfterStop)) == .stopped)
         #expect(ShortcutRunGlyph.status(for: .fixture(state: .failed)) == .failed)
         let finished = ShortcutShown(run: .fixture(state: .completed))
-        let detailed = ShortcutShown(run: .fixture(state: .failed), additionalRuns: 1)
+        var failed = ShortcutRun.fixture(state: .failed)
+        failed.message = "The shortcut couldn't finish."
+        let detailed = ShortcutShown(run: failed)
         // One row, its name alone, as tall as it needs for the icon and ring to stand level with it,
         // either way; what doesn't fit is said under the pointer.
         #expect(ShortcutRunView.height(restingHeight: 32) == ActivityRowLayout.height(title: "", detail: "", metrics: .shortcut(32), restingHeight: 32))

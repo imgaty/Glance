@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 9 December 2026`
+`Created: 11 October 2026` | `Last updated: 13 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -81,10 +81,10 @@ The scenes are `call`, `callRinging`, `callSwiped`, `callOutgoing`,
 the name is how long each round lasts, in seconds, 300 unless said. Open Glance
 again without it to go back.
 
-Alternatively, right-click the notch and choose a scene from
+Alternatively, click Glance's icon in the menu bar and choose a scene from
 **Try a Live Activity**, where each has a name of its own under a label for what
-it is: Calls, Recording, Music, AirDrop, Clock and Announced. Choose
-`None` to go back.
+it is: Calls, Recording, Music, AirDrop, Clock and Announced. Choose `None` to
+go back.
 
 ### Why the Share extension hands over on a pasteboard
 

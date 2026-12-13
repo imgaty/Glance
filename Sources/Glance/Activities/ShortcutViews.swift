@@ -186,7 +186,7 @@ struct ShortcutRunGlyph: View {
     }
 }
 
-/// A shortcut run from Glance's menu, opened, as the iPhone's: its icon laid flat at the left end,
+/// A shortcut running, opened, as the iPhone's: its icon laid flat at the left end,
 /// which opens Shortcuts; its name beside the camera; at the right end the ring in its color, with
 /// the square inside it that stops the run. Once it's over the ring turns white with how it ended,
 /// and the run goes by itself, unless it has a result to show or it failed; then the ring closes
@@ -215,7 +215,6 @@ struct ShortcutRunView: View {
         } else if shown.run.state.active {
             lines.append(String(localized: "If the shortcut asks for anything, answer it in Shortcuts."))
         }
-        if shown.additionalRuns > 0 { lines.append(String(localized: "Other runs are in the Run Shortcut menu.")) }
         return lines.joined(separator: "\n")
     }
 

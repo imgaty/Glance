@@ -72,7 +72,7 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
     /// switch, read beside this, says the rest, as the choice sets it.
     static func allows(_ key: String, in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) != .menuBar }
 
-    /// Whether shortcuts run outside Glance show in the notch; those run from its menu always do.
+    /// Whether shortcuts run outside Glance show in the notch; those Glance runs itself always do.
     static func allowsShortcutsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) != .menuBar }
 
     /// Whether song searches begun outside Glance, from Control Center, Siri or another app, show in

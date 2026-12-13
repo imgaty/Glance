@@ -214,7 +214,7 @@ final class Activities: ObservableObject {
         next()
     }
 
-    /// A menu names one announcement. A later one of the same kind keeps its place.
+    /// One announcement, by name: a later one of the same kind keeps its place.
     func dismiss(id: NotchAlert.ID) {
         waiting.removeAll { $0.id == id }
         guard alert?.id == id else { return }

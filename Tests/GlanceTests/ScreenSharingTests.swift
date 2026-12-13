@@ -242,10 +242,9 @@ struct ScreenSharingTests {
         #expect(Recording.sharing(ScreenSharing(apps: [Self.discord])).spoken() == "Discord is capturing your screen.")
     }
 
-    @Test("Swiped up it stays, as a recording does; from the menu it's put away by name")
+    @Test("Swiped up it stays, as a recording does")
     func putAway() {
         #expect(!NotchController.stepsAway(.screenSharing))
-        #expect(NotchController.putAwayTitle(alert: nil, first: .screenSharing) == "Hide Screen Sharing")
     }
 
     @Test("Its switch is one of the Recordings, follows where Live Activities show, and is on at first")

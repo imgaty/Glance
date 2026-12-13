@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 12 December 2026`
+`Created: 11 October 2026` | `Last updated: 13 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -34,8 +34,7 @@ Hover over it, click it, or either, with an optional delay. Swipe up with two
 fingers to close it, and sideways to change songs. From any app,
 ⌥⇧1 opens it with the player and ⌥⇧2 with the tray, or shortcuts of your
 choice, and the keyboard works it until it closes. On a MacBook Pro with Touch,
-or an iPad over Sidecar, tap it, drag it the same ways with a finger, and touch
-and hold it for its menu. See the
+or an iPad over Sidecar, tap it and drag it the same ways with a finger. See the
 [User Manual](USER-MANUAL.md#opening-and-closing).
 
 ### Layouts and backgrounds
@@ -59,9 +58,8 @@ iPhone.
 Clock alarms appear when an identifiable ringing alert is available, with the
 actions that alert actually offers. Focus changes appear as short
 announcements, and the volume and the brightness show as you press their keys.
-Right-click the notch and choose **Recognize Music** to start a ShazamKit
-session, or **Run Shortcut** to run a shortcut and follow it beside
-the camera, its result kept in the menu.
+Song searches started from Control Center or Siri, and shortcuts started from
+the Shortcuts app or anywhere else, show beside the camera too.
 See the [User Manual](USER-MANUAL.md#live-activities).
 
 ### Timed lyrics

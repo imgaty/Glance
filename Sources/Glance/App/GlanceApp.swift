@@ -51,12 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Permissions.shared.start()
         let statusBar = StatusBarController()
         statusBar.onOpenSettings = { [settings] in settings.show() }
-        statusBar.canLaunchActivity = { [notches] in notches.canLaunchActivity }
-        statusBar.onRecognizeMusic = { [notches] in notches.recognizeMusic() }
-        statusBar.onOpenShortcut = { [notches] id in notches.openShortcut(runID: id) }
         settings.nowPlaying = nowPlaying
-        notches.contextMenu = statusBar.menu
-        statusBar.putAway = { [notches] in notches.putAwayCommand }
         notches.start()
         MenuBarLiveActivities.shared.active = { [notches] in notches.showsLiveActivities }
         Tray.shared.start()
@@ -568,9 +563,6 @@ final class NotchManager {
         self.nowPlaying = nowPlaying
     }
 
-    /// Shown when the notch is right-clicked, or touched and held.
-    var contextMenu: NSMenu?
-
     private var controllers: [NotchController] = []
     /// The notch a three-finger swipe is going on.
     private var swiped: NotchController?
@@ -671,7 +663,6 @@ final class NotchManager {
             let configuration = NotchController.configuration(on: screen)
             if let retained = previous.first(where: { $0.displayConfiguration == configuration }) { return retained }
             guard let controller = NotchController(screen: screen, onExternal: true, nowPlaying: nowPlaying) else { return nil }
-            controller.contextMenu = { [weak self] in self?.contextMenu }
             controller.show(expanding: switching)
             return controller
         }
@@ -840,20 +831,6 @@ final class NotchManager {
         if case .ended = motion { swiped = nil }
     }
 
-    /// A shortcut: the notch on the display under the pointer, or the first one.
-    /// The notch the pointer's on, or the first: the one its menu was opened from.
-    private var pointed: NotchController? {
-        let location = NSEvent.mouseLocation
-        return controllers.first { $0.screenFrame.contains(location) } ?? controllers.first
-    }
-
-    /// What the menu offers to put away on that notch, and putting it away.
-    var putAwayCommand: (title: String, action: () -> Void)? { pointed?.putAwayCommand }
-
-    /// Explicit menu entry point; no available notch means no microphone session is started.
-    func recognizeMusic() { pointed?.recognizeMusic() }
-    func openShortcut(runID: UUID) { pointed?.openShortcut(runID: runID) }
-    var canLaunchActivity: Bool { pointed?.canLaunchActivity == true }
     /// Whether the notch is where Live Activities show, so macOS's own can be hidden: on, on a
     /// display with a notch, with Notch chosen in Show in. Not whether one shows right now, as that
     /// changes with every pause, announcement and opening, and each change would have System

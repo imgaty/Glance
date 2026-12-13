@@ -65,8 +65,6 @@ struct Opening {
 final class NotchController {
     /// Each click on the closed notch and what came of it, so one that opens nothing can be traced.
     nonisolated static let clicks = Logger(subsystem: "dev.vibe.Glance", category: "clicks")
-    /// The menu for a right-click on the notch, or a finger held on it.
-    var contextMenu: (() -> NSMenu?)?
 
     private let screen: NSScreen
     let displayConfiguration: String
@@ -281,12 +279,6 @@ final class NotchController {
     private let restingOrigin: CGPoint
 
     var screenFrame: CGRect { screen.frame }
-    /// An explicit activity command must have a visible destination before starting any work.
-    var canLaunchActivity: Bool {
-        UserDefaults.standard.bool(forKey: Preferences.notchEnabled)
-            && panel.isVisible && !tucked && !model.collapsed && !locked
-            && (model.alert == nil || model.state == .open)
-    }
     var screenID: String { screen.notchID }
     var hidesInFullScreen: Bool { Preferences.hidesInFullScreen(screen.notchID, builtIn: screen.isBuiltIn) }
 
@@ -372,11 +364,6 @@ final class NotchController {
             view.onMouseMoved = { [weak self] in self?.pointerMoved(to: NSEvent.mouseLocation) }
             view.onTap = { [weak self] p in self?.tapped(at: p) }
             view.onPan = { [weak self] pan in self?.panned(pan) }
-            view.contextMenu = { [weak self] in
-                // None on the lock screen (see `locked`).
-                guard let self, !self.model.activityControlsHidden, !self.locked else { return nil }
-                return self.contextMenu?()
-            }
         }
         // Opened without the pointer, as VoiceOver opens a bubble: it stays open with the keyboard, as
         // when opened with a shortcut, until Escape, or the pointer has been on it and gone.
@@ -925,19 +912,8 @@ final class NotchController {
         }
         if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
         if model.expanded == .recognition, let focus = model.keys.focus, activityControls?.contains(focus) == false { model.keys.clear() }
-        // Listening, or no song found, it stays beside the camera: it opens only when clicked, or
-        // started from Glance (see `recognizeMusic`), as every live activity with a closed view does
-        // (the user, 2026-11-28).
-    }
-
-    /// Called only by an explicit Recognize Music command; opening an existing activity is inert.
-    func recognizeMusic() {
-        guard !tucked, !locked else { return }
-        MusicRecognitionActivity.shared.recognize()
-        guard MusicRecognitionActivity.shared.isPresented else { return }
-        show(recognition: MusicRecognitionActivity.shared.state, identity: MusicRecognitionActivity.shared.identity)
-        model.dismissed.remove(.recognition)
-        openActivity(.recognition)
+        // Listening, or no song found, it stays beside the camera: it opens only when clicked, as
+        // every live activity with a closed view does (the user, 2026-11-28).
     }
 
     private func show(shortcut shown: ShortcutShown?) {
@@ -951,16 +927,6 @@ final class NotchController {
         }
         if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
         if model.expanded == .shortcut, let focus = model.keys.focus, activityControls?.contains(focus) == false { model.keys.clear() }
-    }
-
-    /// Selecting an existing run never starts another invocation.
-    func openShortcut(runID: UUID) {
-        guard canLaunchActivity, ShortcutActivity.shared.runs.contains(where: { $0.id == runID }) else { return }
-        ShortcutActivity.shared.select(runID)
-        guard let shown = ShortcutActivity.shared.shown, shown.run.id == runID else { return }
-        show(shortcut: shown)
-        model.dismissed.remove(.shortcut)
-        openActivity(.shortcut)
     }
 
     private func show(alarm shown: AlarmShown?) {
@@ -1016,7 +982,7 @@ final class NotchController {
 
     /// Opens to an activity by itself, for a while or until it's done, unless the notch is already
     /// open for something else or tucked away.
-    private func present(_ activity: NotchModel.Activity, for seconds: Double?, onCollapse: (() -> Void)? = nil) {
+    private func present(_ activity: NotchModel.Activity, for seconds: Double?) {
         if model.state == .open {
             // Opened by the pointer or the keyboard: left as it is.
             guard holds.contains(.presented) else { return }
@@ -1038,7 +1004,7 @@ final class NotchController {
                 model.pageStretch = 0
             }
             holds.insert(.presented)
-            model.open(onCollapse: onCollapse)
+            model.open()
             startPolling()
         }
         presentTask?.cancel()
@@ -2014,20 +1980,6 @@ final class NotchController {
         return true
     }
 
-    private func openActivity(_ activity: NotchModel.Activity) {
-        guard !tucked, !locked, model.openableActivities.contains(activity) else { return }
-        model.keys.clear()
-        if model.state != .open {
-            present(activity, for: nil, onCollapse: activity == .music ? { Opening.tap() } : Opening.openingTap)
-        } else {
-            _ = model.selectActivity(activity, onCollapse: activity == .music ? { Opening.tap() } : Opening.openingTap)
-        }
-        holds.remove(.presented)
-        holds.insert(.keyboard)
-        if let first = activityControls?.first { model.keys.focus(on: first) }
-        takeKeys()
-    }
-
     /// Up or down on Sound Output: the sound of the app playing, by a tenth, said to VoiceOver. Music's
     /// and Spotify's own volume is read afresh first, unless it's only just been turned.
     private func turnSound(by step: Double) -> Bool {
@@ -2602,150 +2554,6 @@ final class NotchController {
         ![.call, .screenRecording, .screenSharing, .voiceMemo, .recognition, .alarm].contains(activity)
     }
 
-    /// From the menu, asked by name: what's announced folds away, or the notch's activity steps away
-    /// for a moment, whatever it is, and an opened notch closes first.
-    private func putAway(_ target: PutAwayTarget) {
-        let wasOpen = model.state == .open
-        if wasOpen { close(holdUntilExit: true) }
-        switch target {
-        case .alert(let kind):
-            if kind == .timerDone {
-                ClockActivity.shared.dismissRing()
-            } else if let alert = model.alert, alert.kind == kind {
-                Activities.shared.dismiss(id: alert.id)
-            }
-        case .activity(let activity):
-            dismiss(activity)
-        }
-        if !wasOpen { close(holdUntilExit: true) }
-    }
-
-    /// The menu's words and its action resolve the same visible content. An expanded player uses
-    /// nil for Music, and a pending announcement behind it is not what the menu puts away.
-    enum PutAwayTarget: Equatable {
-        case alert(NotchAlert.Kind)
-        case activity(NotchModel.Activity)
-    }
-
-    nonisolated static func putAwayTarget(
-        state: NotchState, page: NotchPage, expanded: NotchModel.Activity?,
-        alert: NotchAlert.Kind?, first: NotchModel.Activity?, hasMedia: Bool
-    ) -> PutAwayTarget? {
-        if state == .open {
-            guard page == .player else { return nil }
-            if let expanded { return .activity(expanded) }
-            return hasMedia ? .activity(.music) : nil
-        }
-        if let alert { return .alert(alert) }
-        return first.map(PutAwayTarget.activity)
-    }
-
-    /// What the right-click menu offers to put away, as a swipe up on the notch would: its live
-    /// activity, a call coming in, or Low Battery. None while there's nothing, or for a timer that's
-    /// rung, which the menu stops itself.
-    var putAwayCommand: (title: String, action: () -> Void)? {
-        Self.putAwayCommand(model: model, nowPlaying: nowPlaying) { [weak self] in self?.putAway($0) }
-    }
-
-    /// Menu tracking doesn't stop source updates. Keep the display and the particular item the
-    /// title named; if it ended or was replaced, the old command must not hide its successor.
-    static func putAwayCommand(
-        model: NotchModel, nowPlaying: NowPlaying, hide: @escaping (PutAwayTarget) -> Void
-    ) -> (title: String, action: () -> Void)? {
-        guard
-            let target = putAwayTarget(
-                state: model.state, page: model.page, expanded: model.expanded,
-                alert: model.alert?.kind, first: model.activities.first, hasMedia: nowPlaying.hasMedia),
-            let identity = putAwayIdentity(target, model: model, nowPlaying: nowPlaying)
-        else { return nil }
-        let title: String?
-        switch target {
-        case .alert(let kind): title = putAwayTitle(alert: kind, first: nil)
-        case .activity(let activity): title = putAwayTitle(alert: nil, first: activity)
-        }
-        guard let title else { return nil }
-        return (
-            title,
-            {
-                guard putAwayIdentity(target, model: model, nowPlaying: nowPlaying) == identity else { return }
-                hide(target)
-            }
-        )
-    }
-
-    private struct PutAwayIdentity: Equatable {
-        enum Content: Equatable {
-            case alert(UUID)
-            case call(CallShown)
-            case screenRecording(ScreenRecording)
-            case screenSharing(ScreenSharing)
-            case voiceMemo(VoiceMemo)
-            case music(app: String?, title: String, artist: String, album: String)
-            case airdrop(String)
-            case timer(NotchTimer.State)
-            case stopwatch(Stopwatch)
-            case alarm(String)
-            case recognition(UUID)
-            case shortcut(UUID)
-        }
-        let arrival: Int?
-        let content: Content
-    }
-
-    private static func putAwayIdentity(_ target: PutAwayTarget, model: NotchModel, nowPlaying: NowPlaying) -> PutAwayIdentity? {
-        let content: PutAwayIdentity.Content?
-        let arrival: Int?
-        switch target {
-        case .alert(let kind):
-            guard let alert = model.alert, alert.kind == kind else { return nil }
-            return PutAwayIdentity(arrival: nil, content: .alert(alert.id))
-        case .activity(let activity):
-            arrival = model.arrival(of: activity)
-            switch activity {
-            case .call: content = model.call.map(PutAwayIdentity.Content.call)
-            case .screenRecording: content = model.screenRecording.map(PutAwayIdentity.Content.screenRecording)
-            case .screenSharing: content = model.screenSharing.map(PutAwayIdentity.Content.screenSharing)
-            case .voiceMemo: content = model.voiceMemo.map(PutAwayIdentity.Content.voiceMemo)
-            case .music:
-                content =
-                    nowPlaying.hasMedia
-                    ? .music(app: nowPlaying.appBundleID, title: nowPlaying.title, artist: nowPlaying.artist, album: nowPlaying.album) : nil
-            case .airdrop: content = model.airdrop.map { .airdrop($0.id) }
-            case .timer: content = model.timer.map(PutAwayIdentity.Content.timer)
-            case .stopwatch: content = model.stopwatch.map(PutAwayIdentity.Content.stopwatch)
-            case .alarm: content = model.alarm.map { .alarm($0.alarm.id) }
-            case .recognition: content = model.recognition == nil ? nil : model.recognitionIdentity.map(PutAwayIdentity.Content.recognition)
-            case .shortcut: content = model.shortcut.map { .shortcut($0.run.id) }
-            }
-        }
-        return content.map { PutAwayIdentity(arrival: arrival, content: $0) }
-    }
-
-    nonisolated static func putAwayTitle(alert: NotchAlert.Kind?, first: NotchModel.Activity?) -> String? {
-        if let alert {
-            switch alert {
-            case .incomingCall: return String(localized: "Hide Call")
-            case .lowBattery: return String(localized: "Hide Low Battery")
-            case .alarm: return String(localized: "Hide Alarm")
-            default: return nil
-            }
-        }
-        switch first {
-        case .call: return String(localized: "Hide Call")
-        case .screenRecording: return String(localized: "Hide Screen Recording")
-        case .screenSharing: return String(localized: "Hide Screen Sharing")
-        case .voiceMemo: return String(localized: "Hide Voice Memo")
-        case .music: return String(localized: "Hide Music")
-        case .airdrop: return String(localized: "Hide AirDrop")
-        case .timer: return String(localized: "Hide Timer")
-        case .stopwatch: return String(localized: "Hide Stopwatch")
-        case .alarm: return String(localized: "Hide Alarm")
-        case .recognition: return String(localized: "Hide Music Recognition")
-        case .shortcut: return String(localized: "Hide Shortcut")
-        case nil: return nil
-        }
-    }
-
     /// The pointer's on an announcement, which waits for it while it has a button.
     var holdsAlert: Bool {
         model.alert != nil && (model.hoveredButton != nil || interactiveZone.contains(NSEvent.mouseLocation))
@@ -3182,8 +2990,6 @@ final class NotchEventView: NSView {
     var onTap: (@MainActor (CGPoint) -> Void)?
     /// A finger, or two, dragged on the notch.
     var onPan: (@MainActor (NSPanGestureRecognizer) -> Void)?
-    /// The notch's menu, for a right-click, or a finger held on it.
-    var contextMenu: (@MainActor () -> NSMenu?)?
     /// Something dragged over the notch, and dropped on it.
     /// With where it is, in this view's points, and whether it came from the tray itself.
     var onDragMoved: (@MainActor (NSPasteboard, CGPoint, Bool) -> NSDragOperation)?
@@ -3243,8 +3049,6 @@ final class NotchEventView: NSView {
     override func scrollWheel(with event: NSEvent) { onScroll?(event) }
     override func mouseMoved(with event: NSEvent) { onMouseMoved?() }
     override func mouseExited(with event: NSEvent) { onMouseMoved?() }
-    /// Shown by AppKit for a right-click, and for a finger held on the notch.
-    override func menu(for event: NSEvent) -> NSMenu? { contextMenu?() }
 
     private func screenPoint(_ inWindow: CGPoint) -> CGPoint {
         window?.convertPoint(toScreen: inWindow) ?? inWindow

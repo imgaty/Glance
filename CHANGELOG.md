@@ -10,6 +10,13 @@
 
 ### Live Activities
 
+- Removed the notch's right-click menu: right-clicking the notch, or holding a
+  finger on it, no longer shows a menu, while each item in the tray keeps its
+  own. What a live activity does is on the activity itself, song searches and
+  shortcuts started from Control Center, Siri or the Shortcuts app still show
+  in the notch, and in builds made from source **Try a Live Activity** moved
+  to the menu bar menu.
+
 - Added the volume, the display's brightness and the keyboard's to the notch on
   macOS 27.3 as you press their keys, as macOS's own banners show them: a symbol
   and a slider in 16 steps. They come in place of whatever the notch shows,
