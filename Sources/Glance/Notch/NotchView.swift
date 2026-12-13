@@ -472,20 +472,6 @@ final class NotchModel: ObservableObject {
     /// Swiped away, each until it changes: Clock's timer or stopwatch, AirDrop. Music's
     /// goes with `activity`.
     @Published var dismissed: Set<Activity> = []
-    /// Stepped aside while their own app is in front on this display, or covers it (see `AppInFront`).
-    @Published var appHidden: Set<Activity> = []
-    /// The activities going on whose app is in front, or covers this display, worked out afresh.
-    var appsInFront: (() -> Set<Activity>)?
-
-    /// Brings `appHidden` up to date, in whatever change is under way, so an activity that starts
-    /// while its app is in front never comes in at all, rather than coming in and stepping aside a
-    /// moment later. Not while the notch is open, whose page stays as it is.
-    func settleAppHidden() {
-        guard state != .open, let appsInFront else { return }
-        let hidden = appsInFront()
-        guard hidden != appHidden else { return }
-        appHidden = hidden
-    }
 
     /// Those showing now, in the order they started: every one going on, whatever else is. The first
     /// has the notch, the second is detached beside it, and the rest wait their turn.
@@ -509,7 +495,7 @@ final class NotchModel: ObservableObject {
         if alarm != nil { shown.append(.alarm) }
         if recognition != nil { shown.append(.recognition) }
         if shortcut != nil { shown.append(.shortcut) }
-        let ordered = shown.filter { !dismissed.contains($0) && !appHidden.contains($0) }.enumerated()
+        let ordered = shown.filter { !dismissed.contains($0) }.enumerated()
             .sorted { (arrivals[$0.element] ?? .max, $0.offset) < (arrivals[$1.element] ?? .max, $1.offset) }.map(\.element)
         return Self.searchBeforeMusic(ordered)
     }
@@ -719,8 +705,7 @@ final class NotchModel: ObservableObject {
         // a moment before it gains a digit (see `ahead`).
         if activities.first == .call, let call { return ahead { CallLayout.wing(for: call, restingHeight: h, at: $0) } }
         if let recording = activities.first.flatMap(recording(of:)) { return ahead { RecordingLook.wing(for: recording, restingHeight: h, at: $0) } }
-        // Only while the song shows in the notch, which it takes as it's announced: stepped aside,
-        // the notch would widen with nothing in it.
+        // Only while the song shows in the notch, which it takes as it's announced.
         if activity, pop, musicShown { return max(popWing, resting) }
         // A timer or the stopwatch with the notch. A timer with another activity detached keeps its
         // time beside its ring, squeezed.

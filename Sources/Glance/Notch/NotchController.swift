@@ -475,8 +475,8 @@ final class NotchController {
         }
         if ActivityBench.scene == nil, let display = displayNumber {
             sharingShownWatch = model.$screenSharing.map { $0 != nil }
-                .combineLatest(model.$dismissed.map { $0.contains(.screenSharing) }, model.$appHidden.map { $0.contains(.screenSharing) })
-                .map { shared, dismissed, stepped in shared && !dismissed && !stepped }
+                .combineLatest(model.$dismissed.map { $0.contains(.screenSharing) })
+                .map { shared, dismissed in shared && !dismissed }
                 .removeDuplicates()
                 .sink { [id = ObjectIdentifier(self)] shows in
                     MainActor.assumeIsolated { SharingPillCover.shared.notch(id, on: display, shows: shows) }
@@ -623,8 +623,6 @@ final class NotchController {
                     }
                 }
         }
-        model.appsInFront = { [weak self] in self?.activitiesForAppsInFront() ?? [] }
-        watchAppsInFront()
         settingsWatch = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .map { _ in UserDefaults.standard.bool(forKey: Preferences.liveActivity) && LiveActivityPlace.allows(Preferences.liveActivity) }
             .removeDuplicates()
@@ -668,8 +666,6 @@ final class NotchController {
         presentTask?.cancel()
         model.cancelActivityTransition()
         returns.values.forEach { $0.cancel() }
-        appsInFrontTimer?.invalidate()
-        appsInFrontWatch = []
         [
             playingWatch, titleWatch, settingsWatch, songWatch, alertWatch, timerWatch,
             clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch, sharingWatch, sharingShownWatch,
@@ -2790,59 +2786,6 @@ final class NotchController {
             }
         }
     }
-
-    /// Each activity's app coming to the front or going, at once; windows filling or leaving the
-    /// display, which say nothing, within a second.
-    private func watchAppsInFront() {
-        let center = NSWorkspace.shared.notificationCenter
-        appsInFrontWatch = [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification].map { name in
-            center.publisher(for: name).sink { [weak self] _ in MainActor.assumeIsolated { self?.stepAsideForApps() } }
-        }
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.stepAsideForApps() } }
-        timer.tolerance = 0.3
-        RunLoop.main.add(timer, forMode: .common)
-        appsInFrontTimer = timer
-    }
-
-    /// Steps each activity aside while its app is in front on this display or covers it, and brings it
-    /// back after, with the same motion as one swiped away. Not while the notch is open, whose page
-    /// stays as it is; it's done once it closes. An activity that starts while its app is in front
-    /// is settled as it starts (see `NotchModel.settleAppHidden`), so it never comes in.
-    private func stepAsideForApps() {
-        guard model.state != .open else { return }
-        let hidden = activitiesForAppsInFront()
-        guard hidden != model.appHidden else { return }
-        let leaving = !hidden.subtracting(model.appHidden).isEmpty
-        model.changeActivityPresentation(animation: leaving ? IslandMotion.fold : IslandMotion.open) { model.appHidden = hidden }
-    }
-
-    /// The activities going on whose app is in front on this display, or has a window covering it.
-    private func activitiesForAppsInFront() -> Set<NotchModel.Activity> {
-        let sources = AppInFront.sources(
-            call: model.call, timer: model.timer != nil, stopwatch: model.stopwatch != nil,
-            voiceMemo: model.voiceMemo != nil, shortcut: model.shortcut != nil)
-        guard !sources.isEmpty else {
-            if !model.appHidden.isEmpty { NotchModel.log.notice("Stepped aside for their app: [], nothing from an app") }
-            return []
-        }
-        let frames = AppInFront.frames(of: screen)
-        let windows = AppInFront.windows()
-        let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        // In front only on the display its window is on.
-        let screens = NSScreen.screens.map { AppInFront.frames(of: $0).screen }
-        let here = AppInFront.display(of: frontmost, windows: windows, screens: screens) == frames.screen
-        let covering = AppInFront.covering(windows: windows, screen: frames.screen, visible: frames.visible)
-        let hidden = AppInFront.hidden(sources: sources, frontmost: here ? frontmost : nil, covering: covering)
-        if hidden != model.appHidden {
-            NotchModel.log.notice(
-                "Stepped aside for their app: \(hidden.map(\.rawValue).sorted(), privacy: .public), front \(frontmost ?? "none", privacy: .public) \(here ? "here" : "elsewhere", privacy: .public), covering \(covering ?? "none", privacy: .public)"
-            )
-        }
-        return hidden
-    }
-
-    private var appsInFrontWatch: [AnyCancellable] = []
-    private var appsInFrontTimer: Timer?
 
     /// How long a swiped away live activity stays away while it's still going.
     static let swipedAway: Duration = .seconds(2)

@@ -16,10 +16,6 @@
   which comes back a second after the last press. Turn them off with `Volume and
   Brightness` in **Settings > Live Activities**.
 
-- Changed music to stay in the notch whatever app is in front, as on Apple's
-  MacBook Pro, rather than stepping aside while the app playing it is in front
-  or fills the display.
-
 - Added calls through your iPhone as macOS 27.3 shows them, a banner under the
   menu bar and then a pill in it: the notch shows the call in their place,
   with Accept and Decline, and macOS's banner and pill stay out of sight. A
@@ -36,28 +32,11 @@
   bar, with the call missing from the notch, when macOS put the banner back as
   it opened.
 
-- Fixed a phone call through your iPhone not stepping aside while `Phone` is in
-  front, where macOS 27.3 places calls. It now steps aside for `Phone` and for
-  `FaceTime`.
-
-- Fixed a live activity staying aside for an app filling the display while
-  another app's window in front of it hid much of it, such as a call missing
-  from the notch while you worked in another app over a zoomed `Discord`.
-
 - Changed music recognition's waveform to show what it hears as the player's
   waveform shows music, bass to treble, in Shazam's blue, and a song it finds
   to come in with its cover already loaded, the waveform fading into it. With
   the notch open, listening fades out, the notch takes the song's size and the
   song fades in, and closing it leaves the song beside the camera.
-
-- Added a live activity stepping aside while its own app is in front, as on
-  the iPhone, on the display that app's frontmost window is on, and on a
-  display where one of that app's windows is full screen or fills it: a call
-  for its app, a timer or the stopwatch for `Clock`, a voice memo for
-  `Voice Memos` and a shortcut for `Shortcuts`. The notch on any other display
-  keeps showing it. One that starts while its app is in front doesn't show at
-  all, and each comes back once you switch away. A call that rings and an
-  alarm always show.
 
 - Changed a new song beside other live activities to fold them all into the
   notch together, show the song's cover, name and artist in the notch, and
