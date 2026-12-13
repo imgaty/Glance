@@ -2152,22 +2152,30 @@ struct ControlFrames: PreferenceKey {
 extension View {
     /// Lets clicks inside this view reach it instead of the notch's own press-and-close handling.
     /// Off while the view is hidden, so clicks there aren't taken from what's showing.
-    func notchControl(enabled: Bool = true) -> some View {
-        modifier(NotchControl(enabled: enabled))
+    /// Cut off at `clip`'s edges, a coordinate space it's in, it's a control only where it shows.
+    func notchControl(enabled: Bool = true, clip: NamedCoordinateSpace? = nil) -> some View {
+        modifier(NotchControl(enabled: enabled, clip: clip))
     }
 }
 
 private struct NotchControl: ViewModifier {
     let enabled: Bool
+    let clip: NamedCoordinateSpace?
     /// Off for the whole page that isn't showing: the player under the tray, or the tray under it.
     @Environment(\.notchControls) private var pageShown
 
     func body(content: Content) -> some View {
         content.background(
             GeometryReader { proxy in
-                Color.clear.preference(
-                    key: ControlFrames.self, value: enabled && pageShown ? [proxy.frame(in: .named(ControlFrames.space))] : [])
+                Color.clear.preference(key: ControlFrames.self, value: enabled && pageShown ? frames(proxy) : [])
             })
+    }
+
+    private func frames(_ proxy: GeometryProxy) -> [CGRect] {
+        let whole = proxy.frame(in: .named(ControlFrames.space))
+        guard let clip, let shown = proxy.bounds(of: clip) else { return [whole] }
+        let part = CGRect(origin: .zero, size: proxy.size).intersection(shown)
+        return part.isEmpty ? [] : [part.offsetBy(dx: whole.minX, dy: whole.minY)]
     }
 }
 

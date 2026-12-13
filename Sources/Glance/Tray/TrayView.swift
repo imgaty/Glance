@@ -247,7 +247,11 @@ struct TrayView: View {
         // the left and scrolls.
         .frame(width: width, height: Shelf.tile.height, alignment: reach > 0 ? .leading : .center)
         .mask { EdgeFade(start: scroll > 1, end: scroll < reach - 1) }
+        // Past its edges, an item can't be seen, and can't be clicked or dragged either.
+        .coordinateSpace(Self.rowSpace)
     }
+
+    fileprivate static let rowSpace = NamedCoordinateSpace.named("tray row")
 
     // MARK: Empty
 
@@ -326,7 +330,7 @@ private struct ItemTile: View {
             TileInteraction(item: item, tray: tray, live: isVisible)
         }
         .animation(.easeOut(duration: 0.12), value: chosen)
-        .notchControl(enabled: isVisible)
+        .notchControl(enabled: isVisible, clip: TrayView.rowSpace)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(TrayItemPicture.title(of: item))
         .accessibilityValue(TrayItemPicture.detail(of: item, in: tray))

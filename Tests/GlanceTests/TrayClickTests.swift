@@ -43,7 +43,7 @@ struct TrayClickTests {
         let window = NSWindow(
             contentRect: CGRect(origin: CGPoint(x: -4000, y: -4000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = events
-        #expect(await eventually { model.controlFrames.filter { $0.size == Shelf.tile }.count >= min(count, 7) })
+        #expect(await eventually { model.controlFrames.filter { $0.size == Shelf.tile }.count >= min(count, Shelf.most) })
         // The window is handed back too: let go of, it would leave the notch with nowhere to be.
         return (tray, model, events, window)
     }
@@ -82,6 +82,32 @@ struct TrayClickTests {
                 }
             }
             #expect(tray.items.contains(item))
+        }
+    }
+
+    @Test("An item cut off at the notch's edge is taken by what shows of it alone, never from beside the notch", arguments: [0, 90, 1000])
+    func cutOffAtTheEdge(scroll: CGFloat) async throws {
+        let (tray, model, events, window) = try await notch(count: 12)
+        defer { withExtendedLifetime(window) {} }
+        let reach = Shelf.reach(count: 12, in: model.trayWidth)
+        model.trayScroll = min(scroll, reach)
+        let width = model.trayWidth, left = (900 - width) / 2, right = left + width
+        let row = 32 + PlayerLayout.cameraGap + Shelf.tile.height / 2
+        // The notch's corners reach past its sides at the top, and its window takes clicks as far.
+        #expect(model.metrics.totalWidth > width)
+        func item(_ x: CGFloat) -> TrayItem? { (target(CGPoint(x: x, y: row), in: events) as? TileInteractionView)?.item }
+        // What's at each edge, once the row's there: the first or the last item whole, or part of one.
+        let step = Shelf.tile.width + Shelf.spacing
+        func expected(_ x: CGFloat) -> TrayItem? {
+            let along = x - left + model.trayScroll - Shelf.inset
+            let index = Int((along / step).rounded(.down))
+            return along >= 0 && along - CGFloat(index) * step < Shelf.tile.width && tray.items.indices.contains(index) ? tray.items[index] : nil
+        }
+        let inside = Array(stride(from: left + 1.5, to: right, by: 7))
+        #expect(await eventually { inside.allSatisfy { item($0)?.id == expected($0)?.id } })
+        for past in stride(from: CGFloat(0.5), to: 200, by: 4) {
+            #expect(item(left - past) == nil, "\(past) left of the notch")
+            #expect(item(right + past) == nil, "\(past) right of the notch")
         }
     }
 

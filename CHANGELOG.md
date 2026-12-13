@@ -760,6 +760,9 @@
 - Fixed the notch closing as soon as Siri was asked something in the
   **Ask Siri** field of an item's menu, before Siri could see the tray. It now
   stays open while Siri's panel is up, and Siri can read what's in it.
+- Fixed items scrolled out of sight past the tray's edges still taking clicks
+  and drags from beside the notch. An item cut off at an edge now answers only
+  where it shows.
 - Clarified clipboard privacy: Glance skips copies marked private and copies
   from known password managers.
 
