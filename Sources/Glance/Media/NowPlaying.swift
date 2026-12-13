@@ -142,15 +142,19 @@ final class NowPlaying: ObservableObject {
     /// players report where they were a moment ago, not where they stopped. Further, it was moved.
     private nonisolated static let pausedSlip = 5.0
 
-    /// Where a paused song stays: where it's shown, unless the report says it was moved.
     /// Where a report puts the song: where it says, or where it was if it doesn't say and it's the
     /// same song; a new song without one starts at the beginning.
     nonisolated static func reportedPosition(_ reported: Double?, shown: Double, sameSong: Bool) -> Double {
         reported ?? (sameSong ? shown : 0)
     }
 
-    nonisolated static func pausedPosition(reported: Double, shown: Double) -> Double {
-        abs(reported - shown) < pausedSlip ? shown : reported
+    /// Where a paused song stays: where it's shown, unless the report says it was moved. `movedOn`:
+    /// where the report puts it now, when it still says the song moves, from where it was then;
+    /// taken as where it stopped, it put the bar back where the song last started, then forward
+    /// again as the next report came (the user, 2026-12-13).
+    nonisolated static func pausedPosition(reported: Double, movedOn: Double? = nil, shown: Double) -> Double {
+        let same = abs(reported - shown) < pausedSlip || movedOn.map { abs($0 - shown) < pausedSlip } == true
+        return same ? shown : reported
     }
 
     func position(at date: Date) -> Double {
@@ -652,6 +656,7 @@ final class NowPlaying: ObservableObject {
         composer = report["composer"] as? String ?? ""
         duration = report["duration"] as? Double ?? 0
         let playing = report["playing"] as? Bool ?? false
+        let wasPlaying = isPlaying
         // A report sent before the click arrived would undo it; ignore it while the hold lasts.
         let stale = heldPlaying.map { $0.value != playing && Date.now < $0.until } ?? false
         if !stale {
@@ -660,13 +665,22 @@ final class NowPlaying: ObservableObject {
         }
         // Around play and pause some reports leave the position out: the song stays where it is.
         let reported = Self.reportedPosition(report["elapsed"] as? Double, shown: shown, sameSong: sameSong)
-        rate = (report["rate"] as? Double).flatMap { $0 > 0 ? $0 : nil } ?? 1
+        let reportedRate = report["rate"] as? Double
+        let stamped = (report["timestamp"] as? Double).map(Date.init(timeIntervalSince1970:))
+        rate = reportedRate.flatMap { $0 > 0 ? $0 : nil } ?? 1
         if isPlaying {
             elapsed = reported
-            reportedAt = report["elapsed"] == nil ? .now : (report["timestamp"] as? Double).map(Date.init(timeIntervalSince1970:)) ?? .now
+            // macOS says whether a song plays apart from where it is, and the first can come first:
+            // just started, a report can still say it's stopped, since it was paused. It plays from
+            // there from now, rather than for all the time it was paused.
+            let stillStopped = !wasPlaying && reportedRate == 0
+            reportedAt = report["elapsed"] == nil || stillStopped ? .now : stamped ?? .now
         } else {
-            // The clock and the lyrics stay where the song stopped, rather than stepping back.
-            elapsed = Self.pausedPosition(reported: reported, shown: shown)
+            // The clock and the lyrics stay where the song stopped, rather than stepping back. Just
+            // paused, a report can still say where the song was as it last started, moving: from
+            // there, it's where it's shown.
+            let movedOn = (reportedRate ?? 0) > 0 && report["elapsed"] != nil ? stamped.map { reported + Date.now.timeIntervalSince($0) * rate } : nil
+            elapsed = Self.pausedPosition(reported: reported, movedOn: movedOn, shown: shown)
             reportedAt = .now
         }
         let app = report["app"] as? String

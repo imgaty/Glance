@@ -67,6 +67,44 @@ struct LyricsSearchTests {
         #expect(NowPlaying.pausedPosition(reported: 0, shown: 42) == 0)
     }
 
+    @Test("Told it's paused before where, a song stays where it's shown")
+    func pausedBeforeWhere() {
+        // Still where it started a minute ago, moving: that's where it's shown now.
+        #expect(NowPlaying.pausedPosition(reported: 10, movedOn: 70.3, shown: 70) == 70)
+        // Moved while paused, wherever it was going.
+        #expect(NowPlaying.pausedPosition(reported: 120, movedOn: nil, shown: 70) == 120)
+        #expect(NowPlaying.pausedPosition(reported: 10, movedOn: 180, shown: 70) == 10)
+    }
+
+    /// A report as macOS's helper sends it, for a song that isn't looked up.
+    static func report(playing: Bool, elapsed: Double, rate: Double, at stamp: Date) -> [String: Any] {
+        ["title": "Song", "artist": "Artist", "duration": 300.0, "playing": playing, "elapsed": elapsed, "rate": rate, "timestamp": stamp.timeIntervalSince1970]
+    }
+
+    @Test("Pausing and playing, the bar stays where the song is while the reports catch up")
+    @MainActor func pauseAndPlay() {
+        let player = NowPlaying(followsPlayers: false)
+        let started = Date.now.addingTimeInterval(-60)
+        player.apply(Self.report(playing: true, elapsed: 10, rate: 1, at: started))
+        let shown = player.position(at: .now)
+        #expect(abs(shown - 70) < 0.5)
+        // Paused: told so before where, the report still where the song started, moving.
+        player.apply(Self.report(playing: false, elapsed: 10, rate: 1, at: started))
+        #expect(abs(player.position(at: .now) - shown) < 0.01)
+        // Then where it stopped.
+        player.apply(Self.report(playing: false, elapsed: 70.2, rate: 0, at: .now))
+        #expect(abs(player.position(at: .now) - shown) < 0.01)
+        // Played two minutes later: told so before where, the report still where it was paused,
+        // and when, stopped.
+        let paused = Date.now.addingTimeInterval(-120)
+        player.apply(Self.report(playing: false, elapsed: 70, rate: 0, at: paused))
+        player.apply(Self.report(playing: true, elapsed: 70, rate: 0, at: paused))
+        #expect(abs(player.position(at: .now) - 70) < 0.5)
+        // Then it plays from there.
+        player.apply(Self.report(playing: true, elapsed: 70, rate: 1, at: .now))
+        #expect(abs(player.position(at: .now) - 70) < 0.5)
+    }
+
     @Test("A report that leaves the position out keeps the song where it is, unless it's a new song")
     func missingPosition() {
         #expect(NowPlaying.reportedPosition(nil, shown: 95, sameSong: true) == 95)

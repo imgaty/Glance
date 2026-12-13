@@ -496,6 +496,10 @@
 - Fixed the progress bar moving in small jumps, twice a second. It now moves
   smoothly.
 
+- Fixed the progress bar sometimes jumping back and then forward again as a
+  song was paused, or ahead and back as it was played again. It now stays
+  where the song is.
+
 - Changed the Sound button's speaker, with the laptop speakers chosen, to show
   what the volume slider in Sound is set to: at full, three waves, whatever the
   Mac's own volume. It shows muted when the Mac is muted or turned all the way
