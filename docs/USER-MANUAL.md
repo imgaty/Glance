@@ -1109,7 +1109,7 @@ General. Scrolled past its header, General's name moves to the window's title.
 
 | Page | Operation |
 | --- | --- |
-| `About` | Glance's icon and version; in a build made from source, when it was built and from where |
+| `About` | Glance's icon and version; in a build made from source, when it was built and from where; and its copyright |
 | `Software Update` | Looks for a new version as it opens. A new version shows with its size and **Update Now**, and the info button beside it shows what's new; while it downloads, a bar shows how much has come, and **Cancel** stops it. Under it, `Update automatically` looks for, downloads and installs new versions on its own. A red badge on its row means a new version waits |
 | `Permissions` | Each permission, with why it's asked and a switch that's on while it's allowed: turning one on asks for it, and turning it off takes it back. macOS keeps control of `Music` and `Spotify` as one permission, so turning off either turns off both. Under them, `Open at login` starts Glance when you log in |
 

@@ -780,6 +780,10 @@
 
 ### Settings
 
+- Changed **Settings > General > About** to be laid out as macOS's own About:
+  a larger icon over Glance's name and version, then when it was built and
+  from where, its date written out, in a build made from source. Added the
+  copyright at the end.
 - Changed Settings to remember the last page and keep visited pages ready.
   Added **View** menu navigation and **Help > Glance Help**.
 - Added interactive previews for Live Activities, the tray and new audio.

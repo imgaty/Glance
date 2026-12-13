@@ -8,54 +8,72 @@
 import AppKit
 import SwiftUI
 
-/// As System Settings' About (macOS 27.3, measured 2026-12-04): the picture, the name in large type
-/// with the version under it, over the page rather than in a group; then, in builds made from
-/// source, when and from where.
+/// As System Settings' About (macOS 27.3, its frames read from it on 2026-12-13): the picture at
+/// 128 points, the name in large type under it and a line in small, faint type under that, over the
+/// page rather than in a group. In builds made from source, a group right under it, as About's first
+/// is: when it was built and where from, each a row with its value across from its name. At the
+/// end, as About ends, the copyright, small and centered (the user, 2026-12-13).
 struct AboutPage: View {
     var body: some View {
         Form {
+            Section {
+            } header: {
+                AboutHeader()
+            }
             if let source = BuildInfo.sourceDirectory {
                 Section {
-                    LabeledContent("Built", value: BuildInfo.date ?? "")
+                    LabeledContent("Built", value: BuildInfo.built ?? "")
                     LabeledContent("Source") {
-                        Text(source.path(percentEncoded: false))
+                        Text(verbatim: source.path(percentEncoded: false))
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .textSelection(.enabled)
                     }
-                } header: {
-                    AboutHeader()
                 }
-            } else {
-                Section {
-                } header: {
-                    AboutHeader()
-                }
+            }
+            Section {
+            } footer: {
+                AboutCopyright()
             }
         }
     }
 }
 
+/// As About's: 128 points across, 10 below the top, which in a form's first header is 12 above where
+/// its header starts; the name 2 below in 26-point bold; then 2 below in 11-point tertiary, the
+/// version, where About says what the Mac is; and the first group 20 below that, 9 of them the
+/// form's own.
 private struct AboutHeader: View {
     var body: some View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 96, height: 96)
+                .frame(width: 128, height: 128)
                 .accessibilityHidden(true)
             Text(verbatim: "Glance")
                 .font(.system(size: 26, weight: .bold))
                 .foregroundStyle(.primary)
-                .padding(.top, 12)
+                .padding(.top, 2)
             Text("Version \(BuildInfo.version)")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .padding(.top, 2)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 24)
-        .padding(.bottom, 20)
+        .padding(.top, -2)
+        .padding(.bottom, 1)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The copyright, small and centered at the end of the page, as About's last line is.
+private struct AboutCopyright: View {
+    var body: some View {
+        Text(verbatim: "© 2026 Gaty")
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
     }
 }
 

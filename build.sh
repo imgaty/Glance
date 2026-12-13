@@ -105,7 +105,7 @@ done
 if ! $RELEASE; then
     # Lets the running app find its way back here for the Rebuild menu item.
     /usr/libexec/PlistBuddy -c "Add :GlanceSourceDirectory string $PWD" "$PLIST"
-    /usr/libexec/PlistBuddy -c "Add :GlanceBuildDate string $(date '+%b %-d at %H:%M:%S')" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Add :GlanceBuildDate string $(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$PLIST"
 fi
 
 # Sign with the Apple Development identity when there is one: unlike an ad-hoc signature it

@@ -14,7 +14,14 @@ enum BuildInfo {
     static var sourceDirectory: URL? {
         string("GlanceSourceDirectory").map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
-    static var date: String? { string("GlanceBuildDate") }
+    private static var date: String? { string("GlanceBuildDate") }
+    /// When it was built, as the Mac writes a date: written as ISO 8601 since 2026-12-13, as
+    /// it stood before that.
+    static var built: String? {
+        guard let date else { return nil }
+        guard let parsed = try? Date(date, strategy: .iso8601) else { return date }
+        return parsed.formatted(date: .long, time: .standard)
+    }
     static var version: String { string("CFBundleShortVersionString") ?? "1.0" }
 
     private static func string(_ key: String) -> String? {
