@@ -220,7 +220,7 @@ final class BackdropEngine: @MainActor ObservableObject {
     /// unless the cover is chosen instead: the warp in, the pulse in full.
     nonisolated static let exciting = true
 
-    private final class Picture {
+    @MainActor private final class Picture {
         var renderer: ArtworkBackdrop?
         var latest: CGImage?
         var drawing = false

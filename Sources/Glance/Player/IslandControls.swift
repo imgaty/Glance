@@ -210,8 +210,11 @@ enum PressedClick {
         return true
     }
 
+    /// Whether the event being handled is the release of a click its press already acted on.
+    static func releasesHandled() -> Bool { releasesHandled(NSApp.currentEvent) }
+
     /// Whether this event is the release of a click its press already acted on.
-    static func releasesHandled(_ event: NSEvent? = NSApp.currentEvent) -> Bool {
+    static func releasesHandled(_ event: NSEvent?) -> Bool {
         guard let event, event.type == .leftMouseUp, event.eventNumber == handled else { return false }
         handled = nil
         return true

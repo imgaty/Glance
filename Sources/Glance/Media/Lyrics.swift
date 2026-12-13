@@ -857,7 +857,7 @@ struct LyricsView: View {
     /// at the top, rather than over the line being sung.
     static let gap: CGFloat = 12
     /// How far the lines are in from the player's side.
-    static let inset: CGFloat = 12
+    nonisolated static let inset: CGFloat = 12
     @Environment(\.lyricsScroll) private var scroll
 
     let isVisible: Bool
