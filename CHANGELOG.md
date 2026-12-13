@@ -882,6 +882,10 @@
 - Improved VoiceOver labels, permission and slider access, disabled states
   and the visibility of text over light covers and glass. Decorative
   pictures and hidden pages no longer expose playback actions.
+- Fixed VoiceOver stopping on unnamed pictures in the open notch, such as the
+  cover, and on the playing app's icon, which does what the cover does. The
+  cover now comes first, named as its tooltip is, the song's title and artist
+  read as text, and the progress bar reads as a slider with the time.
 - Extended Reduce Motion throughout the notch, settings and welcome tour,
   and kept artwork colors readable with Increase Contrast.
 - Added a layered app icon for macOS appearance styles: a glass frame that

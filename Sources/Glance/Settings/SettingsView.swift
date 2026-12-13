@@ -60,7 +60,7 @@ struct SettingsView: View {
                     .clipped()
                     .opacity(shown.showsPreview ? 1 : 0)
                     .allowsHitTesting(shown.showsPreview)
-                    .accessibilityHidden(!shown.showsPreview)
+                    .accessibilityHidden(true, isEnabled: !shown.showsPreview)
                 Pages(page: shown)
                     // What scrolls fades away on its way under the preview, in the margin above the
                     // first group, rather than being cut off at its edge.

@@ -123,6 +123,8 @@ struct HeroArtwork: View {
         // Exactly the square it's given: artwork that isn't square, like a video's thumbnail, is
         // cropped to fill it.
         card(video: video, light: light)
+            // Only a picture: the button over it says what it does, and the title and artist what it is.
+            .accessibilityHidden(true)
             .shadow(color: .black.opacity(shadow), radius: shadowRadius, y: shadowY)
             // The light and the shadow ease in and out, without the cover's bounce.
             .animation(CoverMotion.light, value: coverHovered)
@@ -169,12 +171,10 @@ struct HeroArtwork: View {
                         }
                         .buttonStyle(IslandPress(highlight: false, contactSize: nil))
                         .notchControl(enabled: showsBadge && isOpen)
-                        .accessibilityLabel(
-                            nowPlaying.appBundleID.flatMap(InstalledApps.name).map { String(localized: "Open \($0)") } ?? String(localized: "Open App")
-                        )
-                        .accessibilityHidden(!(showsBadge && isOpen))
                         .position(x: proxy.size.width + past - tile / 2, y: proxy.size.height + past - tile / 2)
                     }
+                    // It goes where the cover goes, which VoiceOver already names with the app.
+                    .accessibilityHidden(true)
                     // Only its fading has timing of its own, as everything in the notch comes and goes;
                     // where it is and how large come with the cover's own motion.
                     .islandFade(isOpen && showsBadge)
@@ -383,9 +383,14 @@ extension HeroArtwork {
         .onHover { coverHovered = $0 && clickable }
         .notchControl(enabled: clickable)
         .allowsHitTesting(clickable)
-        .help(nowPlaying.appBundleID.flatMap(InstalledApps.name).map { String(localized: "Show in \($0)") } ?? String(localized: "Show Where It's Playing"))
-        .accessibilityLabel("Show Where It's Playing")
+        .help(sourceName)
+        .accessibilityLabel(sourceName)
         .accessibilityHidden(!clickable)
+    }
+
+    /// What clicking the cover does, by the app it goes to: one name for the tooltip and VoiceOver.
+    private var sourceName: String {
+        nowPlaying.appBundleID.flatMap(InstalledApps.name).map { String(localized: "Show in \($0)") } ?? String(localized: "Show Where It's Playing")
     }
 }
 

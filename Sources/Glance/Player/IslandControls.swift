@@ -351,13 +351,14 @@ struct Scrubber: View {
         .animation(.easeOut(duration: 0.18), value: hovering)
         .onHover { hovering = $0 }
         .notchControl()
-        // To VoiceOver, a slider: where the song is, and a step back or ahead.
-        .accessibilityElement()
-        .accessibilityLabel("Track Position")
-        .accessibilityValue(spoken)
-        .accessibilityAdjustableAction { direction in
-            let moved = direction == .increment ? fraction + step : fraction - step
-            onCommit(min(max(moved, 0), 1))
+        // To VoiceOver, a slider, said as one: where the song is, and a step back or ahead. Drawn its
+        // own way, with only an adjustable action, it had no role, and VoiceOver didn't say it moves.
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { fraction }, set: { onCommit(min(max($0, 0), 1)) }), in: 0...1, step: step > 0 ? step : 1) {
+                Text("Track Position")
+            }
+            .accessibilityValue(spoken)
+            .disabled(step <= 0)
         }
     }
 }

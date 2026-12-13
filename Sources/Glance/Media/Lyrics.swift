@@ -912,7 +912,7 @@ struct LyricsView: View {
         // Scrolled through, they're where they were left until the song changes.
         .onChange(of: [nowPlaying.title, nowPlaying.artist]) { scroll?.reset() }
         .allowsHitTesting(isVisible)
-        .accessibilityHidden(!isVisible)
+        .accessibilityHidden(true, isEnabled: !isVisible)
     }
 
     /// Centered where the line being sung would be.

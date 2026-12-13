@@ -66,6 +66,8 @@ struct MarqueeText: View {
             // the complete words available even when the visible line scrolls or truncates.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(explicit ? Text("\(text), Explicit") : Text(text))
+            // Read as text, as a `Text` is; drawn its own way, it had no role.
+            .accessibilityAddTraits(.isStaticText)
     }
 
     private func scrolling(overflows: Bool) -> some View {

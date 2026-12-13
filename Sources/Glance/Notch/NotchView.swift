@@ -1496,6 +1496,8 @@ struct NotchView: View {
                 .allowsHitTesting(places == nil && playerShown)
                 .accessibilityElement(children: playerShown ? .contain : .ignore)
                 .accessibilityHidden(true, isEnabled: !playerShown)
+                // Drawn over the pages to fly between them, yet first in the player, as it's seen.
+                .accessibilitySortPriority(1)
             HeroWaveform(
                 isOpen: heroOpen, lyricsShown: model.showsLyrics, lyricsAvailable: model.songPlaying && lyricsOn,
                 toggleLyrics: toggleLyrics
@@ -1709,7 +1711,7 @@ struct NotchView: View {
                 .frame(width: width, height: ExpandedTimerView.height(for: clock, restingHeight: h))
                 .environment(\.notchControls, visible && !activityPreview)
                 .allowsHitTesting(places == nil && visible)
-                .accessibilityHidden(!visible)
+                .accessibilityHidden(true, isEnabled: !visible)
                 .transition(IslandMotion.fade)
             }
         }
@@ -1725,7 +1727,7 @@ struct NotchView: View {
             )
             .environment(\.notchControls, visible && !activityPreview)
             .allowsHitTesting(places == nil && visible)
-            .accessibilityHidden(!visible)
+            .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
     }
@@ -1740,7 +1742,7 @@ struct NotchView: View {
             )
             .environment(\.notchControls, visible && !activityPreview)
             .allowsHitTesting(places == nil && visible)
-            .accessibilityHidden(!visible)
+            .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
     }
@@ -1761,7 +1763,7 @@ struct NotchView: View {
             )
             .environment(\.notchControls, visible && !activityPreview)
             .allowsHitTesting(places == nil && visible)
-            .accessibilityHidden(!visible)
+            .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
     }
@@ -1777,7 +1779,7 @@ struct NotchView: View {
             )
             .environment(\.notchControls, visible && !activityPreview)
             .allowsHitTesting(places == nil && visible)
-            .accessibilityHidden(!visible)
+            .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
     }
@@ -1793,7 +1795,7 @@ struct NotchView: View {
                 camera: model.camera, revealed: visible && !model.recognitionSwapping)
                 .environment(\.notchControls, visible && !activityPreview)
                 .allowsHitTesting(places == nil && visible)
-                .accessibilityHidden(!visible)
+                .accessibilityHidden(true, isEnabled: !visible)
                     .transition(IslandMotion.fade)
         }
     }
@@ -1808,7 +1810,7 @@ struct NotchView: View {
                 )
                 .environment(\.notchControls, visible && !activityPreview)
                 .allowsHitTesting(places == nil && visible)
-                .accessibilityHidden(!visible)
+                .accessibilityHidden(true, isEnabled: !visible)
                 .transition(IslandMotion.fade)
             }
         }
@@ -2155,7 +2157,9 @@ struct PageFade: ViewModifier {
             $0.opacity(hidden ? 0 : 1).blur(radius: hidden ? 4 : 0)
         }
         .allowsHitTesting(!hidden)
-        .accessibilityHidden(hidden)
+        // Hidden only while hidden: `accessibilityHidden(false)` would bring back everything kept
+        // from VoiceOver inside the page, as an outer setting wins.
+        .accessibilityHidden(true, isEnabled: hidden)
     }
 }
 
