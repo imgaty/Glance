@@ -526,7 +526,6 @@ enum Preferences {
 extension UserDefaults {
     @objc dynamic var notchHiddenDisplays: String? { string(forKey: Preferences.notchHiddenDisplays) }
     @objc dynamic var hideInFullScreen: Bool { bool(forKey: Preferences.hideInFullScreen) }
-    @objc dynamic var sameLookEverywhere: Bool { bool(forKey: Preferences.sameLook) }
     @objc dynamic var musicLayout: String? { string(forKey: Preferences.musicLayout) }
     @objc dynamic var notchEnabled: Bool { bool(forKey: Preferences.notchEnabled) }
     @objc dynamic var tray: Bool { bool(forKey: Preferences.tray) }

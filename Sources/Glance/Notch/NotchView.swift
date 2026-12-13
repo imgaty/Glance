@@ -83,8 +83,6 @@ enum FadingGlass {
     /// The black layer's opacity at the top and at the bottom, as DesignLibrary sets it.
     static let topBlack = 1.0
     static let bottomBlack = 0.5
-    /// How much its glass blurs what's behind it, in points.
-    static let blurPoints: CGFloat = 5
 
     /// What Appearance's sliders show while it's on: the clear glass set to them looks as it does,
     /// measured side by side over light text and dark on 2026-12-09. Under black at 0.62 it's as

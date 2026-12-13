@@ -56,10 +56,6 @@ final class PlayerKeys {
     private(set) var presses = 0
     /// Counts the lines moved through, down or back up, with the ring on the lyrics' lines.
     private(set) var lineSteps = 0
-    /// Where the control with the ring is, in the notch's own points, for what opens from it.
-    var focusFrame: CGRect?
-    /// Where something opening from a control goes on the screen, as the notch's window knows.
-    var screenPoint: ((CGRect) -> CGPoint?)?
 
     /// Where Tab or Shift-Tab goes from a control: the next or the one before, and round from one
     /// end to the other. With none, Tab goes to the first and Shift-Tab to the last.
@@ -181,11 +177,6 @@ private struct KeyRing<RingShape: InsettableShape>: ViewModifier {
                     .padding(.vertical, -outset.height)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                    .onGeometryChange(for: CGRect.self) {
-                        $0.frame(in: .named(ControlFrames.space))
-                    } action: {
-                        keys?.focusFrame = $0
-                    }
             }
         }
     }

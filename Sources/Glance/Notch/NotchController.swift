@@ -380,10 +380,6 @@ final class NotchController {
         }
         // Opened without the pointer, as VoiceOver opens a bubble: it stays open with the keyboard, as
         // when opened with a shortcut, until Escape, or the pointer has been on it and gone.
-        model.keys.screenPoint = { [weak self] frame in
-            guard let panel = self?.panel else { return nil }
-            return CGPoint(x: panel.frame.minX + frame.minX, y: panel.frame.maxY - Layout.pastTop - frame.maxY)
-        }
         model.openBubble = { [weak self] in
             guard let self, self.model.detached != nil, !self.tucked, !self.locked else { return }
             self.model.bubbleHovered = true
@@ -1655,9 +1651,6 @@ final class NotchController {
         guard let alert = model.alert, !alert.tall, model.state != .open else { return }
         Activities.shared.dismiss(alert.kind)
     }
-
-    /// As long as the open notch takes to close, near enough to open again from.
-    private static let closeTime = 0.34
 
     private func scheduleOpen(after delay: Double, byClick: Bool = false) {
         openTask?.cancel()

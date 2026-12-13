@@ -296,7 +296,6 @@ enum AirDropLayout {
     /// How far in from its square macOS's document icon draws its paper, by the square's side.
     static let paperMargin: CGFloat = 0.16
     static let gap: CGFloat = 0.35
-    static let bigRingLine: CGFloat = 0.127
     static let stop: CGFloat = 0.43
     /// Accept's check, by its button's side, as the call's Accept handset is by its own.
     static let check: CGFloat = 0.4

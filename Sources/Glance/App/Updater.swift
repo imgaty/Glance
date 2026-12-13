@@ -188,7 +188,6 @@ final class UpdateFlow: ObservableObject {
     private var cancelDownload: (() -> Void)?
     /// Update Now was chosen: what's found next, or ready, is installed without asking again.
     private var installing = false
-    private var downloadStart = Date.now
     private var received: Int64 = 0
     private var expected: Int64 = 0
     private var shownAt = Date.distantPast
@@ -246,7 +245,6 @@ final class UpdateFlow: ObservableObject {
 
     func downloadStarted(cancel: @escaping () -> Void) {
         cancelDownload = cancel
-        downloadStart = .now
         received = 0
         expected = offer?.size ?? 0
         showDownload(force: true)

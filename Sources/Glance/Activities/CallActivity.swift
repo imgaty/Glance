@@ -1770,8 +1770,6 @@ final class DiscordCall {
     private var leave: AXUIElement?
     private var join: AXUIElement?
 
-    var canAnswer: Bool { join != nil }
-
     var canEnd: Bool { leave != nil }
 
     /// Who the call is with and how long it's been going, as Discord shows them now.

@@ -178,7 +178,6 @@ enum RecordingLook {
 
     // Opened, by the iPhone's island, 84 points tall and 374 wide.
     static let island: CGFloat = 84
-    static let openWidth: CGFloat = 374 / island
     /// The waveform opened: so many places, the first ones recorded, the rest dots still to come.
     static let openBars = 26
     static let openRecorded = 15

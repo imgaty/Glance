@@ -30,11 +30,6 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var duration: Double = 0
     @Published private(set) var isPlaying = false
     @Published private(set) var artwork: NSImage?
-    /// The artwork tiny, blurred and vivid, for the backdrop and the glow. Scaled up it looks like
-    /// a huge blur, for almost nothing.
-    @Published private(set) var wash: NSImage?
-    /// The gradient the waveform shows, made from the artwork's colors (see `WaveformGradient`).
-    @Published private(set) var waveformGradient: [Color]?
     @Published private(set) var appIcon: NSImage?
     /// The artwork's colors mixed into one, for the glow and the progress bar.
     @Published private(set) var accent = Color.white

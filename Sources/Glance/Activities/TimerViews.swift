@@ -24,10 +24,8 @@ enum TimerLayout {
     static let tall: CGFloat = 2.4
     static let buttonGap: CGFloat = 0.23
     static let time: CGFloat = 0.9375
-    static let titleGap: CGFloat = 0.228
-    /// Digits sit low in their line and short of its end: how far up, and out, brings them level
-    /// with the middle, and as far from the end as the buttons are from theirs.
-    static let timeLift: CGFloat = 0.022
+    /// Digits sit short of their line's end: how far out brings them as far from the end as the
+    /// buttons are from theirs.
     static let timeBearing: CGFloat = 0.057
     /// Clock's orange, measured, for the timer and the stopwatch alike.
     static let ink = Color(.sRGB, red: 0xFD / 255, green: 0x95 / 255, blue: 0)

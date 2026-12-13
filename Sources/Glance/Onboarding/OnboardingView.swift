@@ -174,10 +174,6 @@ private struct PageLayout<Hero: View, Content: View>: View {
     let title: String
     /// The icon's or picture's size.
     var hero = CGSize(width: OnboardingMetrics.iconSize, height: OnboardingMetrics.iconSize)
-    /// From the top to the icon or picture: clear of the window's buttons, or a sheet's margin.
-    var top = OnboardingMetrics.top
-    /// How wide the choices are: the tour's, or a wider sheet's.
-    var width = OnboardingMetrics.width
     @ViewBuilder let picture: Hero
     @ViewBuilder let content: Content
 
@@ -191,10 +187,11 @@ private struct PageLayout<Hero: View, Content: View>: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, OnboardingMetrics.titleGap)
             content
-                .frame(width: width)
+                .frame(width: OnboardingMetrics.width)
                 .padding(.top, OnboardingMetrics.contentGap)
         }
-        .padding(.top, top)
+        // Clear of the window's buttons.
+        .padding(.top, OnboardingMetrics.top)
     }
 }
 
@@ -378,52 +375,24 @@ private struct SettingChoice: View {
     }
 }
 
-/// The permissions, from Settings' General page: the tour's page in a sheet over the window, as
-/// Customize Controls is, with Done to close it. Whether Glance opens at login is on the page
-/// itself, so the sheet leaves it out.
-struct PermissionsSheet: View {
-    @ObservedObject private var permissions = Permissions.shared
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 0) {
-            PermissionsPage(permissions: permissions, asksLogin: false, top: OnboardingMetrics.top - 8, width: 480)
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(OnboardingMetrics.bottom)
-        }
-        .frame(width: 560, height: 640)
-        // Already read, as Glance started: read again in case, keeping what shows meanwhile.
-        .onAppear { permissions.refresh() }
-    }
-}
-
-/// The permissions, before macOS asks for them, each with why it's asked; then, in the tour,
-/// whether Glance opens at login. Laid out as every page of the tour is, and as Apple welcomes you to
+/// The permissions, before macOS asks for them, each with why it's asked; then whether Glance
+/// opens at login. Laid out as every page of the tour is, and as Apple welcomes you to
 /// an app: a symbol over the title, then a line for each, its symbol in the accent color beside it
 /// (the user, 2026-11-30: as a settings list it looked generic, not Apple's).
 struct PermissionsPage: View {
     @ObservedObject var permissions: Permissions
-    var asksLogin = true
-    var top = OnboardingMetrics.top
-    var width = OnboardingMetrics.width
     @ObservedObject private var loginItem = LoginItem.shared
 
     var body: some View {
         ScrollView {
-            PageLayout(title: String(localized: "Allow Access"), top: top, width: width) {
+            PageLayout(title: String(localized: "Allow Access")) {
                 PageSymbol(name: "hand.raised.fill")
             } content: {
                 VStack(alignment: .leading, spacing: 22) {
                     permissionList
-                    if asksLogin {
-                        Toggle("Open at login", isOn: Binding(get: { loginItem.status == .enabled }, set: loginItem.set))
-                            .toggleStyle(.checkbox)
-                            .padding(.leading, PermissionRow.symbol + PermissionRow.spacing)
-                    }
+                    Toggle("Open at login", isOn: Binding(get: { loginItem.status == .enabled }, set: loginItem.set))
+                        .toggleStyle(.checkbox)
+                        .padding(.leading, PermissionRow.symbol + PermissionRow.spacing)
                 }
             }
             .frame(maxWidth: .infinity)

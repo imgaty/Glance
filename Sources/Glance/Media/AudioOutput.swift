@@ -46,32 +46,18 @@ final class AudioOutput: NSObject, ObservableObject {
         }
     }
 
-    /// As the Mac's Sound menu: Sound, the playing app's volume, then every output, each in a circle,
-    /// the one playing in the accent color, and AirPods with each earbud's and their case's
-    /// battery, then Sound Settings. Its arrow points to the button center.
-    /// `withVolume` false leaves the playing app's volume out, where it isn't what's heard, as on a
-    /// call.
-    /// `outputsOnly`, as a call's own: the outputs alone, with no words or settings around them.
-    private var callMenu: SoundOutputMenu?
-
-    func showMenu(at point: CGPoint? = nil, withVolume: Bool = true, outputsOnly: Bool = false) {
-        callMenu?.dismiss()
-        let point = point ?? NSEvent.mouseLocation
-        guard let anchor = NSApp.windows.first(where: { $0 is NotchPanel && $0.isVisible && $0.frame.contains(point) })?.contentView else { return }
-        let menu = menu(withVolume: withVolume, outputsOnly: outputsOnly)
-        callMenu = menu
-        menu.present(from: anchor, pointer: point) { [weak self, weak menu] in
-            guard self?.callMenu === menu else { return }
-            self?.callMenu = nil
-        }
-    }
-
     func soundMenu() -> SoundOutputMenu { menu() }
 
     func refreshDevices() { refresh() }
 
     func chooseOutput(_ device: Device) { Self.use(device.id) }
 
+    /// As the Mac's Sound menu: Sound, the playing app's volume, then every output, each in a circle,
+    /// the one playing in the accent color, and AirPods with each earbud's and their case's
+    /// battery, then Sound Settings. Its arrow points to the button center.
+    /// `withVolume` false leaves the playing app's volume out, where it isn't what's heard, as on a
+    /// call.
+    /// `outputsOnly`, as a call's own: the outputs alone, with no words or settings around them.
     /// Calls and the player share their rows, glass and interaction. A call retains its temporary
     /// output choice through automatic headphone switching.
     func menu(withVolume: Bool = true, outputsOnly: Bool = false) -> SoundOutputMenu {

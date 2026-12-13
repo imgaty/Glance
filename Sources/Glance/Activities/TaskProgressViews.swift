@@ -303,8 +303,3 @@ private struct TaskRingPressBody: View {
             .contentShape(Circle())
     }
 }
-
-/// An app icon's shape: its corners, by its side, as macOS and Shortcuts round them.
-enum TaskAppIcon {
-    static let corner: CGFloat = 0.2237
-}
