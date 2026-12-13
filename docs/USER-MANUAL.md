@@ -993,9 +993,9 @@ Hover over or click the notch while the share has it, or click its bubble, and
 it opens to the symbol and the app's name in blue over `Currently Sharing`, and
 the app's icon: click it to switch to that app. With two apps sharing at once,
 both names show, and the icon is the first one's. Like a call or a recording,
-a share isn't swiped away; **Hide Screen Sharing** in the notch's menu hides it
-until the share ends. Turn it off, with screen recordings and voice memos, with
-`Recordings` in **Settings > Live Activities**.
+a share isn't swiped away: it stays until the share ends. Turn it off, with
+screen recordings and voice memos, with `Recordings` in
+**Settings > Live Activities**.
 
 While the notch shows the share, Glance covers macOS's pill in the menu bar
 with what's behind it, so the share shows only in the notch. That needs
@@ -1155,8 +1155,10 @@ pictured playback controls are decorative.
 ### Live Activities
 
 The picture of the notch at the top of the page shows what's turned on, made up,
-in list order: Now Playing, Battery, Devices, Calls, AirDrop, Recordings, and
-Clock. Turning a switch on shows it at once. The notch and its second bubble
+one after another: Now Playing, Battery, Devices, Calls, AirDrop, Recordings,
+Clock, Alarms, Focus, Volume and Brightness, Music Recognition, and Shortcuts.
+While nothing of yours is playing, it plays a song of its own, so Now Playing
+shows too. Turning a switch on shows it at once. The notch and its second bubble
 open separately, after the pointer rests on them or with the chosen click.
 The cycle waits while an activity is open. Its sample controls do not change
 real calls, recordings, timers, or sound routes. With Reduce Motion on, the

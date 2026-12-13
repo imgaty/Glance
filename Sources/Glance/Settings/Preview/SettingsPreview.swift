@@ -509,6 +509,10 @@ struct PreviewHeader: View {
 
     private var onTray: Bool { pane == .tray && trayOn }
 
+    /// What the picture plays. On the Live Activities page, while yours isn't playing, the tour's
+    /// song, so what's playing is there to see among the rest, as it is with nothing playing at all.
+    private var song: NowPlaying { pane == .activities && !nowPlaying.isPlaying ? NowPlaying.fallback : nowPlaying }
+
     var body: some View {
         ZStack {
             // Keep the same scene when its display or appearance scope changes.
@@ -523,6 +527,7 @@ struct PreviewHeader: View {
             .environment(\.previewPageMotion, true)
             // The made-up tray the welcome tour shows: what's really in yours stays out of the picture.
             .environment(\.tray, .demo)
+            .environmentObject(song)
             // The gesture picked on the Opening page, on a picture of its own over this one, so
             // the notch to try there is left as it was. Made as the page shows, and kept, unseen
             // while no row is picked, so it's ready the moment one is.
@@ -565,10 +570,10 @@ struct PreviewHeader: View {
             showsDrop = true
         }
         // On the Live Activities page, what's turned on there, in turn; with Reduce Motion, it rests.
-        .task(id: "\(pane == .activities) \(preview.activityRequests) \(reduceMotion) \(identity) \(chosenActivities ?? [])") {
+        .task(id: "\(pane == .activities) \(preview.activityRequests) \(reduceMotion) \(identity) \(chosenActivities ?? []) \(ObjectIdentifier(song))") {
             preview.clearActivities()
             guard pane == .activities, !reduceMotion else { return }
-            await preview.playActivities(song: nowPlaying, startingAt: preview.requestedActivity, only: chosenActivities)
+            await preview.playActivities(song: song, startingAt: preview.requestedActivity, only: chosenActivities)
         }
         .onDisappear { preview.slidesTray(nil) }
     }

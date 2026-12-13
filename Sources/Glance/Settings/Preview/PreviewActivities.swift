@@ -174,10 +174,17 @@ extension SettingsPreview {
     }
 
     /// A new song's name, in the wings widened for it, no wider than the picture: a longer title or
-    /// artist scrolls, as it does on screen.
+    /// artist scrolls, as it does on screen. Its row chosen with Now Playing turned off, what's playing
+    /// comes in first, as any chosen row shows whether it's on or not, and goes again after.
     private func announce(_ song: NowPlaying) async {
         let model = model
-        guard model.activity else { return }
+        let wasShown = model.activity
+        defer { if !wasShown { model.changeActivityPresentation(animation: IslandMotion.fold) { model.activity = false } } }
+        if !wasShown {
+            model.changeActivityPresentation { model.activity = true }
+            await pause(Self.between)
+            guard !Task.isCancelled else { return }
+        }
         let room = (PreviewHeader.width / NotchPreview.scale(for: PreviewHeader.width, model: model) - model.closedSize.width) / 2 - 12
         let wing = LiveActivityView.popWing(title: song.title, artist: song.artist, restingHeight: model.closedSize.height)
         model.changeActivityPresentation {
@@ -187,6 +194,7 @@ extension SettingsPreview {
         await pause(3.5)
         guard !Task.isCancelled else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) { model.pop = false }
+        if !wasShown { await pause(Self.between) }
     }
 
     /// Something the Mac announces, as the notch says it: what's beside the camera folds first, and
