@@ -72,13 +72,15 @@ struct OnboardingView: View {
                 }
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 0) {
+                // Each button given half of what the dots leave, so the dots stay in the middle of
+                // the window whatever the buttons say.
+                HStack(spacing: 12) {
                     backButton
-                    Spacer(minLength: 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     PageDots(count: pages.count, current: place) { go(to: $0) }
                         .fixedSize()
-                    Spacer(minLength: 12)
                     continueButton(last: last)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 // Longer translations keep their button labels and full page-dot hit areas.
                 VStack(spacing: 12) {
@@ -160,7 +162,7 @@ private enum OnboardingMetrics {
     /// From the top of the window to the icon or picture, clear of the window's buttons.
     static let top: CGFloat = 44
     static let iconSize: CGFloat = 64
-    /// The look's pictures: four across a group, as Settings sets out the backgrounds.
+    /// The look's pictures: a quarter of a group's width less the gaps, as Settings sizes them.
     static let lookColumn = (width - GroupMetrics.inset * 2 - 12 * 3) / 4
     /// Between the icon or picture and the title, and between the title and what's under it.
     static let titleGap: CGFloat = 20
@@ -316,8 +318,8 @@ private struct SettingChoice: View {
                 .padding(.vertical, GroupMetrics.inset)
                 .background(RoundedRectangle(cornerRadius: GroupMetrics.radius, style: .continuous).fill(.quinary))
         case .look:
-            // As Settings' Appearance page sets them out: the two layouts beside their name, the
-            // four backgrounds across the row under theirs.
+            // As Settings sets them out: the two layouts beside their name, and the three
+            // backgrounds beside theirs.
             VStack(spacing: 0) {
                 CenteredRow(alignment: .top) {
                     // Level with the tops of the pictures, inside their rings.
@@ -335,18 +337,19 @@ private struct SettingChoice: View {
                 }
                 .padding(GroupMetrics.inset)
                 Divider().padding(.horizontal, GroupMetrics.inset)
-                VStack(alignment: .leading, spacing: 10) {
+                CenteredRow(alignment: .top) {
                     Text("Background")
+                        .padding(.top, 3)
+                } trailing: {
                     ThumbnailPicker(
                         selection: background, options: MusicBackground.allCases.map { ($0, $0.title) },
-                        column: OnboardingMetrics.lookColumn
+                        columns: MusicBackground.allCases.count, column: OnboardingMetrics.lookColumn
                     ) { background in
                         NotchThumbnail(layout: layout, display: display, background: background)
                             .environment(\.notchPaused, true)
                             .id(layout)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(GroupMetrics.inset)
             }
             .font(.system(size: 13))
