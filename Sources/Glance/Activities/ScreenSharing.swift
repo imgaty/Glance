@@ -40,22 +40,24 @@ enum SensorAttributions {
     }
 
     /// Each one in a line of Control Center's, or nil for any other line. A name can hold brackets of
-    /// its own: the bundle is the last before the next one or the end.
+    /// its own: the bundle is the last before the next one or the end. A program that isn't an app
+    /// has none, `[scr] drawn ()` (2026-12-13), which once swallowed the entry after it.
     static func parse(_ message: String) -> [Attribution]? {
         guard message.hasPrefix(prefix) else { return nil }
         let list = message.dropFirst(prefix.count)
         guard list.hasPrefix("["), list.hasSuffix("]") else { return nil }
         let inside = String(list.dropFirst().dropLast())
-        let entry = #/\[([a-z]+)\] (.*?) \(([^()\s]+)\)(?=, \[[a-z]+\] |$)/#
+        let entry = #/\[([a-z]+)\] (.*?) \(([^()\s]*)\)(?=, \[[a-z]+\] |$)/#
         return inside.matches(of: entry).map { Attribution(kind: String($0.output.1), name: String($0.output.2), bundle: String($0.output.3)) }
     }
 
     /// The apps capturing the screen in a line, once each, but those left out: Glance's own pictures,
-    /// such as `BannerCover`'s, and macOS's screen recording, which shows as its own activity.
+    /// such as `BannerCover`'s, macOS's screen recording, which shows as its own activity, and programs
+    /// that aren't apps, which have no app to show.
     static func sharing(in message: String, ignoring ignored: Set<String>) -> [ScreenSharing.App]? {
         guard let attributions = parse(message) else { return nil }
         var apps: [ScreenSharing.App] = []
-        for attribution in attributions where attribution.kind == screen && !ignored.contains(attribution.bundle) {
+        for attribution in attributions where attribution.kind == screen && !attribution.bundle.isEmpty && !ignored.contains(attribution.bundle) {
             guard !apps.contains(where: { $0.bundle == attribution.bundle }) else { continue }
             apps.append(ScreenSharing.App(name: attribution.name, bundle: attribution.bundle))
         }

@@ -10,6 +10,11 @@
 
 ### Live Activities
 
+- Added hiding macOS 27.3's microphone pill in the menu bar: unless you choose
+  `Menu Bar`, Glance covers it with what's behind it while an app uses the
+  microphone, as it does for a shared screen. In full screen, where the menu
+  bar shows only as you point at it, the pill stays, and so does a camera's.
+
 - Removed the notch's right-click menu: right-clicking the notch, or holding a
   finger on it, no longer shows a menu, while each item in the tray keeps its
   own. What a live activity does is on the activity itself, song searches and

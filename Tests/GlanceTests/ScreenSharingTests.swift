@@ -42,6 +42,17 @@ struct ScreenSharingTests {
         #expect(attributions == [.init(kind: "scr", name: "Meet (Beta)", bundle: "com.example.meet"), .init(kind: "mic", name: "A, B", bundle: "com.example.ab")])
     }
 
+    @Test("A program that isn't an app has no bundle, and the entry after it is read on its own; it shares nothing")
+    func noBundle() throws {
+        // Read 2026-12-13: a probe picturing the screen as another recorded.
+        let line = "Sorted active attributions from SystemStatus update: [[scr] drawn (), [mic] Claude (com.anthropic.claudefordesktop)]"
+        let attributions = try #require(SensorAttributions.parse(line))
+        #expect(attributions == [.init(kind: "scr", name: "drawn", bundle: ""), .init(kind: "mic", name: "Claude", bundle: "com.anthropic.claudefordesktop")])
+        let shared = "Sorted active attributions from SystemStatus update: [[scr] hold (), [scr] Discord (com.hnc.Discord)]"
+        #expect(SensorAttributions.sharing(in: shared, ignoring: Self.ignored) == [Self.discord])
+        #expect(SensorAttributions.sharing(in: "Sorted active attributions from SystemStatus update: [[scr] hold ()]", ignoring: Self.ignored) == [])
+    }
+
     @Test("Only the screen counts, once an app, never Glance's own pictures or macOS's screen recording")
     func sharingApps() {
         #expect(SensorAttributions.sharing(in: Self.line, ignoring: Self.ignored) == [Self.discord])
@@ -166,13 +177,135 @@ struct ScreenSharingTests {
         let main = CGRect(x: 0, y: 0, width: 2304, height: 1296)
         let laptop = CGRect(x: -1512, y: 458, width: 1512, height: 982)
         // Read 2026-12-09: the pill and the outline drawn round it as it's opened.
-        let shown = SharingPillCover.Pill(frame: CGRect(x: 1838, y: 1, width: 47, height: 27), screen: true)
-        let other = SharingPillCover.Pill(frame: CGRect(x: -400, y: 461, width: 46, height: 24), screen: false)
+        let shown = SharingPillCover.Pill(frame: CGRect(x: 1838, y: 1, width: 47, height: 27), symbols: [SharingPillCover.screenSymbol])
+        let other = SharingPillCover.Pill(frame: CGRect(x: -400, y: 461, width: 46, height: 24), symbols: [SharingPillCover.microphoneSymbol])
+        #expect(shown.screen && !other.screen)
         #expect(SharingPillCover.pill(on: main, among: [other, shown]) == shown)
         #expect(SharingPillCover.pill(on: laptop, among: [other, shown]) == other)
         #expect(SharingPillCover.pill(on: CGRect(x: 2304, y: 0, width: 100, height: 100), among: [other, shown]) == nil)
         #expect(SharingPillCover.covered(shown.frame, on: main) == CGRect(x: 1837, y: 0, width: 49, height: 29))
         #expect(SharingPillCover.covered(CGRect(x: 0, y: 0, width: 40, height: 24), on: main).minX == 0)
+    }
+
+    @Test("The microphone's pill is covered with the notch's Live Activities, and left to macOS with the menu bar's")
+    func coversMicrophone() throws {
+        let name = "ScreenSharingTests.coversMicrophone"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: Preferences.notchEnabled)
+        for _ in 0..<2 {
+            LiveActivityPlace.choose(.notch, in: defaults)
+            #expect(SharingPillCover.coversMicrophone(defaults: defaults))
+            LiveActivityPlace.choose(.menuBar, in: defaults)
+            #expect(!SharingPillCover.coversMicrophone(defaults: defaults))
+        }
+        LiveActivityPlace.choose(.custom, in: defaults)
+        #expect(SharingPillCover.coversMicrophone(defaults: defaults))
+        LiveActivityPlace.choose(.notch, in: defaults)
+        defaults.set(false, forKey: Preferences.notchEnabled)
+        #expect(!SharingPillCover.coversMicrophone(defaults: defaults))
+    }
+
+    @Test("The microphone is covered, and the screen shown in its place while it records unless another app captures it; the camera's left; the share as before")
+    func whatsCovered() {
+        let mic = SharingPillCover.microphoneSymbol, screen = SharingPillCover.screenSymbol, camera = "video.fill"
+        let recording = SharingPillCover.Capture(microphone: true, othersScreen: false)
+        let shared = SharingPillCover.Capture(microphone: true, othersScreen: true)
+        func covers(_ symbols: Set<String>, microphone: Bool = true, share: Bool = false, _ capture: SharingPillCover.Capture = .init()) -> Bool {
+            SharingPillCover.covers(symbols, microphone: microphone, share: share, capture: capture)
+        }
+        #expect(covers([mic]))
+        #expect(covers([mic], recording))
+        #expect(!covers([mic], microphone: false, recording))
+        // The pill shows the latest use alone: a picture of the screen, Glance's own, while it records.
+        #expect(covers([screen], recording))
+        #expect(covers([mic, screen], recording))
+        #expect(!covers([screen], shared))
+        #expect(!covers([mic, screen], shared))
+        #expect(covers([mic], shared))
+        #expect(!covers([screen]))
+        #expect(!covers([camera], recording))
+        #expect(!covers([mic, camera], recording))
+        #expect(!covers([], recording))
+        // The share's, on a display whose notch shows it, whatever else shows.
+        #expect(covers([screen], microphone: false, share: true))
+        #expect(covers([screen, mic, camera], microphone: false, share: true))
+        #expect(!covers([mic], microphone: false, share: true))
+    }
+
+    @Test("Control Center's list says the microphone records, and whether Glance alone captures the screen")
+    func capture() {
+        let own = SharingPillCover.own
+        func capture(_ list: String) -> SharingPillCover.Capture? { SharingPillCover.capture(in: SensorAttributions.prefix + list, own: own) }
+        // Discord sharing the screen in a call while Glance covered a banner.
+        #expect(capture(String(Self.line.dropFirst(SensorAttributions.prefix.count))) == .init(microphone: true, othersScreen: true))
+        // Read 2026-12-13: macOS's song search, and the probe the cover was checked with.
+        #expect(capture("[[mic] Music Recognition (com.apple.musicrecognition.mac)]") == .init(microphone: true, othersScreen: false))
+        #expect(capture("[[loc] Siri (com.apple.AssistantServices), [mic] Claude (com.anthropic.claudefordesktop)]") == .init(microphone: true))
+        #expect(capture("[[scr] drawn (), [mic] Claude (com.anthropic.claudefordesktop)]") == .init(microphone: true, othersScreen: true))
+        // A call, its popup read by Glance.
+        #expect(capture("[[scr] Glance (dev.vibe.Glance), [mic] Discord (com.hnc.Discord)]") == .init(microphone: true, othersScreen: false))
+        #expect(capture("[[scr] Glance (dev.vibe.Glance)]") == .init())
+        #expect(capture("[[loc] Siri (com.apple.AssistantServices)]") == .init())
+        #expect(capture("[]") == .init())
+        #expect(SharingPillCover.capture(in: "Recent activity attributions changed to []", own: own) == nil)
+        #expect(own.contains("dev.vibe.Glance"))
+    }
+
+    /// The menu bars as read 2026-12-13: the main display's twice, with a full-screen app, and the laptop's.
+    static let bars = [
+        SharingPillCover.Bar(frame: CGRect(x: 0, y: 0, width: 2304, height: 30), itemsStart: 1922, pill: nil),
+        SharingPillCover.Bar(frame: CGRect(x: -1512, y: 458, width: 1512, height: 33), itemsStart: -382, pill: nil),
+        SharingPillCover.Bar(frame: CGRect(x: 0, y: 0, width: 2304, height: 30), itemsStart: 1922, pill: nil),
+    ]
+    static let main = CGRect(x: 0, y: 0, width: 2304, height: 1296)
+    static let laptop = CGRect(x: -1512, y: 458, width: 1512, height: 982)
+
+    @Test("Where a pill comes, left of the status items, holds the microphone's pill as it came on both displays")
+    func expected() throws {
+        let main = try #require(SharingPillCover.expected(on: Self.main, among: Self.bars))
+        let laptop = try #require(SharingPillCover.expected(on: Self.laptop, among: Self.bars))
+        // The pills and their outlines as Accessibility had them.
+        #expect(main.contains(SharingPillCover.covered(CGRect(x: 1867, y: 1, width: 47, height: 27), on: Self.main)))
+        #expect(laptop.contains(SharingPillCover.covered(CGRect(x: -437, y: 461, width: 47, height: 27), on: Self.laptop)))
+        // Nothing of the status items.
+        #expect(main.maxX <= 1922 && laptop.maxX <= -382)
+        #expect(main.height == 30 && laptop.height == 33)
+        #expect(SharingPillCover.expected(on: CGRect(x: 2304, y: 0, width: 1920, height: 1080), among: Self.bars) == nil)
+        let empty = SharingPillCover.Bar(frame: CGRect(x: 0, y: 0, width: 2304, height: 30), itemsStart: nil, pill: nil)
+        #expect(SharingPillCover.expected(on: Self.main, among: [empty]) == nil)
+    }
+
+    @Test("A cover goes up where the pill comes as the microphone records, waits for it, fits it, stays as it fades out, and goes with it")
+    func steps() throws {
+        typealias Look = SharingPillCover.Look
+        let expected = try #require(SharingPillCover.expected(on: Self.main, among: Self.bars))
+        let frame = CGRect(x: 1867, y: 1, width: 47, height: 27)
+        let mic = SharingPillCover.Pill(frame: frame, symbols: [SharingPillCover.microphoneSymbol])
+        let empty = SharingPillCover.Pill(frame: frame, symbols: [])
+        let fitted = SharingPillCover.covered(frame, on: Self.main)
+        func step(_ look: Look, _ quiet: Duration? = nil) -> SharingPillCover.Step { SharingPillCover.step(look, on: Self.main, quiet: quiet) }
+        func gone(_ step: SharingPillCover.Step) -> Bool { if case .none = step { true } else { false } }
+        // Said to record: up where it comes, before Accessibility has it, and waiting a while for it.
+        #expect(step(Look(coming: true, expected: expected)) == .cover(expected))
+        #expect(step(Look(coming: true, expected: expected), .milliseconds(100)) == .keep)
+        #expect(gone(step(Look(coming: true, expected: expected), .seconds(2))))
+        #expect(gone(step(Look(coming: false, expected: expected))))
+        #expect(gone(step(Look(coming: true, expected: nil))))
+        // Come: over it, covered or not by what it shows.
+        #expect(step(Look(pill: mic, covered: true, coming: true, expected: expected), .milliseconds(80)) == .cover(fitted))
+        #expect(step(Look(pill: mic, covered: true)) == .cover(fitted))
+        #expect(gone(step(Look(pill: mic, covered: false, coming: true, expected: expected))))
+        // Showing what isn't covered: kept a moment, as a picture of the screen shows in it that long.
+        #expect(step(Look(pill: mic, covered: false), .milliseconds(500)) == .keep)
+        #expect(gone(step(Look(pill: mic, covered: false), .seconds(1))))
+        // Empty, it's fading out: kept with its last picture a while, then gone with it.
+        #expect(step(Look(pill: empty), .milliseconds(500)) == .fade)
+        #expect(gone(step(Look(pill: empty), .seconds(3))))
+        #expect(gone(step(Look(pill: nil), .milliseconds(500))))
+        #expect(gone(step(Look(pill: empty))))
+        // Empty as the microphone begins again: covered where it is.
+        #expect(step(Look(pill: empty, coming: true, expected: expected)) == .cover(fitted))
     }
 
     @Test("A display's notch made again keeps its pill covered as the one it replaces goes")
