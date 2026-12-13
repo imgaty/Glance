@@ -706,20 +706,41 @@ final class StatusPanel {
     func show(below button: NSStatusBarButton, content: some View, onKey: @escaping (NSEvent) -> Bool) {
         guard let window = button.window, let screen = window.screen else { return }
         let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
-        show(anchor: icon, screen: screen, keepingClicksIn: window, content: content, onKey: onKey)
+        let anchor = Self.anchor(icon: icon, length: NSStatusBar.system.thickness, screen: screen.frame, visible: screen.visibleFrame)
+        show(anchor: anchor, screen: screen, keepingClicksIn: window, content: content, onKey: onKey)
     }
 
     /// The same native glass panel from a control in the notch, with no popover arrow.
     func show(at point: CGPoint, content: some View) {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? NSScreen.main else { return }
-        show(anchor: CGRect(origin: point, size: .zero), screen: screen, keepingClicksIn: nil, content: content, onKey: { _ in false })
+        let anchor = CGRect(x: point.x, y: point.y - Self.underIcon, width: 0, height: 0)
+        show(anchor: anchor, screen: screen, keepingClicksIn: nil, content: content, onKey: { _ in false })
     }
 
+    /// How far macOS's highlight round a menu bar icon reaches past the item on each side. Its own
+    /// menus line up with the highlight's edge, as the Battery menu does (measured on 27.3).
+    static let highlightReach: CGFloat = 10
+    /// From the bottom of the menu bar to the top of the menu, as Control Center's menus sit.
+    static let underBar: CGFloat = 2
+    /// From a control to the menu under it, where there's no menu bar to go by.
+    static let underIcon: CGFloat = 6
+
+    /// Where the menu goes for the icon: across the highlight macOS draws round it, as wide as the
+    /// item and `highlightReach` more each side, and its top under the screen's own menu bar, which
+    /// is taller on a display with a notch. With the menu bar hidden, under the icon.
+    static func anchor(icon: CGRect, length: CGFloat, screen: CGRect, visible: CGRect) -> CGRect {
+        let highlight = icon.insetBy(dx: (icon.width - length) / 2 - highlightReach, dy: 0)
+        let top = screen.maxY - visible.maxY >= 1 ? visible.maxY - underBar : icon.minY - underIcon
+        return CGRect(x: highlight.minX, y: top, width: highlight.width, height: 0)
+    }
+
+    /// The menu's origin, its top at the anchor's: its left edge on the anchor's, or, if it wouldn't
+    /// fit on the screen that way, its right edge on the anchor's right edge.
     static func origin(for menu: CGSize, anchor: CGRect, visible: CGRect) -> CGPoint {
         let preferredX = anchor.minX + menu.width <= visible.maxX ? anchor.minX : anchor.maxX - menu.width
         return CGPoint(
             x: min(max(preferredX, visible.minX), max(visible.minX, visible.maxX - menu.width)),
-            y: max(visible.minY, min(anchor.minY - 6 - menu.height, visible.maxY - menu.height)))
+            y: max(visible.minY, min(anchor.minY - menu.height, visible.maxY - menu.height)))
     }
 
     private func show(anchor: CGRect, screen: NSScreen, keepingClicksIn anchorWindow: NSWindow?, content: some View, onKey: @escaping (NSEvent) -> Bool) {
@@ -743,8 +764,9 @@ final class StatusPanel {
         panel.contentView = host
         panel.onCancel = { [weak self] in self?.close() }
         panel.onKey = onKey
-        // Under the icon, as menus open from the menu bar: its left edge under the icon's left edge,
-        // or, if it wouldn't fit on the screen that way, its right edge under the icon's right edge.
+        // Under the icon, as menus open from the menu bar: its left edge under the left edge of the
+        // icon's highlight, or, if it wouldn't fit on the screen that way, its right edge under the
+        // highlight's right edge.
         let origin = Self.origin(for: menu, anchor: anchor, visible: screen.visibleFrame)
         panel.setFrameOrigin(NSPoint(x: origin.x - room, y: origin.y - room))
         panel.makeKeyAndOrderFront(nil)
