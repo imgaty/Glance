@@ -590,6 +590,9 @@
 - Fixed `Tint` ending inside the glass as the notch widened for the tray,
   leaving bare glass at its ends. The colors now cover the glass as it widens
   and narrows back.
+- Changed the app's icon on the cover to grow and shrink with the cover,
+  keeping the same size beside it in every layout: larger with
+  `Cover on the side`, smaller with `Cover on top`.
 
 ### Lyrics
 

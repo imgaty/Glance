@@ -104,10 +104,11 @@ struct HeroArtwork: View {
     /// Long enough for the notch's spring to settle closed.
     static let closingSettles: Duration = .milliseconds(700)
 
-    /// The app icon's tile on the cover, one size in every layout, and how far past the cover's
-    /// corner its corner is.
-    static let badgeTile: CGFloat = 25
-    static let badgePast: CGFloat = 3
+    /// The app icon's tile on the cover, as a share of the cover's side, so it grows and shrinks
+    /// with the cover: 32 points on the cover on the side, 14 on top (the user, 2026-12-13); and how
+    /// far past the cover's corner its corner is, as a share of the tile.
+    static let badgeShare: CGFloat = 0.24
+    static let badgePast: CGFloat = 0.12
 
     var body: some View {
         let video =
@@ -151,12 +152,12 @@ struct HeroArtwork: View {
             }
             .overlay { sourceButton }
             .overlay {
-                // The playing app, on the artwork's corner. Click it to go there, as the cover. One size
-                // always, whatever the layout or the cover's size as it flies; its corner just past the
+                // The playing app, on the artwork's corner. Click it to go there, as the cover. In
+                // proportion to the cover in every layout, and as the cover flies; its corner just past the
                 // cover's, which it moves with. An icon's tile fills four fifths of its image.
                 if let icon = nowPlaying.appIcon {
                     GeometryReader { proxy in
-                        let tile = Self.badgeTile, past = Self.badgePast
+                        let tile = min(proxy.size.width, proxy.size.height) * Self.badgeShare, past = tile * Self.badgePast
                         let mark = tile / 0.8
                         Button {
                             nowPlaying.openSource()

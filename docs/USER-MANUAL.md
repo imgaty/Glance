@@ -262,7 +262,7 @@ label when present.
 The open notch shows the cover, the song's name and artist, a progress bar, and
 the controls. Drag the progress bar to move through the song. With
 **Show app icon on cover** on, the playing app's icon sits on the cover's
-corner.
+corner, sized with the cover.
 
 Play, pause, back and forward move as the buttons in macOS's own Now Playing
 activity do: they shrink a little as a faint circle closes in around them, and
