@@ -219,6 +219,19 @@ struct PlayerScriptingTests {
             NowPlaying.holdsFavorite(true, against: read, sameTrack: sameTrack, until: pressed + 10, at: pressed + after) == holds)
     }
 
+    @Test(
+        "Switched to a favorite, the star plays its save effect, unless the song changed again meanwhile",
+        arguments: [
+            (true, "A", "A", true as Bool?, true),
+            (true, "A", "A", false as Bool?, false),
+            (true, "A", "A", nil as Bool?, false),
+            (true, "B", "A", true as Bool?, false),
+            (false, "A", "A", true as Bool?, false),
+        ])
+    func favoriteSwitchedTo(songChanged: Bool, asked: String, playing: String, favorite: Bool?, greets: Bool) {
+        #expect(NowPlaying.greetsFavorite(songChanged: songChanged, asked: asked, playing: playing, favorite: favorite) == greets)
+    }
+
     /// The lyrics ran late or early of Music's own by as much as a script took to answer (the user,
     /// 2026-12-12): the position is now asked for as one event, the one AppleScript's `get player
     /// position` sends.

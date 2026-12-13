@@ -331,7 +331,7 @@ button.
 
 | Control | Operation |
 | --- | --- |
-| `Favorite` | Adds the song to favorites (`Music`) |
+| `Favorite` | Adds the song to favorites (`Music`). The star swells and glows as you add one, and again when the song changes to a favorite while the player shows |
 | `Shuffle` | Turns shuffle on or off (`Music` and `Spotify`) |
 | `Repeat` | Repeats all songs, one song, or none (`Music` and `Spotify`) |
 | `Sound Output` | Chooses where the sound plays, and the app's volume |

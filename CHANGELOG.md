@@ -482,6 +482,8 @@
   the waveform takes on the new cover's colors as it turns. A new song announced
   beside the closed notch still comes out with its cover and name. With Reduce
   Motion on, covers fade, as before.
+- Added the star's swell and glow, as when a song is saved, when the song
+  changes to one that's already a favorite in `Music` while the player shows.
 
 - Fixed a music note showing between two songs when the new song's cover came
   after its title. The last cover now stays until the new one comes, for up to

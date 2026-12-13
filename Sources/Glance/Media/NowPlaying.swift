@@ -40,6 +40,9 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var accent = Color.white
     /// Shuffle, repeat and favorite, where the playing app lets other apps change them.
     @Published private(set) var options = PlaybackOptions()
+    /// Counts the songs switched to while the player shows that are favorites, once Music says so:
+    /// the star plays its save effect for each, as saving one does.
+    @Published private(set) var favoritesSwitchedTo = 0
     /// The playing app, when it's one the user chose to show.
     @Published private(set) var appBundleID: String?
     /// The latest report and artwork, kept so they can be shown again when the chosen sources change.
@@ -226,13 +229,15 @@ final class NowPlaying: ObservableObject {
 
     // MARK: Shuffle, repeat and favorite
 
-    /// Reads them from the app again. The player asks whenever it comes into sight.
-    func refreshOptions() {
+    /// Reads them from the app again. The player asks whenever it comes into sight, and as the
+    /// song changes while it shows.
+    func refreshOptions(songChanged: Bool = false) {
         guard !isDemo else { return }
         guard let app = appBundleID, let script = PlayerScripting.readScript(for: app) else {
             options = PlaybackOptions()
             return
         }
+        let asked = track
         Task {
             let reply = await PlayerScripting.run(script, for: app)
             guard app == appBundleID else { return }
@@ -252,7 +257,16 @@ final class NowPlaying: ObservableObject {
             if app == PlayerScripting.spotify, read.repeatMode == .all, requestedRepeat == .one { read.repeatMode = .one }
             read.favorite = favorite(reading: read.favorite)
             options = read
+            if Self.greetsFavorite(songChanged: songChanged, asked: asked, playing: track, favorite: read.favorite) {
+                favoritesSwitchedTo += 1
+            }
         }
+    }
+
+    /// A song switched to plays the star's save effect once Music says it's a favorite; not when
+    /// the song changed again while Music was asked, as what it said was for neither for sure.
+    nonisolated static func greetsFavorite(songChanged: Bool, asked: String, playing: String, favorite: Bool?) -> Bool {
+        songChanged && asked == playing && favorite == true
     }
 
     /// Spotify doesn't say when the DJ stops choosing the music, and just after a change of song it

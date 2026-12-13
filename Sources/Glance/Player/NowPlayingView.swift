@@ -135,7 +135,9 @@ struct NowPlayingView: View {
             }
         }
         .onDisappear { soundMenuChanged(false) }
-        .onChange(of: nowPlaying.title) { if isVisible, !thumbnail { nowPlaying.refreshOptions() } }
+        .onChange(of: nowPlaying.title) { if isVisible, !thumbnail { nowPlaying.refreshOptions(songChanged: true) } }
+        // Switched to a favorite, the star plays its save effect again, as it did when it was saved.
+        .onChange(of: nowPlaying.favoritesSwitchedTo) { if isVisible, !thumbnail { favoriteBursts += 1 } }
         .onChange(of: usableControls, initial: true) { keys?.usable = usableControls }
         .onChange(of: soundControl, initial: true) { keys?.soundControl = soundControl }
         .onChange(of: keys?.presses) {
