@@ -180,10 +180,12 @@ struct BannerCoverTests {
             defaults.set(true, forKey: key)
             #expect(MenuBarBanners.hides(banner, defaults: defaults, atBench: false))
         }
-        // At the bench what's tried is shown, devices and a low battery among it, but no Focus.
+        // At the bench what's tried is shown, so devices', a low battery's and Focus's banners stay
+        // hidden with their switches off.
         defaults.set(false, forKey: Preferences.activityDevices)
+        defaults.set(false, forKey: Preferences.activityFocus)
         #expect(MenuBarBanners.hides(.device, defaults: defaults, atBench: true))
-        #expect(!MenuBarBanners.hides(.focus, defaults: defaults, atBench: true))
+        #expect(MenuBarBanners.hides(.focus, defaults: defaults, atBench: true))
         #expect(!MenuBarBanners.hides(.level, defaults: defaults, atBench: true))
         defaults.set(false, forKey: Preferences.notchEnabled)
         for banner in BannerCover.banners {

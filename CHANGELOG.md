@@ -18,6 +18,8 @@
   without first folding into the camera housing.
 - Fixed a song found turning into `Recognize Music` over the closing notch
   when closed with its **✕**. It now fades away as it was.
+- Fixed macOS's banner for a Focus change showing while trying a live activity
+  in a build made from source.
 
 - Added hiding macOS 27.3's microphone pill in the menu bar: unless you choose
   `Menu Bar`, Glance covers it with what's behind it while an app uses the
