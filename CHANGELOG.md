@@ -12,6 +12,7 @@
 
 - Changed the screen recording's countdown to go down to 0 as its ring
   empties, then shrink away as the red dot grows in its place.
+- Changed the light going round Shazam's blue disc to turn clockwise.
 
 - Added hiding macOS 27.3's microphone pill in the menu bar: unless you choose
   `Menu Bar`, Glance covers it with what's behind it while an app uses the

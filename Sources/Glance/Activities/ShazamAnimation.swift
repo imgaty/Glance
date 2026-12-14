@@ -38,7 +38,24 @@ enum ShazamAnimation: String {
         guard let read = load(package, method_getName(method), file as NSURL, "com.apple.coreanimation-bundle", nil, &error),
             let root = read.value(forKey: "rootLayer") as? CALayer
         else { return nil }
+        Self.turnClockwise(root)
         return root
+    }
+
+    /// The arc glow turns clockwise round the disc, like a sonar's sweep (the user, 2026-12-14). The
+    /// file turns it from 0 to −2π every 5 seconds, which drawn the iPhone's way up, as Glance draws
+    /// it, is counterclockwise: each turn is played the other way, at the same pace.
+    static func turnClockwise(_ root: CALayer) {
+        for layer in all(root) {
+            for key in layer.animationKeys() ?? [] {
+                guard let turn = layer.animation(forKey: key) as? CAKeyframeAnimation, turn.keyPath == "transform.rotation.z",
+                    let angles = turn.values as? [NSNumber], angles.contains(where: { $0.doubleValue < 0 }),
+                    let reversed = turn.copy() as? CAKeyframeAnimation
+                else { continue }
+                reversed.values = angles.map { NSNumber(value: -$0.doubleValue) }
+                layer.add(reversed, forKey: key)
+            }
+        }
     }
 
     /// The part the view's height is fitted to, in the root layer's space: the disc, or the mark as
