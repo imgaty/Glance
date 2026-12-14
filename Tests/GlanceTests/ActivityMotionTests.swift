@@ -217,7 +217,7 @@ struct ActivityMotionTests {
         #expect(model.activities == order)
     }
 
-    @Test("Device expansion and settling each pass through hardware without losing the announcement")
+    @Test("A device extends straight out of its compact and settles straight back, as an activity opens and closes, keeping the announcement")
     func deviceExpansion() async throws {
         let model = model()
         defer { model.cancelActivityTransition() }
@@ -226,14 +226,16 @@ struct ActivityMotionTests {
         model.alertWing = 60
         model.alertExtendedWing = 130
         model.extend()
-        expectHardware(model)
+        #expect(!model.activityFolded)
+        #expect(model.metrics.bodyWidth > model.closedSize.width)
         #expect(model.alertExtended && model.state == .peek)
         try await finishFold(model)
         #expect(model.metrics.height > model.closedSize.height)
         let expanded = model.activityTransitionID
 
         model.settle()
-        expectHardware(model)
+        #expect(!model.activityFolded)
+        #expect(model.metrics.bodyWidth > model.closedSize.width)
         #expect(model.activityTransitionID > expanded)
         try await finishFold(model)
         #expect(model.state == .closed && !model.alertExtended)

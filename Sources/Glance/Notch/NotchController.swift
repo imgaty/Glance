@@ -803,7 +803,9 @@ final class NotchController {
             close(holdUntilExit: true)
         }
         if model.state == .peek, alert != nil { openTask?.cancel() }
-        model.changeActivityPresentation {
+        let straight = handsOverStraight(from: model.alert, to: alert)
+        if straight, alert != nil { model.coverBubble() }
+        model.changeActivityPresentation(opensDirectly: straight) {
             model.switching = false
             model.alert = alert
             if let alert {
@@ -832,9 +834,40 @@ final class NotchController {
         }
     }
 
+    /// What an announcement goes on from, in the notch: a timer done from its timer, a ringing alarm
+    /// from its alarm, a call coming in from its call.
+    nonisolated static func activity(of kind: NotchAlert.Kind) -> NotchModel.Activity? {
+        switch kind {
+        case .timerDone: .timer
+        case .alarm: .alarm
+        case .incomingCall: .call
+        default: nil
+        }
+    }
+
+    /// When the timer that had the notch last ended: as it rings, it goes just as its alert comes.
+    private var timerLeftNotch = Date.distantPast
+
+    /// An announcement that goes on from the activity the notch shows grows straight out of it, as
+    /// opening an activity does, and once answered goes straight back to it, rather than folding to
+    /// the housing first (the user, 2026-12-14: "most live activities expand straight away, but
+    /// some collapse the leading and trailing parts before expanding"). Between anything else it
+    /// passes through the housing, as the island's activities hand over.
+    private func handsOverStraight(from old: NotchAlert?, to new: NotchAlert?) -> Bool {
+        guard model.state != .open, !model.collapsed, !model.entering else { return false }
+        if let new {
+            guard old == nil, let own = Self.activity(of: new.kind) else { return false }
+            if model.activities.first == own { return true }
+            return own == .timer && model.activities.first == nil && Date.now.timeIntervalSince(timerLeftNotch) < 0.5
+        }
+        guard let old, let own = Self.activity(of: old.kind) else { return false }
+        return model.activities.first == own
+    }
+
     /// The timer or the stopwatch started, paused or ended: its wings come, or go. Opened to it,
     /// ended, cancelled or reset, the notch closes, for what it's done to show.
     private func show(timer: NotchTimer.State?, stopwatch: Stopwatch?) {
+        if timer == nil, model.timer != nil, model.activities.first == .timer { timerLeftNotch = .now }
         let ending = (timer == nil && model.timer != nil) || (stopwatch == nil && model.stopwatch != nil)
         model.changeActivityPresentation(animation: ending ? IslandMotion.fold : IslandMotion.open) {
             // Started, paused or ended, one swiped away comes back.

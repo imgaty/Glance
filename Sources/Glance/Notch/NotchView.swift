@@ -1039,22 +1039,25 @@ extension NotchModel {
         withAnimation(NotchMotion.feedback) { state = .peek }
     }
 
-    /// Closed → a device extended, the notch and what it shows in one motion.
+    /// Closed → a device or a Focus extended, growing straight out of what the notch shows, as any
+    /// live activity opens its own view (the user, 2026-12-14: some "collapse the leading and
+    /// trailing parts before expanding", most don't).
     func extend() {
-        changeActivityPresentation(animation: NotchMotion.expand) {
+        changeActivityPresentation(animation: NotchMotion.expand, opensDirectly: true) {
             state = .peek
             alertExtended = true
         }
     }
 
-    /// The pointer gone, it settles directly. An extended device returns through the housing first.
+    /// The pointer gone, it settles directly; an extended device or Focus goes straight back to what
+    /// it showed beside the camera, as an activity closes to its own.
     func settle() {
         hover(at: nil)
         if !alertExtended {
             withAnimation(NotchMotion.feedback) { state = .closed }
             return
         }
-        changeActivityPresentation(animation: IslandMotion.fold) {
+        changeActivityPresentation(animation: IslandMotion.fold, opensDirectly: true) {
             state = .closed
             alertExtended = false
         }
