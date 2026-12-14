@@ -251,23 +251,28 @@ struct ShazamWave: View {
 struct MusicRecognitionActivityView: View {
     @ObservedObject var activity: MusicRecognitionActivity
     private let stateOverride: MusicRecognitionActivity.State?
+    /// What the notch holds, drawn in place of the search's own state: put away, a found song stays
+    /// as it was while the notch closes over it, rather than turning into Recognize Music under the
+    /// fold. Its buttons still act on the search.
+    private let held: MusicRecognitionActivity.State?
     let restingHeight: CGFloat
     let camera: CGFloat
     var revealed = true
     @Environment(\.activityPreview) private var preview
 
     init(
-        activity: MusicRecognitionActivity? = nil, stateOverride: MusicRecognitionActivity.State? = nil, restingHeight: CGFloat = 32,
-        camera: CGFloat = 185, revealed: Bool = true
+        activity: MusicRecognitionActivity? = nil, stateOverride: MusicRecognitionActivity.State? = nil, held: MusicRecognitionActivity.State? = nil,
+        restingHeight: CGFloat = 32, camera: CGFloat = 185, revealed: Bool = true
     ) {
         self.activity = activity ?? .shared
         self.stateOverride = stateOverride
+        self.held = held
         self.restingHeight = restingHeight
         self.camera = camera
         self.revealed = revealed
     }
 
-    private var state: MusicRecognitionActivity.State { stateOverride ?? activity.state }
+    private var state: MusicRecognitionActivity.State { stateOverride ?? held ?? activity.state }
 
     enum Action: Hashable { case recognize, cancel, openSong, settings, done }
 

@@ -16,6 +16,8 @@
 - Changed a Focus change or a device to extend straight out of the notch when
   clicked or pointed at, and a timer, alarm or call ringing to open at once,
   without first folding into the camera housing.
+- Fixed a song found turning into `Recognize Music` over the closing notch
+  when closed with its **✕**. It now fades away as it was.
 
 - Added hiding macOS 27.3's microphone pill in the menu bar: unless you choose
   `Menu Bar`, Glance covers it with what's behind it while an app uses the

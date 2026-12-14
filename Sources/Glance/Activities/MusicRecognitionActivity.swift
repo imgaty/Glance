@@ -165,7 +165,8 @@ final class MusicRecognitionActivity: ObservableObject {
         }
     }
     @Published private(set) var actionFailure: String?
-    /// The found song's cover, fetched before the song shows.
+    /// The found song's cover, fetched before the song shows. Kept once the song is put away, as the
+    /// notch closing over it still shows it, until the next search starts.
     @Published private(set) var cover: NSImage?
     @Published private(set) var identity: UUID?
     /// When it began listening, for the words that follow "Listening…" as it goes on.
@@ -422,7 +423,6 @@ final class MusicRecognitionActivity: ObservableObject {
         endRequest()
         following = false
         mirroring = false
-        cover = nil
         state = .idle
         identity = nil
         actionFailure = nil
