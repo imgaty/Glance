@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 13 December 2026`
+`Created: 11 October 2026` | `Last updated: 14 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -998,11 +998,12 @@ screen recordings and voice memos, with `Recordings` in
 **Settings > Live Activities**.
 
 While the notch shows the share, Glance covers macOS's pill in the menu bar
-with what's behind it, so the share shows only in the notch. That needs
-`Accessibility`, to find the pill, and `Screen & System Audio Recording`, to
-show what's behind it; without either, the pill stays in the menu bar. While
-it covers the pill, macOS counts Glance among the apps using the screen, and
-once the share ends the pill goes within a few seconds.
+with what's behind it, so the share shows only in the notch, and clicking there
+does nothing. That needs `Accessibility`, to find the pill, and
+`Screen & System Audio Recording`, to show what's behind it; without either,
+the pill stays in the menu bar. While it covers the pill, macOS counts Glance
+among the apps using the screen, and once the share ends the pill goes within a
+few seconds.
 
 ### Voice Memos
 
@@ -1179,9 +1180,11 @@ macOS's banners for the kinds the notch shows, and for anything else unless
 `Menu Bar` is chosen. Unless `Menu Bar` is chosen, it also covers macOS's pill
 in the menu bar with its orange microphone while an app uses the microphone,
 except in full screen, where the menu bar shows only as you point at it. A
-camera in use still shows its pill. Each choice takes effect at once, even for
-an activity already showing, which goes on in the other place as it stands.
-Turning the notch off or quitting Glance gives macOS back its own.
+camera in use still shows its pill. A covered pill doesn't open when clicked.
+Each choice takes effect at once, even for an activity already showing, which
+goes on in the other place as it stands. Turning the notch off or quitting
+Glance gives macOS back its own, unless Glance is only reopening after a
+rebuild or an update.
 Glance never turns anything off in **System Settings > Menu Bar > Live
 Activities**, and turns back on what earlier versions turned off there.
 

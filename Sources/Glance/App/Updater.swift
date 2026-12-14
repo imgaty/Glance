@@ -122,6 +122,12 @@ extension Updater: SPUUpdaterDelegate {
         guard choice == .skip else { return }
         Task { @MainActor in self.found(nil) }
     }
+
+    /// Glance quits to be opened again as the new version: what it hides in the menu bar stays
+    /// hidden in between (see `Relaunch`).
+    nonisolated func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+        FileManager.default.createFile(atPath: Relaunch.marker.path, contents: nil)
+    }
 }
 
 /// What Settings shows of Glance's updates, as Software Update shows macOS's.

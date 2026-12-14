@@ -10,7 +10,7 @@ import ApplicationServices
 
 /// Hides macOS's own Live Activities in the menu bar while the notch shows Live Activities, and
 /// brings them back the moment it no longer does: Menu Bar chosen, the notch turned off, or Glance
-/// quitting. Their apps go on MenuBarAgent's list of apps it leaves out (see `MenuBarDenyList`),
+/// quitting, unless only to be opened again (see `stop`). Their apps go on MenuBarAgent's list of apps it leaves out (see `MenuBarDenyList`),
 /// which it follows at once, both ways, a Live Activity already under way included: the apps Glance
 /// knows, and any other whose pill shows while hiding, remembered from then on, but those that
 /// would leave something showing nowhere (see `kept`). AirDrop's comes back while a request waits
@@ -51,6 +51,8 @@ final class MenuBarLiveActivities {
     private static var launching = 0
     /// Set once Glance starts quitting: nothing goes back on the list after that (see `finish`).
     private var stopping = false
+    /// Set as Glance quits to be opened again: the list's left as it is, for the new copy to take on.
+    private var handingOver = false
     /// Calls of `reconcile` that have returned, to tell when one asked for is over.
     private var passes = 0
     private var settingObserver: NSObjectProtocol?
@@ -151,8 +153,9 @@ final class MenuBarLiveActivities {
         let latest = currentIntent()
         intent = latest
         // Needs neither Accessibility nor System Settings, so it never waits on a pass, and every
-        // check puts back what someone else took off. Once Glance is quitting, nothing goes back on.
-        dependencies.denyList(stopping ? [] : latest.hidden)
+        // check puts back what someone else took off. Once Glance is quitting, nothing goes back on,
+        // and quitting to be opened again leaves the list as it is.
+        if !handingOver { dependencies.denyList(stopping ? [] : latest.hidden) }
         return latest
     }
 
@@ -206,9 +209,13 @@ final class MenuBarLiveActivities {
     /// Glance is quitting: everything comes off the list at once, so macOS's own show again even
     /// if Glance is made to quit straight away, and no pass starts on its own any more, as one
     /// started now would open System Settings after Glance had gone, with nothing left to quit it.
+    /// Quitting to be opened again (see `Relaunch`), the list stays as it is: the new copy finds what
+    /// it would hide already hidden, and as what Glance added is remembered, it takes them on as its
+    /// own, as it does after a Glance that didn't quit cleanly.
     func stop() {
         guard !stopping else { return }
         stopping = true
+        handingOver = dependencies.relaunching()
         timer?.invalidate()
         timer = nil
         if let settingObserver { NotificationCenter.default.removeObserver(settingObserver) }
@@ -217,7 +224,7 @@ final class MenuBarLiveActivities {
         spaceObserver = nil
         // Quitting doesn't wait out a failure's backoff.
         retries = RetrySchedule()
-        dependencies.denyList([])
+        if !handingOver { dependencies.denyList([]) }
     }
 
     /// Glance is quitting, the notch gone: turns back on any switch an earlier version turned off,
@@ -402,6 +409,8 @@ final class MenuBarLiveActivities {
         /// Puts these apps on MenuBarAgent's list, and takes off it those Glance put there that
         /// aren't among them.
         var denyList: @MainActor (_ hidden: Set<String>) -> Void = { _ in }
+        /// Whether Glance is quitting to be opened again.
+        var relaunching: @MainActor () -> Bool = { false }
 
         @MainActor static var system: Self {
             let seen = { Set(UserDefaults.standard.stringArray(forKey: MenuBarLiveActivities.seenKey) ?? []) }
@@ -429,7 +438,8 @@ final class MenuBarLiveActivities {
                     MenuBarDenyList(apps: [MenuBarLiveActivities.airDrop])
                         .apply(hiding: MenuBarDenyList.hides(wanted: wanted, requestsSeen: requests.ready, asking: requests.asking))
                     MenuBarDenyList(apps: MenuBarLiveActivities.known.union(seen())).apply(hidden: hidden)
-                })
+                },
+                relaunching: { Relaunch.quitting })
         }
     }
 

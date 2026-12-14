@@ -14,6 +14,12 @@
   `Menu Bar`, Glance covers it with what's behind it while an app uses the
   microphone, as it does for a shared screen. In full screen, where the menu
   bar shows only as you point at it, the pill stays, and so does a camera's.
+- Fixed macOS's own Live Activities coming back in the menu bar for a few
+  seconds each time Glance was rebuilt or updated. They now stay hidden, and the
+  microphone or screen-sharing pill, which only a running Glance can cover, is
+  covered again as soon as the new copy starts.
+- Fixed the covered microphone or screen-sharing pill opening its controls when
+  clicked. A click there now does nothing.
 
 - Removed the notch's right-click menu: right-clicking the notch, or holding a
   finger on it, no longer shows a menu, while each item in the tray keeps its

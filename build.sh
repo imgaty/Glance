@@ -125,6 +125,9 @@ sign "$APP"
 echo "Built $APP"
 
 if $RUN; then
+    # Tells the old copy it's quitting to be opened again, so what it hides in the menu bar stays
+    # hidden for the new one (see Relaunch.swift).
+    touch "$(getconf DARWIN_USER_TEMP_DIR)dev.vibe.Glance.relaunch"
     # -a: also match ancestors, since Rebuild runs this script as a child of Glance itself.
     pkill -a -x Glance 2>/dev/null || true
     # Wait for the old copy to exit, or `open` just re-activates it.

@@ -20,7 +20,8 @@ import os
 /// window, not in MenuBarAgent's, so the picture leaves that window out and shows the wallpaper the
 /// menu bar stands on. The pill comes in left of the status items without moving them, so covered,
 /// the menu bar looks as it did before. The cover is left out of every picture of the screen, a
-/// call's included, and clicks go through it, to the pill.
+/// call's included, and it takes the clicks over the pill and does nothing with them, as the menu bar
+/// would with no pill there: through to the pill, a click opened its controls (the user, 2026-12-14).
 ///
 /// What's covered (see `covers`): the share, on a display whose notch shows it; and the microphone,
 /// with the notch on and Live Activities not set to show in the menu bar, as the user wants no
@@ -33,6 +34,10 @@ import os
 /// `SensorAttributions`; measured 2026-12-13 from stills of the menu bar), so its cover goes up as
 /// soon as that's read, where the pill comes (see `expected`), and is fitted to the pill once
 /// Accessibility has it, about 80 ms after the line. It stays while the pill fades out.
+///
+/// Glance quitting to be opened again (see `Relaunch`) hands over which pills it covered, and what
+/// they showed: the new copy covers them again as soon as it finds them, before it has heard for
+/// itself what's being captured, which reading the log's last hour takes seconds for.
 @MainActor
 final class SharingPillCover {
     static let shared = SharingPillCover()
@@ -79,6 +84,15 @@ final class SharingPillCover {
     private var lastBars: [Bar] = []
     /// What ScreenCaptureKit knows of the screen, fetched ahead, as it takes 30 to 60 ms.
     private var content: SCShareableContent?
+    /// What each display's pill showed as it was covered, for the copy opened after a relaunch.
+    private var shown: [CGDirectDisplayID: Set<String>] = [:]
+    /// What the copy before covered, handed over as it quit to be opened again.
+    private var handedOver = HandedOver()
+
+    /// Where the pills covered before a relaunch are kept for the new copy.
+    nonisolated static let handedOverKey = "relaunchCoveredPills"
+    /// How long the new copy covers them by what was handed over, by when it has heard for itself.
+    nonisolated static let handedOverFor: TimeInterval = 15
 
     /// A display's notch shows the share, or no longer does.
     func notch(_ notch: ObjectIdentifier, on display: CGDirectDisplayID, shows: Bool) {
@@ -102,6 +116,7 @@ final class SharingPillCover {
         center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { SharingPillCover.shared.fetchContent() }
         }
+        handedOver = HandedOver.take()
         // The menu bar's windows are made again with the Spaces, and the screen's displays as they wake.
         let workspace = NSWorkspace.shared.notificationCenter
         for change in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
@@ -110,6 +125,7 @@ final class SharingPillCover {
             }
         }
         update()
+        if !handedOver.pills.isEmpty { watch(now: true) }
     }
 
     private func observe() {
@@ -120,7 +136,40 @@ final class SharingPillCover {
         }
     }
 
+    /// What the copy before a relaunch covered: each display's pill, by what it showed.
+    struct HandedOver: Equatable {
+        var pills: [CGDirectDisplayID: Set<String>] = [:]
+        var until = Date.distantPast
+
+        /// Whether a pill showing these is covered as it was before: on the same display, showing
+        /// nothing it didn't, within `handedOverFor` of the new copy starting.
+        func covers(_ symbols: Set<String>, on display: CGDirectDisplayID, now: Date = .now) -> Bool {
+            guard now < until, !symbols.isEmpty, let before = pills[display] else { return false }
+            return symbols.isSubset(of: before)
+        }
+
+        /// Kept as Glance quits, with when, so a later launch can tell it's old.
+        func save(in defaults: UserDefaults = .standard, now: Date = .now) {
+            guard !pills.isEmpty else { return defaults.removeObject(forKey: SharingPillCover.handedOverKey) }
+            let list = Dictionary(uniqueKeysWithValues: pills.map { (String($0.key), $0.value.sorted()) })
+            defaults.set(["at": now, "pills": list] as [String: Any], forKey: SharingPillCover.handedOverKey)
+        }
+
+        /// What was kept, as the new copy starts, if it's new enough, and taken away.
+        static func take(from defaults: UserDefaults = .standard, now: Date = .now) -> Self {
+            defer { defaults.removeObject(forKey: SharingPillCover.handedOverKey) }
+            guard let kept = defaults.dictionary(forKey: SharingPillCover.handedOverKey), let at = kept["at"] as? Date,
+                Relaunch.isFresh(at, now: now), let list = kept["pills"] as? [String: [String]]
+            else { return Self() }
+            let pills = Dictionary(uniqueKeysWithValues: list.compactMap { key, symbols in UInt32(key).map { ($0, Set(symbols)) } })
+            return Self(pills: pills, until: now.addingTimeInterval(SharingPillCover.handedOverFor))
+        }
+    }
+
     private func closeAll() {
+        if Relaunch.quitting {
+            HandedOver(pills: shown.filter { covers[$0.key]?.isClosed == false }).save()
+        }
         notches = SharingNotches()
         unfollow()
         watching?.cancel()
@@ -341,6 +390,7 @@ final class SharingPillCover {
     private func place(_ bars: [Bar], allowed: Bool, adding: Bool = false) -> Bool {
         for (display, cover) in covers where cover.isClosed {
             covers[display] = nil
+            shown[display] = nil
         }
         guard allowed else {
             for cover in covers.values { cover.close("no Accessibility or Screen Recording") }
@@ -358,7 +408,9 @@ final class SharingPillCover {
             let share = notches.displays.contains(display)
             let look = Look(
                 pill: pill,
-                covered: pill.map { Self.covers($0.symbols, microphone: mic, share: share, capture: capture) } ?? false,
+                covered: pill.map {
+                    Self.covers($0.symbols, microphone: mic, share: share, capture: capture) || handedOver.covers($0.symbols, on: display)
+                } ?? false,
                 coming: mic && capture.microphone && !noPill.contains(display),
                 expected: Self.expected(on: bounds, among: bars))
             var cover = covers[display]
@@ -381,14 +433,16 @@ final class SharingPillCover {
                 if look.coming, !cover.seen { noPill.insert(display) }
                 cover.close(why)
                 covers[display] = nil
+                shown[display] = nil
                 fetchContent()
             case .cover(let area):
-                let shown = pill.map { !$0.symbols.isEmpty } ?? false
-                if !shown { waiting = true }
+                let shows = pill.map { !$0.symbols.isEmpty } ?? false
+                if !shows { waiting = true }
+                if let pill, shows { shown[display] = pill.symbols }
                 if let cover {
-                    cover.cover(area, seen: shown)
+                    cover.cover(area, seen: shows)
                 } else {
-                    let cover = PillCover(display: display, bounds: bounds, area: area, seen: shown)
+                    let cover = PillCover(display: display, bounds: bounds, area: area, seen: shows)
                     covers[display] = cover
                     cover.start(content: content)
                     Self.log.notice("Covering the pill at \("\(area)", privacy: .public) on display \(display, privacy: .public)")
@@ -581,7 +635,8 @@ private final class PillCover {
         picture = PillPicture(display: display, bounds: bounds, scale: scale, area: area)
         window = NSPanel(contentRect: BannerCover.flipped(area), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
-        window.ignoresMouseEvents = true
+        // Clicks over the pill stop here (see `ClickStop`).
+        window.ignoresMouseEvents = false
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
@@ -591,7 +646,7 @@ private final class PillCover {
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
         window.hidesOnDeactivate = false
-        let view = NSView(frame: NSRect(origin: .zero, size: area.size))
+        let view = ClickStop(frame: NSRect(origin: .zero, size: area.size))
         view.wantsLayer = true
         view.layer?.masksToBounds = true
         image.frame = view.bounds
@@ -748,4 +803,17 @@ private final class PillPicture: @unchecked Sendable {
     func stop() {
         lock.withLock { stopped = true }
     }
+}
+
+/// Takes every click over a covered pill and does nothing with it, as the menu bar does where no pill
+/// is: the pill's hidden, so it isn't to be opened. Its panel never comes to the front of the apps, nor
+/// takes the keyboard.
+final class ClickStop: NSView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {}
+    override func rightMouseDown(with event: NSEvent) {}
+    override func rightMouseUp(with event: NSEvent) {}
+    override func otherMouseDown(with event: NSEvent) {}
+    override func otherMouseUp(with event: NSEvent) {}
 }

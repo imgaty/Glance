@@ -391,6 +391,55 @@ struct ScreenSharingTests {
         #expect(!PreviewActivity.turnedOn(in: defaults, hasBattery: false).contains(.screenSharing))
     }
 
+    @Test("What the copy before a relaunch covered is covered again, on its display, for a while")
+    func handedOver() {
+        let defaults = UserDefaults(suiteName: "ScreenSharingTests.\(UUID())")!
+        let now = Date(timeIntervalSince1970: 1000)
+        let microphone = SharingPillCover.microphoneSymbol, screen = SharingPillCover.screenSymbol
+        SharingPillCover.HandedOver(pills: [1: [microphone, screen], 2: [screen]]).save(in: defaults, now: now)
+        let taken = SharingPillCover.HandedOver.take(from: defaults, now: now.addingTimeInterval(3))
+        #expect(taken.pills == [1: [microphone, screen], 2: [screen]])
+        // Taken once.
+        #expect(SharingPillCover.HandedOver.take(from: defaults, now: now.addingTimeInterval(3)).pills.isEmpty)
+        let soon = now.addingTimeInterval(5)
+        #expect(taken.covers([screen], on: 1, now: soon))
+        #expect(taken.covers([microphone], on: 1, now: soon))
+        #expect(!taken.covers([microphone], on: 2, now: soon))
+        #expect(!taken.covers([screen], on: 3, now: soon))
+        #expect(!taken.covers([], on: 1, now: soon))
+        #expect(!taken.covers(["video.fill"], on: 1, now: soon))
+        #expect(!taken.covers([screen], on: 1, now: now.addingTimeInterval(3 + SharingPillCover.handedOverFor)))
+        // Kept long before this launch, it's from another quit.
+        SharingPillCover.HandedOver(pills: [1: [screen]]).save(in: defaults, now: now)
+        #expect(SharingPillCover.HandedOver.take(from: defaults, now: now.addingTimeInterval(Relaunch.fresh + 1)).pills.isEmpty)
+        // Nothing covered, nothing kept.
+        SharingPillCover.HandedOver().save(in: defaults, now: now)
+        #expect(defaults.object(forKey: SharingPillCover.handedOverKey) == nil)
+    }
+
+    @Test("A click over a covered pill stops at the cover, which does nothing with it")
+    func clickStops() {
+        let view = ClickStop(frame: NSRect(x: 0, y: 0, width: 50, height: 30))
+        #expect(view.acceptsFirstMouse(for: nil))
+        #expect(view.hitTest(NSPoint(x: 25, y: 15)) === view)
+    }
+
+    @Test("Glance is quitting to be opened again only while build.sh's marker is new, and once")
+    func relaunchMarker() throws {
+        let marker = FileManager.default.temporaryDirectory.appending(path: "RelaunchTests.\(UUID())")
+        defer { try? FileManager.default.removeItem(at: marker) }
+        #expect(!Relaunch.take(marker))
+        FileManager.default.createFile(atPath: marker.path, contents: nil)
+        #expect(Relaunch.take(marker))
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+        #expect(!Relaunch.take(marker))
+        FileManager.default.createFile(atPath: marker.path, contents: nil)
+        try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-Relaunch.fresh - 5)], ofItemAtPath: marker.path)
+        #expect(!Relaunch.take(marker))
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+        #expect(Relaunch.marker.lastPathComponent == "dev.vibe.Glance.relaunch")
+    }
+
     @Test("At the bench it's made up, and its two scenes sit with the recordings")
     func bench() {
         let recording = ActivityBench.Scene.groups.first { $0.label == "Recording" }?.scenes ?? []

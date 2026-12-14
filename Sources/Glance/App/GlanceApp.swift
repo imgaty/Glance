@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         quitOnSignals()
         watchMainThread()
+        Relaunch.launched()
         // Before anything reads a setting.
         Preferences.migrateSettings()
         ActivityBench.shared.isolate()

@@ -245,6 +245,19 @@ struct MenuBarLiveActivitiesTests {
         #expect(settings.lists[stopped...].allSatisfy { $0.isEmpty })
     }
 
+    @Test("Quitting to be opened again leaves the list as it is, for the new copy to take on")
+    @MainActor func relaunchKeepsList() async {
+        let settings = FakeActivitySettings()
+        let manager = settings.manager()
+        await manager.reconcile()
+        #expect(settings.lists.last == settings.apps)
+        let before = settings.lists.count
+        settings.relaunching = true
+        manager.stop()
+        await manager.finish(within: .milliseconds(500))
+        #expect(settings.lists.count == before)
+    }
+
     @Test("Quitting waits for a System Settings still opening, so none is left behind")
     @MainActor func quitWaitsForOpening() async {
         let settings = FakeActivitySettings()
@@ -309,6 +322,7 @@ private final class FakeActivitySettings {
     var writes: [Write] = []
     /// Every list the hider asked for, in order.
     var lists: [Set<String>] = []
+    var relaunching = false
 
     func manager() -> MenuBarLiveActivities {
         let manager = MenuBarLiveActivities(
@@ -316,7 +330,7 @@ private final class FakeActivitySettings {
                 now: { self.now }, hiding: { self.hiding }, owned: { self.owned },
                 saveOwned: { self.owned = $0 }, isTrusted: { self.trusted }, apps: { self.apps.union(self.seen) },
                 seen: { self.seen }, saveSeen: { self.seen = $0 }, pills: { self.pills },
-                openSettings: { await self.open() }, denyList: { self.lists.append($0) }))
+                openSettings: { await self.open() }, denyList: { self.lists.append($0) }, relaunching: { self.relaunching }))
         manager.active = { self.active }
         return manager
     }
