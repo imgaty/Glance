@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 13 December 2026`
+`Created: 11 October 2026` | `Last updated: 14 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -109,9 +109,10 @@ are unavailable.
 microphone permission, a network connection and ShazamKit service availability.
 It does not observe sessions started in Control Center.
 
-**Running shortcuts.** Glance tracks only shortcuts started from its own menu.
-It cannot observe runs started elsewhere. Stopping requests interruption; the
-activity waits for the process to finish before reporting its outcome.
+**Running shortcuts.** Glance shows a run only once Shortcuts reports its
+progress: a shortcut with no actions to count, such as one Spotlight runs for
+itself, isn't shown. A shortcut that asks for input asks in Shortcuts, not in
+the notch.
 
 **Other system activities.** SharePlay, Screen Sharing, Journal recording,
 automatic AirPods routing offers and forwarded iPhone activities remain with

@@ -240,8 +240,7 @@
 - Changed shortcuts started from Glance to show as the iPhone shows a shortcut
   running: its own icon beside the camera with a ring in its color that fills
   as Shortcuts reports the run's progress, the icon laid flat when opened, and a
-  white check before the run closes by itself. A result stays in the
-  **Run Shortcut** menu until **Done**.
+  white check before the run closes by itself.
 
 - Added every word of alarms, music recognition, shortcuts and Focus in all 34
   languages.
@@ -273,8 +272,6 @@
   switching between the tray and player. Other activity animations stay the same.
 
 - Shortened alarm panels while leaving room for wrapped status and errors.
-- Added bounded cleanup for temporary shortcut results while preserving
-  results you changed or moved elsewhere.
 
 - Fixed native music restoration waiting behind failed hiding, and stale
   hiding commands running after the display or preference changed.

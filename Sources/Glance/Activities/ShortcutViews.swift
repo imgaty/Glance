@@ -189,8 +189,7 @@ struct ShortcutRunGlyph: View {
 /// A shortcut running, opened, as the iPhone's: its icon laid flat at the left end,
 /// which opens Shortcuts; its name beside the camera; at the right end the ring in its color, with
 /// the square inside it that stops the run. Once it's over the ring turns white with how it ended,
-/// and the run goes by itself, unless it has a result to show or it failed; then the ring closes
-/// it, as Done, its result before it.
+/// and the run goes by itself, unless it failed; then the ring closes it, as Done.
 struct ShortcutRunView: View {
     let shown: ShortcutShown
     let restingHeight: CGFloat

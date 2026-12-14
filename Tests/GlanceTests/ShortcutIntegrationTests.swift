@@ -44,7 +44,7 @@ struct ShortcutIntegrationTests {
         #expect(model.activities == [.music, .timer, .shortcut])
     }
 
-    @Test("Run state and selection updates preserve activity order and current result availability")
+    @Test("Run state and selection updates preserve activity order")
     func payloadUpdates() {
         let model = model()
         model.shortcut = .init(run: .fixture())
@@ -55,10 +55,9 @@ struct ShortcutIntegrationTests {
         model.shortcut = .init(run: .fixture(state: .stopping))
         #expect(model.activities == order)
         #expect(!model.expandedGone)
-        model.shortcut = .init(run: .fixture(state: .completed, ordinal: 1, withOutput: true))
+        model.shortcut = .init(run: .fixture(state: .completed, ordinal: 1))
         #expect(model.activities == order)
         #expect(model.name(of: .shortcut) == model.shortcut?.run.shortcut.name)
-        #expect(model.shortcut?.run.exit?.output != nil)
         model.shortcut = nil
         #expect(model.expandedGone)
         #expect(model.activities == [.music])

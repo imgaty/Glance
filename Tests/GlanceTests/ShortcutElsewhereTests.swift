@@ -17,9 +17,6 @@ struct ShortcutElsewhereTests {
             catalogReads += 1
             return catalogEntries
         }
-        func launch(_ shortcut: ShortcutDefinition, completion: @escaping @MainActor (ShortcutExit) -> Void) throws -> any ShortcutRunHandle {
-            throw ShortcutError.unavailable
-        }
     }
 
     @Test("The library's note names the shortcut: only shortcuts updated, objectType 0, as seen on macOS 27.3")
@@ -93,33 +90,6 @@ struct ShortcutElsewhereTests {
         #expect(activity.shown?.run.state == .stopping)
         activity.progress(.ended(publication: 3, cancelled: true))
         #expect(activity.shown?.run.state == .stopped)
-    }
-
-    @Test("A run started from the notch takes its own progress, named or not, and none shows twice")
-    func ownRunKeepsItsProgress() {
-        final class Launching: ShortcutRunning {
-            final class Handle: ShortcutRunHandle {
-                var processIdentifier: Int32 { 1 }
-                var isRunning: Bool { true }
-                func requestStop() {}
-            }
-            func catalog() async throws -> [ShortcutDefinition] { [] }
-            func launch(_ shortcut: ShortcutDefinition, completion: @escaping @MainActor (ShortcutExit) -> Void) throws -> any ShortcutRunHandle { Handle() }
-        }
-        let activity = ShortcutActivity(source: Launching())
-        let mine = activity.run(definition)
-        activity.progress(.began(publication: 1, shortcut: definition.id, fraction: 0.25))
-        #expect(activity.runs.count == 1)
-        #expect(activity.runs.first { $0.id == mine }?.progress == 0.25)
-        let other = activity.run(ShortcutDefinition(id: UUID(), name: "Other"))
-        // Unnamed, it goes to the one Glance just started.
-        activity.progress(.began(publication: 2, shortcut: nil, fraction: 0.1))
-        #expect(activity.runs.count == 2)
-        #expect(activity.runs.first { $0.id == other }?.progress == 0.1)
-        // A third, of a shortcut Glance isn't running, is a run of its own.
-        activity.progress(.began(publication: 3, shortcut: UUID(), fraction: 0))
-        #expect(activity.runs.count == 3)
-        #expect(activity.runs.filter { $0.elsewhere != nil }.count == 1)
     }
 
     @Test("Runs started elsewhere stay out of the notch while they're not to show there")

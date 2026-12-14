@@ -50,9 +50,6 @@ struct SystemRecognitionTests {
 
     private final class Shortcuts: ShortcutRunning {
         func catalog() async throws -> [ShortcutDefinition] { [] }
-        func launch(_ shortcut: ShortcutDefinition, completion: @escaping @MainActor (ShortcutExit) -> Void) throws -> any ShortcutRunHandle {
-            throw ShortcutError.unavailable
-        }
     }
 
     @Test("A search is told once as it begins, however often ShazamKit's recording is asked about")

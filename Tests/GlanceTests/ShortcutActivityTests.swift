@@ -1,56 +1,41 @@
 import AppKit
-import Darwin
 import Testing
 
 @testable import Glance
 
-@Suite("Glance-launched Shortcuts", .serialized)
+/// Shortcuts' runs, all started outside Glance, as Shortcuts publishes them.
+@Suite("Shortcut activity", .serialized)
 @MainActor
 struct ShortcutActivityTests {
     private let definition = ShortcutDefinition(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, name: "My Shortcut")
 
-    /// The menu tests press items as AppKit does, which needs the application object.
-    init() { appKitApplication() }
-
-    private final class Handle: ShortcutRunHandle {
-        let processIdentifier: Int32
-        var isRunning = true
-        var interrupts = 0
-        init(_ processIdentifier: Int32) { self.processIdentifier = processIdentifier }
-        func requestStop() { interrupts += 1 }
-    }
-
     private final class Source: ShortcutRunning {
-        var handles: [Handle] = []
-        var launches: [ShortcutDefinition] = []
-        var completions: [@MainActor (ShortcutExit) -> Void] = []
-        var fails = false
         var catalogReads = 0
-        var catalogEntries: [ShortcutDefinition] = []
         func catalog() async throws -> [ShortcutDefinition] {
             catalogReads += 1
-            return catalogEntries
+            return []
         }
-        func launch(_ shortcut: ShortcutDefinition, completion: @escaping @MainActor (ShortcutExit) -> Void) throws -> any ShortcutRunHandle {
-            if fails { throw ShortcutError.unavailable }
-            launches.append(shortcut)
-            completions.append(completion)
-            let handle = Handle(Int32(1_000 + handles.count))
-            handles.append(handle)
-            return handle
-        }
-        func finish(
-            _ index: Int, status: Int32 = 0, reason: ShortcutExit.Reason = .exit, output: URL? = nil,
-            sourceLocation: SourceLocation = #_sourceLocation
-        ) {
-            // A run that never launched is a failure to report, not an index to crash on.
-            guard handles.indices.contains(index) else {
-                Issue.record("Run \(index) was never launched; \(handles.count) were", sourceLocation: sourceLocation)
-                return
-            }
-            handles[index].isRunning = false
-            completions[index](.init(status: status, reason: reason, output: output))
-        }
+    }
+
+    /// The runs Stop was asked for, by their published progress.
+    private final class Stops {
+        var asked: [Int] = []
+    }
+
+    private func makeActivity(
+        source: Source? = nil, stops: Stops? = nil, stopDelay: Duration = .seconds(8), closeDelay: Duration = .seconds(1.8),
+        isEnabled: @escaping () -> Bool = { true }
+    ) -> ShortcutActivity {
+        let stops = stops ?? Stops()
+        return ShortcutActivity(
+            source: source ?? Source(), stopDelay: stopDelay, closeDelay: closeDelay, isEnabled: isEnabled,
+            cancelPublication: { stops.asked.append($0) })
+    }
+
+    /// A run of the shortcut started elsewhere, as Shortcuts publishes it.
+    private func began(_ publication: Int, in activity: ShortcutActivity) throws -> UUID {
+        activity.progress(.began(publication: publication, shortcut: definition.id, fraction: 0))
+        return try #require(activity.runs.first { $0.elsewhere == publication }?.id)
     }
 
     @Test("Catalog uses the final UUID suffix and preserves punctuation in shortcut names")
@@ -64,110 +49,72 @@ struct ShortcutActivityTests {
         #expect(throws: ShortcutError.self) { try ShortcutDefinition.catalog("Name (not-a-uuid)") }
     }
 
-    @Test("A run done with nothing to show, or stopped, closes by itself after its check; a failure stays")
+    @Test("A run done or stopped closes by itself after its check; a failure stays")
     func closesByItself() async throws {
-        let source = Source()
-        let activity = ShortcutActivity(source: source, closeDelay: .milliseconds(80))
-        let done = activity.run(definition)
-        let failed = activity.run(definition)
-        let stopped = activity.run(definition)
+        let activity = makeActivity(closeDelay: .milliseconds(80))
+        _ = try began(1, in: activity)
+        let stopped = try began(2, in: activity)
         let finished = ContinuousClock.now
-        source.finish(0)
-        source.finish(1, status: 1)
+        activity.progress(.ended(publication: 1, cancelled: false))
         activity.stop(stopped)
-        source.finish(2, status: SIGINT, reason: .signal)
-        #expect(activity.runs.first { $0.id == done }?.state == .completed)
-        #expect(activity.runs.first { $0.id == stopped }?.state == .stopped)
-        try await settle { activity.runs.map(\.id) == [failed] }
+        activity.progress(.ended(publication: 2, cancelled: true))
+        #expect(activity.runs.map(\.state) == [.completed, .stopped])
+        try await settle { activity.runs.isEmpty }
         #expect(ContinuousClock.now - finished >= .milliseconds(80), "They closed before their check")
-        #expect(activity.runs.first?.state == .failed)
+        #expect(!ShortcutRun.fixture(state: .failed).closesByItself)
     }
 
-    @Test("Shortcuts' published progress fills the run it belongs to: the earliest of that shortcut still going")
-    func publishedProgress() {
-        let source = Source()
-        let activity = ShortcutActivity(source: source)
-        let first = activity.run(definition)
-        let second = activity.run(definition)
-        let other = ShortcutDefinition(id: UUID(), name: "Other")
-        activity.progressChanged(publication: 1, shortcut: definition.id, fraction: 0.25)
-        activity.progressChanged(publication: 2, shortcut: definition.id, fraction: 0.5)
-        activity.progressChanged(publication: 3, shortcut: other.id, fraction: 0.9)
+    @Test("Concurrent runs of the same shortcut are separate, each filled by its own progress")
+    func publishedProgress() throws {
+        let activity = makeActivity()
+        let first = try began(1, in: activity)
+        let second = try began(2, in: activity)
+        #expect(first != second)
+        activity.progress(.progressed(publication: 1, fraction: 0.25))
+        activity.progress(.progressed(publication: 2, fraction: 0.5))
         #expect(activity.runs.first { $0.id == first }?.progress == 0.25)
         #expect(activity.runs.first { $0.id == second }?.progress == 0.5)
-        activity.progressChanged(publication: 1, shortcut: definition.id, fraction: 0.75)
-        activity.progressChanged(publication: 1, shortcut: definition.id, fraction: .nan)
+        activity.progress(.progressed(publication: 1, fraction: 0.75))
+        activity.progress(.progressed(publication: 1, fraction: .nan))
         #expect(activity.runs.first { $0.id == first }?.progress == 0.75)
-        // Gone, it frees nothing it didn't hold; a finished run takes no more.
-        activity.progressChanged(publication: 1, shortcut: definition.id, fraction: nil)
-        source.finish(1)
-        activity.progressChanged(publication: 2, shortcut: definition.id, fraction: 1)
-        #expect(activity.runs.first { $0.id == second }?.progress == 0.5)
-        source.finish(0)
-    }
-
-    @Test("A run done with a result leaves the notch by itself but stays in the menu until Done")
-    func resultStaysInMenu() async throws {
-        let source = Source()
-        let activity = ShortcutActivity(source: source, closeDelay: .milliseconds(80))
-        let done = activity.run(definition)
-        let finished = ContinuousClock.now
-        source.finish(0, output: URL(fileURLWithPath: "/glance-test/Result"))
-        #expect(activity.shown?.run.id == done)
-        try await settle { activity.shown == nil }
-        #expect(ContinuousClock.now - finished >= .milliseconds(80), "It left before its check")
-        #expect(activity.runs.map(\.id) == [done])
-        // Shown again from the menu, it stays; Done takes it away.
-        activity.select(done)
-        #expect(activity.shown?.run.id == done)
-        activity.dismiss(done)
-        #expect(activity.runs.isEmpty && activity.shown == nil)
+        // Over, a run takes no more; the other goes on.
+        activity.progress(.ended(publication: 1, cancelled: false))
+        activity.progress(.progressed(publication: 1, fraction: 0.1))
+        #expect(activity.runs.first { $0.id == first }?.progress == 1)
+        #expect(activity.runs.first { $0.id == second }?.state == .running)
     }
 
     @Test("Concurrent runs of the same shortcut stop only the captured run")
-    func exactRunCancellation() {
-        let source = Source()
-        let activity = ShortcutActivity(source: source)
-        let first = activity.run(definition)
-        let second = activity.run(definition)
-        #expect(first != second)
-        #expect(source.launches == [definition, definition])
-        #expect(activity.runs.map(\.processIdentifier) == [1_000, 1_001])
+    func exactRunCancellation() throws {
+        let stops = Stops()
+        let activity = makeActivity(stops: stops)
+        let first = try began(1, in: activity)
+        _ = try began(2, in: activity)
         activity.stop(first)
         activity.stop(first)
-        #expect(source.handles[0].interrupts == 1)
-        #expect(source.handles[1].interrupts == 0)
-        #expect(activity.runs.first?.state == .stopping)
-        #expect(activity.runs.last?.state == .running)
-        source.finish(0, status: SIGINT, reason: .signal)
-        #expect(activity.runs.first?.state == .stopped)
-        #expect(activity.runs.last?.state == .running)
+        #expect(stops.asked == [1])
+        #expect(activity.runs.map(\.state) == [.stopping, .running])
+        activity.progress(.ended(publication: 1, cancelled: true))
+        #expect(activity.runs.map(\.state) == [.stopped, .running])
         activity.stop(first)
-        #expect(source.handles[0].interrupts == 1)
-        source.finish(1)
+        #expect(stops.asked == [1])
     }
 
-    @Test("Stop does not claim cancellation before exit or overwrite a successful completion")
-    func cancellationOutcome() {
-        let source = Source()
-        let activity = ShortcutActivity(source: source)
-        let id = activity.run(definition)
+    @Test("Stop does not claim the run stopped before it ends, or overwrite it finishing")
+    func cancellationOutcome() throws {
+        let activity = makeActivity()
+        let id = try began(1, in: activity)
         activity.stop(id)
         #expect(activity.shown?.run.state == .stopping)
-        source.finish(0)
+        activity.progress(.ended(publication: 1, cancelled: false))
         #expect(activity.shown?.run.state == .completed)
-        let next = activity.run(definition)
-        activity.stop(next)
-        source.finish(1, status: 1)
-        #expect(activity.shown?.run.state == .endedAfterStop)
-        #expect(activity.shown?.run.exit?.status == 1)
     }
 
     @Test("A nonresponsive stop remains active and offers another scoped request")
     func delayedStop() async throws {
-        let source = Source()
-        let activity = ShortcutActivity(source: source, stopDelay: .milliseconds(10))
-        let id = activity.run(definition)
+        let stops = Stops()
+        let activity = makeActivity(stops: stops, stopDelay: .milliseconds(10))
+        let id = try began(1, in: activity)
         activity.stop(id)
         // Other suites can occupy the main actor before the delayed task starts or publishes.
         // Wait for its observable result, bounded so a missing update still fails the test.
@@ -175,109 +122,71 @@ struct ShortcutActivityTests {
         #expect(activity.shown?.run.state == .stopDelayed)
         #expect(activity.shown?.run.canStop == true)
         activity.stop(id)
-        #expect(source.handles[0].interrupts == 2)
-        source.finish(0, status: SIGINT, reason: .signal)
+        #expect(stops.asked == [1, 1])
+        activity.progress(.ended(publication: 1, cancelled: true))
+        #expect(activity.shown?.run.state == .stopped)
     }
 
-    @Test("Launch failures remain visible without an actionable Stop")
-    func launchFailure() {
-        let source = Source()
-        source.fails = true
-        let activity = ShortcutActivity(source: source)
-        let id = activity.run(definition)
-        #expect(activity.shown?.run.state == .failed)
-        #expect(activity.shown?.run.processIdentifier == nil)
-        #expect(activity.shown?.run.canStop == false)
-        activity.stop(id)
-        #expect(source.handles.isEmpty)
-        activity.dismiss(id)
-        #expect(activity.shown == nil)
-    }
-
-    @Test("Finished and stale run actions cannot affect a newer invocation")
-    func staleActions() {
-        let source = Source()
-        let activity = ShortcutActivity(source: source)
-        let old = activity.run(definition)
-        source.finish(0, status: 1)
+    @Test("Finished and stale run actions cannot affect a newer run")
+    func staleActions() throws {
+        let stops = Stops()
+        let activity = makeActivity(stops: stops)
+        let old = try began(1, in: activity)
+        activity.progress(.ended(publication: 1, cancelled: false))
         activity.dismiss(old)
-        let current = activity.run(definition)
+        let current = try began(2, in: activity)
         activity.stop(old)
         activity.dismiss(current)
-        activity.select(old)
         #expect(activity.shown?.run.id == current)
-        #expect(source.handles[1].interrupts == 0)
-        source.finish(1)
+        #expect(stops.asked.isEmpty)
+        activity.progress(.ended(publication: 2, cancelled: false))
         activity.dismiss(current)
         #expect(activity.shown == nil)
     }
 
     @Test("Disabling the display preserves the exact run and never sends Stop")
-    func visibilityPreference() {
-        let source = Source()
+    func visibilityPreference() throws {
+        let stops = Stops()
         var enabled = true
-        let activity = ShortcutActivity(source: source, isEnabled: { enabled })
-        let id = activity.run(definition)
+        let activity = makeActivity(stops: stops, isEnabled: { enabled })
+        let id = try began(1, in: activity)
         enabled = false
         activity.settingsChanged()
         #expect(activity.shown == nil)
         #expect(activity.runs.first?.id == id)
         #expect(activity.runs.first?.state == .running)
-        #expect(source.handles[0].interrupts == 0)
+        #expect(stops.asked.isEmpty)
         enabled = true
         activity.settingsChanged()
         #expect(activity.shown?.run.id == id)
-        source.finish(0)
     }
 
-    @Test("The bench cannot launch a shortcut, read its catalog, or open external apps")
-    func isolatedBenchActions() async throws {
+    @Test("The bench cannot read Shortcuts' catalog, stop a real run, or open external apps")
+    func isolatedBenchActions() {
         let source = Source()
-        let activity = ShortcutActivity(source: source)
+        let stops = Stops()
+        let activity = makeActivity(source: source, stops: stops)
         let first = ShortcutRun.fixture()
-        let second = ShortcutRun.fixture(state: .completed, ordinal: 1, withOutput: true)
+        let second = ShortcutRun.fixture(state: .completed, ordinal: 1)
         activity.bench([first, second])
-        #expect(try await activity.loadCatalog() == [first.shortcut, second.shortcut])
         activity.stop(first.id)
-        activity.select(second.id)
-        activity.showResult(second.id)
         activity.openShortcuts()
-        let simulated = activity.run(first.shortcut)
-        #expect(source.catalogReads == 0)
-        #expect(source.launches.isEmpty)
+        // A run started elsewhere meanwhile stays out of the bench.
+        activity.progress(.began(publication: 1, shortcut: definition.id, fraction: 0))
+        #expect(activity.runs.map(\.id) == [first.id, second.id])
         #expect(activity.runs.first?.state == .stopped)
-        #expect(activity.shown?.run.id == simulated)
-        #expect(activity.benchActions.contains("showResult:\(second.id.uuidString)"))
-        #expect(activity.benchActions.contains("openShortcuts"))
-    }
-
-    @Test("Done cleans only the completed run's empty owned cache folder")
-    func dismissEmptyOwnedResult() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Glance-ShortcutDismissTest-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let storage = try ShortcutRunStorage.create(in: root)
-        try Data().write(to: storage.output)
-        _ = storage.finish()
-        let source = Source()
-        let activity = ShortcutActivity(source: source)
-        let id = activity.run(definition)
-        source.handles[0].isRunning = false
-        source.completions[0](.init(status: 0, reason: .exit, storage: storage))
-        activity.dismiss(id)
-        #expect(activity.runs.isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: storage.directory.path))
+        #expect(source.catalogReads == 0)
+        #expect(stops.asked.isEmpty)
+        #expect(activity.benchActions == ["stop:\(first.id.uuidString)", "openShortcuts"])
     }
 
     @Test("Keyboard controls match visible enabled controls in their visual order")
     func controlStates() {
-        func shown(_ state: ShortcutRun.State, output: Bool = false) -> ShortcutShown {
-            .init(run: .fixture(state: state, withOutput: output))
-        }
+        func shown(_ state: ShortcutRun.State) -> ShortcutShown { .init(run: .fixture(state: state)) }
         #expect(ShortcutRunView.controls(for: shown(.running)) == [.activityFirst, .activitySecond])
         #expect(ShortcutRunView.controls(for: shown(.stopping)) == [.activityFirst])
         #expect(ShortcutRunView.controls(for: shown(.stopDelayed)) == [.activityFirst, .activitySecond])
-        #expect(ShortcutRunView.controls(for: shown(.completed, output: true)) == [.activityFirst, .activitySecond])
+        #expect(ShortcutRunView.controls(for: shown(.completed)) == [.activityFirst, .activitySecond])
         #expect(ShortcutRunView.controls(for: shown(.failed)) == [.activityFirst, .activitySecond])
     }
-
 }

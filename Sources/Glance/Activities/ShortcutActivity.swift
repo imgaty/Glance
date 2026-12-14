@@ -1,7 +1,6 @@
 import AppKit
-import Darwin
 
-/// A named item from the public Shortcuts command-line catalog. The UUID, never its name, is run.
+/// A named item from the public Shortcuts command-line catalog, known by its UUID, never its name.
 struct ShortcutDefinition: Equatable, Hashable, Sendable, Identifiable {
     let id: UUID
     let name: String
@@ -24,127 +23,6 @@ struct ShortcutDefinition: Equatable, Hashable, Sendable, Identifiable {
 
 enum ShortcutError: Error { case invalidCatalog, unavailable }
 
-/// A private cache entry, never a shortcut input or an exported result. Only completed entries
-/// with an ownership receipt are eligible for age cleanup; active and legacy folders are left alone.
-struct ShortcutRunStorage: Equatable, Sendable {
-    static let retention: TimeInterval = 24 * 60 * 60
-    static var root: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Glance-ShortcutRuns", isDirectory: true) }
-    private static let owner = "Glance.ShortcutRun.v1"
-    private static let receiptName = ".glance-completed.json"
-    let directory: URL
-    var output: URL { directory.appendingPathComponent("Result") }
-    var errors: URL { directory.appendingPathComponent("Error.txt") }
-
-    private struct Snapshot: Codable, Equatable {
-        let bytes: UInt64
-        let fileNumber: UInt64
-        let modified: Date
-    }
-    private struct Receipt: Codable {
-        let owner: String
-        let directory: String
-        let completed: Date
-        let result: Snapshot?
-    }
-
-    static func create(in root: URL = Self.root) throws -> ShortcutRunStorage {
-        let manager = FileManager.default
-        try manager.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard isDirectory(root) else { throw ShortcutError.unavailable }
-        let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try manager.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        return .init(directory: directory)
-    }
-
-    /// Called only after the owned process has exited and closed both output handles.
-    func finish(at date: Date = .now) -> (message: String?, output: URL?) {
-        let errorSnapshot = Self.snapshot(errors)
-        let errorFile: FileHandle? = errorSnapshot == nil ? nil : (try? FileHandle(forReadingFrom: errors))
-        let data = try? errorFile?.read(upToCount: 4_096)
-        try? errorFile?.close()
-        let message = data.flatMap { String(data: $0, encoding: .utf8) }?.trimmingCharacters(in: .whitespacesAndNewlines)
-        // The raw stderr file is no longer needed once its bounded UI message is retained.
-        if let errorSnapshot, Self.snapshot(errors) == errorSnapshot {
-            try? FileManager.default.removeItem(at: errors)
-        }
-        let result = Self.snapshot(output)
-        // An unexpected replacement, such as a symlink, is neither opened nor marked for deletion.
-        if result != nil || !FileManager.default.fileExists(atPath: output.path) {
-            let receipt = Receipt(owner: Self.owner, directory: directory.lastPathComponent, completed: date, result: result)
-            if let encoded = try? JSONEncoder().encode(receipt) {
-                try? encoded.write(to: directory.appendingPathComponent(Self.receiptName), options: .atomic)
-            }
-        }
-        return (message.flatMap { $0.isEmpty ? nil : $0 }, result.map { $0.bytes > 0 } == true ? output : nil)
-    }
-
-    /// Done only discards an empty owned result. Nonempty results expire at a later startup,
-    /// once their completion receipt is at least 24 hours old.
-    func discardEmptyResult() {
-        guard let receipt = receipt(), (receipt.result?.bytes ?? 0) == 0 else { return }
-        removeCompleted(receipt)
-    }
-
-    /// Run at startup, off the main actor. A file changed by the user is no longer ours to expire.
-    static func cleanupExpired(in root: URL = Self.root, now: Date = .now) {
-        guard isDirectory(root), let folders = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
-        for folder in folders {
-            let entry = ShortcutRunStorage(directory: folder)
-            guard let receipt = entry.receipt(), now.timeIntervalSince(receipt.completed) >= retention else { continue }
-            entry.removeCompleted(receipt)
-        }
-    }
-
-    private func receipt() -> Receipt? {
-        guard UUID(uuidString: directory.lastPathComponent) != nil, Self.isDirectory(directory) else { return nil }
-        let url = directory.appendingPathComponent(Self.receiptName)
-        guard let attributes = Self.snapshot(url), attributes.bytes <= 4_096,
-            let data = try? Data(contentsOf: url), let receipt = try? JSONDecoder().decode(Receipt.self, from: data),
-            receipt.owner == Self.owner, receipt.directory == directory.lastPathComponent
-        else { return nil }
-        return receipt
-    }
-
-    private func removeCompleted(_ receipt: Receipt) {
-        let manager = FileManager.default
-        guard let names = try? manager.contentsOfDirectory(atPath: directory.path),
-            Set(names).isSubset(of: ["Result", Self.receiptName])
-        else { return }
-        if names.contains("Result") {
-            // Preserve edited/replaced results; moved/exported files outside this folder are never visited.
-            guard let current = Self.snapshot(output), current == receipt.result else { return }
-            do { try manager.removeItem(at: output) } catch { return }
-        }
-        do { try manager.removeItem(at: directory.appendingPathComponent(Self.receiptName)) } catch { return }
-        // Unlike recursive removal, rmdir leaves any concurrently added file alone.
-        _ = directory.path.withCString { rmdir($0) }
-    }
-
-    private static func isDirectory(_ url: URL) -> Bool {
-        guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else { return false }
-        return values.isDirectory == true && values.isSymbolicLink != true
-    }
-
-    private static func snapshot(_ url: URL) -> Snapshot? {
-        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-            values.isRegularFile == true, values.isSymbolicLink != true,
-            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-            let bytes = attributes[.size] as? NSNumber, let number = attributes[.systemFileNumber] as? NSNumber,
-            let modified = attributes[.modificationDate] as? Date
-        else { return nil }
-        return .init(bytes: bytes.uint64Value, fileNumber: number.uint64Value, modified: modified)
-    }
-}
-
-struct ShortcutExit: Equatable, Sendable {
-    enum Reason: Equatable, Sendable { case exit, signal }
-    let status: Int32
-    let reason: Reason
-    var message: String?
-    var output: URL?
-    var storage: ShortcutRunStorage?
-}
-
 struct ShortcutRun: Identifiable, Equatable, Sendable {
     enum State: Equatable, Sendable {
         case starting, running, stopping, stopDelayed
@@ -166,61 +44,35 @@ struct ShortcutRun: Identifiable, Equatable, Sendable {
     }
 
     let id: UUID
-    /// The shortcut; for one started elsewhere, its name once Shortcuts' catalog has given it.
+    /// The shortcut, by its name once Shortcuts' catalog has given it.
     var shortcut: ShortcutDefinition
     let startedAt: Date
-    var processIdentifier: Int32?
-    /// Started outside Glance (Terminal, the Shortcuts app, the menu bar, an automation): the
-    /// published progress it's followed by (see `ShortcutProgressWatch`), which also stops it.
+    /// The published progress it's followed by (see `ShortcutProgressWatch`), which also stops it:
+    /// every run is started outside Glance (Terminal, the Shortcuts app, the menu bar, an
+    /// automation). Nil only for the bench's and Settings' fixtures.
     var elsewhere: Int?
-    /// Whether Shortcuts said which shortcut it is; one started elsewhere may not.
+    /// Whether Shortcuts said which shortcut it is; it may not.
     var identified = true
     var state: State = .starting
-    var stopRequested = false
-    var exit: ShortcutExit?
     var message: String?
     /// How far it's got, as Shortcuts publishes it (see `ShortcutProgressWatch`); nil until it says.
     var progress: Double?
 
     var canStop: Bool { state == .running || state == .stopDelayed }
-    /// Over with nothing more to see in the notch: done, its result kept, or stopped. One that
-    /// failed stays, to be read.
+    /// Over with nothing more to see in the notch: done or stopped. One that failed stays, to be
+    /// read.
     var closesByItself: Bool { state == .completed || state == .stopped || state == .endedAfterStop }
     var spoken: String { "\(shortcut.name), \(state.title)" }
 
     /// Entirely local presentation data for Settings and the isolated activity bench.
-    static func fixture(state: State = .running, ordinal: Int = 0, withOutput: Bool = false) -> ShortcutRun {
+    static func fixture(state: State = .running, ordinal: Int = 0) -> ShortcutRun {
         let id = UUID(uuidString: ordinal == 0 ? "00000000-0000-0000-0000-000000000101" : "00000000-0000-0000-0000-000000000102")!
         let definition = ShortcutDefinition(
             id: UUID(uuidString: ordinal == 0 ? "00000000-0000-0000-0000-000000000201" : "00000000-0000-0000-0000-000000000202")!,
             name: ordinal == 0 ? String(localized: "Morning Routine") : String(localized: "Organize Notes"))
         var run = ShortcutRun(id: id, shortcut: definition, startedAt: Date(timeIntervalSince1970: 1_800_000_000), state: state)
-        run.stopRequested = [.stopping, .stopDelayed, .stopped, .endedAfterStop].contains(state)
-        if !state.active {
-            run.exit = ShortcutExit(
-                status: state == .completed ? 0 : state == .stopped ? SIGINT : 1,
-                reason: state == .stopped ? .signal : .exit,
-                output: withOutput ? URL(fileURLWithPath: "/glance-preview/ShortcutResult") : nil)
-        }
         if state == .failed { run.message = String(localized: "The shortcut couldn't complete its action.") }
         return run
-    }
-
-    mutating func finish(_ exit: ShortcutExit) {
-        guard state.active else { return }
-        self.exit = exit
-        message = exit.message
-        if exit.reason == .exit, exit.status == 0 {
-            state = .completed
-        } else if stopRequested, exit.reason == .signal, exit.status == SIGINT {
-            state = .stopped
-        } else if stopRequested {
-            // The CLI can report an error after Stop was requested. That alone does not prove
-            // that a particular workflow action was canceled, or undo actions already completed.
-            state = .endedAfterStop
-        } else {
-            state = .failed
-        }
     }
 }
 
@@ -234,32 +86,16 @@ struct ShortcutShown: Equatable {
     var spoken: String { run.spoken }
 }
 
-@MainActor
-protocol ShortcutRunHandle: AnyObject {
-    var processIdentifier: Int32 { get }
-    var isRunning: Bool { get }
-    /// Only this retained process receives the interrupt; never a name-wide or PID-only kill.
-    func requestStop()
-}
-
+/// Where runs' shortcuts are named from: Shortcuts' catalog.
 @MainActor
 protocol ShortcutRunning {
     func catalog() async throws -> [ShortcutDefinition]
-    func launch(_ shortcut: ShortcutDefinition, completion: @escaping @MainActor (ShortcutExit) -> Void) throws -> any ShortcutRunHandle
 }
 
-/// Runs explicitly selected shortcuts through Apple's public CLI. The native Shortcuts activity
-/// remains available: this process does not expose its private running-context identifier.
+/// Reads Shortcuts' catalog through Apple's public command-line tool, to name runs started
+/// elsewhere.
 @MainActor
 final class ShortcutCLI: ShortcutRunning {
-    private final class Handle: ShortcutRunHandle {
-        let process: Process
-        init(_ process: Process) { self.process = process }
-        var processIdentifier: Int32 { process.processIdentifier }
-        var isRunning: Bool { process.isRunning }
-        func requestStop() { if process.isRunning { process.interrupt() } }
-    }
-
     func catalog() async throws -> [ShortcutDefinition] {
         try await Task.detached(priority: .utility) {
             let process = Process()
@@ -281,47 +117,11 @@ final class ShortcutCLI: ShortcutRunning {
             return try ShortcutDefinition.catalog(text)
         }.value
     }
-
-    func launch(_ shortcut: ShortcutDefinition, completion: @escaping @MainActor (ShortcutExit) -> Void) throws -> any ShortcutRunHandle {
-        let storage = try ShortcutRunStorage.create()
-        let directory = storage.directory
-        let output = storage.output
-        let errors = storage.errors
-        guard FileManager.default.createFile(atPath: output.path, contents: nil),
-            FileManager.default.createFile(atPath: errors.path, contents: nil)
-        else { throw ShortcutError.unavailable }
-        let out = try FileHandle(forWritingTo: output)
-        let err = try FileHandle(forWritingTo: errors)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
-        process.arguments = ["run", shortcut.id.uuidString]
-        process.standardInput = FileHandle.nullDevice
-        // Preserve actual output bytes without converting their type or evaluating shell text.
-        process.standardOutput = out
-        process.standardError = err
-        process.terminationHandler = { finished in
-            try? out.close()
-            try? err.close()
-            let saved = storage.finish()
-            let result = ShortcutExit(
-                status: finished.terminationStatus, reason: finished.terminationReason == .exit ? .exit : .signal,
-                message: saved.message, output: saved.output, storage: storage)
-            Task { @MainActor in completion(result) }
-        }
-        do { try process.run() } catch {
-            process.terminationHandler = nil
-            try? out.close()
-            try? err.close()
-            try? FileManager.default.removeItem(at: directory)
-            throw error
-        }
-        return Handle(process)
-    }
 }
 
-/// Tracks the runs started from Glance, and those started anywhere else, as Shortcuts publishes them
-/// (see `ShortcutProgressWatch`). Concurrent invocations of the same shortcut have distinct
-/// identities, handles, exit states, and Stop actions. No input-wait state is inferred.
+/// Tracks shortcuts' runs, all started outside Glance (the Shortcuts app, Terminal, other apps), as
+/// Shortcuts publishes them (see `ShortcutProgressWatch`). Concurrent runs of the same shortcut have
+/// distinct identities and Stop actions. No input-wait state is inferred.
 @MainActor
 final class ShortcutActivity: ObservableObject {
     static let shared = ShortcutActivity(
@@ -332,7 +132,7 @@ final class ShortcutActivity: ObservableObject {
     private let source: any ShortcutRunning
     private let live: Bool
     private let isEnabled: () -> Bool
-    /// Whether runs started outside Glance show in the notch.
+    /// Whether runs, all started outside Glance, show in the notch; the bench's always do.
     private let showsElsewhere: () -> Bool
     /// When a song search macOS began last started listening (see `SystemRecognitionWatch`).
     private let recognitionBegan: () -> Date?
@@ -348,7 +148,6 @@ final class ShortcutActivity: ObservableObject {
     private var benchDismissed: () -> Void = {}
     private(set) var benchActions: [String] = []
     private var simulated: Bool { benched || (live && ActivityBench.scene != nil) }
-    private var handles: [UUID: any ShortcutRunHandle] = [:]
     private var pendingStops: [UUID: Task<Void, Never>] = [:]
     private var selected: UUID?
     private var catalogCache: [ShortcutDefinition] = []
@@ -358,9 +157,6 @@ final class ShortcutActivity: ObservableObject {
     /// be read.
     private let closeDelay: Duration
     private var closing: [UUID: Task<Void, Never>] = [:]
-    /// Done with a result: gone from the notch, its result kept until Done (see `showResult`), or
-    /// shown again (see `select`).
-    private var putAway: Set<UUID> = []
     /// Which run each published progress belongs to.
     private var progressRuns: [Int: UUID] = [:]
 
@@ -387,21 +183,14 @@ final class ShortcutActivity: ObservableObject {
             try? await Task.sleep(for: closeDelay)
             guard !Task.isCancelled, let self else { return }
             closing[id] = nil
-            if runs.first(where: { $0.id == id })?.exit?.output != nil {
-                putAway.insert(id)
-                if selected == id { selected = nil }
-                publish()
-            } else {
-                dismiss(id)
-            }
+            dismiss(id)
         }
     }
 
-    /// Display preferences never launch, cancel or forget an actual shortcut process.
+    /// Display preferences never stop or forget a run; they only change what shows.
     func start() {
         guard settingsObserver == nil else { return }
         if live, !simulated {
-            Task.detached(priority: .utility) { ShortcutRunStorage.cleanupExpired() }
             ShortcutProgressWatch.shared.changed = { [weak self] event in self?.progress(event) }
             ShortcutProgressWatch.shared.start()
         }
@@ -413,7 +202,6 @@ final class ShortcutActivity: ObservableObject {
     func settingsChanged() { publish() }
 
     func bench(_ runs: [ShortcutRun], selected: UUID? = nil, onDismiss: @escaping () -> Void = {}) {
-        guard handles.isEmpty else { return }
         pendingStops.values.forEach { $0.cancel() }
         pendingStops = [:]
         benched = true
@@ -424,72 +212,33 @@ final class ShortcutActivity: ObservableObject {
         publish()
     }
 
-    @discardableResult
-    func run(_ shortcut: ShortcutDefinition) -> UUID {
-        let id = UUID()
-        runs.append(.init(id: id, shortcut: shortcut, startedAt: .now))
-        selected = id
-        if simulated {
-            runs[runs.count - 1].state = .running
-            benchActions.append("run:\(id.uuidString)")
-            publish()
-            return id
-        }
-        publish()
-        do {
-            let handle = try source.launch(shortcut) { [weak self] exit in self?.finished(id, exit: exit) }
-            if let index = runs.firstIndex(where: { $0.id == id }), runs[index].state == .starting {
-                handles[id] = handle
-                runs[index].processIdentifier = handle.processIdentifier
-                runs[index].state = .running
-            }
-        } catch {
-            if let index = runs.firstIndex(where: { $0.id == id }) {
-                runs[index].state = .failed
-                runs[index].message = error.localizedDescription
-            }
-        }
-        publish()
-        return id
-    }
-
     func stop(_ id: UUID) {
         guard let index = runs.firstIndex(where: { $0.id == id }), runs[index].canStop else { return }
         if simulated {
-            runs[index].stopRequested = true
-            runs[index].finish(.init(status: SIGINT, reason: .signal))
+            runs[index].state = .stopped
             benchActions.append("stop:\(id.uuidString)")
             publish()
             closeLater(id)
             return
         }
-        if let publication = runs[index].elsewhere {
-            // As Shortcuts' own Stop: the run's progress cancelled, which it ends on.
-            runs[index].stopRequested = true
-            runs[index].state = .stopping
-            publish()
-            cancelPublication(publication)
-        } else {
-            guard let handle = handles[id], handle.isRunning else { return }
-            runs[index].stopRequested = true
-            runs[index].state = .stopping
-            publish()
-            handle.requestStop()
-        }
+        guard let publication = runs[index].elsewhere else { return }
+        // As Shortcuts' own Stop: the run's progress cancelled, which it ends on.
+        runs[index].state = .stopping
+        publish()
+        cancelPublication(publication)
         guard runs.first(where: { $0.id == id })?.state == .stopping else { return }
         pendingStops[id]?.cancel()
         pendingStops[id] = Task { [weak self] in
             guard let self else { return }
             try? await Task.sleep(for: stopDelay)
-            guard !Task.isCancelled, handles[id]?.isRunning == true || runs.first(where: { $0.id == id })?.elsewhere != nil,
-                let index = runs.firstIndex(where: { $0.id == id }), runs[index].state == .stopping
+            guard !Task.isCancelled, let index = runs.firstIndex(where: { $0.id == id }), runs[index].state == .stopping
             else { return }
             runs[index].state = .stopDelayed
             publish()
         }
     }
 
-    /// What Shortcuts published about a run, wherever it was started.
+    /// What Shortcuts published about a run.
     func progress(_ event: ShortcutProgressWatch.Event) {
         switch event {
         case .began(let publication, let shortcut, let fraction): progressChanged(publication: publication, shortcut: shortcut, fraction: fraction)
@@ -506,10 +255,8 @@ final class ShortcutActivity: ObservableObject {
         }
     }
 
-    /// A run's published progress came out, changed or went away (nil). It belongs to the earliest
-    /// run of that shortcut started from Glance and still going that no other progress is told for;
-    /// without the shortcut's name, to one started from Glance a moment ago. Otherwise it was started
-    /// elsewhere, and shows as its own run.
+    /// A run's published progress came out, changed or went away (nil): a new one shows as its own
+    /// run.
     func progressChanged(publication: Int, shortcut: UUID?, fraction: Double?) {
         guard let fraction else { return progressEnded(publication: publication, cancelled: false) }
         guard fraction.isFinite else { return }
@@ -519,22 +266,10 @@ final class ShortcutActivity: ObservableObject {
             runs[index].progress = shown
             return publish()
         }
-        let unclaimed = runs.filter { $0.elsewhere == nil && $0.state.active && !progressRuns.values.contains($0.id) }
-        let candidates =
-            shortcut.map { shortcut in unclaimed.filter { $0.shortcut.id == shortcut } }
-            ?? unclaimed.filter { Date.now.timeIntervalSince($0.startedAt) < Self.ownRunWindow }
-        if let id = candidates.min(by: { $0.startedAt < $1.startedAt })?.id, let index = runs.firstIndex(where: { $0.id == id }) {
-            progressRuns[publication] = id
-            runs[index].progress = shown
-            return publish()
-        }
         beganElsewhere(publication: publication, shortcut: shortcut, fraction: shown)
     }
 
-    /// How soon after Glance starts a run its progress, unnamed, is taken for it.
-    static let ownRunWindow: TimeInterval = 5
-
-    /// A run started outside Glance: shown as one of its own, by its name once Shortcuts' catalog
+    /// A run started outside Glance: shown as its own run, by its name once Shortcuts' catalog
     /// gives it, stopped through its progress.
     /// One begun with Menu Bar chosen is followed too, as Notch can be chosen while it runs (see
     /// `publish`).
@@ -606,8 +341,7 @@ final class ShortcutActivity: ObservableObject {
         }
     }
 
-    /// A run's progress went away: one started elsewhere is over, stopped if it was cancelled, done
-    /// otherwise. One started from Glance ends with its process instead.
+    /// A run's progress went away: it's over, stopped if it was cancelled, done otherwise.
     func progressEnded(publication: Int, cancelled: Bool) {
         guard let id = progressRuns.removeValue(forKey: publication), let index = runs.firstIndex(where: { $0.id == id }),
             runs[index].elsewhere != nil, runs[index].state.active
@@ -623,19 +357,10 @@ final class ShortcutActivity: ObservableObject {
         closeLater(id)
     }
 
-    func select(_ id: UUID) {
-        guard runs.contains(where: { $0.id == id }) else { return }
-        putAway.remove(id)
-        selected = id
-        publish()
-    }
-
-    /// A running shortcut cannot be discarded while its process is still tracked.
+    /// A run still going can't be dismissed: Done comes once it's over.
     func dismiss(_ id: UUID) {
         guard let run = runs.first(where: { $0.id == id }), !run.state.active else { return }
-        if !simulated { run.exit?.storage?.discardEmptyResult() }
         runs.removeAll { $0.id == id }
-        putAway.remove(id)
         pendingStops.removeValue(forKey: id)?.cancel()
         closing.removeValue(forKey: id)?.cancel()
         if selected == id { selected = nil }
@@ -656,48 +381,13 @@ final class ShortcutActivity: ObservableObject {
         }
     }
 
-    func showResult(_ id: UUID) {
-        guard let index = runs.firstIndex(where: { $0.id == id }), let url = runs[index].exit?.output else { return }
-        if simulated {
-            benchActions.append("showResult:\(id.uuidString)")
-            return
-        }
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            runs[index].exit?.output = nil
-            runs[index].message = String(localized: "The shortcut's result is no longer available.")
-            publish()
-            return
-        }
-        NSWorkspace.shared.activateFileViewerSelecting([url])
-    }
-
-    func loadCatalog() async throws -> [ShortcutDefinition] {
-        if simulated {
-            var seen: Set<UUID> = []
-            return runs.map(\.shortcut).filter { seen.insert($0.id).inserted }
-        }
-        let entries = try await source.catalog()
-        catalogCache = entries
-        return entries
-    }
-
-    private func finished(_ id: UUID, exit: ShortcutExit) {
-        guard let index = runs.firstIndex(where: { $0.id == id }), runs[index].state.active else { return }
-        runs[index].finish(exit)
-        handles.removeValue(forKey: id)
-        pendingStops.removeValue(forKey: id)?.cancel()
-        publish()
-        closeLater(id)
-    }
-
-
     private func publish() {
         guard benched || isEnabled() else {
             shown = nil
             return
         }
         let elsewhere = showsElsewhere()
-        let showing = runs.filter { !putAway.contains($0.id) && ($0.elsewhere == nil || elsewhere) }
+        let showing = runs.filter { $0.elsewhere == nil || elsewhere }
         let run =
             selected.flatMap { id in showing.first { $0.id == id } }
             ?? showing.first(where: { $0.state.active }) ?? showing.last

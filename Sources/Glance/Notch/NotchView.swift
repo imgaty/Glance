@@ -308,7 +308,7 @@ final class NotchModel: ObservableObject {
         didSet { arrived(.recognition, recognition != nil) }
     }
     var recognitionIdentity: UUID?
-    /// The selected invocation started from Glance, identified separately from its shortcut.
+    /// The selected run, started outside Glance, identified separately from its shortcut.
     @Published var shortcut: ShortcutShown? {
         didSet { arrived(.shortcut, shortcut != nil) }
     }

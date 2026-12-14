@@ -111,7 +111,7 @@ final class ActivityBench {
             case .shortcutStarting: "Starting Shortcut"
             case .shortcutStopping: "Stopping Shortcut"
             case .shortcutStopDelayed: "Shortcut Still Running"
-            case .shortcutComplete: "Shortcut Result"
+            case .shortcutComplete: "Shortcut Complete"
             case .shortcutStopped: "Shortcut Stopped"
             case .shortcutEndedAfterStop: "Shortcut Ended After Stop"
             case .shortcutFailed: "Shortcut Failed"
@@ -769,7 +769,7 @@ final class ActivityBench {
             default: .running
             }
         while !Task.isCancelled {
-            var runs = [ShortcutRun.fixture(state: state, withOutput: state == .completed)]
+            var runs = [ShortcutRun.fixture(state: state)]
             if scene == .shortcutConcurrent { runs.append(.fixture(ordinal: 1)) }
             activity.bench(runs, onDismiss: { [weak self] in self?.stopped(.shortcut) })
             await round(of: .shortcut)
