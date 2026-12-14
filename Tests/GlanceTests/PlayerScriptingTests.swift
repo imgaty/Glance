@@ -168,6 +168,21 @@ struct PlayerScriptingTests {
         #expect(PlayerScripting.setShuffle(true, app: other) == nil)
     }
 
+    /// Shuffle and repeat went back off at every press in Spotify: nothing waited for their
+    /// answer, and the change itself went unsent with it (the user, 2026-12-14).
+    @Test("A change is sent whether or not anyone waits for its answer")
+    @MainActor func changeSent() async {
+        var sent: [String] = []
+        await NowPlaying.change(#"tell application "Spotify" to set shuffling to true"#, through: { sent.append($0); return "" }, answered: nil)
+        #expect(sent == [#"tell application "Spotify" to set shuffling to true"#])
+        var answers: [Bool] = []
+        await NowPlaying.change("set", through: { _ in "" }, answered: { answers.append($0) })
+        await NowPlaying.change("set", through: { _ in nil }, answered: { answers.append($0) })
+        #expect(answers == [true, false])
+        await NowPlaying.change(nil, through: { sent.append($0); return "" }, answered: { answers.append($0) })
+        #expect(sent.count == 1 && answers.count == 2)
+    }
+
     @Test("Setting repeat in Music, by its own words")
     func musicRepeatScripts() {
         #expect(PlayerScripting.setRepeat(.off, app: music) == #"tell application "Music" to set song repeat to off"#)

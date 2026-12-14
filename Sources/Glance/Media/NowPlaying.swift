@@ -363,6 +363,16 @@ final class NowPlaying: ObservableObject {
         }
     }
 
+    /// Sends the change, then tells `answered`, if anyone listens, whether the app took it. Written
+    /// as `answered?(await run(script) != nil)`, a call skipped when no one listened left out its
+    /// own argument too, so shuffle and repeat were never sent, only the system's command, which
+    /// Spotify doesn't take: each press of either went back off (the user, 2026-12-14).
+    static func change(_ script: String?, through run: (String) async -> String?, answered: ((Bool) -> Void)?) async {
+        guard let script else { return }
+        let reply = await run(script)
+        answered?(reply != nil)
+    }
+
     /// Changes a setting, then reads it back so the buttons show what the app really did. Spotify
     /// reports the old value for a moment after a change, so the read waits for it to settle, and
     /// quick clicks (off, all, one) read back once, after the last of them.
@@ -371,7 +381,7 @@ final class NowPlaying: ObservableObject {
         changedAt = .now
         settle?.cancel()
         settle = Task {
-            if let script { answered?(await PlayerScripting.run(script, for: app) != nil) }
+            await Self.change(script, through: { await PlayerScripting.run($0, for: app) }, answered: answered)
             try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled else { return }
             refreshOptions()

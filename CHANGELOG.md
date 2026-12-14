@@ -577,6 +577,8 @@
 - Added Spotify DJ's current artwork and controls, including `Spotify DJ` in
   **Customize Controls**. Shuffle and repeat follow what Spotify makes
   available for the current audio.
+- Fixed Shuffle and Repeat in the player turning back off at every press with
+  `Spotify`. Each press now changes them in Spotify itself.
 - Fixed clicking the cover opening a stale source. It goes to the current
   browser tab, Spotify source or Music song where supported, with a visible
   hover and press response.
