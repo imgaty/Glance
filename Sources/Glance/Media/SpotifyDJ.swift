@@ -252,6 +252,71 @@ enum SpotifyDJ {
         return false
     }
 
+    // MARK: Repeat
+
+    /// What Spotify's own Repeat button shows: off, all or one. Its scripting says only whether
+    /// repeat is on, and calls one song repeating on or off depending on how it got there. Nil where
+    /// Spotify's bar can't be read.
+    static func repeatShown(searching: Bool = false) async -> RepeatMode? {
+        await inBar(searching: searching) { bar, previous in
+            Self.repeatButton(in: bar, previous: previous).flatMap { Self.repeatMode(checkbox: SystemNotices.value($0, kAXValueAttribute) as? Int) }
+        }
+    }
+
+    /// Presses Spotify's own Repeat button, as a click does: off, all, one, then off again. Whether
+    /// it was there to press.
+    static func pressRepeat() async -> Bool {
+        await inBar(searching: true) { bar, previous in
+            Self.repeatButton(in: bar, previous: previous).map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success }
+        } ?? false
+    }
+
+    /// The button's three states, as its checkbox's value: 2 is the mixed state it shows for one.
+    nonisolated static func repeatMode(checkbox value: Int?) -> RepeatMode? {
+        switch value {
+        case 0: .off
+        case 1: .all
+        case 2: .one
+        default: nil
+        }
+    }
+
+    /// Spotify's Repeat button: the one checkbox among the controls its Previous button is in.
+    nonisolated private static func repeatButton(in bar: AXUIElement, previous: Set<String>) -> AXUIElement? {
+        AXUIElementSetMessagingTimeout(bar, 0.25)
+        for group in SystemNotices.value(bar, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+            AXUIElementSetMessagingTimeout(group, 0.25)
+            let controls = SystemNotices.value(group, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            let holdsPrevious = controls.contains { control in
+                [kAXDescriptionAttribute, kAXTitleAttribute, kAXHelpAttribute].contains { previous.contains(SystemNotices.value(control, $0) as? String ?? "") }
+            }
+            guard holdsPrevious else { continue }
+            return controls.first { SystemNotices.value($0, kAXRoleAttribute) as? String == kAXCheckBoxRole as String }
+        }
+        return nil
+    }
+
+    /// Reads Spotify's now playing bar off the main thread, by the way to it, or found afresh if it's
+    /// lost: on a press at once, otherwise not more often than the DJ's own search.
+    private static func inBar<T: Sendable>(searching: Bool, _ read: @escaping @Sendable (AXUIElement, Set<String>) -> T?) async -> T? {
+        guard AXIsProcessTrusted(), let spotify = running, !lacksSwitch else { return nil }
+        if previousNames == nil { previousNames = await Task.detached { Self.readNames(key: previousKey) }.value }
+        guard let previousNames, !previousNames.isEmpty else { return nil }
+        let pid = spotify.processIdentifier
+        let known = way
+        let search = searching || Date.now.timeIntervalSince(lastSearch) > Self.searchPause
+        if known == nil, !search { return nil }
+        if known == nil { lastSearch = .now }
+        let (value, found): (T?, Way?) = await Task.detached {
+            let app = Self.app(pid)
+            if let known, let bar = Self.follow(known, in: app) { return (read(bar, previousNames), nil) }
+            guard search, let found = Self.findBar(in: app, previous: previousNames) else { return (nil, nil) }
+            return (read(found.bar, previousNames), found.way)
+        }.value
+        if let found { way = found }
+        return value
+    }
+
     private static var running: NSRunningApplication? {
         NSRunningApplication.runningApplications(withBundleIdentifier: PlayerScripting.spotify).first
     }

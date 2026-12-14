@@ -183,6 +183,62 @@ struct PlayerScriptingTests {
         #expect(sent.count == 1 && answers.count == 2)
     }
 
+    @Test("Spotify's Repeat button tells off, all and one by its checkbox's value")
+    func spotifyRepeatShown() {
+        #expect(SpotifyDJ.repeatMode(checkbox: 0) == .off)
+        #expect(SpotifyDJ.repeatMode(checkbox: 1) == .all)
+        #expect(SpotifyDJ.repeatMode(checkbox: 2) == .one)
+        #expect(SpotifyDJ.repeatMode(checkbox: 3) == nil)
+        #expect(SpotifyDJ.repeatMode(checkbox: nil) == nil)
+    }
+
+    /// Spotify's button as measured: each press one step, off, all, one, off.
+    @MainActor final class StepButton {
+        var mode: RepeatMode
+        var presses = 0
+        init(_ mode: RepeatMode) { self.mode = mode }
+        func press() -> Bool {
+            presses += 1
+            mode = mode.next
+            return true
+        }
+    }
+
+    @Test("Repeat one goes off with one press of Spotify's button, all to off with two")
+    @MainActor func stepRepeatToOff() async {
+        let button = StepButton(.one)
+        #expect(await NowPlaying.stepRepeat(to: { .off }, shown: { button.mode }, press: { button.press() }))
+        #expect(button.mode == .off && button.presses == 1)
+        let fromAll = StepButton(.all)
+        #expect(await NowPlaying.stepRepeat(to: { .off }, shown: { fromAll.mode }, press: { fromAll.press() }))
+        #expect(fromAll.mode == .off && fromAll.presses == 2)
+        let already = StepButton(.off)
+        #expect(await NowPlaying.stepRepeat(to: { .off }, shown: { already.mode }, press: { already.press() }))
+        #expect(already.presses == 0)
+    }
+
+    @Test("Repeat follows a click made while Spotify's button is being pressed")
+    @MainActor func stepRepeatFollowsClicks() async {
+        let button = StepButton(.off)
+        var wanted = RepeatMode.all
+        let done = await NowPlaying.stepRepeat(
+            to: { wanted }, shown: { button.mode },
+            press: {
+                // A second click lands while the first press is under way.
+                if button.presses == 0 { wanted = .one }
+                return button.press()
+            })
+        #expect(done && button.mode == .one && button.presses == 2)
+    }
+
+    @Test("Repeat falls back when Spotify's button can't be read or pressed")
+    @MainActor func stepRepeatUnread() async {
+        var presses = 0
+        #expect(await NowPlaying.stepRepeat(to: { .off }, shown: { nil }, press: { presses += 1; return true }) == false)
+        #expect(presses == 0)
+        #expect(await NowPlaying.stepRepeat(to: { .off }, shown: { .one }, press: { false }) == false)
+    }
+
     @Test("Setting repeat in Music, by its own words")
     func musicRepeatScripts() {
         #expect(PlayerScripting.setRepeat(.off, app: music) == #"tell application "Music" to set song repeat to off"#)

@@ -251,9 +251,16 @@ final class NowPlaying: ObservableObject {
             }
             guard app == appBundleID else { return }
             var read = reply.map { PlayerScripting.options(from: $0, app: app, dj: dj) } ?? PlaybackOptions()
-            // Spotify's scripting only says whether repeat is on. If it's on and the last click
-            // asked for one song, that's what it is.
-            if app == PlayerScripting.spotify, read.repeatMode == .all, requestedRepeat == .one { read.repeatMode = .one }
+            // Spotify's scripting only says whether repeat is on, so its own button says which;
+            // where that can't be read, on is one song if the last click asked for one.
+            if app == PlayerScripting.spotify, read.repeatMode != nil {
+                if let shown = await SpotifyDJ.repeatShown() {
+                    read.repeatMode = shown
+                } else if read.repeatMode == .all, requestedRepeat == .one {
+                    read.repeatMode = .one
+                }
+                guard app == appBundleID else { return }
+            }
             read.favorite = favorite(reading: read.favorite)
             options = read
             if Self.greetsFavorite(songChanged: songChanged, asked: asked, playing: track, favorite: read.favorite) {
@@ -331,22 +338,70 @@ final class NowPlaying: ObservableObject {
             _ = recordDemo(.repeatMode(next))
             return
         }
-        // Spotify's scripting only turns repeat on and off. From repeating all, one more press of
-        // its own Repeat command (Playback menu) repeats the song, as its button does.
-        if app == PlayerScripting.spotify, next == .one {
-            guard SpotifyMenu.pressRepeat() else {
-                SpotifyMenu.askForPermission()
-                return
-            }
-            options.repeatMode = next
-            requestedRepeat = next
-            readBack()
-            return
-        }
+        if app == PlayerScripting.spotify { return repeatSpotify(next) }
         options.repeatMode = next
         requestedRepeat = next
         readBack(after: PlayerScripting.setRepeat(next, app: app))
         send("repeat \(next == .off ? 1 : next == .one ? 2 : 3)")
+    }
+
+    /// Spotify's scripting only turns repeat on and off: `set repeating to false` leaves one song
+    /// repeating, and the system's command is refused. Its Playback menu's Repeat is greyed out
+    /// while Spotify is behind other apps (1.3.13). So its own Repeat button is pressed, as a click
+    /// does, till it shows what was asked; quick clicks meanwhile only change what that is.
+    private func repeatSpotify(_ mode: RepeatMode) {
+        options.repeatMode = mode
+        requestedRepeat = mode
+        changedAt = .now
+        settle?.cancel()
+        guard !steppingRepeat else { return }
+        steppingRepeat = true
+        Task {
+            let done = await Self.stepRepeat(
+                to: { self.requestedRepeat }, shown: { await SpotifyDJ.repeatShown(searching: true) }, press: { await SpotifyDJ.pressRepeat() })
+            steppingRepeat = false
+            if done { return readBack() }
+            // Where Spotify's bar can't be read (Spotify opened without its accessibility switch):
+            // its script for all and off, its menu, when it isn't greyed out, for one.
+            let wanted = requestedRepeat ?? mode
+            guard wanted == .one else { return readBack(after: PlayerScripting.setRepeat(wanted, app: PlayerScripting.spotify)) }
+            if !SpotifyMenu.pressRepeat() { SpotifyMenu.askForPermission() }
+            readBack()
+        }
+    }
+
+    /// Spotify's Repeat button is being pressed toward what was asked.
+    private var steppingRepeat = false
+
+    /// Presses a Repeat button that steps off, all, one, off, till it shows what's wanted, read
+    /// before each press as clicks meanwhile may want another, and each press waited for. Whether
+    /// it got there; false where the button can't be read or pressed.
+    static func stepRepeat(to wanted: () -> RepeatMode?, shown: () async -> RepeatMode?, press: () async -> Bool) async -> Bool {
+        for _ in 0..<6 {
+            guard let current = await shown() else { return false }
+            guard let target = wanted(), current != target else { return true }
+            guard await press() else { return false }
+            await hold(current.next, shown: shown)
+        }
+        return await shown() == wanted()
+    }
+
+    /// Waits till the button has shown `expected` for a moment. Spotify shows a press at once, then
+    /// for about 90 ms again what it was, then the press for good, so the first sight of it isn't
+    /// enough: taken for done, a second press overshot (all to one, measured on 1.3.13, 2026-12-14).
+    private static func hold(_ expected: RepeatMode, shown: () async -> RepeatMode?) async {
+        let deadline = Date.now + 1.5
+        var since: Date?
+        while Date.now < deadline {
+            if await shown() == expected {
+                let first = since ?? .now
+                since = first
+                if Date.now.timeIntervalSince(first) >= 0.15 { return }
+            } else {
+                since = nil
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
     }
 
     func toggleFavorite() {

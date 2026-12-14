@@ -579,6 +579,8 @@
   available for the current audio.
 - Fixed Shuffle and Repeat in the player turning back off at every press with
   `Spotify`. Each press now changes them in Spotify itself.
+- Fixed Repeat in the player leaving `Spotify` on one song when turned off. It
+  now steps through off, all and one as Spotify's own Repeat button does.
 - Fixed clicking the cover opening a stale source. It goes to the current
   browser tab, Spotify source or Music song where supported, with a visible
   hover and press response.
