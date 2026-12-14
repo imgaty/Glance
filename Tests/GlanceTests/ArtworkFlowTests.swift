@@ -142,7 +142,7 @@ struct ArtworkFlowTests {
     @Test("The made-up song's bars come a reading at a time, as often as music's, the bass rising on each beat and falling away")
     func demoBarsEase() {
         let rate = WaveformGlyph.demoRate
-        #expect(abs(rate - 60) < 0.001)
+        #expect(rate == BinnedFFT.readingsPerSecond)
         // One reading holds until the next is due.
         #expect(WaveformGlyph.demoLevels(at: 1000.001) == WaveformGlyph.demoLevels(at: 1000.015))
         var bass: [Float] = []
@@ -331,7 +331,7 @@ struct LiveBarsTests {
             #expect(bar.cornerRadius == 1)
             #expect(bar.position.y == 8)
             let reading = try #require(bar.animation(forKey: "bounds") as? CABasicAnimation)
-            #expect(reading.duration == 0.025)
+            #expect(reading.duration == 0.08)
             var point = [Float](repeating: 0, count: 2)
             reading.timingFunction?.getControlPoint(at: 2, values: &point)
             #expect(abs(point[0] - 0.58) < 0.000001 && point[1] == 1)
@@ -378,7 +378,7 @@ struct LiveBarsTests {
         #expect(abs(point[0] - 0.58) < 0.000001 && point[1] == 1)
         bars.heard([0.8, 0.6, 0.5, 0.4, 0.3, 0.2])
         let reading = try #require(first.animation(forKey: "bounds") as? CABasicAnimation)
-        #expect(reading.duration == WaveformGlyph.nextReadingIn)
+        #expect(reading.duration == WaveformGlyph.readingIn)
     }
 
     @Test("Identical readings leave each in-flight animation intact")

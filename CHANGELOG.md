@@ -566,16 +566,13 @@
   browser tab, Spotify source or Music song where supported, with a visible
   hover and press response.
 - Rebuilt the waveform with the cover's colors, settling into dots while
-  paused and waiting for wireless audio so it moves with what is heard.
-  Fixed uneven readings and slow movement when playback resumes. The bars
-  follow fresh audio in order, with independent rounded ends, and delayed
-  readings no longer disturb the background's beat. Reduce Motion holds
-  the bars still while playing and shows dots while paused.
-- Changed the waveform to take a new reading 60 times a second, about five times
-  as often as before, so it moves smoothly rather than in steps.
+  paused. Fixed uneven readings and slow movement when playback resumes. The
+  bars follow fresh audio in order, with independent rounded ends, and delayed
+  readings no longer disturb the background's beat. Reduce Motion holds the
+  bars still while playing and shows dots while paused.
 - Fixed the waveform's bars standing taller than the menu bar's own waveform on
-  the same song, and its bass bars falling short of it on quick beats. Each bar
-  now rises as high as the menu bar's does.
+  the same song. Each bar now rises as high, and moves as smoothly, as the menu
+  bar's does.
 - Changed the background behind the player to three slowly turning copies of the
   cover, softly blurred and warped, that pulse with the whole of the music: the
   bass swells them and the treble deepens their colors. They keep moving while

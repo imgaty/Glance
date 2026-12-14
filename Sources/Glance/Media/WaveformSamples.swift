@@ -14,12 +14,6 @@ struct AudioSampleWindow {
     let samples: [Float]
     let completedAt: TimeInterval
     let generation: UInt
-
-    /// How long after a window completes its sound is heard: the output's latency, less the `age` in
-    /// samples of the middle of what the window function covers.
-    static func outputDelay(latency: TimeInterval, sampleRate: Double, age: Int = BinnedFFT.size - BinnedFFT.windowLength / 2) -> TimeInterval {
-        latency.isFinite ? max(latency - Double(age) / sampleRate, 0) : 0
-    }
 }
 
 /// A bounded, single-producer ring. The audio callback never waits or allocates; analysis copies

@@ -90,20 +90,6 @@ struct WaveformSamplesTests {
         #expect(abs(try #require(ring.nextWindow()).completedAt - 22.002) < 0.000001)
     }
 
-    @Test("A block's output deadline compensates for its age only once")
-    func presentationDeadline() throws {
-        let ring = SampleRing(capacity: 16, sampleRate: 8, windowSize: 8)
-        _ = write(Array(repeating: 1, count: 8), to: ring, startingAt: 0, time: 20)
-        let window = try #require(ring.nextWindow())
-        // Center at20.5 plus output latency0.75: show at21.25, without subtracting a callback buffer.
-        let delay = AudioSampleWindow.outputDelay(latency: 0.75, sampleRate: 8, age: 4)
-        #expect(window.completedAt + delay == 21.25)
-        #expect(AudioSampleWindow.outputDelay(latency: 0.1, sampleRate: 8, age: 4) == 0)
-        // The bars' window covers a block's older half: its middle is three quarters of a block old.
-        let block = Double(BinnedFFT.size) / 48_000
-        #expect(abs(AudioSampleWindow.outputDelay(latency: 0.2, sampleRate: 48_000) - (0.2 - block * 3 / 4)) < 0.000001)
-    }
-
     @Test("A drain snapshot stays bounded when further audio arrives")
     func boundedDrain() throws {
         let ring = SampleRing(capacity: 16, sampleRate: 8, windowSize: 8)
@@ -146,13 +132,13 @@ struct WaveformSamplesTests {
         #expect(ring.nextWindow() == nil)
     }
 
-    @Test("The bars get 60 readings a second at the usual sample rates")
-    func readingRate() {
-        #expect(BinnedFFT.hop(sampleRate: 48_000) == 800)
-        #expect(BinnedFFT.hop(sampleRate: 44_100) == 735)
-        for rate in [44_100.0, 48_000, 96_000] {
-            #expect(abs(rate / Double(BinnedFFT.hop(sampleRate: rate)) - 60) < 0.01)
-        }
+    @Test("The bars get one reading a block, 11.7 a second at 48 kHz, as Apple's")
+    func readingRate() throws {
+        #expect(abs(BinnedFFT.readingsPerSecond - 11.71875) < 0.000001)
+        // A ring made as the waveform's: each block read once, none overlapping.
+        let ring = SampleRing(capacity: BinnedFFT.size * 8, sampleRate: 48_000)
+        _ = write(Array(repeating: 1, count: BinnedFFT.size * 3), to: ring, startingAt: 0)
+        #expect(ring.readyWindowCount == 3)
     }
 
     @Test("Stereo mixes all channels while disabled null-data streams do not dim the signal; the bars hear the left alone")
@@ -210,7 +196,6 @@ struct WaveformSamplesTests {
         let ring = SampleRing(capacity: 8, sampleRate: 8, windowSize: 8)
         _ = write(Array(repeating: 1, count: 8), to: ring, startingAt: .nan, time: 20, scalar: .infinity)
         #expect(try #require(ring.nextWindow()).completedAt == 21)
-        #expect(AudioSampleWindow.outputDelay(latency: .infinity, sampleRate: 8) == 0)
         var delivery = WaveformDelivery()
         delivery.append(AudioReading(levels: [1], beat: 0), at: .infinity, generation: 0)
         #expect(delivery.nextDeadline == nil)

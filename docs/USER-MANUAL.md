@@ -305,8 +305,9 @@ Behind the player, the cover's colors drift slowly, three copies of the cover
 turning and bending under a soft blur. They pulse with the music as you hear it,
 not only on its biggest hits: the bass makes them swell and the treble deepens
 their colors, so most songs move them a little all the time. On AirPods and
-other wireless headphones, which play a moment late, the pulse and the waveform
-wait for the sound. The pulse needs the `Audio from apps` permission. With
+other wireless headphones, which play a moment late, the pulse waits for the
+sound, while the waveform moves a moment ahead of it, as the menu bar's own
+does. The pulse needs the `Audio from apps` permission. With
 Reduce Motion on, the colors move ten times slower and still pulse. With
 Increase Contrast on, they hold still.
 

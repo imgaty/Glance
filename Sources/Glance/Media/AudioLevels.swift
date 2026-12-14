@@ -166,7 +166,8 @@ final class TapPipeline: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "Glance.AudioLevels")
     private let publish: (AudioReading) -> Void
-    /// The beat, the bars and the spectrum, each held back until it's heard.
+    /// The beat and the spectrum, each held back until it's heard. The bars aren't: as Apple's, each
+    /// reading shows as its block is read, a moment ahead of wireless headphones' sound.
     private var heard = HeardLater()
     private var heardSpectrum = HeardLater()
     private var heardBars = WaveformDelivery()
@@ -230,10 +231,9 @@ final class TapPipeline: @unchecked Sendable {
         analyzer = Analyzer(sampleRate: rate)
         binned = BinnedFFT(sampleRate: rate)
 
-        let ring = SampleRing(capacity: BinnedFFT.size * 8, sampleRate: rate, hop: BinnedFFT.hop(sampleRate: rate))
+        let ring = SampleRing(capacity: BinnedFFT.size * 8, sampleRate: rate)
         active = true
         heard.delay = Self.heardAfter(aggregate: aggregateID, window: Analyzer.size)
-        heardBars.delay = Self.waveformDelay(sampleRate: rate)
         let barsTimer = DispatchSource.makeTimerSource(queue: queue)
         barsTimer.schedule(deadline: .distantFuture)
         barsTimer.setEventHandler { [weak self] in self?.deliverBars() }
@@ -273,8 +273,6 @@ final class TapPipeline: @unchecked Sendable {
             if ticks % 45 == 0 {
                 heard.delay = Self.heardAfter(aggregate: aggregateID, window: Analyzer.size)
                 heardSpectrum.delay = Self.heardAfter(aggregate: aggregateID, window: BackdropSpectrum.window)
-                heardBars.delay = Self.waveformDelay(sampleRate: rate)
-                deliverBars()
             }
             ticks += 1
             let beat = analyzer.beat(samples)
@@ -368,14 +366,6 @@ final class TapPipeline: @unchecked Sendable {
         _ = AudioProperty.read(aggregate, kAudioDevicePropertyBufferFrameSize, &buffer)
         let own = (Double(buffer) + Double(window) / 2) / sampleRate(of: aggregate)
         return max(AudioProperty.outputLatency(of: output) - own, 0)
-    }
-
-    /// Waveform timestamps already describe the samples, not the callback's arrival. Only the
-    /// window's age is deducted here; subtracting the aggregate buffer again would lead the sound.
-    private static func waveformDelay(sampleRate: Double) -> TimeInterval {
-        var output = AudioObjectID(0)
-        guard AudioProperty.read(system, kAudioHardwarePropertyDefaultOutputDevice, &output), output != 0 else { return 0 }
-        return AudioSampleWindow.outputDelay(latency: AudioProperty.outputLatency(of: output), sampleRate: sampleRate)
     }
 
     private static func sampleRate(of device: AudioObjectID) -> Double {
@@ -486,20 +476,20 @@ final class Analyzer {
 /// covers the first, older 2048 of them, and the FFT's other 2048 inputs stay at zero. Each bar is the
 /// sum of the bins in its band, bass at the left, the bins counted from 20 Hz up; the sum raised to
 /// the power 0.4 after a 0.6 gain, each bar a twentieth lower than the one to its left, then shaped
-/// by Apple's own curve and kept between 0 and 1. One difference: a new window starts 60 times a
-/// second, each overlapping the one before, where Apple's reads each window once as it fills, about
-/// 12 times a second, which looks choppy (25 a second until the user asked for more, 2026-12-11).
-/// Nothing is eased here: the bars animate each reading in (see `LiveBarsView`).
+/// by Apple's own curve and kept between 0 and 1. Each block is read once, as it fills, one after the
+/// other, as Apple's are. For a while Glance read an overlapping block 25 and then 60 times a second,
+/// and beside the menu bar's waveform its bars looked less smooth and more irregular; the user asked
+/// for Apple's exact code (2026-12-14). Nothing is eased here: the bars animate each reading in (see
+/// `LiveBarsView`).
 final class BinnedFFT {
     static let size = 4096
     /// How many samples the window covers, from each block's start: half of it, as Apple's.
     /// `MediaCoreUI` makes its window `size / 2` long, checks the block against it and multiplies only
     /// that many samples, so the newer half of every block goes unheard.
     static let windowLength = size / 2
-    /// How many times a second the bars get a new reading.
-    static let readingsPerSecond = 60.0
-    /// Samples from one window's start to the next's at `sampleRate`: 800 at 48 kHz.
-    static func hop(sampleRate: Double) -> Int { max(Int((sampleRate / readingsPerSecond).rounded()), 1) }
+    /// How many times a second the bars get a new reading at 48 kHz: one a block, 11.7, the rate
+    /// Apple's waveform logs ("actual refresh rate: 11.7Hz").
+    static let readingsPerSecond = 48_000 / Double(size)
     /// The bands' edges, in hertz, left to right.
     static let edges: [Float] = [20, 81, 170, 527, 1_500, 4_500, 10_000]
     /// Each bar this much lower than the one to its left, as a share.
