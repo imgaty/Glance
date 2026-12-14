@@ -12,7 +12,8 @@
 
 - Changed the screen recording's countdown to go down to 0 as its ring
   empties, then shrink away as the red dot grows in its place.
-- Changed the light going round Shazam's blue disc to turn clockwise.
+- Changed the light going round Shazam's blue disc to sweep clockwise, its
+  tail trailing behind it.
 - Changed a Focus change or a device to extend straight out of the notch when
   clicked or pointed at, and a timer, alarm or call ringing to open at once,
   without first folding into the camera housing.

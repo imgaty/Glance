@@ -42,11 +42,14 @@ enum ShazamAnimation: String {
         return root
     }
 
-    /// The arc glow turns clockwise round the disc, like a sonar's sweep (the user, 2026-12-14). The
-    /// file turns it from 0 to −2π every 5 seconds, which drawn the iPhone's way up, as Glance draws
-    /// it, is counterclockwise: each turn is played the other way, at the same pace.
+    /// The arc glow sweeps clockwise round the disc, like a sonar's, its tail trailing behind it (the
+    /// user, 2026-12-14). The file turns it from 0 to −2π every 5 seconds, which drawn the iPhone's
+    /// way up, as Glance draws it, is counterclockwise. So each glow is mirrored about the point it
+    /// turns round, its picture and its turn alike: the file's own sweep seen in a mirror, at the
+    /// same pace.
     static func turnClockwise(_ root: CALayer) {
         for layer in all(root) {
+            var turned = false
             for key in layer.animationKeys() ?? [] {
                 guard let turn = layer.animation(forKey: key) as? CAKeyframeAnimation, turn.keyPath == "transform.rotation.z",
                     let angles = turn.values as? [NSNumber], angles.contains(where: { $0.doubleValue < 0 }),
@@ -54,8 +57,29 @@ enum ShazamAnimation: String {
                 else { continue }
                 reversed.values = angles.map { NSNumber(value: -$0.doubleValue) }
                 layer.add(reversed, forKey: key)
+                turned = true
             }
+            guard turned, let picture = layer.contents, CFGetTypeID(picture as CFTypeRef) == CGImage.typeID,
+                let mirrored = mirrored(picture as! CGImage)
+            else { continue }
+            layer.contents = mirrored
+            // The point it turns round stays where it is, now on the picture's other side.
+            layer.anchorPoint.x = 1 - layer.anchorPoint.x
         }
+    }
+
+    /// The picture flipped left for right.
+    private static func mirrored(_ picture: CGImage) -> CGImage? {
+        let space = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)
+        guard let space,
+            let context = CGContext(
+                data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.translateBy(x: CGFloat(picture.width), y: 0)
+        context.scaleBy(x: -1, y: 1)
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        return context.makeImage()
     }
 
     /// The part the view's height is fitted to, in the root layer's space: the disc, or the mark as
