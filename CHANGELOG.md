@@ -157,8 +157,9 @@
   unless they have nothing to show beside the camera, as Low Battery, a call
   coming in or an AirDrop request: a Focus change no longer extends by itself,
   music recognition no longer opens as it starts listening or finds nothing,
-  and a screen recording no longer opens as it's saved. Clicking a Focus change
-  or a device arriving shows its extended view rather than opening the player.
+  and a screen recording no longer opens while it's being saved. Clicking a
+  Focus change or a device arriving shows its extended view rather than opening
+  the player.
 
 - Fixed a Focus turned on or off from Control Center never showing in the
   notch: macOS shows no banner for a change made there. Glance now also reads
@@ -441,6 +442,13 @@
   saving indicator fades away.
   The Voice Memos Stop button dims and contracts while pressed, keeping its
   hit area fixed. Reduce Motion keeps the dimming without contraction.
+- Changed a stopped screen recording to wait for as long as macOS's thumbnail
+  of it stays in the corner of the screen, and to say `Recording Not Saved`
+  when the thumbnail is dragged into an app or onto the Trash, or deleted,
+  and no file is saved. Saved or not, the notch opens by itself to say so.
+- Changed the notch's stop button for a screen recording to stop it as
+  Command-Control-Escape does, so macOS shows its thumbnail in the corner, as
+  with its own Stop button, rather than saving it straight away.
 - Added screen sharing: while another app shares the screen, such as on a
   call, the notch shows macOS's blue symbol in place of its pill in the menu
   bar, which Glance covers with what's behind it. Opening it names the app
@@ -765,6 +773,10 @@
   the notch, and staying so after the drag left it. `Keep in Tray` and
   `AirDrop` now light up only while the drag is over them.
 - Added saved screen recordings alongside screenshots.
+- Added screen recordings to the tray as soon as they stop, while
+  `Keep screenshots and screen recordings` is on: the notch says
+  `Recording Saved to Tray` without waiting for macOS, which still saves its
+  own copy where it saves recordings.
 - Changed the tray's height, glass and text contrast to follow its contents
   and appearance settings. Scrolling past its end with Shift returns to the
   player.

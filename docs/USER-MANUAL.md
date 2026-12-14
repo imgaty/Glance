@@ -523,7 +523,9 @@ then. To never keep what you copy in an app, add the app under
 
 Each screenshot and screen recording joins the tray as soon as it's saved,
 wherever you save them, and stays as long as copies do, or until you remove it
-if you choose Keep. Turn this off with
+if you choose Keep. A screen recording joins as soon as you stop it, before
+macOS saves it: the tray keeps a copy of its own, and the one macOS saves later
+isn't added a second time. Turn this off with
 **Settings > Tray > Keep screenshots and screen recordings**.
 
 ### Seeing everything
@@ -948,29 +950,33 @@ a button, and its count stays current as the visible number changes. Recording
 and memo labels also keep their elapsed times current in compact and expanded
 views. Once you stop, it stays
 beside the camera; click it and it opens with `Saving Recording…` under the
-time and the ring around the button going round; then the square in the ring
-grows into the recording's first picture, and the notch says where it went,
-such as `Recording Saved to Desktop`. Click the
-picture to open the recording. Long folder names shorten before the picture;
-VoiceOver reads the full destination. In a bubble, or beside one, the
-countdown's number shows inside its ring.
+time and the ring around the button going round. It waits for as long as
+macOS's thumbnail of the recording stays in the corner of the screen; then the
+square in the ring grows into the recording's first picture, and the notch says
+where it went, such as `Recording Saved to Desktop`. If you drag the thumbnail
+into an app or onto the Trash, or delete it, and no file is saved, the square
+fades away and the notch says `Recording Not Saved`. Saved or not, the notch
+opens by itself to say so, for four seconds. With
+**Settings > Tray > Keep screenshots and screen recordings** on, it doesn't
+wait: the recording goes into the tray as soon as it stops, and the notch says
+`Recording Saved to Tray`; macOS still saves its own copy where it saves
+recordings. Click the picture to open the recording. Long folder names shorten
+before the picture; VoiceOver reads the full destination. In a bubble, or
+beside one, the countdown's number shows inside its ring.
 
 Hover over or click the notch while the recording has it, or click its bubble,
 and it opens to the red dot and the recording's time over `Screen Recording`,
 the dot and time pulsing as the dot does beside the camera, and a button: click
-it to stop the recording, as the stop button in the menu bar does. From macOS
-27.3, where the recording shows as a Live Activity in the menu bar, its own
-**Stop Recording** is pressed, so macOS's Live Activity opens under the menu bar
-for an instant as the recording stops. Turn it off, with voice memos, with
-`Recordings` in **Settings > Live Activities**.
+it to stop the recording, as Command-Control-Escape does, so macOS shows its
+thumbnail in the corner as with its own Stop button. If that doesn't stop it,
+Glance presses macOS's own Stop a second later. Turn it off, with voice memos,
+with `Recordings` in **Settings > Live Activities**.
 
 Screen recordings are detected while Screenshot runs in the background as well
 as while its controls are open. While the notch shows recordings, Glance hides
 Screenshot's Live Activity in the menu bar, and macOS then shows the recording
-nowhere but in the notch. Glance still sees it
-start and stop, and its stop button opens Screenshot's own controls for an
-instant to press **Stop Screen Recording**. The countdown before a recording
-starts shows only while Screenshot's Live Activity is on.
+nowhere but in the notch. Glance still sees it start and stop. The countdown
+before a recording starts shows only while Screenshot's Live Activity is on.
 
 If Accessibility access is lost, the activity keeps its last known recording
 and says `Needs Accessibility`. The dimmed Stop button requests access when
@@ -1273,7 +1279,7 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
-| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; taking macOS's own timer out of the menu bar while the notch shows it; finding the button in the menu bar that stops a screen recording, and pressing it; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
+| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; taking macOS's own timer out of the menu bar while the notch shows it; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
 | `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and its pill in the menu bar while another app shares the screen or uses the microphone. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |

@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 13 December 2026`
+`Created: 11 October 2026` | `Last updated: 14 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -74,12 +74,12 @@ open build/Glance.app --args --bench airdrop
 The scenes are `call`, `callRinging`, `callSwiped`, `callOutgoing`,
 `callOngoing`, `callLong`, `callNumber`, `callOtherApp`, `callUnread`,
 `screenRecording`, `screenCountdown`, `screenSaving`, `screenSaved`,
-`voiceMemo`, `voiceMemoPaused`, `music`, `airdrop`, `airdropSend`,
-`airdropReal`, `timer`, `stopwatch`, `charging`, `lowBattery`,
-`lowBatteryReal`, `headphones`, `deviceBattery` and `caseBattery`. In
-`lowBatteryReal` the button changes the Mac's Low Power Mode. A number after
-the name is how long each round lasts, in seconds, 300 unless said. Open Glance
-again without it to go back.
+`screenSavedToTray`, `screenNotSaved`, `voiceMemo`, `voiceMemoPaused`, `music`,
+`airdrop`, `airdropSend`, `airdropReal`, `timer`, `stopwatch`, `charging`,
+`lowBattery`, `lowBatteryReal`, `headphones`, `deviceBattery` and
+`caseBattery`. In `lowBatteryReal` the button changes the Mac's Low Power Mode.
+A number after the name is how long each round lasts, in seconds, 300 unless
+said. Open Glance again without it to go back.
 
 Alternatively, click Glance's icon in the menu bar and choose a scene from
 **Try a Live Activity**, where each has a name of its own under a label for what

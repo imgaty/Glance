@@ -35,7 +35,7 @@ extension NotchModel {
             case .countdown: return 0
             case .recording: return 1
             case .saving: return 2
-            case .saved: return 3
+            case .saved, .notSaved: return 3
             case nil: return 4
             }
         }

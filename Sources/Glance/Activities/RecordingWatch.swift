@@ -433,6 +433,24 @@ final class ScreenRecordingWatch: ObservableObject {
     private let waitForSavedDismissal: @MainActor () async throws -> Void
     private var savedDismissal: Task<Void, Never>?
     private var savedPresentationID = UUID()
+    /// Whether macOS's floating thumbnail of a capture is up in a corner of the screen. macOS keeps a
+    /// stopped recording back while it is, and saves it only once it goes.
+    private let readThumbnail: @Sendable () -> Bool
+    /// The recording just stopped, if macOS has saved it where it saves them: by when it was recorded.
+    private let findSaved: @Sendable (ClosedRange<Date>) -> URL?
+    /// Whether the tray keeps screen recordings, which then go straight into it.
+    private let keepsInTray: @MainActor () -> Bool
+    /// Copies the recording just stopped into the tray from where macOS keeps it until it's saved:
+    /// the tray's copy, or nil if it couldn't.
+    private let takeToTray: @MainActor (ClosedRange<Date>) async -> URL?
+    private var takingToTray = false
+    /// A saved file found, its first picture on its way.
+    private var finishing = false
+    /// macOS's thumbnail was up while it was being saved, and since when it's been gone.
+    private var thumbnailSeen = false
+    private var thumbnailGone: Date?
+    /// How long after the thumbnail goes it says the recording wasn't saved: shorter in tests.
+    var notSavedWait = ScreenRecordingWatch.notSavedAfter
 
     init(
         readIndicator: (@Sendable () -> String?)? = nil,
@@ -443,7 +461,11 @@ final class ScreenRecordingWatch: ObservableObject {
         findSavedFile: (() -> Void)? = nil,
         fileIsAvailable: ((URL) -> Bool)? = nil,
         openFile: ((URL) -> Bool)? = nil,
-        waitForSavedDismissal: (@MainActor () async throws -> Void)? = nil
+        waitForSavedDismissal: (@MainActor () async throws -> Void)? = nil,
+        readThumbnail: (@Sendable () -> Bool)? = nil,
+        findSaved: (@Sendable (ClosedRange<Date>) -> URL?)? = nil,
+        keepsInTray: (@MainActor () -> Bool)? = nil,
+        takeToTray: (@MainActor (ClosedRange<Date>) async -> URL?)? = nil
     ) {
         // With Screenshot's Live Activity turned off, there's no stop item: the movie being recorded is.
         self.readIndicator = readIndicator ?? { Self.stopItem().map(Self.words) ?? (Self.recordingFileOpen() ? "" : nil) }
@@ -457,6 +479,17 @@ final class ScreenRecordingWatch: ObservableObject {
         self.openFile = openFile ?? { NSWorkspace.shared.open($0) }
         let savedDelay = Self.savedFor
         self.waitForSavedDismissal = waitForSavedDismissal ?? { try await Task.sleep(for: .seconds(savedDelay)) }
+        // With the saved file looked for elsewhere, as in tests, nothing of macOS's own is read either.
+        if findSavedFile == nil {
+            self.readThumbnail = readThumbnail ?? { Self.thumbnailShowing() }
+            self.findSaved = findSaved ?? { Self.savedRecording(recorded: $0) }
+            self.keepsInTray = keepsInTray ?? { Tray.keepsScreenshots }
+        } else {
+            self.readThumbnail = readThumbnail ?? { false }
+            self.findSaved = findSaved ?? { _ in nil }
+            self.keepsInTray = keepsInTray ?? { false }
+        }
+        self.takeToTray = takeToTray ?? { await Self.copyToTray(recorded: $0) }
     }
 
     deinit {
@@ -465,8 +498,14 @@ final class ScreenRecordingWatch: ObservableObject {
     }
 
     nonisolated static let capture = "com.apple.screencaptureui"
-    /// Longest it waits for the file once stopped, before it lets it go unsaid.
+    /// Longest it waits for the file once stopped, before it lets it go unsaid, when macOS shows no
+    /// thumbnail of it: with one, it waits as long as the thumbnail's up.
     static let savingLimit: TimeInterval = 20
+    /// How long after macOS's thumbnail goes a file still may turn up, as Spotlight finds one dragged
+    /// into a Finder folder, before it says the recording wasn't saved.
+    static let notSavedAfter: TimeInterval = 4
+    /// How much earlier than the notch saw it start a recording's file may have been made.
+    static let recordedSlack: TimeInterval = 3
 
     /// Background capture services do not always announce a launch. Keep a light idle check,
     /// and follow active recordings twice a second, without waiting for a running-app change.
@@ -512,15 +551,19 @@ final class ScreenRecordingWatch: ObservableObject {
         lastLook = now
         looking = true
         let read = readIndicator
+        // Being saved, whether macOS's thumbnail still holds it back, and whether it's saved yet.
+        let saving = recording?.isSaving == true && !finishing
+        let thumbnail = readThumbnail, findSaved = findSaved
+        let recorded = startedAt.addingTimeInterval(-Self.recordedSlack)...max(savingSince, startedAt)
         Task { [weak self] in
-            let words = await Task.detached { read() }.value
+            let (words, held, file) = await Task.detached { (read(), saving && thumbnail(), saving ? findSaved(recorded) : nil) }.value
             guard let self else { return }
             self.looking = false
             guard !self.benching else { return }
             self.canControl = self.access.isGranted()
             guard self.canControl else { return }
             if self.isEnabled(), self.leftToMenuBar == nil {
-                self.update(words: words, at: .now)
+                self.update(words: words, at: .now, thumbnail: held, savedFile: file)
             } else {
                 // Stopped while it's macOS's to show, it's macOS's to say where it's saved.
                 self.leftToMenuBar = words.map { self.next(after: self.leftToMenuBar, words: $0, at: .now) }
@@ -528,19 +571,28 @@ final class ScreenRecordingWatch: ObservableObject {
         }
     }
 
-    private func update(words: String?, at now: Date) {
+    private func update(words: String?, at now: Date, thumbnail: Bool = false, savedFile: URL? = nil) {
         switch (words, recording) {
         case (let words?, let shown):
             let next = next(after: shown, words: words, at: now)
             if next != shown { recording = next }
+        case (nil, .recording?) where takingToTray:
+            break
         case (nil, .recording(let since)?):
-            // Stopped: saved once its file shows up.
+            // Stopped: saved once its file shows up, or straight into the tray.
             savingSince = now
-            recording = .saving(length: now.timeIntervalSince(since))
-            if let findSavedFile { findSavedFile() } else { findFile() }
+            thumbnailSeen = false
+            thumbnailGone = nil
+            finishing = false
+            let length = now.timeIntervalSince(since)
+            if keepsInTray() {
+                toTray(length: length, recorded: startedAt.addingTimeInterval(-Self.recordedSlack)...now)
+            } else {
+                saving(length: length)
+            }
         case (nil, .saving?):
-            if now.timeIntervalSince(savingSince) > Self.savingLimit { done(nil) }
-        case (nil, .saved?):
+            waitForSave(thumbnail: thumbnail, savedFile: savedFile, at: now)
+        case (nil, .saved?), (nil, .notSaved?):
             break
         case (nil, .countdown?):
             // Cancelled before it started.
@@ -609,6 +661,36 @@ final class ScreenRecordingWatch: ObservableObject {
 
     nonisolated static func isScreenshotRecording(_ path: String) -> Bool {
         path.contains(recordingsFolder) && !path.hasSuffix("/")
+    }
+
+    /// Where Screenshot's recorder, and every capture it takes, runs from.
+    nonisolated static let recorderPath = "/usr/sbin/screencapture"
+
+    /// Screenshot's recorder: the oldest `screencapture` of the user's still running. Shift-Command-5
+    /// pressed again while it records starts another, for the toolbar alone, after it.
+    nonisolated static func recorder() -> pid_t? {
+        let count = proc_listallpids(nil, 0)
+        guard count > 0 else { return nil }
+        var pids = [pid_t](repeating: 0, count: Int(count) + 64)
+        let listed = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        let running = pids.prefix(Int(max(listed, 0))).compactMap { pid -> (pid: pid_t, started: UInt64)? in
+            guard pid > 0, isRecorder(pid) else { return nil }
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_uid == getuid() else { return nil }
+            return (pid, info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec)
+        }
+        return oldest(running)
+    }
+
+    /// The process that started first.
+    nonisolated static func oldest(_ processes: [(pid: pid_t, started: UInt64)]) -> pid_t? {
+        processes.min { $0.started < $1.started }?.pid
+    }
+
+    nonisolated static func isRecorder(_ pid: pid_t) -> Bool {
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        return proc_pidpath(pid, &path, UInt32(path.count)) > 0 && String(cString: path) == recorderPath
     }
 
     nonisolated(unsafe) private static var replaydPID: pid_t = 0
@@ -710,22 +792,81 @@ final class ScreenRecordingWatch: ObservableObject {
         files = query
     }
 
+    /// Waits for macOS to save it, while its thumbnail holds it back.
+    private func saving(length: TimeInterval) {
+        recording = .saving(length: length)
+        if let findSavedFile { findSavedFile() } else { findFile() }
+    }
+
+    /// Being saved: found where macOS saved it, it says so; while macOS's thumbnail is up, it waits,
+    /// however long (the user, 2026-12-14: "it should wait"); the thumbnail gone with nothing saved,
+    /// dragged into an app or onto the Trash, or deleted, it says it wasn't. With no thumbnail seen
+    /// and nothing found, it goes unsaid after `savingLimit`, as before.
+    private func waitForSave(thumbnail: Bool, savedFile: URL?, at now: Date) {
+        if let savedFile { return done(savedFile) }
+        if thumbnail {
+            thumbnailSeen = true
+            thumbnailGone = nil
+            return
+        }
+        if thumbnailSeen {
+            let gone = thumbnailGone ?? now
+            thumbnailGone = gone
+            if now.timeIntervalSince(gone) > notSavedWait { notSaved() }
+        } else if now.timeIntervalSince(savingSince) > Self.savingLimit {
+            done(nil)
+        }
+    }
+
+    /// Straight into the tray, with no wait for macOS to save its own copy where it saves them (the
+    /// user, 2026-12-14: skip the check and the Desktop, and go to the tray); macOS still saves it
+    /// there too. Should the tray not get it, it waits for macOS's copy instead, as without the tray.
+    private func toTray(length: TimeInterval, recorded: ClosedRange<Date>) {
+        takingToTray = true
+        let take = takeToTray
+        Task {
+            let copy = await take(recorded)
+            self.takingToTray = false
+            guard !self.benching, case .recording? = self.recording else { return }
+            guard let copy else { return self.saving(length: length) }
+            let preview = await Self.firstPicture(of: copy)
+            guard !self.benching, case .recording? = self.recording else { return }
+            self.presentSaved(file: copy, length: length, folder: Self.trayName, preview: preview)
+        }
+    }
+
+    /// The tray, as a place a recording is saved to.
+    static var trayName: String { String(localized: "Tray") }
+
     /// Saved, it says where, its square growing into its first picture, for a moment; or, never
     /// found, it just goes.
     private func done(_ file: URL?) {
         files?.stop()
         files = nil
-        guard case .saving(let length)? = recording else { return }
+        guard case .saving(let length)? = recording, !finishing else { return }
         guard let file else {
             recording = nil
             return
         }
+        finishing = true
         let folder = FileManager.default.displayName(atPath: file.deletingLastPathComponent().path)
         Task {
             let preview = await Self.firstPicture(of: file)
+            self.finishing = false
             guard case .saving? = self.recording else { return }
             self.presentSaved(file: file, length: length, folder: folder, preview: preview)
         }
+    }
+
+    /// Never saved: it says so, for as long as it would have said where it went.
+    private func notSaved() {
+        files?.stop()
+        files = nil
+        guard case .saving(let length)? = recording else { return }
+        saved = nil
+        savedFileState = .unavailable
+        recording = .notSaved(length: length)
+        restartSavedDismissal()
     }
 
     /// Accepts the saved result separately from finding the file and decoding its thumbnail, so
@@ -769,7 +910,7 @@ final class ScreenRecordingWatch: ObservableObject {
         savedDismissal = Task { @MainActor [weak self] in
             do { try await wait() } catch { return }
             guard !Task.isCancelled, let self, self.savedPresentationID == identity,
-                !self.benching, case .saved? = self.recording
+                !self.benching, self.recording?.isSaved == true || self.recording?.isNotSaved == true
             else { return }
             self.savedDismissal = nil
             self.recording = nil
@@ -788,10 +929,81 @@ final class ScreenRecordingWatch: ObservableObject {
         return NSImage(cgImage: picture, size: .zero)
     }
 
-    /// Stops it, as macOS's own button in the menu bar does. Where macOS shows the recording as a
-    /// Live Activity in the menu bar, as macOS 27.3 does, Screenshot has no button of its own there,
-    /// and pressing the Live Activity only opens it: its own Stop Recording button, in what opens,
-    /// is pressed as soon as it shows.
+    // MARK: macOS's thumbnail and the saved file
+
+    /// Whether macOS's floating thumbnail of a capture is up: Screenshot's untitled system dialog
+    /// holding nothing but the thumbnail's own button (macOS 27.3, read 2026-12-14). It shows for as
+    /// long as the thumbnail does, until it's swiped, dragged away, chosen from or let go.
+    nonisolated static func thumbnailShowing() -> Bool {
+        guard AXIsProcessTrusted(), let app = NSRunningApplication.runningApplications(withBundleIdentifier: capture).first else { return false }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, 0.1)
+        return (SystemNotices.value(element, kAXWindowsAttribute) as? [AXUIElement] ?? []).contains { window in
+            isThumbnail(
+                subrole: SystemNotices.value(window, kAXSubroleAttribute) as? String,
+                children: (SystemNotices.value(window, kAXChildrenAttribute) as? [AXUIElement] ?? []).map { SystemNotices.value($0, kAXRoleAttribute) as? String })
+        }
+    }
+
+    nonisolated static func isThumbnail(subrole: String?, children: [String?]) -> Bool {
+        subrole == kAXSystemDialogSubrole && children == [kAXButtonRole]
+    }
+
+    /// Where Screenshot keeps a recording, as ReplayKit's daemon writes it, until it's saved: still
+    /// there while macOS's thumbnail is up, then moved to where it's saved.
+    nonisolated static var recordingsDirectory: URL {
+        URL.homeDirectory.appending(path: "Library/Group Containers/group.com.apple.screencapture/ScreenRecordings", directoryHint: .isDirectory)
+    }
+
+    /// Where Screenshot saves recordings: the folder chosen in its Options, or the Desktop.
+    nonisolated static var saveFolder: URL {
+        let defaults = UserDefaults(suiteName: "com.apple.screencapture")
+        for key in ["location-screenrecording", "location"] {
+            if let path = defaults?.string(forKey: key), !path.isEmpty {
+                return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
+            }
+        }
+        return URL.homeDirectory.appending(path: "Desktop", directoryHint: .isDirectory)
+    }
+
+    /// The recording, if macOS has saved it where it saves them: a movie made in that time. Found
+    /// at once, where Spotlight can take seconds to say.
+    nonisolated static func savedRecording(recorded: ClosedRange<Date>) -> URL? {
+        newestMovie(in: saveFolder, recorded: recorded)
+    }
+
+    /// The newest movie in a folder made in that time.
+    nonisolated static func newestMovie(in folder: URL, recorded: ClosedRange<Date>) -> URL? {
+        let keys: Set<URLResourceKey> = [.creationDateKey, .isRegularFileKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
+        return files.filter { $0.pathExtension.lowercased() == "mov" }
+            .compactMap { file -> (file: URL, made: Date)? in
+                guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true, let made = values.creationDate else { return nil }
+                return recorded.contains(made) ? (file, made) : nil
+            }
+            .max { $0.made < $1.made }?.file
+    }
+
+    /// The recording just stopped, copied into the tray from where macOS keeps it until it's saved,
+    /// once ReplayKit's daemon has finished writing it: the tray's copy, or nil.
+    static func copyToTray(recorded: ClosedRange<Date>) async -> URL? {
+        let folder = recordingsDirectory
+        for _ in 0..<40 {
+            let file = await Task.detached { finishedRecording(in: folder, recorded: recorded) }.value
+            if let file { return Tray.shared.addRecording(file, recorded: recorded) }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
+    }
+
+    /// The newest recording in the folder made in that time, once nothing writes it any more.
+    nonisolated static func finishedRecording(in folder: URL, recorded: ClosedRange<Date>) -> URL? {
+        guard let file = newestMovie(in: folder, recorded: recorded) else { return nil }
+        let writing = replayd().map { openPaths(of: $0).contains(file.path) } ?? false
+        return writing ? nil : file
+    }
+
+    /// Stops it, as Screenshot's own Stop does (see `pressStop`).
     func stop() {
         if benching { return ActivityBench.shared.stopped(.screenRecording) }
         canControl = access.isGranted() || access.request()
@@ -799,7 +1011,39 @@ final class ScreenRecordingWatch: ObservableObject {
         stopRecording()
     }
 
+    /// Stops it with Command-Control-Escape, the keys the recorder takes to stop while it records:
+    /// it finishes the movie and hands it to Screenshot, which shows its thumbnail in the corner as
+    /// when its own Stop is clicked (the user, 2026-12-14: "go to the corner and wait regardless").
+    /// Screenshot's toolbar, opened only to press its Stop, could still hold the pointer's events as
+    /// the recording finished, and macOS then saved it straight away, with no thumbnail. Its own
+    /// buttons are pressed only if the recorder is still going a moment later.
     private static func pressStop() {
+        guard let recorder = Self.recorder() else { return pressStopButton() }
+        postStopKeys()
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            if Self.isRecorder(recorder), Self.recordingFileOpen() { pressStopButton() }
+        }
+    }
+
+    /// Escape's key code.
+    nonisolated static let escapeKey: CGKeyCode = 53
+
+    /// Command-Control-Escape, pressed and let go.
+    private static func postStopKeys() {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for down in [true, false] {
+            guard let key = CGEvent(keyboardEventSource: source, virtualKey: escapeKey, keyDown: down) else { continue }
+            key.flags = [.maskCommand, .maskControl]
+            key.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// Stops it, as macOS's own button in the menu bar does. Where macOS shows the recording as a
+    /// Live Activity in the menu bar, as macOS 27.3 does, Screenshot has no button of its own there,
+    /// and pressing the Live Activity only opens it: its own Stop Recording button, in what opens,
+    /// is pressed as soon as it shows.
+    private static func pressStopButton() {
         if let button = Self.openedStopButton() {
             AXUIElementPerformAction(button, kAXPressAction as CFString)
             return

@@ -129,8 +129,15 @@ final class Tray: ObservableObject {
         query.searchScopes = [NSMetadataQueryUserHomeScope]
         NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidUpdate, object: query, queue: .main) { [weak self] note in
             let added = note.userInfo?[NSMetadataQueryUpdateAddedItemsKey] as? [NSMetadataItem] ?? []
-            let paths = added.compactMap { $0.value(forAttribute: NSMetadataItemPathKey) as? String }
-            MainActor.assumeIsolated { paths.forEach { self?.addScreenshot(at: $0) } }
+            // A screen recording, with when it was made: one copied in as it stopped isn't added again.
+            let found = added.compactMap { item -> (path: String, recorded: Date?)? in
+                guard let path = item.value(forAttribute: NSMetadataItemPathKey) as? String else { return nil }
+                let recording = (item.value(forAttribute: "kMDItemIsScreenRecording") as? NSNumber)?.boolValue == true
+                return (path, recording ? item.value(forAttribute: "kMDItemContentCreationDate") as? Date : nil)
+            }
+            MainActor.assumeIsolated {
+                for file in found where self?.alreadyTaken(file.recorded) == false { self?.addScreenshot(at: file.path) }
+            }
         }
         query.start()
         screenshots = query
@@ -145,6 +152,66 @@ final class Tray: ObservableObject {
                     id: UUID(), added: .now, kind: .files, kept: false, bookmarks: [bookmark], names: [url.lastPathComponent],
                     fingerprint: "files:" + path, source: .screenshot),
                 data: []))
+    }
+
+    // MARK: Screen recordings, straight in
+
+    /// When each screen recording copied in as it stopped was made, until macOS's own copy of it,
+    /// saved later, turns up and isn't added a second time.
+    private var recordingsTaken: [ClosedRange<Date>] = []
+
+    /// A screen recording just stopped, copied in from where macOS keeps it until it's saved, so it's
+    /// here at once (the user, 2026-12-14). macOS still saves its own copy where it saves them; the
+    /// tray keeps this one for as long as it keeps screenshots. Returns the tray's copy, or nil.
+    func addRecording(_ file: URL, recorded: ClosedRange<Date>) -> URL? {
+        prepareFolder()
+        let id = UUID()
+        let place = folder.appending(path: id.uuidString)
+        let made = (try? file.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? recorded.lowerBound
+        let copy = place.appending(path: Self.recordingName(made: made))
+        do {
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            // A clone on the same disk: no time, and no room until either copy changes.
+            try FileManager.default.copyItem(at: file, to: copy)
+        } catch {
+            try? FileManager.default.removeItem(at: place)
+            return nil
+        }
+        guard let bookmark = try? copy.bookmarkData() else {
+            try? FileManager.default.removeItem(at: place)
+            return nil
+        }
+        recordingsTaken.append(recorded)
+        if recordingsTaken.count > 20 { recordingsTaken.removeFirst() }
+        add(
+            TrayCapture(
+                item: TrayItem(
+                    id: id, added: .now, kind: .files, kept: false, bookmarks: [bookmark], names: [copy.lastPathComponent],
+                    fingerprint: "files:" + copy.path, source: .screenshot),
+                data: []))
+        return copy
+    }
+
+    /// Whether a recording found saved is one already copied in, by when it was made. macOS saves
+    /// each only once, so it's forgotten then.
+    func alreadyTaken(_ recorded: Date?) -> Bool {
+        guard let recorded, let index = recordingsTaken.firstIndex(where: { $0.contains(recorded) }) else { return false }
+        recordingsTaken.remove(at: index)
+        return true
+    }
+
+    /// What macOS names a screen recording it saves, in its own words and language:
+    /// "Screen Recording 2026-12-14 at 10.23.15.mov".
+    nonisolated static func recordingName(made: Date) -> String {
+        let screenshot = Bundle(path: "/System/Library/CoreServices/screencaptureui.app")
+        let pattern = screenshot?.localizedString(forKey: "%@ %@ at %@", value: nil, table: "Localizable") ?? "%@ %@ at %@"
+        let kind = screenshot?.localizedString(forKey: "Screen Recording", value: nil, table: "Localizable") ?? "Screen Recording"
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        // A file's name can't hold a colon, so the time's are dots, as macOS writes them.
+        let time = DateFormatter.localizedString(from: made, dateStyle: .none, timeStyle: .medium).replacingOccurrences(of: ":", with: ".")
+        return String(format: pattern, kind, day.string(from: made), time) + ".mov"
     }
 
     // MARK: Adding and removing

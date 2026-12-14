@@ -53,6 +53,9 @@ final class ActivityBench {
         /// The screen recorded: counting down, recording until it's stopped, saved; and each state held
         /// for the round.
         case screenRecording, screenCountdown, screenSaving, screenSaved
+        /// Stopped with the tray keeping recordings, so straight into it; and never saved, its
+        /// thumbnail dragged away, each held for the round.
+        case screenSavedToTray, screenNotSaved
         /// The screen shared by another app, until it's stopped, and by two at once.
         case screenSharing, screenSharingTwo
         /// A voice memo recorded until it's stopped, and one paused.
@@ -97,6 +100,8 @@ final class ActivityBench {
             case .screenCountdown: "Countdown"
             case .screenSaving: "Saving"
             case .screenSaved: "Saved"
+            case .screenSavedToTray: "Saved to the Tray"
+            case .screenNotSaved: "Not Saved"
             case .screenSharing: "Screen Sharing"
             case .screenSharingTwo: "Screen Shared by Two Apps"
             case .voiceMemo: "Voice Memo"
@@ -144,7 +149,7 @@ final class ActivityBench {
         /// The menu's groups, each under its label, in the order the notch takes them.
         static let groups: [(label: String, scenes: [Scene])] = [
             ("Calls", [.call, .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread, .callBanner, .callPlaced]),
-            ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .screenSharing, .screenSharingTwo, .voiceMemo, .voiceMemoPaused]),
+            ("Recording", [.screenRecording, .screenCountdown, .screenSaving, .screenSaved, .screenSavedToTray, .screenNotSaved, .screenSharing, .screenSharingTwo, .voiceMemo, .voiceMemoPaused]),
             ("Music", [.music, .musicOpened, .musicPaging, .volumeSweep, .volumeSlider, .lyrics]),
             ("AirDrop", [.airdrop, .airdropSend, .airdropAsk, .airdropReal]),
             ("Clock", [.timer, .stopwatch, .alarm, .alarmNoSnooze, .alarmUnavailable, .alarmPending, .alarmFailed]),
@@ -293,7 +298,7 @@ final class ActivityBench {
         case .callRinging, .callSwiped, .callOutgoing, .callOngoing, .callLong, .callNumber, .callOtherApp, .callUnread: await callState(scene)
         case .screenRecording: await screenRecording()
         case .screenCountdown, .screenSaving: await screenState(scene)
-        case .screenSaved: await screenState(scene)
+        case .screenSaved, .screenSavedToTray, .screenNotSaved: await screenState(scene)
         case .screenSharing, .screenSharingTwo: await screenSharing(two: scene == .screenSharingTwo)
         case .voiceMemo: await voiceMemo(paused: false)
         case .voiceMemoPaused: await voiceMemo(paused: true)
@@ -456,7 +461,12 @@ final class ActivityBench {
                 watch.bench(.countdown(from: 3, until: .now + 3))
                 await wait(4)
             } else {
-                watch.bench(scene == .screenSaved ? Self.saved() : .saving(length: 11))
+                switch scene {
+                case .screenSaved: watch.bench(Self.saved())
+                case .screenSavedToTray: watch.bench(Self.saved(folder: ScreenRecordingWatch.trayName))
+                case .screenNotSaved: watch.bench(.notSaved(length: 11))
+                default: watch.bench(.saving(length: 11))
+                }
                 await round(of: .screenRecording)
                 watch.bench(nil)
                 await wait(Self.rest)
@@ -480,8 +490,8 @@ final class ActivityBench {
     static let sharingTwoFixture = ScreenSharing(apps: sharingFixture.apps + [ScreenSharing.App(name: "Safari", bundle: "com.apple.Safari")])
 
     /// Saved, with one of macOS's own pictures for its first frame.
-    private static func saved(length: TimeInterval = 11) -> ScreenRecording {
-        .saved(length: length, folder: FileManager.default.displayName(atPath: NSHomeDirectory() + "/Desktop"), preview: photo())
+    private static func saved(length: TimeInterval = 11, folder: String? = nil) -> ScreenRecording {
+        .saved(length: length, folder: folder ?? FileManager.default.displayName(atPath: NSHomeDirectory() + "/Desktop"), preview: photo())
     }
 
     /// A voice memo recording for the round, or until it's stopped; or paused at 20 seconds.

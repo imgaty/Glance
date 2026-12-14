@@ -39,12 +39,15 @@ enum ScreenRecording: Equatable {
     /// Saved, for a moment: how long it is, the folder it went to, as Finder names it, and its first
     /// picture.
     case saved(length: TimeInterval, folder: String, preview: NSImage?)
+    /// Never saved, for a moment: macOS's thumbnail of it was dragged away or deleted, and no file
+    /// turned up (the user, 2026-12-14). How long it was.
+    case notSaved(length: TimeInterval)
 
     func length(at date: Date = .now) -> TimeInterval {
         switch self {
         case .countdown: 0
         case .recording(let since): max(date.timeIntervalSince(since), 0)
-        case .saving(let length), .saved(let length, _, _): length
+        case .saving(let length), .saved(let length, _, _), .notSaved(let length): length
         }
     }
 
@@ -60,6 +63,12 @@ enum ScreenRecording: Equatable {
         if case .saved = self { return true }
         return false
     }
+    var isNotSaved: Bool {
+        if case .notSaved = self { return true }
+        return false
+    }
+    /// Saved, or never saved: what came of it, which the notch opens by itself to say.
+    var hasEnded: Bool { isSaved || isNotSaved }
 
     /// Its name under its time, opened: what it's doing.
     var title: String {
@@ -67,6 +76,7 @@ enum ScreenRecording: Equatable {
         case .countdown, .recording: String(localized: "Screen Recording")
         case .saving: String(localized: "Saving Recording…")
         case .saved(_, let folder, _): String(localized: "Recording Saved to \(folder)")
+        case .notSaved: String(localized: "Recording Not Saved")
         }
     }
 
@@ -105,6 +115,8 @@ enum Recording: Equatable {
         case .screen(.saved(let length, let folder, _)):
             let time = NotchTimer.words(length.rounded(.down)) ?? Self.reading(length, memo: false)
             return String(localized: "Screen recording saved to \(folder), \(time)")
+        case .screen(.notSaved):
+            return String(localized: "Screen recording not saved")
         case .sharing(let sharing):
             // Apple's own words, from its Audio and Video Live Activity.
             return String(localized: "\(sharing.names) is capturing your screen.")
@@ -387,7 +399,7 @@ enum RecordingLook {
             let ring = SystemActivityView.ringEdge(h) + h * TimerLayout.ring + gap
             let number = gap + timeWidth(String(from), size: text * countdown, weight: .regular) + words
             return max(ring, number)
-        case .screen(.recording), .screen(.saved):
+        case .screen(.recording), .screen(.saved), .screen(.notSaved):
             return LiveActivityView.concentric(h * dot, in: h) + h * dot + gap
         case .screen(.saving):
             return SystemActivityView.ringEdge(h) + h * TimerLayout.ring + gap
@@ -483,6 +495,12 @@ struct RecordingMark: View {
                     .transition(RecordingLook.dotStarts(middle: LiveActivityView.concentric(h * RecordingLook.dot, in: h) + h * RecordingLook.dot / 2))
             case .screen(.saved):
                 RecordingDot(diameter: h * RecordingLook.dot, blinking: false)
+                    .padding(.leading, LiveActivityView.concentric(h * RecordingLook.dot, in: h))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            case .screen(.notSaved):
+                // Dimmed, as while it was being saved, with nothing beside it: nothing came of it.
+                RecordingDot(diameter: h * RecordingLook.dot, blinking: false)
+                    .opacity(RecordingLook.dim)
                     .padding(.leading, LiveActivityView.concentric(h * RecordingLook.dot, in: h))
                     .frame(maxWidth: .infinity, alignment: .leading)
             case .screen(.saving):
@@ -993,7 +1011,7 @@ struct ExpandedRecordingView: View {
     @ViewBuilder
     private func screenRow(_ screen: ScreenRecording, h: CGFloat, grows: Bool, rise: CGFloat, spread: CGFloat) -> some View {
         let canControl = controlPermissionOverride ?? screenWatch.canControl
-        let needsPermission = !canControl && !screen.isSaving && !screen.isSaved
+        let needsPermission = !canControl && !screen.isSaving && !screen.isSaved && !screen.isNotSaved
         let savedFileState = savedFileStateOverride ?? screenWatch.savedFileState
         let title = ScreenRecordingButton.title(for: screen, needsPermission: needsPermission, savedFileState: savedFileState)
         let edge = TimerLayout.buttonEdge(h)
@@ -1308,6 +1326,9 @@ struct RecordingBubbleGlyph: View {
                 .transition(RecordingLook.dotStarts())
         case .screen(.saved):
             RecordingDot(diameter: h * RecordingLook.dot, blinking: false)
+        case .screen(.notSaved):
+            RecordingDot(diameter: h * RecordingLook.dot, blinking: false)
+                .opacity(RecordingLook.dim)
         case .screen(.saving):
             SavingSpinner(diameter: h * TimerLayout.ring)
         case .sharing:
@@ -1344,7 +1365,9 @@ struct ScreenRecordingButton: View {
         let corner = saved ? side * PlayerLayout.thumbnailCorner : square * RecordingLook.squareCorner
         let preview: NSImage? = { if case .saved(_, _, let preview) = screen { preview } else { nil } }()
         let unavailable = saved && savedFileState == .unavailable
-        let enabled = !screen.isSaving && !unavailable
+        // Not saved, there's nothing to open: the square fades away and the button with it.
+        let gone = screen.isNotSaved
+        let enabled = !screen.isSaving && !unavailable && !gone
         let label =
             saved
             ? (savedFileState == .openingFailed ? String(localized: "Try Again") : String(localized: "Open Recording"))
@@ -1353,8 +1376,8 @@ struct ScreenRecordingButton: View {
         Button(action: press) {
             ZStack {
                 Circle().strokeBorder(.white, lineWidth: line)
-                    .opacity(screen.isSaving || saved ? 0 : 1)
-                    .animation(.easeOut(duration: 0.3), value: screen.isSaving || saved)
+                    .opacity(screen.isSaving || saved || gone ? 0 : 1)
+                    .animation(.easeOut(duration: 0.3), value: screen.isSaving || saved || gone)
                 SavingSpinner(diameter: side, line: line)
                     .opacity(screen.isSaving ? 1 : 0)
                     .animation(.easeOut(duration: 0.3), value: screen.isSaving)
@@ -1374,12 +1397,16 @@ struct ScreenRecordingButton: View {
                     .frame(width: picture, height: picture)
                     .islandFade(revealed)
                     .animation(reduced ? nil : NotchMotion.expand, value: saved)
+                    .scaleEffect(gone && !reduced ? 0.5 : 1)
+                    .opacity(gone ? 0 : 1)
+                    .animation(.easeOut(duration: 0.3), value: gone)
             }
             .frame(width: side, height: side)
             .contentShape(Circle())
         }
         .buttonStyle(IslandPress(highlight: false, contactSize: nil))
-        .opacity(!unavailable && (canControl || saved || screen.isSaving) ? 1 : 0.45)
+        .opacity(!unavailable && (canControl || saved || screen.isSaving || gone) ? 1 : 0.45)
+        .accessibilityHidden(gone)
         .disabled(!enabled)
         .notchControl(enabled: enabled)
         .keyControl(.activityFirst, outset: CGSize(width: 3, height: 3), spoken: label, action: press)
@@ -1394,7 +1421,7 @@ struct ScreenRecordingButton: View {
         case .saved:
             guard savedFileState != .unavailable else { return }
             openAction()
-        case .saving: break
+        case .saving, .notSaved: break
         }
     }
 

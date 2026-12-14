@@ -976,12 +976,17 @@ final class NotchController {
     }
 
     /// A recording started counting down, started, was paused, is being saved, or ended: its wings
-    /// come, change, or go. Saving and saved, it stays beside the camera, and opens to say where only
-    /// when clicked, as every live activity with a closed view does (the user, 2026-11-28).
+    /// come, change, or go. Saving, it stays beside the camera, and opens only when clicked, as every
+    /// live activity with a closed view does (the user, 2026-11-28). Saved, or not, it opens by itself
+    /// to say so, as an alert does (the user, 2026-12-14: "bring attention to the user").
     private func show(screen started: ScreenRecording?, memo: VoiceMemo?) {
         let was = model.screenRecording
         defer {
-            if started == nil, was != nil { endPresenting() }
+            if started == nil, was != nil {
+                endPresenting()
+            } else if started.map(\.hasEnded) == true, was.map(\.hasEnded) != true {
+                present(.screenRecording, for: nil)
+            }
         }
         let screen = countdownHeld(before: started)
         let ending = (screen == nil && model.screenRecording != nil) || (memo == nil && model.voiceMemo != nil)
@@ -2019,10 +2024,11 @@ final class NotchController {
         case .recognition: model.recognition.map(MusicRecognitionActivityView.controls(for:)) ?? []
         case .shortcut: model.shortcut.map(ShortcutRunView.controls(for:)) ?? []
         case .voiceMemo, .screenSharing: [.activityFirst]
-        // Saving and unavailable saved files have no action to focus.
+        // Saving, never saved and unavailable saved files have no action to focus.
         case .screenRecording:
             {
                 if case .saving = model.screenRecording { return [] }
+                if case .notSaved = model.screenRecording { return [] }
                 if case .saved = model.screenRecording, !ScreenRecordingWatch.shared.canOpenSaved { return [] }
                 return [.activityFirst]
             }()
