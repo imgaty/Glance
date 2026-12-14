@@ -904,15 +904,15 @@ and a ring at its right, filling as the file comes in. After another activity, i
 goes in a bubble of its own, showing the ring.
 
 When someone nearby asks to share a file with you, the notch opens by itself to
-the file's picture, who it's from, and two buttons: **Decline**, a cross, and
-**Accept**, a check on AirDrop's blue. Accepted, the file comes in as above.
-macOS's own request stays where it is, so it can be answered there too, even
-while the notch shows AirDrop: macOS's AirDrop Live Activity then comes back
-for the request, and goes once it's answered. An incoming request hasn't
-yet been tried with a real AirDrop, so if the notch's buttons don't answer it,
-use macOS's. On macOS 27.3 and later, Glance learns of a file only once it's
-accepted, so answer a request in macOS's own AirDrop Live Activity in the menu
-bar; the file then shows in the notch.
+the file's picture and who it's from, with two wide buttons under them:
+**Decline** in gray and **Accept** in AirDrop's blue. Accepted, the file comes
+in as above. macOS's own request stays where it is, so it can be answered there
+too, even while the notch shows AirDrop: macOS's AirDrop Live Activity then
+comes back for the request, and goes once it's answered. An incoming request
+hasn't yet been tried with a real AirDrop, so if the notch's buttons don't
+answer it, use macOS's. On macOS 27.3 and later, Glance learns of a file only
+once it's accepted, so answer a request in macOS's own AirDrop Live Activity in
+the menu bar; the file then shows in the notch.
 
 If several files arrive together, the visible transfer stays until it ends;
 the next accepted transfer then takes its place in arrival order. On macOS 27.3

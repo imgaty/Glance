@@ -44,19 +44,23 @@ struct AirDropAnswerTests {
         #expect(!AirDropAnswer.trigger(NSObject()))
     }
 
-    @Test("A request isn't done and has no Stop; it opens wider, for Decline and Accept")
+    @Test("A request isn't done and has no Stop; it opens taller, Decline and Accept under its row")
     func asking() {
         let request = AirDropShown(id: "1", sender: "iPhone", fraction: 1, canStop: true, asking: true)
         #expect(!request.done)
         #expect(!request.offersStop)
         let h: CGFloat = 32, camera: CGFloat = 185
-        let wide = AirDropLayout.width(restingHeight: h, camera: camera, asking: true)
-        let narrow = AirDropLayout.width(restingHeight: h, camera: camera)
-        // Both buttons fit beside the camera, as far in from the end as the ring is.
-        #expect(wide >= camera + 2 * (LiveActivityView.cameraGap + AirDropLayout.trailing(h, asking: true) + AirDropLayout.ringEdge(h)))
-        #expect(wide > narrow)
-        // Who it's from keeps at least the room it has on a transfer.
-        #expect(AirDropLayout.wordsRoom(h, width: wide, asking: true) >= AirDropLayout.wordsRoom(h, width: narrow) - 1)
+        let width = AirDropLayout.width(restingHeight: h, camera: camera)
+        let from = ExpandedAirDropView.from(request)
+        // As wide as a transfer, so accepting only takes the buttons away; one button's height and an
+        // edge taller.
+        #expect(
+            AirDropLayout.openHeight(h, from: from, asking: true) == AirDropLayout.openHeight(h, from: from) + TimerLayout.circle(h) + AirDropLayout.ringEdge(h))
+        // Side by side, the timer's gap between, as far in from the ends as the ring is.
+        #expect(abs(AirDropLayout.answerWidth(h, width: width) * 2 + TimerLayout.circleGap(h) + AirDropLayout.ringEdge(h) * 2 - width) < 0.001)
+        #expect(AirDropLayout.answerWidth(h, width: width) > TimerLayout.circle(h) * 2)
+        // Who it's from runs on where the ring would be.
+        #expect(AirDropLayout.wordsRoom(h, width: width, asking: true) > AirDropLayout.wordsRoom(h, width: width))
         #expect(ExpandedAirDropView.spoken(request) == String(localized: "AirDrop from \("iPhone"), waiting for an answer"))
     }
 

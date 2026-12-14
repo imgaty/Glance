@@ -710,6 +710,8 @@ struct IslandCircle<Glyph: View>: View {
     var fill: Color?
     /// Its own size, in place of as tall as the padding leaves.
     var side: CGFloat?
+    /// Wider than tall, a capsule, as AirDrop's Decline and Accept with their names.
+    var width: CGFloat?
     @ViewBuilder let glyph: Glyph
 
     /// Orange shows at a little over a third, white at a fifth, as the iPhone's.
@@ -718,11 +720,11 @@ struct IslandCircle<Glyph: View>: View {
     var body: some View {
         let side = side ?? TimerLayout.content(height)
         glyph
-            .frame(width: side, height: side)
+            .frame(width: width ?? side, height: side)
             .background(
-                Circle()
+                Capsule()
                     .fill(fill ?? tint.opacity(faint))
-                    .overlay(Circle().fill(.white.opacity(fill != nil && highlighted ? 0.08 : 0)))
+                    .overlay(Capsule().fill(.white.opacity(fill != nil && highlighted ? 0.08 : 0)))
             )
             .animation(.easeOut(duration: 0.15), value: highlighted)
     }
@@ -736,6 +738,7 @@ struct IslandCircleButton<Glyph: View>: View {
     let label: String
     var fill: Color?
     var side: CGFloat?
+    var width: CGFloat?
     /// For a button that opens a menu, what a pointer's press does as it goes down (see `IslandButton`).
     var onPress: (() -> Void)? = nil
     /// Lit while the menu it opened is open (see `IslandButton`).
@@ -749,8 +752,8 @@ struct IslandCircleButton<Glyph: View>: View {
             if onPress != nil, PressedClick.releasesHandled() { return }
             action()
         } label: {
-            IslandCircle(height: height, tint: tint, highlighted: hovering || held, fill: fill, side: side) { glyph }
-                .contentShape(Circle())
+            IslandCircle(height: height, tint: tint, highlighted: hovering || held, fill: fill, side: side, width: width) { glyph }
+                .contentShape(Capsule())
         }
         .buttonStyle(IslandPress(highlight: false, contactSize: nil, onPress: PressedClick.handling(onPress)))
         .onHover { hovering = $0 }

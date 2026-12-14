@@ -778,8 +778,8 @@ final class NotchModel: ObservableObject {
                 (restingWidth + pull * 0.4 + across, resting + pull)
             case .open where expanded == .airdrop:
                 (
-                    AirDropLayout.width(restingHeight: closedSize.height, camera: camera, asking: airdrop?.asking == true) + pull * 0.35 + across,
-                    AirDropLayout.openHeight(closedSize.height, from: airdrop.map(ExpandedAirDropView.from) ?? "") + pull
+                    AirDropLayout.width(restingHeight: closedSize.height, camera: camera) + pull * 0.35 + across,
+                    AirDropLayout.openHeight(closedSize.height, from: airdrop.map(ExpandedAirDropView.from) ?? "", asking: airdrop?.asking == true) + pull
                 )
             case .open where expanded == .call:
                 (
@@ -1723,7 +1723,7 @@ struct NotchView: View {
             let h = model.closedSize.height
             let visible = shown && model.expanded == .airdrop
             ExpandedAirDropView(
-                shown: transfer, restingHeight: h, width: AirDropLayout.width(restingHeight: h, camera: model.camera, asking: transfer.asking),
+                shown: transfer, restingHeight: h, width: AirDropLayout.width(restingHeight: h, camera: model.camera),
                 revealed: visible, closedWidth: grownOrigin(.airdrop)
             )
             .environment(\.notchControls, visible && !activityPreview)

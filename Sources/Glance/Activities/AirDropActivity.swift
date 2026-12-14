@@ -297,8 +297,6 @@ enum AirDropLayout {
     static let paperMargin: CGFloat = 0.16
     static let gap: CGFloat = 0.35
     static let stop: CGFloat = 0.43
-    /// Accept's check, by its button's side, as the call's Accept handset is by its own.
-    static let check: CGFloat = 0.4
 
     /// The picture as far in from its end as the ring is from the other, the iPhone's 17 points.
     static func thumbEdge(_ h: CGFloat) -> CGFloat { TimerLayout.buttonEdge(h) }
@@ -307,19 +305,24 @@ enum AirDropLayout {
 
     /// Opened: only as wide as the camera needs it: the picture and the ring stand as high as the
     /// camera, so beside it, and the words, as high as they go under it, run on beneath it. Asking to
-    /// be accepted, Decline and Accept stand where the ring would, side by side.
+    /// be accepted it's as wide, so accepting only takes away the buttons under it.
     @MainActor
-    static func width(restingHeight h: CGFloat, camera: CGFloat, asking: Bool = false) -> CGFloat {
+    static func width(restingHeight h: CGFloat, camera: CGFloat) -> CGFloat {
         let gap = LiveActivityView.cameraGap
         let left = thumbEdge(h) + TimerLayout.content(h) + gap
-        let right = gap + trailing(h, asking: asking) + ringEdge(h)
+        let right = gap + TimerLayout.circle(h) + ringEdge(h)
         return (camera + max(left, right) * 2).rounded(.up)
     }
 
-    /// What stands at the right end: the ring, or Decline and Accept with the timer's gap between.
-    static func trailing(_ h: CGFloat, asking: Bool) -> CGFloat {
-        asking ? TimerLayout.circle(h) * 2 + TimerLayout.circleGap(h) : TimerLayout.circle(h)
-    }
+    /// What stands at the row's right end: the ring, or, asking, nothing, as Decline and Accept stand
+    /// under the row.
+    static func trailing(_ h: CGFloat, asking: Bool) -> CGFloat { asking ? 0 : TimerLayout.circle(h) }
+
+    /// Asking, Decline and Accept under the row, side by side across the notch, the timer's gap
+    /// between them: each as tall as a round button, as far in from the ends and up from the notch's
+    /// edge as the ring is in from its end, and as far under the words as the edge is.
+    static func answersHeight(_ h: CGFloat) -> CGFloat { TimerLayout.circle(h) + ringEdge(h) }
+    static func answerWidth(_ h: CGFloat, width: CGFloat) -> CGFloat { (width - ringEdge(h) * 2 - TimerLayout.circleGap(h)) / 2 }
 
     /// Where the words' first line, "AirDrop", stands: as high as it goes under the camera.
     static func wordsBaseline(_ h: CGFloat) -> CGFloat {
@@ -338,8 +341,8 @@ enum AirDropLayout {
     static func sidesMiddle(_ h: CGFloat, from: String) -> CGFloat {
         UnderCamera.twoLineSidesMiddle(bottom: wordsBottom(h, from: from), side: TimerLayout.content(h))
     }
-    static func openHeight(_ h: CGFloat, from: String) -> CGFloat {
-        UnderCamera.twoLineHeight(bottom: wordsBottom(h, from: from), edge: ringEdge(h))
+    static func openHeight(_ h: CGFloat, from: String, asking: Bool = false) -> CGFloat {
+        UnderCamera.twoLineHeight(bottom: wordsBottom(h, from: from), edge: ringEdge(h)) + (asking ? answersHeight(h) : 0)
     }
 
     /// Where the words start, from the left end.
@@ -463,22 +466,25 @@ struct ExpandedAirDropView: View {
             )
             .modifier(IslandReveal(hidden: !revealed))
             .padding(.trailing, AirDropLayout.ringEdge(h))
-        ZStack {
-            left.modifier(IslandReveal(hidden: !revealed)).frame(maxWidth: .infinity, alignment: .leading)
-            words.modifier(IslandReveal(hidden: !revealed))
+        VStack(spacing: 0) {
+            ZStack {
+                left.modifier(IslandReveal(hidden: !revealed)).frame(maxWidth: .infinity, alignment: .leading)
+                words.modifier(IslandReveal(hidden: !revealed))
+                if !shown.asking {
+                    right.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            // Laid out twice as tall as the picture's and the ring's middle, so they, in the middle of it,
+            // end where the words do; the row ends sooner, under them (see `AirDropLayout.openHeight`).
+            .frame(width: width, height: 2 * AirDropLayout.sidesMiddle(h, from: Self.from(shown)))
+            .frame(height: AirDropLayout.openHeight(h, from: Self.from(shown)), alignment: .top)
             if shown.asking {
                 // Nothing beside the camera to grow from: they come in as the rest does.
                 answerButtons(h)
                     .modifier(IslandReveal(hidden: !revealed))
-                    .padding(.trailing, AirDropLayout.ringEdge(h))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            } else {
-                right.frame(maxWidth: .infinity, alignment: .trailing)
+                    .transition(IslandMotion.fade)
             }
         }
-        // Laid out twice as tall as the picture's and the ring's middle, so they, in the middle of it, end
-        // where the words do; the notch ends sooner, under them (see `AirDropLayout.openHeight`).
-        .frame(width: width, height: 2 * AirDropLayout.sidesMiddle(h, from: Self.from(shown)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.spoken(shown))
     }
@@ -496,26 +502,37 @@ struct ExpandedAirDropView: View {
         }
     }
 
-    /// Decline, a white ✕ on its faint circle as the Timer's, and Accept, a check on AirDrop's blue,
-    /// round buttons as every other activity's, at the right end.
+    /// Decline, on the faint white the Timer's round buttons have, and Accept, on AirDrop's blue,
+    /// named and wide, under the row (see `AirDropLayout.answersHeight`).
     private func answerButtons(_ h: CGFloat) -> some View {
         let side = TimerLayout.circle(h)
+        let wide = AirDropLayout.answerWidth(h, width: width)
+        func named(_ title: String) -> some View {
+            Text(title)
+                .font(IslandType.font(NotchType.size + 1, weight: .semibold, restingHeight: h))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, h * 0.2)
+        }
         return HStack(spacing: TimerLayout.circleGap(h)) {
-            IslandCircleButton(control: .activityFirst, height: h, tint: .white, label: String(localized: "Decline"), side: side) {
+            IslandCircleButton(control: .activityFirst, height: h, tint: .white, label: String(localized: "Decline"), side: side, width: wide) {
                 perform(.decline)
             } glyph: {
-                CrossGlyph(height: h)
+                named(String(localized: "Decline"))
             }
             .accessibilityIdentifier("decline-airdrop")
-            IslandCircleButton(control: .activitySecond, height: h, tint: .white, label: String(localized: "Accept"), fill: AirDropLayout.tint, side: side) {
+            IslandCircleButton(
+                control: .activitySecond, height: h, tint: .white, label: String(localized: "Accept"), fill: AirDropLayout.tint, side: side, width: wide
+            ) {
                 perform(.accept)
             } glyph: {
-                Image(systemName: "checkmark")
-                    .font(.system(size: side * AirDropLayout.check, weight: .bold))
-                    .foregroundStyle(.white)
+                named(String(localized: "Accept"))
             }
             .accessibilityIdentifier("accept-airdrop")
         }
+        .padding(.horizontal, AirDropLayout.ringEdge(h))
+        .frame(width: width, height: AirDropLayout.answersHeight(h), alignment: .top)
     }
 
     func perform(_ choice: AirDropAnswer.Choice) {

@@ -14,6 +14,9 @@
   empties, then shrink away as the red dot grows in its place.
 - Changed the light going round Shazam's blue disc to sweep clockwise, its
   tail trailing behind it.
+- Changed an AirDrop request's **Decline** and **Accept** to wide buttons
+  under the file and who it's from, in gray and in AirDrop's blue, in place of a
+  cross and a check at the right end.
 - Changed a Focus change or a device to extend straight out of the notch when
   clicked or pointed at, and a timer, alarm or call ringing to open at once,
   without first folding into the camera housing.
