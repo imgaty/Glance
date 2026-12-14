@@ -945,11 +945,12 @@ final class NotchController {
     /// A recording started counting down, started, was paused, is being saved, or ended: its wings
     /// come, change, or go. Saving and saved, it stays beside the camera, and opens to say where only
     /// when clicked, as every live activity with a closed view does (the user, 2026-11-28).
-    private func show(screen: ScreenRecording?, memo: VoiceMemo?) {
+    private func show(screen started: ScreenRecording?, memo: VoiceMemo?) {
         let was = model.screenRecording
         defer {
-            if screen == nil, was != nil { endPresenting() }
+            if started == nil, was != nil { endPresenting() }
         }
+        let screen = countdownHeld(before: started)
         let ending = (screen == nil && model.screenRecording != nil) || (memo == nil && model.voiceMemo != nil)
         model.changeActivityPresentation(animation: ending ? IslandMotion.fold : IslandMotion.open) {
             if (screen == nil) != (model.screenRecording == nil) { model.dismissed.remove(.screenRecording) }
@@ -959,6 +960,34 @@ final class NotchController {
         }
         if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
         refitAsRecordingCounts()
+    }
+
+    /// The countdown at 0 while its ring empties, the recording that has started waiting behind it.
+    private var countdownEnd: (task: Task<Void, Never>, recording: ScreenRecording)?
+
+    /// What the notch shows of the screen recording: a countdown that has reached its start stays,
+    /// showing 0, until its ring has slid empty, and only then gives way to the recording, its ring
+    /// and number shrinking away as the dot grows in (the user, 2026-12-14: "the screen recording
+    /// countdown should go to zero, then collapse at the same moment the dots expand in").
+    private func countdownHeld(before next: ScreenRecording?) -> ScreenRecording? {
+        if let held = countdownEnd {
+            if next == held.recording { return model.screenRecording }
+            held.task.cancel()
+            countdownEnd = nil
+            return next
+        }
+        guard case .countdown(let from, let until)? = model.screenRecording, let next, next.isRecording else { return next }
+        let zero = min(until, .now)
+        let wait = zero.addingTimeInterval(RecordingLook.zeroHeld).timeIntervalSinceNow
+        let task = Task { [weak self] in
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard let self, !Task.isCancelled else { return }
+            self.countdownEnd = nil
+            withAnimation(IslandMotion.open) { self.model.screenRecording = next }
+            self.refitAsRecordingCounts()
+        }
+        countdownEnd = (task, next)
+        return .countdown(from: from, until: zero)
     }
 
     /// Another app started or stopped sharing the screen: its wings come or go.

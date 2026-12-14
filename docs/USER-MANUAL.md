@@ -940,10 +940,12 @@ Turn both off with `AirDrop` in
 While you record the screen with macOS's Screenshot (Shift-Command-5), the notch
 shows it as the iPhone does: a red dot at its left end, pulsing faintly for as
 long as it records. Before that, while macOS counts down to the recording, the
-count shows in a ring; it has nothing to open to, so hovering or clicking keeps
-it in place. VoiceOver reads it as status, not as a button, and its count stays
-current as the visible number changes. Recording and memo labels also keep their
-elapsed times current in compact and expanded views. Once you stop, it stays
+count shows in a ring, down to 0 as the ring empties, and then the ring shrinks
+away as the red dot grows in its place. The countdown has nothing to open to,
+so hovering or clicking keeps it in place. VoiceOver reads it as status, not as
+a button, and its count stays current as the visible number changes. Recording
+and memo labels also keep their elapsed times current in compact and expanded
+views. Once you stop, it stays
 beside the camera; click it and it opens with `Saving Recording…` under the
 time and the ring around the button going round; then the square in the ring
 grows into the recording's first picture, and the notch says where it went,

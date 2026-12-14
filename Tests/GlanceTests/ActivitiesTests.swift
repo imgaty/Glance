@@ -1759,6 +1759,11 @@ struct RecordingTests {
         #expect(ScreenRecording.step(from: 3, until: until, at: start + 2.5) == 1)
         #expect(ScreenRecording.step(from: 3, until: until, at: until) == 0)
         #expect(ScreenRecording.step(from: 3, until: until, at: until + 5) == 0)
+        // Its last mark, worked out from a real start, reaches 0 though it lands a hair early.
+        let now = Date.now
+        let end = now + 3
+        #expect(ScreenRecording.step(from: 3, until: end, at: (end - 3) + 3) == 0)
+        #expect(ScreenRecording.step(from: 3, until: end, at: end - 1e-6) == 0)
         // Never more than it started from, early or late.
         #expect(ScreenRecording.step(from: 5, until: until, at: start - 9) == 5)
     }

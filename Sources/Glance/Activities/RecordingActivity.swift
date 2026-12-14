@@ -70,9 +70,11 @@ enum ScreenRecording: Equatable {
         }
     }
 
-    /// The whole second the countdown shows: 3, then 2, then 1.
+    /// The whole second the countdown shows: 3, then 2, then 1, then 0 as it starts.
     static func step(from: Int, until: Date, at date: Date) -> Int {
-        min(max(Int(until.timeIntervalSince(date).rounded(.up)), 0), from)
+        // A millisecond's give: each mark is worked out from the start, which in floating point can
+        // land a hair before the second it stands for, and would round up to the one before.
+        min(max(Int((until.timeIntervalSince(date) - 0.001).rounded(.up)), 0), from)
     }
 }
 
@@ -110,20 +112,43 @@ enum Recording: Equatable {
     }
 }
 
+/// Shrunk toward a point of its own and faded: its middle, `middle` in from its `edge` and halfway
+/// down, or, given none, the middle of all it's laid out across.
+struct ShrinksAbout: ViewModifier {
+    let scale: CGFloat
+    let opacity: Double
+    let edge: HorizontalEdge
+    let middle: CGFloat?
+
+    func body(content: Content) -> some View {
+        let (scale, edge, middle) = (scale, edge, middle)
+        return content
+            .visualEffect { effect, proxy in
+                let width = max(proxy.size.width, 1)
+                let x = middle.map { edge == .leading ? $0 / width : 1 - $0 / width } ?? 0.5
+                return effect.scaleEffect(scale, anchor: UnitPoint(x: x, y: 0.5))
+            }
+            .opacity(opacity)
+    }
+}
+
 /// The countdown is status only; the other recording presentations can open their controls.
+/// One view either way, so the countdown giving way to the recording stays the same mark and its
+/// ring and dot pass each other, rather than the whole mark fading out and back in.
 struct RecordingOpenAction: ViewModifier {
     let recording: Recording
     let open: () -> Void
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if case .screen(.countdown) = recording {
-            content
-        } else {
-            content
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default, open)
-        }
+        let opens = !Self.isCountdown(recording)
+        return content
+            .accessibilityAddTraits(opens ? .isButton : [])
+            .accessibilityAction(.default) { if opens { open() } }
+    }
+
+    private static func isCountdown(_ recording: Recording) -> Bool {
+        if case .screen(.countdown) = recording { return true }
+        return false
     }
 }
 
@@ -156,6 +181,25 @@ enum RecordingLook {
     static let ringLine: CGFloat = 0.139
     /// The countdown's number, by the size of the time beside the camera, and lighter.
     static let countdown: CGFloat = 1.16
+    /// At 0, the countdown's ring and number shrink away into their middles as the recording's dot
+    /// grows in out of its own, in the same moment (the user, 2026-12-14: it should "collapse at the
+    /// same moment the dots expand in"). Beside the camera, each is laid out across the whole wing,
+    /// so it shrinks about its own middle, `middle` in from its `edge`, rather than the wing's, which
+    /// would draw it in under the camera.
+    static func countdownEnds(_ edge: HorizontalEdge = .leading, middle: CGFloat? = nil) -> AnyTransition {
+        .asymmetric(insertion: .opacity, removal: shrinking(edge, middle))
+    }
+    static func dotStarts(_ edge: HorizontalEdge = .leading, middle: CGFloat? = nil) -> AnyTransition {
+        .asymmetric(insertion: shrinking(edge, middle), removal: .opacity)
+    }
+    private static func shrinking(_ edge: HorizontalEdge, _ middle: CGFloat?) -> AnyTransition {
+        .modifier(
+            active: ShrinksAbout(scale: 0.01, opacity: 0, edge: edge, middle: middle),
+            identity: ShrinksAbout(scale: 1, opacity: 1, edge: edge, middle: middle))
+    }
+    /// How long the countdown shows 0 once the recording has started: until its ring, sliding back
+    /// its last step, is empty.
+    static var zeroHeld: TimeInterval { CountdownRing.slideDuration }
     /// In the bubble, the countdown's ring, as large as a ring with a number in it is, and the
     /// number inside it.
     static let bubbleRing: CGFloat = 0.68
@@ -411,24 +455,32 @@ struct RecordingMark: View {
                     .islandFade(!leadingOnly)
             case .screen(.countdown(let from, let until)) where leadingOnly:
                 // With another detached in its trailing side's place, its number inside its ring.
+                let ring = h * RecordingLook.bubbleRing
                 CountdownWithNumber(from: from, until: until, h: h)
-                    .padding(.leading, LiveActivityView.concentric(h * RecordingLook.bubbleRing, in: h))
+                    .padding(.leading, LiveActivityView.concentric(ring, in: h))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(RecordingLook.countdownEnds(middle: LiveActivityView.concentric(ring, in: h) + ring / 2))
             case .screen(.countdown(let from, let until)):
                 CountdownRing(from: from, until: until, diameter: h * TimerLayout.ring)
                     .padding(.leading, SystemActivityView.ringEdge(h))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(RecordingLook.countdownEnds(middle: SystemActivityView.ringEdge(h) + h * TimerLayout.ring / 2))
+                let number = IslandType.nsFont(text * RecordingLook.countdown, restingHeight: h, digits: true)
                 CountdownNumber(from: from, until: until)
-                    .font(IslandType.font(text * RecordingLook.countdown, restingHeight: h, digits: true))
+                    .font(Font(number))
                     .foregroundStyle(.white)
                     .fixedSize()
                     .padding(.trailing, LiveActivityView.textEdge(restingHeight: h))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .islandFade(!leadingOnly)
+                    .transition(
+                        RecordingLook.countdownEnds(
+                            .trailing, middle: LiveActivityView.textEdge(restingHeight: h) + ("0" as NSString).size(withAttributes: [.font: number]).width / 2))
             case .screen(.recording):
                 RecordingDot(diameter: h * RecordingLook.dot, blinking: true)
                     .padding(.leading, LiveActivityView.concentric(h * RecordingLook.dot, in: h))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(RecordingLook.dotStarts(middle: LiveActivityView.concentric(h * RecordingLook.dot, in: h) + h * RecordingLook.dot / 2))
             case .screen(.saved):
                 RecordingDot(diameter: h * RecordingLook.dot, blinking: false)
                     .padding(.leading, LiveActivityView.concentric(h * RecordingLook.dot, in: h))
@@ -559,7 +611,7 @@ struct CountdownRing: View {
     var body: some View {
         let line = diameter * RecordingLook.ringLine
         let start = until - Double(from)
-        TimelineView(.explicit((0...from).map { start + Double($0) })) { context in
+        TimelineView(.periodic(from: start, by: 1)) { context in
             let step = ScreenRecording.step(from: from, until: until, at: context.date)
             let left = from > 0 ? CGFloat(step) / CGFloat(from) : 0
             ZStack {
@@ -579,7 +631,8 @@ struct CountdownRing: View {
 
     /// How a step slides: speeding up out of one mark and slowing into the next, over most of the
     /// second (the user, 2026-11-07, from their iPhone).
-    static let slide = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.8)
+    static let slide = Animation.timingCurve(0.65, 0, 0.35, 1, duration: slideDuration)
+    static let slideDuration: TimeInterval = 0.8
 }
 
 /// The countdown's number, which changes as its ring steps.
@@ -589,8 +642,10 @@ struct CountdownNumber: View {
 
     var body: some View {
         let start = until - Double(from)
-        TimelineView(.explicit((0...from).map { start + Double($0) })) { context in
-            let step = max(ScreenRecording.step(from: from, until: until, at: context.date), 1)
+        TimelineView(.periodic(from: start, by: 1)) { context in
+            // Down to 0, as the ring empties, before the recording takes its place (the user,
+            // 2026-12-14: "the countdown should go to zero").
+            let step = ScreenRecording.step(from: from, until: until, at: context.date)
             // One number fades out as the next fades in, as the iPhone's do.
             ZStack {
                 Text(String(step))
@@ -1247,8 +1302,10 @@ struct RecordingBubbleGlyph: View {
         case .screen(.countdown(let from, let until)):
             // Its number inside the ring, as the iPhone's in its bubble (the user, 2026-11-07).
             CountdownWithNumber(from: from, until: until, h: h)
+                .transition(RecordingLook.countdownEnds())
         case .screen(.recording):
             RecordingDot(diameter: h * RecordingLook.dot, blinking: true)
+                .transition(RecordingLook.dotStarts())
         case .screen(.saved):
             RecordingDot(diameter: h * RecordingLook.dot, blinking: false)
         case .screen(.saving):
