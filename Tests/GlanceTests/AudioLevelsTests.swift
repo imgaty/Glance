@@ -106,6 +106,19 @@ struct AudioLevelsTests {
         }
     }
 
+    @Test("Only a window's older half is heard, through a Hann window half as long, as Apple's")
+    func olderHalf() {
+        let tone = (0..<BinnedFFT.size).map { Float(0.1 * sin(2 * .pi * 1_000 * Double($0) / Self.rate)) }
+        let fft = BinnedFFT(sampleRate: Self.rate)
+        let heard = fft.levels(tone)
+        // A steady tone stands as tall as through a whole window: the window's peak is the same.
+        #expect(abs(heard[3] - 0.3378) < 0.001, "\(heard)")
+        let older = tone.indices.map { $0 < BinnedFFT.windowLength ? tone[$0] : 0 }
+        #expect(fft.levels(older) == heard)
+        let newer = tone.indices.map { $0 < BinnedFFT.windowLength ? 0 : tone[$0] }
+        #expect(fft.levels(newer) == [Float](repeating: 0, count: 6))
+    }
+
     @Test("Silence is six dots")
     func silence() {
         #expect(Self.bars(of: []) == [Float](repeating: 0, count: 6))

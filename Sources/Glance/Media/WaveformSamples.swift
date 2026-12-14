@@ -15,8 +15,10 @@ struct AudioSampleWindow {
     let completedAt: TimeInterval
     let generation: UInt
 
-    static func outputDelay(latency: TimeInterval, sampleRate: Double, windowSize: Int = BinnedFFT.size) -> TimeInterval {
-        latency.isFinite ? max(latency - Double(windowSize) / (2 * sampleRate), 0) : 0
+    /// How long after a window completes its sound is heard: the output's latency, less the `age` in
+    /// samples of the middle of what the window function covers.
+    static func outputDelay(latency: TimeInterval, sampleRate: Double, age: Int = BinnedFFT.size - BinnedFFT.windowLength / 2) -> TimeInterval {
+        latency.isFinite ? max(latency - Double(age) / sampleRate, 0) : 0
     }
 }
 
@@ -24,9 +26,16 @@ struct AudioSampleWindow {
 /// a completed window under the lock and transforms it afterward. A window starts every `hop`
 /// samples, so windows overlap when `hop` is less than the window. Beat detection reads the latest
 /// samples independently, without consuming waveform windows.
+///
+/// The windows are of the first channel alone, as Apple's waveform hears it: its audio queue asks the
+/// stereo tap for one channel, and gets the left (measured with a tone in one channel at a time on
+/// macOS 27.3: the right alone leaves its bars at rest, both out of phase show as the left alone).
+/// The latest samples are all the channels' average.
 final class SampleRing: @unchecked Sendable {
     private let lock = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1)
     private let samples: UnsafeMutablePointer<Float>
+    /// The first channel's samples, for the windows.
+    private let left: UnsafeMutablePointer<Float>
     private let capacity: Int
     private let windowSize: Int
     /// Samples from one window's start to the next's.
@@ -51,6 +60,8 @@ final class SampleRing: @unchecked Sendable {
         self.sampleRate = sampleRate
         samples = .allocate(capacity: capacity)
         samples.initialize(repeating: 0, count: capacity)
+        left = .allocate(capacity: capacity)
+        left.initialize(repeating: 0, count: capacity)
         // One for every window the ring can still hold whole, and more.
         completedTimes = Array(repeating: 0, count: capacity / hop + 2)
         lock.initialize(to: os_unfair_lock())
@@ -59,6 +70,8 @@ final class SampleRing: @unchecked Sendable {
     deinit {
         samples.deinitialize(count: capacity)
         samples.deallocate()
+        left.deinitialize(count: capacity)
+        left.deallocate()
         lock.deinitialize(count: 1)
         lock.deallocate()
     }
@@ -112,6 +125,9 @@ final class SampleRing: @unchecked Sendable {
             firstTime = Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000 - Double(frames) * step
         }
         let previous = completedCount
+        let first = buffers.first { $0.mData != nil && $0.mNumberChannels > 0 }!
+        let firstStride = Int(first.mNumberChannels)
+        let firstData = first.mData!.assumingMemoryBound(to: Float.self)
         for frame in 0..<frames {
             var mono: Float = 0
             for buffer in buffers where buffer.mData != nil && buffer.mNumberChannels > 0 {
@@ -120,6 +136,7 @@ final class SampleRing: @unchecked Sendable {
                 for channel in 0..<stride { mono += data[frame * stride + channel] }
             }
             samples[written % capacity] = mono / Float(channels)
+            left[written % capacity] = firstData[frame * firstStride]
             written += 1
             if written >= windowSize, (written - windowSize).isMultiple(of: hop) {
                 completedTimes[(written - windowSize) / hop % completedTimes.count] = firstTime + Double(frame + 1) * step
@@ -142,8 +159,8 @@ final class SampleRing: @unchecked Sendable {
         let start = consumed * hop % capacity
         let first = min(windowSize, capacity - start)
         copied.withUnsafeMutableBufferPointer {
-            $0.baseAddress!.update(from: samples + start, count: first)
-            if first < windowSize { ($0.baseAddress! + first).update(from: samples, count: windowSize - first) }
+            $0.baseAddress!.update(from: left + start, count: first)
+            if first < windowSize { ($0.baseAddress! + first).update(from: left, count: windowSize - first) }
         }
         let time = completedTimes[consumed % completedTimes.count]
         let generation = generation

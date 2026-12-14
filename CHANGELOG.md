@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 13 December 2026`
+`Created: 11 October 2026` | `Last updated: 14 December 2026`
 
 <br>
 
@@ -555,6 +555,8 @@
   the bars still while playing and shows dots while paused.
 - Changed the waveform to take a new reading 60 times a second, about five times
   as often as before, so it moves smoothly rather than in steps.
+- Fixed the waveform's bars standing taller than the menu bar's own waveform on
+  the same song. Each bar now stands as tall as the menu bar's does.
 - Changed the background behind the player to three slowly turning copies of the
   cover, softly blurred and warped, that pulse with the whole of the music: the
   bass swells them and the treble deepens their colors. They keep moving while

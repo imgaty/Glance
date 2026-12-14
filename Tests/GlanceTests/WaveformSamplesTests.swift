@@ -96,9 +96,12 @@ struct WaveformSamplesTests {
         _ = write(Array(repeating: 1, count: 8), to: ring, startingAt: 0, time: 20)
         let window = try #require(ring.nextWindow())
         // Center at20.5 plus output latency0.75: show at21.25, without subtracting a callback buffer.
-        let delay = AudioSampleWindow.outputDelay(latency: 0.75, sampleRate: 8, windowSize: 8)
+        let delay = AudioSampleWindow.outputDelay(latency: 0.75, sampleRate: 8, age: 4)
         #expect(window.completedAt + delay == 21.25)
-        #expect(AudioSampleWindow.outputDelay(latency: 0.1, sampleRate: 8, windowSize: 8) == 0)
+        #expect(AudioSampleWindow.outputDelay(latency: 0.1, sampleRate: 8, age: 4) == 0)
+        // The bars' window covers a block's older half: its middle is three quarters of a block old.
+        let block = Double(BinnedFFT.size) / 48_000
+        #expect(abs(AudioSampleWindow.outputDelay(latency: 0.2, sampleRate: 48_000) - (0.2 - block * 3 / 4)) < 0.000001)
     }
 
     @Test("A drain snapshot stays bounded when further audio arrives")
@@ -152,7 +155,7 @@ struct WaveformSamplesTests {
         }
     }
 
-    @Test("Stereo mixes all channels while disabled null-data streams do not dim the signal")
+    @Test("Stereo mixes all channels while disabled null-data streams do not dim the signal; the bars hear the left alone")
     func mix() throws {
         let ring = SampleRing(capacity: 8, sampleRate: 8, windowSize: 4)
         let buffers = AudioBufferList.allocate(maximumBuffers: 2)
@@ -163,7 +166,9 @@ struct WaveformSamplesTests {
             buffers[1] = AudioBuffer(mNumberChannels: 2, mDataByteSize: 32, mData: nil)
             #expect(ring.write(buffers, timestamp: AudioTimeStamp()))
         }
-        #expect(try #require(ring.nextWindow()).samples == [2, 3, 4, 5])
+        #expect(ring.latest(4) == [2, 3, 4, 5])
+        // The waveform's windows hear the first channel alone, as Apple's waveform does.
+        #expect(try #require(ring.nextWindow()).samples == [1, 2, 3, 4])
     }
 
     @Test("A final delayed reading becomes due without a subsequent audio callback")

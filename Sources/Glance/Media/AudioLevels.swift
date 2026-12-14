@@ -481,16 +481,21 @@ final class Analyzer {
 }
 
 /// The six bars, made exactly as Apple's own waveform makes them: `MediaCoreUI`'s
-/// `WaveformBinnedFFT`, read from macOS 27.3's code and its log. A window of 4096 samples, Hann
-/// windowed, through an FFT; each bar the sum of the bins in its band, bass at the left, the bins
-/// counted from 20 Hz up; the sum raised to the power 0.4 after a 0.6 gain, each bar a twentieth
-/// lower than the one to its left, then shaped by Apple's own curve and kept between 0 and 1. One
-/// difference: a new window starts 60 times a second, each overlapping the one before, where
-/// Apple's reads each window once as it fills, about 12 times a second, which looks choppy (25 a
-/// second until the user asked for more, 2026-12-11).
+/// `WaveformBinnedFFT`, read from macOS 27.3's code and its log. Its audio queue hands it 4096
+/// samples at a time, of the left channel alone (see `SampleRing`); a Hann window half that long
+/// covers the first, older 2048 of them, and the FFT's other 2048 inputs stay at zero. Each bar is the
+/// sum of the bins in its band, bass at the left, the bins counted from 20 Hz up; the sum raised to
+/// the power 0.4 after a 0.6 gain, each bar a twentieth lower than the one to its left, then shaped
+/// by Apple's own curve and kept between 0 and 1. One difference: a new window starts 60 times a
+/// second, each overlapping the one before, where Apple's reads each window once as it fills, about
+/// 12 times a second, which looks choppy (25 a second until the user asked for more, 2026-12-11).
 /// Nothing is eased here: the bars animate each reading in (see `LiveBarsView`).
 final class BinnedFFT {
     static let size = 4096
+    /// How many samples the window covers, from each block's start: half of it, as Apple's.
+    /// `MediaCoreUI` makes its window `size / 2` long, checks the block against it and multiplies only
+    /// that many samples, so the newer half of every block goes unheard.
+    static let windowLength = size / 2
     /// How many times a second the bars get a new reading.
     static let readingsPerSecond = 60.0
     /// Samples from one window's start to the next's at `sampleRate`: 800 at 48 kHz.
@@ -505,7 +510,7 @@ final class BinnedFFT {
     static let curve: [Float] = [3.84082293510437, -8.182433128356934, 7.772333145141602, -2.4307219982147217]
 
     private let fft = vDSP.FFT(log2n: 12, radix: .radix2, ofType: DSPSplitComplex.self)!
-    private let window = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized, count: size, isHalfWindow: false)
+    private let window = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized, count: windowLength, isHalfWindow: false)
     private let hertzPerBin: Float
 
     init(sampleRate: Double) {
@@ -515,7 +520,8 @@ final class BinnedFFT {
     /// The bars from the latest `size` samples.
     func levels(_ samples: [Float]) -> [Float] {
         let half = Self.size / 2
-        let windowed = vDSP.multiply(samples, window)
+        // The window over the older samples alone; the FFT's inputs after them stay at zero.
+        let windowed = vDSP.multiply(samples[..<Self.windowLength], window)
         var real = [Float](repeating: 0, count: half)
         var imaginary = [Float](repeating: 0, count: half)
         var power = [Float](repeating: 0, count: half)
@@ -523,8 +529,8 @@ final class BinnedFFT {
             imaginary.withUnsafeMutableBufferPointer { imaginaryPointer in
                 var split = DSPSplitComplex(realp: realPointer.baseAddress!, imagp: imaginaryPointer.baseAddress!)
                 windowed.withUnsafeBufferPointer { input in
-                    input.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: half) {
-                        vDSP_ctoz($0, 2, &split, 1, vDSP_Length(half))
+                    input.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: Self.windowLength / 2) {
+                        vDSP_ctoz($0, 2, &split, 1, vDSP_Length(Self.windowLength / 2))
                     }
                 }
                 fft.forward(input: split, output: &split)
