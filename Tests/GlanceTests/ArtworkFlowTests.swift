@@ -331,7 +331,7 @@ struct LiveBarsTests {
             #expect(bar.cornerRadius == 1)
             #expect(bar.position.y == 8)
             let reading = try #require(bar.animation(forKey: "bounds") as? CABasicAnimation)
-            #expect(reading.duration == 0.08)
+            #expect(reading.duration == 0.025)
             var point = [Float](repeating: 0, count: 2)
             reading.timingFunction?.getControlPoint(at: 2, values: &point)
             #expect(abs(point[0] - 0.58) < 0.000001 && point[1] == 1)
@@ -378,7 +378,7 @@ struct LiveBarsTests {
         #expect(abs(point[0] - 0.58) < 0.000001 && point[1] == 1)
         bars.heard([0.8, 0.6, 0.5, 0.4, 0.3, 0.2])
         let reading = try #require(first.animation(forKey: "bounds") as? CABasicAnimation)
-        #expect(reading.duration == WaveformGlyph.readingIn)
+        #expect(reading.duration == WaveformGlyph.nextReadingIn)
     }
 
     @Test("Identical readings leave each in-flight animation intact")

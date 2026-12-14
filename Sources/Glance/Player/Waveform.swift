@@ -58,9 +58,9 @@ struct HeroWaveform: View {
 /// Six bars that follow the music from bass, at the left, to treble, using Apple's measured
 /// waveform geometry (`MediaCoreUI`'s `WaveformLayer`, measured on macOS 27.3):
 /// each a dot at rest, as tall as the waveform at full, a little wider the taller it is, round at
-/// the ends, each new reading eased in over 80 ms. Paused, they settle over 0.9 s into six dots, as
-/// Apple's paused waveform does. They show the cover itself, as Apple's do, through the bars laid
-/// across all six at once (see `ArtworkFlow.bars`). Folded, it becomes Apple's lyrics symbol, the way
+/// the ends, each new reading eased in over 25 ms (see `nextReadingIn`). Paused, they settle over
+/// 0.9 s into six dots, as Apple's paused waveform does. They show the cover itself, as Apple's do,
+/// through the bars laid across all six at once (see `ArtworkFlow.bars`). Folded, it becomes Apple's lyrics symbol, the way
 /// Apple swaps one symbol for another: the bars draw together into a point and are gone, and the
 /// symbol springs out of it.
 struct WaveformGlyph: View {
@@ -119,7 +119,7 @@ struct WaveformGlyph: View {
                         }
                         // Each reading eased in as the notch on screen eases it (see `LiveBarsView`):
                         // drawn as it came, the bars stepped about twelve times a second.
-                        .animation(reduceMotion ? nil : (isPlaying ? Self.readingCurve : Self.settling), value: shown)
+                        .animation(reduceMotion ? nil : (isPlaying ? Self.nextReadingCurve : Self.settling), value: shown)
                         .frame(width: size.width, height: size.height, alignment: .topLeading)
                     }
                 lyricsSymbol(in: size)
@@ -185,10 +185,19 @@ struct WaveformGlyph: View {
     static let motionless: [Float] = [0.25, 0.5, 0.75, 0.75, 0.5, 0.25]
     /// Measured for the native custom-size renderer at both 16 and 21 points.
     static let cornerRadius: CGFloat = 1
-    /// New readings and playback resumption use the native ease-out. Pausing alone uses the
-    /// longer settling curve into dots.
+    /// Playback resuming eases the bars out of their dots over 80 ms, with Apple's ease-out. Pausing
+    /// alone uses the longer settling curve into dots.
     static let readingIn = 0.08
     static let readingCurve = Animation.timingCurve(0, 0, 0.58, 1, duration: readingIn)
+    /// Each new reading eases in over 25 ms, on the same curve. Apple's takes 80 ms, nearly the whole
+    /// 85 ms until its next reading, so its bars reach every one. Glance's come 60 times a second (see
+    /// `BinnedFFT.readingsPerSecond`), and over 80 ms each was cut short by the next: a short bass hit
+    /// never reached its height, the bass bars' tallest moments standing 15 to 25% lower than Apple's
+    /// on "Angel of Death". Over 25 ms they stand as tall as Apple's, bass and treble alike, to a tenth
+    /// of a point at every height, modeled from the song's sound, the model checked against both
+    /// waveforms recorded side by side (2026-12-14).
+    static let nextReadingIn = 0.025
+    static let nextReadingCurve = Animation.timingCurve(0, 0, 0.58, 1, duration: nextReadingIn)
     static let settlingIn = 0.9
     static let settling = Animation.timingCurve(0.33, 1, 0.67, 1, duration: settlingIn)
     static let settlingCurve = CAMediaTimingFunction(controlPoints: 0.33, 1, 0.67, 1)
@@ -430,7 +439,7 @@ final class LiveBarsView: NSView {
     /// bars snapping into dots a tenth of a second in.
     func heard(_ levels: [Float]) {
         self.levels = levels
-        if isPlaying && !reduceMotion { redraw(over: WaveformGlyph.readingIn) }
+        if isPlaying && !reduceMotion { redraw(over: WaveformGlyph.nextReadingIn) }
     }
 
     /// The made-up song as it is when this frame shows, by the same clock as the colors behind
@@ -441,7 +450,7 @@ final class LiveBarsView: NSView {
         guard now != reading else { return }
         reading = now
         levels = WaveformGlyph.demoLevels(at: t)
-        redraw(over: WaveformGlyph.readingIn)
+        redraw(over: WaveformGlyph.nextReadingIn)
     }
 
     override func layout() {
