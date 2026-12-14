@@ -110,8 +110,11 @@ final class BatteryWatch {
     }
 
     static func lowBattery(_ reading: Reading) -> NotchAlert {
-        NotchAlert(kind: .lowBattery, content: .lowBattery(percent: reading.percent), spoken: String(localized: "Low battery, \(reading.percent) percent"), seconds: 5.6)
+        NotchAlert(kind: .lowBattery, content: .lowBattery(percent: reading.percent), spoken: String(localized: "Low battery, \(reading.percent) percent"), seconds: lowShows)
     }
+
+    /// How long a battery running low shows: the Mac's, or AirPods' or their case's.
+    static let lowShows = 5.6
 
     /// The Mac's own battery, if it has one.
     static func read() -> Reading? {

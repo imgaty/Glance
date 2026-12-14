@@ -296,18 +296,21 @@ final class DeviceWatch {
         return true
     }
 
-    /// Running low: as it connects, its ring red.
+    /// Running low: as it connects, its ring red, extended to say what it is, for as long as the
+    /// Mac's own low battery shows (see `NotchController.show`).
     static func lowBattery(name: String, model: Headphones, battery: Int) -> NotchAlert {
         NotchAlert(
             kind: .deviceBattery, content: .device(model: model, battery: battery),
-            spoken: String(localized: "\(name) battery low, \(battery) percent"), name: name)
+            spoken: String(localized: "\(name) battery low, \(battery) percent"), seconds: BatteryWatch.lowShows, name: name)
     }
 
-    /// A case running low: on its own, closed, without its earbuds, its ring red.
+    /// A case running low: on its own, closed, without its earbuds, its ring red, extended as its
+    /// AirPods are.
     static func caseLowBattery(name: String, model: Headphones, battery: Int) -> NotchAlert {
         NotchAlert(
             kind: .caseBattery, content: .device(model: model, battery: battery),
-            spoken: String(localized: "\(name) Case battery low, \(battery) percent"), name: String(localized: "\(name) Case"))
+            spoken: String(localized: "\(name) Case battery low, \(battery) percent"), seconds: BatteryWatch.lowShows,
+            name: String(localized: "\(name) Case"))
     }
 
     // MARK: Announcing

@@ -917,6 +917,16 @@ final class ScreenRecordingWatch: ObservableObject {
         }
     }
 
+    /// Swiped up while it says where it was saved, or that it wasn't: it goes at once, as it's only
+    /// saying how the recording went (the user, 2026-12-14).
+    func dismissResult() {
+        guard recording?.hasEnded == true else { return }
+        savedDismissal?.cancel()
+        savedDismissal = nil
+        recording = nil
+        if benching { ActivityBench.shared.stopped(.screenRecording) }
+    }
+
     /// How long it says where it was saved.
     static let savedFor: TimeInterval = 4
 

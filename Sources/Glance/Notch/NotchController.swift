@@ -169,8 +169,8 @@ final class NotchController {
         /// Something for the tray was dragged near it and rested there: it's open on the tray to
         /// take it, until the drag goes away or ends.
         case drag
-        /// It opened by itself, for what has no closed view, as AirDrop asking to share: it stays
-        /// open until that's done, or the pointer visits it and leaves.
+        /// It opened by itself, for what needs the user, as AirDrop asking to share or no song found:
+        /// it stays open until that's done, or the pointer visits it and leaves.
         case presented
         /// Opened with a click, as the Mac's island is: it stays open with the pointer away, until a
         /// click lands outside it, it's swiped up, or the shortcut or Escape closes it.
@@ -813,6 +813,9 @@ final class NotchController {
                     for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
                 if let wing = Self.extendedWing(for: alert, closed: model.closedSize) {
                     model.alertExtendedWing = wing
+                    // AirPods or their case running low come extended, as everything that needs the
+                    // user opens by itself (the user, 2026-12-14).
+                    if alert.kind.runsLow { model.alertExtended = true }
                 } else {
                     model.alertExtended = false
                 }
@@ -892,7 +895,7 @@ final class NotchController {
             if asking, !wasAsking || transfer?.id != was {
                 present(.airdrop, for: nil)
             } else if wasAsking, !asking {
-                endPresenting()
+                endPresenting(.airdrop)
             }
         }
         guard (transfer == nil) != (model.airdrop == nil) || transfer?.id != model.airdrop?.id else {
@@ -910,6 +913,17 @@ final class NotchController {
     private func show(recognition state: MusicRecognitionActivity.State, identity: UUID?) {
         let shown = state == .idle ? nil : state
         let wasPresent = model.recognition != nil
+        // No song found, the microphone off or recognition not working opens the notch by itself to
+        // say so, until it's done (the user, 2026-12-14).
+        let wasAsking = model.recognition.map(Self.asksAttention) == true, was = model.recognitionIdentity
+        defer {
+            let asking = shown.map(Self.asksAttention) == true
+            if asking, !wasAsking || identity != was {
+                present(.recognition, for: nil)
+            } else if wasAsking, !asking {
+                endPresenting(.recognition)
+            }
+        }
         // Opened, listening handing on to what it found: the old row fades out as it was, then the
         // notch springs to the new one's width as it fades in, rather than both showing at once
         // over a width that jumps (the user, 2026-11-29: "the animation between searching and
@@ -945,11 +959,31 @@ final class NotchController {
         }
         if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
         if model.expanded == .recognition, let focus = model.keys.focus, activityControls?.contains(focus) == false { model.keys.clear() }
-        // Listening, or no song found, it stays beside the camera: it opens only when clicked, as
+        // Listening, or a song found, it stays beside the camera: it opens only when clicked, as
         // every live activity with a closed view does (the user, 2026-11-28).
     }
 
+    /// What music recognition shows that needs the user: no song found, the microphone off or
+    /// restricted, or recognition offline or failing. It opens the notch by itself.
+    static func asksAttention(_ state: MusicRecognitionActivity.State) -> Bool {
+        switch state {
+        case .noMatch, .denied, .restricted, .failure: true
+        default: false
+        }
+    }
+
+    /// A shortcut started, went on or ended: its wings come, change or go. One that couldn't finish
+    /// opens the notch by itself to say so, until it's done (the user, 2026-12-14).
     private func show(shortcut shown: ShortcutShown?) {
+        let wasFailed = model.shortcut?.run.state == .failed, was = model.shortcut?.run.id
+        defer {
+            let failed = shown?.run.state == .failed
+            if failed, !wasFailed || shown?.run.id != was {
+                present(.shortcut, for: nil)
+            } else if wasFailed, !failed {
+                endPresenting(.shortcut)
+            }
+        }
         if shown?.run.id == model.shortcut?.run.id {
             model.shortcut = shown
         } else {
@@ -983,7 +1017,7 @@ final class NotchController {
         let was = model.screenRecording
         defer {
             if started == nil, was != nil {
-                endPresenting()
+                endPresenting(.screenRecording)
             } else if started.map(\.hasEnded) == true, was.map(\.hasEnded) != true {
                 present(.screenRecording, for: nil)
             }
@@ -1046,6 +1080,8 @@ final class NotchController {
     private func openMerging() { model.open(onCollapse: model.expanded == nil ? { Opening.tap() } : Opening.openingTap) }
 
     private var presentTask: Task<Void, Never>?
+    /// What opened the notch by itself, which its own end closes, and nothing else's.
+    private var presented: NotchModel.Activity?
 
     /// Opens to an activity by itself, for a while or until it's done, unless the notch is already
     /// open for something else or tucked away.
@@ -1074,6 +1110,7 @@ final class NotchController {
             model.open()
             startPolling()
         }
+        presented = activity
         presentTask?.cancel()
         guard let seconds else { return }
         presentTask = Task { [weak self] in
@@ -1083,9 +1120,12 @@ final class NotchController {
         }
     }
 
-    /// Done showing itself: it closes, unless the pointer came to it.
-    private func endPresenting() {
+    /// Done showing itself: it closes, unless the pointer came to it. An activity's end closes only
+    /// what it opened itself.
+    private func endPresenting(_ activity: NotchModel.Activity? = nil) {
+        if let activity, activity != presented { return }
         presentTask?.cancel()
+        presented = nil
         guard holds.remove(.presented) != nil, model.state == .open, holds.isEmpty else { return }
         if !openZone.contains(NSEvent.mouseLocation) { close(holdUntilExit: false) }
     }
@@ -1651,7 +1691,7 @@ final class NotchController {
     /// arriving says what it is, a Focus changing its name. It extends only clicked, or with the
     /// pointer on it when the notch opens on hover, as every live activity's extended view does, never
     /// by itself (the user, 2026-11-28: the extended view "is a view for when the user clicks/hovers
-    /// on the notch").
+    /// on the notch"); only AirPods or their case running low come extended, as they need the user.
     static func extendedWing(for alert: NotchAlert, closed: CGSize) -> CGFloat? {
         switch alert.content {
         case .device: ExpandedDeviceLayout.wing(name: alert.name ?? "", restingHeight: closed.height, closedWidth: closed.width)
@@ -2599,14 +2639,22 @@ final class NotchController {
         }
     }
 
-    /// A swipe up, as the iPhone's island takes one. What's announced is a notice: it folds away, and
-    /// a timer that's ringing stops. What's going on is something being done: open, the notch closes
-    /// back to it beside the camera; closed, it steps away for a moment, unless it's a call or a
-    /// recording, which stay for as long as they last.
+    /// A swipe up, as the iPhone's island takes one. What only says something is over ends: a notice
+    /// folds away, a timer that's ringing stops, and a result, as no song found, a shortcut that
+    /// couldn't finish or a recording saved, goes. What's still going on is put away: open, the notch
+    /// closes back to it beside the camera; closed, it steps away for a moment, unless it's a call or a
+    /// recording, which stay for as long as they last (the user, 2026-12-14: "if its just an alarm,
+    /// terminate the activity", and hide what's "actively still running").
     private func pushedUp() {
-        if model.state == .open { return close(holdUntilExit: true) }
+        if model.state == .open {
+            if case .activity(let shown) = model.spot, Self.isOver(shown, in: model) { end(shown) }
+            if model.state == .open { close(holdUntilExit: true) }
+            return
+        }
         if let alert = model.alert {
             if alert.kind == .timerDone { ClockActivity.shared.dismissRing() } else { Activities.shared.dismiss(alert.kind) }
+        } else if let first = model.activities.first, Self.isOver(first, in: model) {
+            end(first)
         } else if let first = model.activities.first, Self.stepsAway(first) {
             dismiss(first)
         } else {
@@ -2620,6 +2668,28 @@ final class NotchController {
     /// screen shared.
     nonisolated static func stepsAway(_ activity: NotchModel.Activity) -> Bool {
         ![.call, .screenRecording, .screenSharing, .voiceMemo, .recognition, .alarm].contains(activity)
+    }
+
+    /// Whether what a live activity shows is over, only saying how it went: music recognition's
+    /// result, a shortcut that's done, stopped or couldn't finish, or a recording saved or not. A
+    /// swipe up ends it.
+    static func isOver(_ activity: NotchModel.Activity, in model: NotchModel) -> Bool {
+        switch activity {
+        case .recognition: model.recognition.map { !$0.isWorking } == true
+        case .shortcut: model.shortcut.map { !$0.run.state.active } == true
+        case .screenRecording: model.screenRecording?.hasEnded == true
+        default: false
+        }
+    }
+
+    /// Ends what's over, as its own Done does.
+    private func end(_ activity: NotchModel.Activity) {
+        switch activity {
+        case .recognition: MusicRecognitionActivity.shared.dismiss()
+        case .shortcut: if let id = model.shortcut?.run.id { ShortcutActivity.shared.dismiss(id) }
+        case .screenRecording: ScreenRecordingWatch.shared.dismissResult()
+        default: break
+        }
     }
 
     /// The pointer's on an announcement, which waits for it while it has a button.

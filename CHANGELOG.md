@@ -10,6 +10,13 @@
 
 ### Live Activities
 
+- Changed what needs you to open the notch by itself: `No song found.`,
+  microphone access off or restricted, music recognition offline or failing, a
+  shortcut that couldn't finish, and AirPods or their case running low, which
+  come extended with their name.
+- Changed swiping up on the notch to end what only says how something went,
+  such as `No song found.` or a recording saved, while a call, an AirDrop
+  request or anything else still going on is only put away.
 - Changed the screen recording's countdown to go down to 0 as its ring
   empties, then shrink away as the red dot grows in its place.
 - Changed the light going round Shazam's blue disc to sweep clockwise, its

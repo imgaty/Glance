@@ -97,7 +97,8 @@ Click the notch to open it, or hover over it, depending on
 away, until you click outside it, press Escape (with `Accessibility` allowed) or
 swipe up. Opened by hovering, it closes when the pointer leaves it. The choice
 holds for every live activity: with `Click`, the pointer only swells the notch,
-and a device or a Focus extends only when clicked. With no song, playing or
+and a device or a Focus extends only when clicked. What needs you opens by
+itself (see [Live Activities](#live-activities)). With no song, playing or
 paused, and no live activity, there's no player to open: the notch opens to the
 tray, and with the tray off it stays closed, though it still swells under the
 pointer and gives under a click. The player's shortcut then does
@@ -177,7 +178,7 @@ sight. Unlocked, it comes back as it was.
 | --- | --- |
 | Hover | Swells the notch toward the pointer, and with `Click` does nothing more, whatever live activity shows; with `Hover` or `Hover or click`, opens it after the hover delay, or extends a device or a Focus showing, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
 | Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge, or extends a device or a Focus showing; click and hold, if a hold time is set |
-| Swipe up with two fingers | Closes the notch; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
+| Swipe up with two fingers | Closes the notch, and ends what only says how something went, such as `No song found.`; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it; on a live activity's own view, does nothing |
 | Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches (with `Accessibility` allowed) |
 | Hold Shift and scroll sideways | Goes one page along the notch's pages; a mouse's wheel scrolls a tray with more than fits instead, and, scrolled on past the row's end, goes back a page |
@@ -566,15 +567,26 @@ side sits at its own end, as far in from it as from the top and bottom, and on
 the taller views, both ends alike. Any room to spare is beside the camera. The
 notch widens or narrows as a timer or the stopwatch gains or loses a digit.
 
-Swipe up with two fingers on the closed notch to swipe away what it shows, as on
-the iPhone: an announcement folds away, a timer that's ringing stops, and a live
+What needs you opens the notch by itself; everything else opens only when you
+hover over it or click it. That's a file someone asks to share over AirDrop, a
+call coming in, a timer that's done, an alarm ringing, the Mac's battery or
+AirPods' running low, `No song found.`, microphone access that's off or
+restricted, recognition that's offline or failing, a shortcut that couldn't
+finish, and a recording saved or not saved.
+
+Swipe up with two fingers on the notch to swipe away what it shows, as on the
+iPhone. What only tells you how something went ends: an announcement folds away,
+a timer that's ringing stops, and a result, such as `No song found.`, a song
+found, a shortcut that's done or couldn't finish, or a recording saved or not
+saved, goes for good. What's still going on is only put away: a call coming in
+or an alarm ringing stays beside the camera, and the open notch closes back to
+what shows there, an AirDrop request included. On the closed notch, a live
 activity steps away for two seconds, then comes back while it's still going. It
 comes back sooner when it changes: music with the next song or when it plays
 again, a timer or the stopwatch when it's started, paused or ended, and AirDrop
 with the next file. A call or a recording is something you're doing rather than
 news, so it isn't swiped away: it stays beside the camera for as long as it
-lasts. On the open notch, swiping up only closes it, back to what shows beside
-the camera.
+lasts.
 
 Turn both off with `Now Playing` in **Settings > Live Activities**.
 
@@ -594,8 +606,8 @@ sliding under the notch as it folds:
 | Plugging in a MacBook | `Charging`, and the battery's level beside a battery, yellow in Low Power Mode |
 | A MacBook's battery at 20%, again at 10%, and when macOS warns that it's low | The notch grows taller: its level, as `10% Battery`, and the battery in a capsule, a ripple running out of its level every two seconds. Click the capsule to turn on Low Power Mode: it turns yellow, the ripple stops, and the notch says `Low Power Mode enabled`. Click it again to turn it off |
 | AirPods or Beats connecting | The AirPods or Beats themselves in 3D, from Apple's and Beats' own models, turning, and their battery as a ring: the lower earbud's |
-| A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside |
-| The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
+| A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside, extended at once with `Low Battery` and its name, for as long as the Mac's low battery shows |
+| The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It comes extended, as the earbuds do. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
 | Pressing the keys for the volume, the display's brightness or the keyboard's | From macOS 27.3, the notch grows taller, with the speaker, the sun or the keyboard's light at the left end and a slider in 16 steps, as macOS's own banner shows it. Each press changes it in place, and it goes a second after the last one. It comes at once, in place of whatever the notch shows, which comes back after |
 | A call coming in | The notch grows as tall as the Alarm: the caller and what the call is over, with a red button to decline and a green one to accept, in place of macOS's popup, or from macOS 27.3, of the call's banner and pill in the menu bar, which stay out of sight while the notch's buttons press them. FaceTime and phone callers show their initial in a purple to teal circle; other apps' show no picture. Swiped up, a gray handset stays beside the camera while it rings, with the caller's initial for FaceTime and phone calls |
 | A phone call you place from your Mac | From macOS 27.3, from the moment you place it: a green phone beside the camera, with no time until they answer, in place of the call's pill in the menu bar, which stays out of sight, as does macOS's banner saying the call ended. Click it and the notch opens to who you're calling, or `Phone` when macOS doesn't say, with a red button to end the call. Once they answer, it's as on a call |
@@ -842,9 +854,10 @@ then shows listening for as long as macOS listens, then the song macOS found,
 read from your Shazam library, where macOS saves it, or `No song found.` The
 same goes for a search before microphone access is allowed.
 
-When no song was found, it says `No song found.` with **Try Again** when
-opened, for a few seconds, then the activity goes by itself, as a canceled
-request does.
+When no song was found, the notch opens by itself to say `No song found.`, with
+**Try Again**, for a few seconds, then the activity goes by itself, as a
+canceled request does. With microphone access off or restricted, or recognition
+offline or failing, it opens by itself to say so, and stays until **Done**.
 A song found shows its cover, which opens it in Music, with its title and
 artist, until **Done**. Beside the camera, the waveform fades into the cover.
 With the notch open, listening fades out, the notch takes the song's size and
@@ -870,10 +883,10 @@ beside the camera, and at the right end the ring, with the square inside it:
 
 When the shortcut finishes, the ring turns white with a check and the activity
 closes by itself a moment later; one you stopped closes the same way. A run that
-couldn't finish shows an exclamation mark and stays until **Done**. The first
-time, macOS asks to let Glance control `Shortcuts Events`, which gives each
-shortcut's icon and color. Without it, runs show as a new shortcut does, in cyan
-with Shortcuts' layers.
+couldn't finish opens the notch by itself, with an exclamation mark, and stays
+until **Done**. The first time, macOS asks to let Glance control
+`Shortcuts Events`, which gives each shortcut's icon and color. Without it, runs
+show as a new shortcut does, in cyan with Shortcuts' layers.
 
 A shortcut with no actions to count, such as one Spotlight runs for itself,
 isn't shown. **Stop** stops a run as Shortcuts' own Stop does, and the activity
