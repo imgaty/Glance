@@ -22,6 +22,15 @@ struct PermissionsTests {
         #expect(restarted.spotifyControl == .denied)
     }
 
+    @Test("Any answer from the app means the question got through; no answer decides nothing")
+    func answers() {
+        #expect(Permissions.automationState(noErr) == .granted)
+        // `get` of something the app doesn't have: the app's own error.
+        #expect(Permissions.automationState(OSStatus(errAENoSuchObject)) == .granted)
+        #expect(Permissions.automationState(OSStatus(errAETimeout)) == nil)
+        #expect(Permissions.automationState(OSStatus(connectionInvalid)) == nil)
+    }
+
     @Test("A new consent decision replaces remembered access, but a missing process does not")
     func decisions() {
         #expect(Permissions.automationState(OSStatus(errAEEventWouldRequireUserConsent)) == .notDetermined)

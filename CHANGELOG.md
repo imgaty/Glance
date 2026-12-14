@@ -861,6 +861,9 @@
 - Changed `Permissions` in **Settings > General** to a page with a switch for
   each permission, on while it's allowed: turning one on asks for it, and
   turning it off takes it back. `Open at login` moved there.
+- Fixed `Control Spotify` staying off in **Settings > General > Permissions**
+  and in the welcome tour while Spotify was open, even when it was allowed, and
+  turning it on or choosing **Request…** doing nothing.
 - Fixed the pictures for `Cover on the side` and for each `Background` in
   **Settings > Player** showing a dark bar down their left side while the
   cover was on the side.

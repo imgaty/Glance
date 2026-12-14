@@ -141,7 +141,7 @@ final class Permissions: ObservableObject {
     }
 
     /// Asks to control an app. macOS can only ask while the app runs, so it opens it in the
-    /// background first.
+    /// background first; just opened, it answers once it's ready.
     func requestControl(of app: String, then answered: (() -> Void)? = nil) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return }
         let configuration = NSWorkspace.OpenConfiguration()
@@ -259,26 +259,44 @@ final class Permissions: ObservableObject {
         return code == 1 ? .granted : code == 0 ? .denied : .notDetermined
     }
 
+    /// What an app's answer says of Glance's permission. macOS stops a question it hasn't allowed,
+    /// with one of two errors; any other answer, an error from the app itself included, came from
+    /// the app, so the question got through. Nil when nothing came back: the app is closed, or busy.
     nonisolated static func automationState(_ status: OSStatus) -> State? {
         switch status {
-        case noErr: .granted
         case OSStatus(errAEEventNotPermitted): .denied
         case OSStatus(errAEEventWouldRequireUserConsent): .notDetermined
-        default: nil
+        case OSStatus(procNotFound), OSStatus(connectionInvalid), OSStatus(errAETimeout), OSStatus(errAEWaitCanceled),
+            OSStatus(errAEReplyNotArrived), OSStatus(noPortErr):
+            nil
+        default: .granted
         }
     }
 
-    /// Blocks while macOS shows its prompt, so it runs off the main thread. Apple's API requires
-    /// an already-running target and returns procNotFound when it is closed.
+    /// Asks the app a question Glance asks it anyway, `get sound volume`, and reads the permission
+    /// off its answer. Apple's own check, AEDeterminePermissionToAutomateTarget, asks the app too,
+    /// but Spotify never answers it: on macOS 27.3 with Spotify 1.3 it waited for good, for any
+    /// event and with Glance allowed, while Spotify answered Glance's questions in milliseconds and
+    /// Music answered the check in 40 ms (2026-12-14). Spotify's switch never moved, and each look
+    /// left a thread waiting. Only an app that's running can answer. Asking waits while macOS shows
+    /// its prompt, so it runs off the main thread.
     nonisolated private static func automation(_ app: String, ask: Bool) -> State? {
         guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) != nil else { return .notInstalled }
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty else { return nil }
-        var target = AEAddressDesc()
-        let bytes = Array(app.utf8)
-        guard AECreateDesc(typeApplicationBundleID, bytes, bytes.count, &target) == noErr else { return nil }
-        defer { AEDisposeDesc(&target) }
-        return automationState(AEDeterminePermissionToAutomateTarget(&target, typeWildCard, typeWildCard, ask))
+        guard PlayerScripting.isRunning(app) else { return nil }
+        var options: NSAppleEventDescriptor.SendOptions = [.waitForReply]
+        if !ask { options.insert(withoutAsking) }
+        do {
+            let reply = try PlayerScripting.volumeEvent(nil, for: app).sendEvent(options: options, timeout: ask ? askingFor : 2)
+            return automationState(reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)).map { OSStatus($0.int32Value) } ?? noErr)
+        } catch {
+            return automationState(OSStatus((error as NSError).code))
+        }
     }
+
+    /// `kAEDoNotPromptForUserConsent`: macOS answers in place of a prompt.
+    nonisolated private static let withoutAsking = NSAppleEventDescriptor.SendOptions(rawValue: UInt(kAEDoNotPromptForUserConsent))
+    /// How long an answer to macOS's prompt is waited for.
+    nonisolated private static let askingFor: TimeInterval = 300
 
     nonisolated private static let audioService = "kTCCServiceAudioCapture"
     nonisolated private static let accessibilityService = "kTCCServiceAccessibility"
