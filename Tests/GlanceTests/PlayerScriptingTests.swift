@@ -516,6 +516,19 @@ struct PlayerScriptingTests {
         // Both apps' dictionaries call it so.
         #expect(PlayerScripting.soundVolume == OSType(UInt32(ascii: "pVol")))
     }
+
+    /// Spotify answered nothing sent by its bundle identifier: the volume, its position and the
+    /// permission read all waited 2 seconds for nothing (the user, 2026-12-14).
+    @Test("Events go to the running app's process, by its identifier only when it isn't running")
+    func eventTarget() throws {
+        let finder = try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        let running = PlayerScripting.target("com.apple.finder")
+        #expect(running.descriptorType == DescType(typeKernelProcessID))
+        #expect(running.data.withUnsafeBytes { $0.load(as: pid_t.self) } == finder.processIdentifier)
+        #expect(PlayerScripting.target("dev.vibe.not-an-app").descriptorType == DescType(typeApplicationBundleID))
+        let event = PlayerScripting.positionEvent(for: "com.apple.finder")
+        #expect(event.attributeDescriptor(forKeyword: AEKeyword(keyAddressAttr))?.descriptorType == DescType(typeKernelProcessID))
+    }
 }
 
 private extension UInt32 {

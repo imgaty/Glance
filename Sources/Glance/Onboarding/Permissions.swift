@@ -275,11 +275,11 @@ final class Permissions: ObservableObject {
 
     /// Asks the app a question Glance asks it anyway, `get sound volume`, and reads the permission
     /// off its answer. Apple's own check, AEDeterminePermissionToAutomateTarget, asks the app too,
-    /// but Spotify never answers it: on macOS 27.3 with Spotify 1.3 it waited for good, for any
-    /// event and with Glance allowed, while Spotify answered Glance's questions in milliseconds and
-    /// Music answered the check in 40 ms (2026-12-14). Spotify's switch never moved, and each look
-    /// left a thread waiting. Only an app that's running can answer. Asking waits while macOS shows
-    /// its prompt, so it runs off the main thread.
+    /// and addressed to Spotify by its identifier it waited for good on macOS 27.3 with Spotify 1.3,
+    /// for any event and with Glance allowed, leaving a thread waiting each time (2026-12-14). The
+    /// question goes to the app's process (see `PlayerScripting.target`), as Spotify answers nothing
+    /// sent by its identifier. Only an app that's running can answer. Asking waits while macOS
+    /// shows its prompt, so it runs off the main thread.
     nonisolated private static func automation(_ app: String, ask: Bool) -> State? {
         guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) != nil else { return .notInstalled }
         guard PlayerScripting.isRunning(app) else { return nil }

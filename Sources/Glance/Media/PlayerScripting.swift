@@ -394,9 +394,8 @@ enum PlayerScripting {
     /// `get` or `set`, about one of the app's own properties.
     private static func event(_ verb: OSType, _ code: OSType, for app: String) -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
-            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(verb),
-            targetDescriptor: NSAppleEventDescriptor(bundleIdentifier: app), returnID: AEReturnID(kAutoGenerateReturnID),
-            transactionID: AETransactionID(kAnyTransactionID))
+            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(verb), targetDescriptor: target(app),
+            returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
         let property = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
         property.setDescriptor(NSAppleEventDescriptor(typeCode: DescType(typeProperty)), forKeyword: AEKeyword(keyAEDesiredClass))
         property.setDescriptor(NSAppleEventDescriptor(enumCode: DescType(formPropertyID)), forKeyword: AEKeyword(keyAEKeyForm))
@@ -404,6 +403,17 @@ enum PlayerScripting {
         property.setDescriptor(.null(), forKeyword: AEKeyword(keyAEContainer))
         event.setParam(property, forKeyword: AEKeyword(keyDirectObject))
         return event
+    }
+
+    /// The app's running process, as the events are sent: Spotify never answers an event addressed
+    /// by its bundle identifier, the volume, the position and the permission read alike, and each
+    /// waited its 2 seconds for nothing, while the same event sent to its process is answered in
+    /// 50 ms (Spotify 1.3, macOS 27.3, 2026-12-14). Music answers both ways. The identifier only
+    /// when the app isn't running, which every sender checks first.
+    static func target(_ app: String) -> NSAppleEventDescriptor {
+        guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).first(where: { !$0.isTerminated })
+        else { return NSAppleEventDescriptor(bundleIdentifier: app) }
+        return NSAppleEventDescriptor(processIdentifier: running.processIdentifier)
     }
 
     /// `sound volume`'s and `player position`'s codes in both apps' scripting dictionaries.
