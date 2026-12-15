@@ -5,9 +5,10 @@
 //  Created by Gaty on 08/12/2026.
 //
 
-import Foundation
+import AppKit
 import QuartzCore
 import SQLite3
+import Synchronization
 import Testing
 
 @testable import Glance
@@ -568,6 +569,77 @@ struct AppLyricsTests {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         #expect(MusicLyrics.lyrics(songID: 1, title: "", artist: "", duration: 200, in: folder) == nil)
+    }
+
+    // MARK: - Lyrics saved with a song in Music
+
+    /// What Music gives for a song: what it has cached for song 1, and the song it's on, with the
+    /// lyrics saved with it.
+    private func found(saved: (title: String, lyrics: String)?, hasApples: Bool = true) async throws -> LyricsStore.Content? {
+        let folder = try musicCache(hasApples ? [(Self.request(1), Self.reply(id: 1, name: "One"), true)] : [])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        return await AppLyrics.find(
+            app: PlayerScripting.music, songID: 1, title: "One", artist: "Deftones", duration: 200, musicCache: folder, savedLyrics: { saved })
+    }
+
+    /// A song from Apple's catalog that Apple has no lyrics for showed none, though the user had
+    /// written its own in Music (the user, 2026-12-15).
+    @Test("Lyrics saved with a song in Music come before Apple's, and are there without Apple's")
+    func savedFirst() async throws {
+        let own = LyricsStore.Content.plain(["First line", "Second line"])
+        #expect(try await found(saved: ("One", "First line\nSecond line")) == own)
+        #expect(try await found(saved: ("One", "First line\nSecond line"), hasApples: false) == own)
+    }
+
+    @Test("A song with no lyrics saved, or the last song's still given, shows Apple's")
+    func savedElsewhere() async throws {
+        _ = try timed(await found(saved: ("One", "")))
+        _ = try timed(await found(saved: nil))
+        let start = Date.now
+        _ = try timed(await found(saved: ("Zero", "Another song's line")))
+        #expect(Date.now.timeIntervalSince(start) >= AppLyrics.changeover)
+    }
+
+    @Test("Saved lyrics keep their lines and the gaps between verses, however the lines end")
+    func savedLines() {
+        for end in ["\n", "\r", "\r\n"] {
+            #expect(MusicLyrics.content(saved: ["", "One", "Two", "", "Three", ""].joined(separator: end)) == .plain(["One", "Two", "", "Three"]))
+        }
+        #expect(MusicLyrics.content(saved: "") == nil)
+        #expect(MusicLyrics.content(saved: " \n\n ") == nil)
+    }
+
+    @Test("Saved lyrics are asked of the song Music plays, as `lyrics of current track`")
+    func savedEvent() throws {
+        let event = PlayerScripting.event(kAEGetData, PlayerScripting.trackLyrics, of: PlayerScripting.currentTrack, for: PlayerScripting.music)
+        #expect(event.eventID == AEEventID(kAEGetData))
+        let lyrics = try #require(event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)))
+        #expect(lyrics.forKeyword(AEKeyword(keyAEKeyData))?.typeCodeValue == PlayerScripting.trackLyrics)
+        let track = try #require(lyrics.forKeyword(AEKeyword(keyAEContainer)))
+        #expect(track.forKeyword(AEKeyword(keyAEKeyData))?.typeCodeValue == PlayerScripting.currentTrack)
+        #expect(track.forKeyword(AEKeyword(keyAEContainer))?.descriptorType == DescType(typeNull))
+        let codes = [PlayerScripting.currentTrack, PlayerScripting.trackLyrics, PlayerScripting.trackName]
+        #expect(codes == ["pTrk", "pLyr", "pnam"].map { $0.utf8.reduce(0) { $0 << 8 | OSType($1) } })
+    }
+
+    @Test("Lyrics written in Music since a song last played show the next time it starts")
+    @MainActor func writtenSince() async throws {
+        let written = Mutex<[String: LyricsStore.Content]>(["One": .unavailable, "Two": .plain(["Apple's"])])
+        let store = LyricsStore(searchApp: { _, _, title, _, _ in written.withLock { $0[title] } })
+        func play(_ title: String) {
+            store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: PlayerScripting.music)
+        }
+        play("One")
+        try await settle { store.content == .unavailable }
+        play("Two")
+        try await settle { store.content == .plain(["Apple's"]) }
+        written.withLock { $0 = ["One": .plain(["Mine"]), "Two": .plain(["Mine too"])] }
+        play("One")
+        try await settle { store.content == .plain(["Mine"]) }
+        play("Two")
+        // What was found before shows until then, rather than the wait.
+        #expect(store.content == .plain(["Apple's"]))
+        try await settle { store.content == .plain(["Mine too"]) }
     }
 
     // MARK: - Spotify's replies

@@ -25,14 +25,31 @@ enum AppLyrics {
     static let patience = 6.0
     /// How often to look again while waiting.
     static let interval = 0.5
+    /// How long Music may still say it's on the last song, in seconds, before its own lyrics for this
+    /// one are shown without knowing whether the user saved others with it.
+    static let changeover = 1.0
 
     /// The playing app's lyrics for the song: nil if it has none kept for it, within `patience`.
-    nonisolated static func find(app: String, songID: Int?, title: String, artist: String, duration: Double) async -> LyricsStore.Content? {
+    ///
+    /// In Music, lyrics saved with the song, as the user writes in its Song Info, come before Apple's:
+    /// Music shows those and doesn't even ask Apple for a song that has them (its cache on macOS 27.3,
+    /// 2026-12-15: every song on an album asked about but the one with lyrics of the user's own).
+    nonisolated static func find(
+        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache,
+        savedLyrics: @Sendable () async -> (title: String, lyrics: String)? = PlayerScripting.savedLyrics
+    ) async -> LyricsStore.Content? {
         let start = Date.now
         var spotifyTrack: SpotifyLyrics.Track?
         while !Task.isCancelled {
             if app == PlayerScripting.music {
-                if let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration) { return found }
+                let saved = await savedLyrics()
+                if let saved, saved.title == title, let own = MusicLyrics.content(saved: saved.lyrics) { return own }
+                let isBehind = saved.map { $0.title != title } ?? false
+                if !isBehind || Date.now.timeIntervalSince(start) >= changeover,
+                    let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration, in: musicCache)
+                {
+                    return found
+                }
             } else {
                 if spotifyTrack == nil { spotifyTrack = await SpotifyLyrics.playingTrack(titled: title) }
                 if let track = spotifyTrack, let found = SpotifyLyrics.lyrics(of: track, duration: duration) { return found }
@@ -40,14 +57,9 @@ enum AppLyrics {
             guard Date.now.timeIntervalSince(start) < patience else { break }
             try? await Task.sleep(for: .seconds(interval))
         }
-        guard !Task.isCancelled else { return nil }
-        if app == PlayerScripting.music {
-            // Not from the catalog, like a song of the user's own: Music shows the file's lyrics.
-            return songID == nil ? await MusicLyrics.fileLyrics() : nil
-        }
         // A cache entry under a name Glance doesn't expect: the replies Spotify wrote since the song
         // started, whatever their names.
-        guard let track = spotifyTrack else { return nil }
+        guard !Task.isCancelled, let track = spotifyTrack else { return nil }
         return SpotifyLyrics.lyrics(of: track, duration: duration, scanningSince: start.addingTimeInterval(-60))
     }
 }
@@ -163,12 +175,10 @@ enum MusicLyrics {
         (attributes["ttmlLocalizations"] as? String) ?? (attributes["ttml"] as? String)
     }
 
-    /// The lyrics of a song of the user's own, which Music shows from the file, untimed.
-    nonisolated static func fileLyrics() async -> LyricsStore.Content? {
-        guard let reply = await PlayerScripting.run(#"tell application "Music" to return lyrics of current track"#, for: PlayerScripting.music)
-        else { return nil }
-        let lines = reply.components(separatedBy: .newlines)
-        return lines.contains(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) ? .plain(lines) : nil
+    /// Lyrics saved with a song, untimed; nil if there are no words in them.
+    nonisolated static func content(saved text: String) -> LyricsStore.Content? {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\r\n", with: "\n")
+        return words.isEmpty ? nil : .plain(words.components(separatedBy: .newlines))
     }
 }
 

@@ -664,6 +664,10 @@
 - Changed lyrics to keep their colors while the song is paused. A word being
   sung finishes lighting, and nothing new starts.
 - Fixed lines giving way to the next before their last word had lit all the way.
+- Fixed lyrics you write yourself in `Music` not showing for a song from Apple
+  Music. They now come first, as they do in `Music`, whether the song is
+  downloaded or in iCloud, and ones written after the song last played show the
+  next time it does.
 - Fixed lyrics without times scrolling a little each time the notch opened.
 - Fixed lyrics jumping to the next line in an eighth of a second. The lines now
   glide over about half a second, each below the line that was sung setting

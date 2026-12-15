@@ -381,6 +381,30 @@ enum PlayerScripting {
 
     private static let positionQueue = DispatchQueue(label: "Glance.PlayerPosition", qos: .userInitiated)
 
+    /// The lyrics saved with the song Music plays, written by the user in its Song Info or kept in the
+    /// song's file, and the song's name: empty for a song with none, whose lyrics in Apple's catalog
+    /// aren't among them. The song can be downloaded or only in iCloud. Asked as the volume is, about
+    /// 20 ms each. The name is asked last: if the song changes in between, it isn't the song asked for.
+    static func savedLyrics() async -> (title: String, lyrics: String)? {
+        await withCheckedContinuation { continuation in
+            lyricsQueue.async {
+                guard isRunning(music) else { return continuation.resume(returning: nil) }
+                func text(_ code: OSType) -> String? {
+                    let reply = try? event(kAEGetData, code, of: currentTrack, for: music).sendEvent(options: [.waitForReply], timeout: 2)
+                    guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil,
+                        let value = reply.paramDescriptor(forKeyword: keyDirectObject)
+                    else { return nil }
+                    // A song that can't have lyrics answers with a type's name, not with text.
+                    return value.descriptorType == typeType ? "" : value.stringValue
+                }
+                let lyrics = text(trackLyrics)
+                continuation.resume(returning: text(trackName).map { ($0, lyrics ?? "") })
+            }
+        }
+    }
+
+    private static let lyricsQueue = DispatchQueue(label: "Glance.PlayerLyrics", qos: .userInitiated)
+
     /// `get player position`, as AppleScript sends it.
     static func positionEvent(for app: String) -> NSAppleEventDescriptor { event(kAEGetData, playerPosition, for: app) }
 
@@ -391,18 +415,23 @@ enum PlayerScripting {
         return event
     }
 
-    /// `get` or `set`, about one of the app's own properties.
-    private static func event(_ verb: OSType, _ code: OSType, for app: String) -> NSAppleEventDescriptor {
+    /// `get` or `set`, about one of the app's own properties, or of one of its objects, as its current
+    /// track.
+    static func event(_ verb: OSType, _ code: OSType, of object: OSType? = nil, for app: String) -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(verb), targetDescriptor: target(app),
             returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(property(code, of: object.map { property($0, of: .null()) } ?? .null()), forKeyword: AEKeyword(keyDirectObject))
+        return event
+    }
+
+    private static func property(_ code: OSType, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
         let property = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
         property.setDescriptor(NSAppleEventDescriptor(typeCode: DescType(typeProperty)), forKeyword: AEKeyword(keyAEDesiredClass))
         property.setDescriptor(NSAppleEventDescriptor(enumCode: DescType(formPropertyID)), forKeyword: AEKeyword(keyAEKeyForm))
         property.setDescriptor(NSAppleEventDescriptor(typeCode: code), forKeyword: AEKeyword(keyAEKeyData))
-        property.setDescriptor(.null(), forKeyword: AEKeyword(keyAEContainer))
-        event.setParam(property, forKeyword: AEKeyword(keyDirectObject))
-        return event
+        property.setDescriptor(container, forKeyword: AEKeyword(keyAEContainer))
+        return property
     }
 
     /// The app's running process, as the events are sent: Spotify never answers an event addressed
@@ -419,6 +448,10 @@ enum PlayerScripting {
     /// `sound volume`'s and `player position`'s codes in both apps' scripting dictionaries.
     static let soundVolume: OSType = 0x7056_6F6C  // 'pVol'
     static let playerPosition: OSType = 0x7050_6F73  // 'pPos'
+    /// `current track` in Music's, and a track's `lyrics` and `name`.
+    static let currentTrack: OSType = 0x7054_726B  // 'pTrk'
+    static let trackLyrics: OSType = 0x704C_7972  // 'pLyr'
+    static let trackName: OSType = 0x706E_616D  // 'pnam'
 
     static func isRunning(_ app: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }

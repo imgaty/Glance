@@ -430,8 +430,14 @@ same lines, timed the same, with pauses in the singing where the app shows
 them. The app fetches them as each song starts, and Glance reads them from where
 the app keeps them on your Mac, so nothing is sent for them. A song the app has
 no lyrics for shows that none are available, and so does one playing offline
-whose lyrics the app hasn't fetched before. For a song of your own in `Music`,
-the lyrics are the ones saved with it, which can't be timed.
+whose lyrics the app hasn't fetched before.
+
+Lyrics you write yourself in `Music`, in a song's info under `Custom Lyrics`,
+show in place of Apple's, as they do in `Music`, and so do lyrics kept in a
+song's file. The song can be from Apple Music or your own, downloaded or in
+iCloud. These lyrics can't be timed, so scroll through them to read along. If
+you write them while the song plays, they show the next time it starts, or the
+next time you open the lyrics if the song had none.
 
 When `Music`'s lyrics time each word, the line being sung starts dim and each
 word lights as it's sung, sweeping across from its first letter, and lifts a
@@ -1289,7 +1295,7 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | Permission | Why |
 | --- | --- |
 | `Screen & System Audio Recording` (audio only) | The waveform, the colors behind the player pulsing on the beat, and the volume slider for apps other than `Music` and `Spotify`. Nothing is recorded or leaves your Mac |
-| `Automation` for `Music` | The shuffle, repeat, favorite and volume controls, showing the song in its playlist when the cover is clicked, and the lyrics saved with a song of your own |
+| `Automation` for `Music` | The shuffle, repeat, favorite and volume controls, showing the song in its playlist when the cover is clicked, and the lyrics you write in a song's info or that its file holds |
 | `Automation` for `Spotify` | The shuffle, repeat and volume controls, reading the song link as a fallback when the cover is clicked, and knowing which song's lyrics to read |
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |

@@ -526,7 +526,13 @@ final class LyricsStore: ObservableObject {
     /// Holds the made-up song's lyrics, for the welcome tour, and looks nothing up.
     private var isDemo = false
 
-    init() {}
+    /// Looks for a song's lyrics in the app playing it (see `AppLyrics.find`).
+    typealias AppSearch = @Sendable (_ app: String, _ songID: Int?, _ title: String, _ artist: String, _ duration: Double) async -> Content?
+    private let searchApp: AppSearch
+
+    init(searchApp: @escaping AppSearch = { await AppLyrics.find(app: $0, songID: $1, title: $2, artist: $3, duration: $4) }) {
+        self.searchApp = searchApp
+    }
 
     convenience init(demo lyrics: TimedLyrics, credits: Credits) {
         self.init(demoContent: .timed(lyrics), credits: credits)
@@ -534,6 +540,7 @@ final class LyricsStore: ObservableObject {
 
     /// An isolated presentation of any lyric state, without looking up a song or its credits.
     init(demoContent content: Content, credits: Credits = Credits()) {
+        searchApp = { _, _, _, _, _ in nil }
         isDemo = true
         self.content = content
         self.credits = credits
@@ -602,20 +609,29 @@ final class LyricsStore: ObservableObject {
             content = title.isEmpty ? .none : .unavailable
             return
         }
-        if let cached = cache[track] {
-            content = cached
-            return
-        }
+        // In Music the user can write a song's lyrics at any time: those found before show at once, and
+        // it's asked again each time the song starts.
+        let isMusic = app == PlayerScripting.music
+        let cached = cache[track]
+        if let cached { content = cached }
+        guard cached == nil || isMusic else { return }
         // Asked again, what's showing stays until there's an answer.
-        if !due { content = .loading }
+        if cached == nil, !due { content = .loading }
         if fromApp, let app {
             task = Task {
-                let found = await AppLyrics.find(app: app, songID: songID, title: title, artist: artist, duration: duration)
+                let found = await searchApp(app, songID, title, artist, duration)
                 guard !Task.isCancelled, self.track == track else { return }
                 // None kept, as when the app couldn't fetch them offline: none to show. The app may
                 // still fetch them, as when its own lyrics are opened, so they're looked for again later.
-                content = found ?? .unavailable
-                if let found { cache[track] = found } else { unanswered = (track, .now + Self.retryAfter) }
+                let shown = found ?? cached ?? .unavailable
+                if shown != content { content = shown }
+                // Nor is a song Apple has none for done with: the user may be writing them.
+                if let found, !(isMusic && found == .unavailable) {
+                    cache[track] = found
+                } else {
+                    if found != nil { cache[track] = nil }
+                    unanswered = (track, .now + Self.retryAfter)
+                }
             }
             return
         }
