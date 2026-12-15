@@ -282,7 +282,9 @@ other. Going back in the playing app itself turns the same way as the next song,
 as Glance can't tell the two apart. The title, artist and times change at once,
 and the waveform takes on the new cover's colors. A cover that comes after its
 title turns in when it comes, the last one staying until then, for up to two
-seconds. With Reduce Motion on, covers fade instead.
+seconds. An animated cover keeps playing as it turns over. The new song's comes
+round playing too if Glance has shown its album since it opened, or fades in
+over the cover once it's found. With Reduce Motion on, covers fade instead.
 
 Click the cover, or the app's icon, to go where the music plays from: the tab
 playing it in Safari, Chrome, Brave, Edge or Vivaldi, the playlist or album

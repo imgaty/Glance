@@ -105,6 +105,22 @@ struct CoverTurnTests {
         try await settle { player.lightArtwork == nil }
     }
 
+    @Test("The last album's moving cover stays known as the next album's comes, whoever is on the song")
+    func movingCovers() {
+        let store = MotionArtworkStore()
+        let first = URL(filePath: "/first.m3u8"), second = URL(filePath: "/second.m3u8")
+        let numbered = MotionAlbum(artist: "An Artist", album: "An Album", id: 1)
+        store.keep(first, for: numbered)
+        store.keep(second, for: MotionAlbum(artist: "Another", album: "Another Album"))
+        store.keep(nil, for: MotionAlbum(artist: "A Third", album: "A Third Album"))
+        #expect(store.video(of: numbered) == first)
+        #expect(store.video(of: MotionAlbum(artist: "An Artist & a Guest", album: "An Album", id: 1)) == first)
+        #expect(store.video(of: MotionAlbum(artist: "An Artist", album: "An Album")) == first)
+        #expect(store.video(of: MotionAlbum(artist: "Another", album: "Another Album")) == second)
+        #expect(store.video(of: MotionAlbum(artist: "A Third", album: "A Third Album")) == nil)
+        #expect(store.video(of: MotionAlbum()) == nil)
+    }
+
     @Test("A new cover's colors come into the bars on a half second spring; the first come at once")
     func newColors() throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 16, height: 16), styleMask: .borderless,

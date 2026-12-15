@@ -65,7 +65,8 @@ struct HeroArtwork: View {
     let isOpen: Bool
     /// The artwork's side in the closed notch.
     let restingSide: CGFloat
-    @State private var motionReady = false
+    /// The moving covers that can show a frame.
+    @State private var readyVideos: Set<URL> = []
     @Environment(\.notchThumbnail) private var thumbnail
     @Environment(\.notchPaused) private var paused
     @Environment(\.displayScale) private var displayScale
@@ -85,10 +86,13 @@ struct HeroArtwork: View {
     /// The cover on that face, and its song, kept while the turn brings the next.
     @State private var faceArtwork: NSImage?
     @State private var faceSong = ""
+    /// Its album, whose moving cover goes on playing on that face as it turns over.
+    @State private var faceAlbum = MotionAlbum()
     /// The new cover and its song, waiting for the turn to bring its face round. Another that comes
     /// on the way takes its place, on the same turn.
     @State private var nextArtwork: NSImage?
     @State private var nextSong = ""
+    @State private var nextAlbum = MotionAlbum()
     /// The wait for a new song's cover, which the last cover keeps showing for (see
     /// `CoverTurn.coverWait`).
     @State private var coverDue: Task<Void, Never>?
@@ -111,8 +115,6 @@ struct HeroArtwork: View {
     static let badgePast: CGFloat = 0.12
 
     var body: some View {
-        let video =
-            animated && !nowPlaying.isDemo && !reduceMotion && !nowPlaying.djTalking ? motion.video(artist: nowPlaying.artist, album: nowPlaying.album) : nil
         // Under the pointer, it lights and rises, with a soft shadow that spreads as it lifts and
         // draws in close as it's pressed down.
         let light: Double = coverHovered ? (coverPressed ? 0.04 : 0.08) : 0
@@ -122,14 +124,13 @@ struct HeroArtwork: View {
         let rise: CGFloat = coverHovered && !coverPressed && !reduceMotion ? -1.5 : 0
         // Exactly the square it's given: artwork that isn't square, like a video's thumbnail, is
         // cropped to fill it.
-        card(video: video, light: light)
+        card(light: light)
             // Only a picture: the button over it says what it does, and the title and artist what it is.
             .accessibilityHidden(true)
             .shadow(color: .black.opacity(shadow), radius: shadowRadius, y: shadowY)
             // The light and the shadow ease in and out, without the cover's bounce.
             .animation(CoverMotion.light, value: coverHovered)
             .animation(CoverMotion.light, value: coverPressed)
-            .onChange(of: video) { motionReady = false }
             .onChange(of: isOpen, initial: true) { _, open in
                 resting?.cancel()
                 var still = Transaction()
@@ -198,18 +199,12 @@ struct HeroArtwork: View {
 
     /// The cover cut to its corners, with the moving cover over it, dimmed while paused, lit under
     /// the pointer, and turning over for a new song.
-    private func card(video: URL?, light: Double) -> some View {
+    private func card(light: Double) -> some View {
         Color.clear
             .overlay { picture }
-            .overlay {
-                // The moving cover, in the open player, once it can show its first frame.
-                if let video, !thumbnail {
-                    MotionArtworkView(url: video, playing: isOpen && nowPlaying.isPlaying) { motionReady = $0 }
-                        .id(video)
-                        .opacity(isOpen && motionReady ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.5), value: motionReady)
-                }
-            }
+            .overlay { movingCovers }
+            // As Apple's: blurred before it's cut to its corners.
+            .blur(radius: CoverTurn.blur(side: isOpen ? layout.artwork : restingSide) * revealBlur)
             // Paused, the artwork dims and settles to 85 percent of its open size.
             .overlay(Color.black.opacity(nowPlaying.hasMedia && !nowPlaying.isPlaying ? 1 - PausedLook.kept : 0))
             .overlay(Color.white.opacity(light))
@@ -221,6 +216,30 @@ struct HeroArtwork: View {
             )
             .modifier(CoverTurn(angle: turn, target: turn, face: face, reachedEdge: turnedToEdge))
     }
+
+    /// The moving cover over its picture, in the open player, once it can show its first frame. A
+    /// new song's cover turns in with both moving: the last one's plays on until it's edge on, and
+    /// the new one's, made ready meanwhile, starts as its face comes round. The next song on the same
+    /// album has the same one, which plays right through the turn.
+    @ViewBuilder private var movingCovers: some View {
+        if animated, !thumbnail, !nowPlaying.isDemo, !reduceMotion, !nowPlaying.djTalking {
+            let next = motion.video(of: album)
+            let shown = holdsMovingCover ? motion.video(of: faceAlbum) : next
+            ForEach([shown, next == shown ? nil : next].compactMap { $0 }, id: \.self) { video in
+                let ready = readyVideos.contains(video)
+                MotionArtworkView(url: video, playing: isOpen && nowPlaying.isPlaying && video == shown) { ready in
+                    if ready { readyVideos.insert(video) } else { readyVideos.remove(video) }
+                }
+                .opacity(isOpen && video == shown && ready ? 1 : 0)
+                .animation(.easeInOut(duration: 0.5), value: ready)
+                .onDisappear { readyVideos.remove(video) }
+            }
+        }
+    }
+
+    /// The face is still the last song's, whose moving cover stays on it: its cover holds, or the
+    /// new song has the same one still.
+    private var holdsMovingCover: Bool { holdsFace || (faceArtwork != nil && song != faceSong && nowPlaying.hasMedia) }
 
     /// The cover's picture: the song's cover, Spotify's DJ, or a disc while nothing plays.
     private var picture: some View {
@@ -263,12 +282,11 @@ struct HeroArtwork: View {
             // the same album.
             if faceArtwork != nil, song != faceSong, nowPlaying.hasMedia { awaitCover() }
         }
-        // As Apple's: blurred before it's cut to its corners.
-        .blur(radius: CoverTurn.blur(side: isOpen ? layout.artwork : restingSide) * revealBlur)
     }
 
     /// The song, as the cover turns for a new one.
     private var song: String { nowPlaying.title + "\u{1F}" + nowPlaying.artist }
+    private var album: MotionAlbum { MotionAlbum(artist: nowPlaying.artist, album: nowPlaying.album, id: nowPlaying.albumID) }
 
     /// A new song's cover, which comes in as the last one turns over, rather than fading in: while
     /// a cover shows and another song's comes, or while a turn is still bringing one. A cover coming
@@ -294,13 +312,13 @@ struct HeroArtwork: View {
         if artwork != nil { coverDue?.cancel() }
         guard turnsOver(to: artwork) else {
             faceArtwork = artwork
-            faceSong = song
+            (faceSong, faceAlbum) = (song, album)
             nextArtwork = nil
             return
         }
         let turning = nextArtwork != nil
         nextArtwork = artwork
-        nextSong = song
+        (nextSong, nextAlbum) = (song, album)
         guard !turning else { return }
         let step = CoverTurn.step(back: nowPlaying.cameBack)
         withAnimation(CoverTurn.spring) { turn += step }
@@ -318,9 +336,9 @@ struct HeroArtwork: View {
                 guard nextArtwork == nil else { return }
                 if none {
                     faceArtwork = nil
-                    faceSong = song
+                    (faceSong, faceAlbum) = (song, album)
                 } else if nowPlaying.artwork === faceArtwork {
-                    faceSong = song
+                    (faceSong, faceAlbum) = (song, album)
                 }
             }
         }
@@ -335,7 +353,7 @@ struct HeroArtwork: View {
         still.disablesAnimations = true
         withTransaction(still) {
             faceArtwork = next
-            faceSong = nextSong
+            (faceSong, faceAlbum) = (nextSong, nextAlbum)
             nextArtwork = nil
             revealBlur = 1
             revealLight = CoverTurn.light

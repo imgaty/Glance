@@ -9,6 +9,17 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
+/// An album, as its moving cover is kept: by its number where Music gives it, the same for all of its
+/// songs whoever is on each one, and by its name and the song's artist.
+struct MotionAlbum: Equatable {
+    var artist = ""
+    var album = ""
+    var id: Int?
+
+    var name: String { artist + "\u{1F}" + album }
+    var keys: [String] { [id.map { "\u{1F}\($0)" }, artist.isEmpty || album.isEmpty ? nil : name].compactMap { $0 } }
+}
+
 /// Apple Music's moving album covers. Apple only publishes them on Apple Music, so the album's
 /// Apple Music page is read for the cover's video, which streams like any web video. Music says
 /// which album is playing; for other apps the song is looked up in the iTunes catalog by its
@@ -17,41 +28,40 @@ import SwiftUI
 final class MotionArtworkStore: ObservableObject {
     static let shared = MotionArtworkStore()
 
-    @Published private var found: (album: String, video: URL)?
     private var album = ""
-    /// Albums already looked up; nil for those without a moving cover.
-    private var cache: [String: URL?] = [:]
+    /// Albums already looked up; nil for those without a moving cover. Each stays known, so the last
+    /// song's cover still moves as it turns over for the next one's.
+    @Published private var known: [String: URL?] = [:]
     private var task: Task<Void, Never>?
 
-    func video(artist: String, album: String) -> URL? {
-        found?.album == Self.key(artist, album) ? found?.video : nil
+    func video(of album: MotionAlbum) -> URL? {
+        album.keys.lazy.compactMap { self.known[$0] ?? nil }.first
+    }
+
+    /// What was found for an album, under each way it's known.
+    func keep(_ video: URL?, for album: MotionAlbum) {
+        for key in album.keys { known[key] = .some(video) }
     }
 
     /// `artwork` is the cover the player shows. Unless Music says exactly which album is playing,
     /// the moving cover is only used if Apple's still cover for its album looks like it: Spotify's
     /// "Special Edition" and Apple's standard edition can have entirely different covers.
     func load(title: String, artist: String, album: String, albumID: Int?, artwork: NSImage?) {
-        let key = Self.key(artist, album)
-        guard key != self.album else { return }
+        let asked = MotionAlbum(artist: artist, album: album, id: albumID)
+        guard asked.name != self.album else { return }
         // Without the player's cover there's nothing to check against yet; try again once it's in.
         let cover = artwork.flatMap { $0.cgImage(forProposedRect: nil, context: nil, hints: nil) }.map(Self.thumbnail)
         guard albumID != nil || cover != nil else { return }
-        self.album = key
+        self.album = asked.name
         task?.cancel()
         guard !artist.isEmpty, !album.isEmpty else { return }
-        if let cached = cache[key] {
-            found = cached.map { (key, $0) }
-            return
-        }
+        if let video = asked.keys.lazy.compactMap({ self.known[$0] }).first { return keep(video, for: asked) }
         task = Task {
             let lookup = await Self.find(title: title, artist: artist, album: album, albumID: albumID, cover: cover)
-            guard !Task.isCancelled, self.album == key, let lookup else { return }
-            cache[key] = lookup
-            found = lookup.map { (key, $0) }
+            guard !Task.isCancelled, self.album == asked.name, let lookup else { return }
+            keep(lookup, for: asked)
         }
     }
-
-    private static func key(_ artist: String, _ album: String) -> String { artist + "\u{1F}" + album }
 
     private struct Search: Decodable {
         struct Item: Decodable {

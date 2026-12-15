@@ -506,6 +506,9 @@
   the waveform takes on the new cover's colors as it turns. A new song announced
   beside the closed notch still comes out with its cover and name. With Reduce
   Motion on, covers fade, as before.
+- Changed an animated cover to keep playing as the song changes: it turns over
+  while it plays, and an album shown before comes round already playing. A new
+  album's animated cover still fades in once it's found.
 - Added the star's swell and glow, as when a song is saved, when the song
   changes to one that's already a favorite in `Music` while the player shows.
 
