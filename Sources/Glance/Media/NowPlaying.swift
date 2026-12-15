@@ -29,7 +29,11 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var isSong = false
     @Published private(set) var duration: Double = 0
     @Published private(set) var isPlaying = false
-    @Published private(set) var artwork: NSImage?
+    @Published private(set) var artwork: NSImage? { didSet { if artwork !== oldValue { light(by: artwork) } } }
+    /// The cover whose colors light the open player (see `light(by:)`).
+    @Published private(set) var lightArtwork: NSImage?
+    /// The wait for a new song's cover, which the last one's light stays on for.
+    private var lightDue: Task<Void, Never>?
     @Published private(set) var appIcon: NSImage?
     /// The artwork's colors mixed into one, for the glow and the progress bar.
     @Published private(set) var accent = Color.white
@@ -760,6 +764,8 @@ final class NowPlaying: ObservableObject {
         } else if shownArtwork == DJCover.key {
             show(artwork: nil, encoded: nil)
         }
+        // Gone past before its cover came: the next song's cover has the whole wait again.
+        if !sameSong, artwork == nil { light(by: nil) }
         // A song, as opposed to a video, a podcast or an audiobook. Music players say what they
         // play; browsers say nothing, so there it takes an album and square artwork, as music on
         // the web has and videos don't. Past twenty minutes it's a mix, a talk or a show.
@@ -823,6 +829,22 @@ final class NowPlaying: ObservableObject {
         shownArtwork = encoded
         artwork = image
         accent = image.flatMap(Self.accent(of:)) ?? .white
+    }
+
+    /// A new song's title comes first and its cover a moment later, with none in between. The last
+    /// cover's light stays on meanwhile, so it's still where it was when the new colors fade into it:
+    /// gone out and back, the spotlight started its way round the cover over at every song (the
+    /// user, 2026-12-15). It goes out with the music, or once the song turns out to have no cover.
+    private func light(by cover: NSImage?) {
+        lightDue?.cancel()
+        guard cover == nil, lightArtwork != nil, hasMedia else {
+            if lightArtwork !== cover { lightArtwork = cover }
+            return
+        }
+        lightDue = Task {
+            try? await Task.sleep(for: .seconds(CoverTurn.coverWait / NotchMotion.pace))
+            if !Task.isCancelled { lightArtwork = artwork }
+        }
     }
 
     // MARK: Following Music and Spotify directly

@@ -313,4 +313,8 @@ extension NowPlaying {
     func flow(from source: AccentSource) -> ArtworkFlow? {
         (source == .artwork ? artwork : source.nsColor.flatMap { AccentWash.image(for: [$0]) }).flatMap(ArtworkFlow.of)
     }
+
+    /// The colors behind the open player: the cover's, and the last one's while a new song's is on
+    /// its way.
+    var lightFlow: ArtworkFlow? { lightArtwork.flatMap(ArtworkFlow.of) }
 }

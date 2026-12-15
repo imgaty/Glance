@@ -517,6 +517,10 @@
   the camera and the large one faded into each other as both grew. It now
   grows as one picture.
 
+- Fixed the light behind the player going out as the song changed, and the
+  spotlight starting its way round the cover over. It now stays where it is
+  while the new cover's colors blend into it.
+
 - Fixed the progress bar moving in small jumps, twice a second. It now moves
   smoothly.
 

@@ -442,7 +442,7 @@ struct ArtworkLight: View {
     let spread: CGSize
 
     var body: some View {
-        let flow = nowPlaying.flow(from: accentSource)
+        let flow = nowPlaying.lightFlow
         ZStack {
             // The same colors from one cover to the next: a new cover fades in over the last inside
             // them, as Apple's background fades it. They keep moving while the music's paused.

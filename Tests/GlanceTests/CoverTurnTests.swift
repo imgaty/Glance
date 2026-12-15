@@ -58,6 +58,53 @@ struct CoverTurnTests {
         #expect(NowPlaying.backReach == 3)
     }
 
+    /// As a player sends a song: a new one's title comes before its cover, with none in between.
+    private func report(_ title: String, cover: Data?) -> [String: Any] {
+        [
+            "app": "com.apple.Music", "playing": true, "title": title, "artist": "An Artist", "album": "An Album",
+            "duration": 200.0, "elapsed": 0.0, "mediaType": "music", "artwork": cover?.base64EncodedString() ?? "",
+        ]
+    }
+
+    private func cover(_ color: NSColor) throws -> Data {
+        let image = NSImage(size: CGSize(width: 8, height: 8), flipped: false) { square in
+            color.setFill()
+            square.fill()
+            return true
+        }
+        return try #require(image.tiffRepresentation)
+    }
+
+    @Test("The last cover's light stays on until a new song's cover comes, and goes out with the music")
+    func light() throws {
+        let player = NowPlaying(followsPlayers: false)
+        player.apply(report("One", cover: try cover(.red)))
+        let first = try #require(player.artwork)
+        #expect(player.lightArtwork === first)
+
+        player.apply(report("Two", cover: nil))
+        #expect(player.artwork == nil)
+        #expect(player.lightArtwork === first)
+        // Gone past before its cover came.
+        player.apply(report("Three", cover: nil))
+        #expect(player.lightArtwork === first)
+        player.apply(report("Three", cover: try cover(.blue)))
+        #expect(player.artwork != nil && player.artwork !== first)
+        #expect(player.lightArtwork === player.artwork)
+
+        player.apply(report("", cover: nil))
+        #expect(player.lightArtwork == nil)
+    }
+
+    @Test("A song that has no cover puts the light out after the wait")
+    func noLight() async throws {
+        let player = NowPlaying(followsPlayers: false)
+        player.apply(report("One", cover: try cover(.red)))
+        player.apply(report("Two", cover: nil))
+        #expect(player.lightArtwork != nil)
+        try await settle { player.lightArtwork == nil }
+    }
+
     @Test("A new cover's colors come into the bars on a half second spring; the first come at once")
     func newColors() throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 16, height: 16), styleMask: .borderless,

@@ -1151,7 +1151,8 @@ selected output.
 | `Show new apps` | Whether apps that start playing are added turned on |
 
 The background's colors keep turning and bending while music plays and while
-it's paused, and a new song's cover fades in over the last one's colors.
+it's paused, and a new song's cover fades in over the last one's colors. The
+spotlight stays where it is meanwhile, carrying on round the cover.
 Changing `Background` reshapes the same field of color between the full
 background and the spotlight. Choosing `None` fades the light away.
 `Spotlight` circles the cover, shrinking gently before it reaches the camera

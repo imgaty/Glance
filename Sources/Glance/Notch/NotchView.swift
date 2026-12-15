@@ -1261,7 +1261,6 @@ struct NotchView: View {
     /// The tray shown: Glance's own, or the welcome tour's made-up one.
     @Environment(\.tray) private var trayStore
     @Namespace private var hero
-    private let accentSource = AccentSource.artwork
 
     init(model: NotchModel, display: String, background: MusicBackground? = nil) {
         self.model = model
@@ -1335,7 +1334,7 @@ struct NotchView: View {
         // The pointer's swell, and the taller arrival after closing: the outline alone.
         let outline = model.outline
         // With Increase Contrast on, the colors stay, darker (see `contrastDim`).
-        let lit = playerShown && nowPlaying.artwork != nil && background != .none
+        let lit = playerShown && nowPlaying.lightArtwork != nil && background != .none
         let tintsGlass = lit && background == .tint
         // The song's colors tint the glass as it's set, black, clear, blurred or Gradient glass, so
         // what's behind the notch shows through them as it would through the glass; with the notch
@@ -1348,7 +1347,7 @@ struct NotchView: View {
 
         ZStack(alignment: .top) {
             // One persistent field of color reshapes between the background and the spotlight.
-            artworkBackground(m, open: heroOpen && nowPlaying.artwork != nil, onTray: onTray)
+            artworkBackground(m, open: heroOpen && nowPlaying.lightArtwork != nil, onTray: onTray)
             // As wide as the notch is at each step, so what the wings show rides in and out with their
             // ends, as the Dynamic Island's activities do.
             LiveActivityView(restingHeight: closed.height, wing: model.wing, pop: model.pop, swell: swell)
@@ -1441,7 +1440,7 @@ struct NotchView: View {
             NowPlayingView(isVisible: playerShown && !paused, hero: hero)
                 .environment(
                     \.playerOnLight,
-                    lit && background == .tint && !accessibility.increasesContrast && nowPlaying.flow(from: accentSource)?.isLight == true
+                    lit && background == .tint && !accessibility.increasesContrast && nowPlaying.lightFlow?.isLight == true
                 )
                 .frame(width: model.openSize.width, height: model.openSize.height)
                 // Room for the lyrics kept on the tray too: with it gone, the player went right with
