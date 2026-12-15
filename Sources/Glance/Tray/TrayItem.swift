@@ -32,6 +32,9 @@ struct TrayItem: Codable, Identifiable, Equatable {
     var bookmarks: [Data] = []
     /// Files' names, as they were last seen.
     var names: [String] = []
+    /// A file kept on its own, by the name Finder shows: without its extension where Finder hides it,
+    /// as it does a screenshot's and an app's. As last looked (see `Tray.checkFiles`).
+    var shownName: String? = nil
     /// Text and links: the start of the text, enough to show.
     var text: String?
     /// The app it was copied from, by bundle identifier.
@@ -63,10 +66,15 @@ struct TrayItem: Codable, Identifiable, Equatable {
         !kept && date.timeIntervalSince(max(added, released ?? added)) > keep.seconds
     }
 
+    /// What Finder calls a file.
+    static func shownName(of file: URL) -> String {
+        (try? file.resourceValues(forKeys: [.localizedNameKey]))?.localizedName ?? file.lastPathComponent
+    }
+
     /// The name under the item: a file's, or what kind of thing it is.
     var title: String {
         switch kind {
-        case .files: names.count > 1 ? String(localized: "\(names.count) Items") : names.first ?? String(localized: "File")
+        case .files: names.count > 1 ? String(localized: "\(names.count) Items") : shownName ?? names.first ?? String(localized: "File")
         case .image: String(localized: "Image")
         case .link: text.flatMap { URL(string: $0)?.host() }.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? String(localized: "Link")
         case .text: String(localized: "Text")
@@ -159,7 +167,8 @@ struct TrayCapture {
             guard bookmarks.count == urls.count else { return nil }
             return TrayCapture(
                 item: TrayItem(
-                    id: id, added: now, kind: .files, kept: kept, bookmarks: bookmarks, names: urls.map(\.lastPathComponent), app: app,
+                    id: id, added: now, kind: .files, kept: kept, bookmarks: bookmarks, names: urls.map(\.lastPathComponent),
+                    shownName: urls.count == 1 ? TrayItem.shownName(of: urls[0]) : nil, app: app,
                     fingerprint: "files:" + urls.map(\.path).joined(separator: "\n"), source: kept ? .dropped : .copied),
                 data: [])
         }

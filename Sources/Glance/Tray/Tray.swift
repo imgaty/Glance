@@ -150,7 +150,7 @@ final class Tray: ObservableObject {
             TrayCapture(
                 item: TrayItem(
                     id: UUID(), added: .now, kind: .files, kept: false, bookmarks: [bookmark], names: [url.lastPathComponent],
-                    fingerprint: "files:" + path, source: .screenshot),
+                    shownName: TrayItem.shownName(of: url), fingerprint: "files:" + path, source: .screenshot),
                 data: []))
     }
 
@@ -248,7 +248,7 @@ final class Tray: ObservableObject {
             item = old
             item.added = capture.item.added
             item.kept = old.kept || capture.item.kept
-            if capture.item.kind == .files { item.names = capture.item.names }
+            if capture.item.kind == .files { (item.names, item.shownName) = (capture.item.names, capture.item.shownName) }
         } else {
             guard save(capture) else { return }
         }
@@ -327,7 +327,7 @@ final class Tray: ObservableObject {
             TrayCapture(
                 item: TrayItem(
                     id: id, added: .now, kind: .files, kept: true, bookmarks: [bookmark], names: [url.lastPathComponent],
-                    fingerprint: "files:" + url.path, source: .dropped),
+                    shownName: TrayItem.shownName(of: url), fingerprint: "files:" + url.path, source: .dropped),
                 data: []))
     }
 
@@ -493,20 +493,29 @@ final class Tray: ObservableObject {
 
     /// Files that are gone, as to the Trash, go too. Looking for each file can take a while, on a
     /// slow or sleeping disk, so it's done away from the notch, which never waits for it; the
-    /// folder each one is in is noted on the way.
+    /// folder each one is in, and what Finder calls it now, are noted on the way.
     func checkFiles() async {
         let files = items.filter { $0.kind == .files }.map { (id: $0.id, bookmarks: $0.bookmarks) }
         guard !files.isEmpty else { return }
         let found = await Task.detached(priority: .utility) {
-            files.map { file -> (id: UUID, exists: Bool, folder: String?) in
+            files.map { file -> (id: UUID, exists: Bool, folder: String?, name: String?) in
                 let urls = Tray.resolve(file.bookmarks)
+                let name = file.bookmarks.count == 1 ? urls.first.map(TrayItem.shownName) : nil
                 let folder = urls.count == 1 ? FileManager.default.displayName(atPath: urls[0].deletingLastPathComponent().path) : nil
-                return (file.id, !urls.isEmpty, folder)
+                return (file.id, !urls.isEmpty, folder, name)
             }
         }.value
         var folders = self.folders
         for file in found { folders[file.id] = file.folder }
         if folders != self.folders { self.folders = folders }
+        var named = items
+        for file in found {
+            if let name = file.name, let index = named.firstIndex(where: { $0.id == file.id }) { named[index].shownName = name }
+        }
+        if named != items {
+            items = named
+            store()
+        }
         discard(ids: Set(found.filter { !$0.exists }.map(\.id)))
     }
 

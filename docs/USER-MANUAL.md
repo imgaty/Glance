@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 14 December 2026`
+`Created: 11 October 2026` | `Last updated: 15 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -462,11 +462,12 @@ on clear glass.
 
 The tray keeps the files you drop on the notch, what you copy, and your
 screenshots and screen recordings, newest first, as Finder shows files: each
-item's icon, with its name under it. Copied text shows as a page of its first
-words, and a link as its site's icon, with where on the site it goes under the
-site's name. Open it with ⌥⇧2, or switch to it from the player. Dragging a file,
-or anything else the tray takes, near the notch and holding it there a moment
-opens it too, ready for the drop, without reaching the top edge.
+item's icon, with the name Finder shows under it. Copied text shows as a page of
+its first words, and a link as a web page's file, with where on the site it goes
+under the site's name. Several files kept together show as a stack of the first
+three. Open it with ⌥⇧2, or switch to it from the player. Dragging a file, or
+anything else the tray takes, near the notch and holding it there a moment opens
+it too, ready for the drop, without reaching the top edge.
 
 <img src="../assets/screenshots/tray.png"
      width="450"
@@ -494,12 +495,10 @@ opens it too, ready for the drop, without reaching the top edge.
 
 Something dragged onto the notch from another app gets two places to go:
 `Keep in Tray` and `AirDrop`. Each lights up only while the drag is over it.
-To send items already in the tray, right-click
-them and choose Share, which has AirDrop. A link shows its site's icon, which
-Glance fetches from the site, as Messages does. Asking Siri something in the
-**Ask Siri** field of an item's menu keeps the notch open while Siri's panel is
-up, so Siri can see the tray; it closes when Siri's panel does, unless the
-pointer is on it.
+To send items already in the tray, right-click them and choose Share, which has
+AirDrop. Asking Siri something in the **Ask Siri** field of an item's menu keeps
+the notch open while Siri's panel is up, so Siri can see the tray; it closes
+when Siri's panel does, unless the pointer is on it.
 
 Files stay where they are; the tray only points to them, and follows them if
 they move. If a file is deleted, it leaves the tray too.

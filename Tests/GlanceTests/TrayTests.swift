@@ -53,17 +53,6 @@ struct TrayTests {
         #expect(!TrayCapture.isLink("apple"))
     }
 
-    @Test("A link's preview asks only its site's home page, never the address copied")
-    func linkPreviewSite() throws {
-        let magic = try #require(
-            TrayCapture.make(
-                from: pasteboard { $0.setString("https://user:secret@accounts.example.com:8443/login/confirm?token=abc#now", forType: .string) },
-                kept: false))
-        #expect(LinkPreviews.site(of: magic.item)?.absoluteString == "https://accounts.example.com:8443/")
-        let plain = try #require(TrayCapture.make(from: pasteboard { $0.setString("https://www.apple.com/macos/", forType: .string) }, kept: false))
-        #expect(LinkPreviews.site(of: plain.item)?.absoluteString == "https://www.apple.com/")
-    }
-
     @Test("Passwords and other private copies are never kept", arguments: Array(TrayCapture.privateTypes))
     func privateCopies(type: String) {
         let board = pasteboard {
@@ -223,9 +212,84 @@ struct TrayTests {
         // Looked for away from the main thread, which notes the folder it's in on the way.
         await tray.checkFiles()
         #expect(tray.folders[tray.items[0].id] == folder.lastPathComponent)
+        #expect(tray.items[0].title == "Moved.txt")
         try FileManager.default.removeItem(at: moved)
         await tray.checkFiles()
         #expect(tray.items.isEmpty)
+    }
+
+    @Test("A file is called what Finder calls it: without its extension where Finder hides it")
+    func shownNames() async throws {
+        let folder = URL.cachesDirectory.appending(path: "dev.vibe.Glance.tests/GlanceTrayNames-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var hidden = folder.appending(path: "Screenshot.png"), app = URLResourceValues()
+        let shown = folder.appending(path: "Photo.png")
+        for file in [hidden, shown] { try Data("x".utf8).write(to: file) }
+        app.hasHiddenExtension = true
+        try hidden.setResourceValues(app)
+        let tray = tray()
+        tray.drop(pasteboard { $0.writeObjects([hidden, shown] as [NSURL]) })
+        #expect(tray.items.map(\.title) == ["Screenshot", "Photo.png"])
+        // The file's whole name is still known, and its kind with it.
+        #expect(tray.items.map(\.names) == [["Screenshot.png"], ["Photo.png"]])
+        // Changed in Finder since.
+        app.hasHiddenExtension = false
+        try hidden.setResourceValues(app)
+        await tray.checkFiles()
+        #expect(tray.items.map(\.title) == ["Screenshot.png", "Photo.png"])
+    }
+
+    @Test("Items kept before their shown names were still open, by their files' names")
+    func olderItems() throws {
+        let saved = """
+            {"id":"\(UUID().uuidString)","added":0,"kind":"files","kept":true,"bookmarks":[],"names":["Old.png"],"types":[],"files":[],"fingerprint":"files:/Old.png"}
+            """
+        #expect(try JSONDecoder().decode(TrayItem.self, from: Data(saved.utf8)).title == "Old.png")
+    }
+
+    @Test("Each kind of item has the picture Finder gives it: a text's page, a web page's file, and one for each of a group's first three files")
+    func pictures() async throws {
+        let folder = URL.cachesDirectory.appending(path: "dev.vibe.Glance.tests/GlanceTrayPictures-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tray = tray()
+        let text = try #require(TrayCapture.make(from: pasteboard { $0.setString("Dinner on Friday", forType: .string) }, kept: false))
+        let link = try #require(TrayCapture.make(from: pasteboard { $0.setString("https://example.com", forType: .string) }, kept: false))
+        let files = (0..<4).map { folder.appending(path: "Note \($0).txt") }
+        for file in files { try Data("x".utf8).write(to: file) }
+        let group = try #require(TrayCapture.make(from: pasteboard { $0.writeObjects(files as [NSURL]) }, kept: false))
+        for capture in [text, link, group] { tray.add(capture) }
+        #expect(text.item.types.first == NSPasteboard.PasteboardType.string.rawValue)
+        for (capture, count) in [(text, 1), (link, 1), (group, 3)] {
+            let pictures = await TrayThumbnails.images(for: capture.item, in: tray, side: 64)
+            #expect(pictures.count == count)
+            #expect(pictures.allSatisfy { $0.size == CGSize(width: 64, height: 64) })
+            // Made once.
+            #expect(TrayThumbnails.cached(capture.item) == pictures)
+        }
+        // The words are there: their page isn't the one a file of no known kind has.
+        let unknown = folder.appending(path: "Unknown")
+        try Data([0, 1, 2, 255]).write(to: unknown)
+        let other = try #require(TrayCapture.make(from: pasteboard { $0.writeObjects([unknown as NSURL]) }, kept: false))
+        let blank = await TrayThumbnails.images(for: other.item, in: tray, side: 64)
+        #expect(blank.first?.tiffRepresentation != TrayThumbnails.cached(text.item)?.first?.tiffRepresentation)
+    }
+
+    @Test("A group is stacked as Finder stacks files: the front one straight and smallest, the others turned 5 to 10 degrees, one each way")
+    func stack() {
+        for _ in 0..<20 {
+            let seed = UUID()
+            let three = (0..<3).map { FileStack.place(of: $0, among: 3, seed: seed) }
+            #expect(three.map(\.scale) == [0.85, 0.94, 1])
+            #expect(three[0].angle == 0)
+            #expect((-10 ... -5).contains(three[1].angle))
+            #expect((5...10).contains(three[2].angle))
+            let two = (0..<2).map { FileStack.place(of: $0, among: 2, seed: seed) }
+            #expect(two.map(\.scale) == [0.85, 1])
+        }
+        let alone = FileStack.place(of: 0, among: 1, seed: UUID())
+        #expect(alone.scale == 1 && alone.angle == 0)
     }
 
     @Test("The arrow keys choose the next item or the one before, and Shift a run, as in Finder")

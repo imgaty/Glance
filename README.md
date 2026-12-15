@@ -9,8 +9,7 @@ is playing, in almost any app, and the files and copies you want close at hand,
 right there on the notch. It's built to look and feel like part of macOS.
 
 Glance works mostly offline. Only a few things need the internet: lyrics,
-animated covers, songwriter credits, link previews in the tray, and a daily
-check for updates.
+animated covers, songwriter credits, and a daily check for updates.
 
 <br>
 

@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 14 December 2026`
+`Created: 11 October 2026` | `Last updated: 15 December 2026`
 
 <br>
 
@@ -796,6 +796,15 @@
   document shows its contents with Finder's own edge, corners and shadow. A
   selected item has Finder's gray square behind its icon, and its name on your
   accent color, line by line.
+- Changed the rest of the tray's items to Finder's look too: copied text is the
+  page a text file of it would be, a link is a web page's file, several files
+  kept together are stacked as on the desktop, and aliases, files with their own
+  icon and files of an unknown kind look as they do in Finder. Files go by the
+  name Finder shows, without an extension it hides, and each of a group's files
+  is dragged out as itself.
+- Changed links in the tray to no longer fetch their site's icon, so the tray
+  needs no internet.
+- Changed the ends of a tray with more than fits to fade out softly.
 - Changed the empty tray to its symbol beside its words, in the middle of the
   notch, with the title in white and the line under it in gray, as the
   player's title and artist are.

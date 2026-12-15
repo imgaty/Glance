@@ -6,100 +6,48 @@
 //
 
 import AppKit
-import LinkPresentation
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// An item's icon, as Finder shows it. A picture or a document is Quick Look's picture of what's in
-/// it, asked for as Finder asks, so it comes with Finder's edge, corners and shadow, placed in its
-/// square as Finder places it; anything else, its icon. Copied text is a page of its words, as
-/// Finder shows a text file, so two notes never look alike; a link is its site's icon where the site
-/// has a sharp one, or a web location. Several files kept together are a pile. An icon fills its
-/// square, and a site's icon, shaped like an app's, sits in the middle of it, as an app icon sits on
-/// Apple's icon grid.
+/// An item's icon, as Finder shows it: a picture or a document is Quick Look's picture of what's in
+/// it, with Finder's edge, corners and shadow; anything else, its icon (see `TrayThumbnails`). Copied
+/// text is the page a text file of it would be, and a link, a web page's file. Several files kept
+/// together are a stack.
 struct TrayItemPicture: View {
     let item: TrayItem
     let tray: Tray
     let side: CGFloat
-    @State private var thumbnail: NSImage?
-    @State private var link: LinkPreview?
+    @State private var images: [NSImage]?
 
-    /// Drawn at once from what's already made, so nothing flickers in, and so a picture of it, as
-    /// for a drag, has it too.
+    /// Drawn at once from what's already made, so nothing flickers in.
     init(item: TrayItem, tray: Tray, side: CGFloat) {
         self.item = item
         self.tray = tray
         self.side = side
-        _thumbnail = State(initialValue: TrayThumbnails.cached(item))
-        _link = State(initialValue: LinkPreviews.cached(item))
+        _images = State(initialValue: TrayThumbnails.cached(item))
     }
 
     var body: some View {
-        picture
-            .frame(width: side, height: side, alignment: .bottom)
-            .task(id: item.id) {
-                if item.kind == .link {
-                    link = LinkPreviews.cached(item)
-                    if link == nil { link = await LinkPreviews.preview(for: item) }
-                    return
-                }
-                guard item.kind != .text else { return }
-                thumbnail = TrayThumbnails.cached(item)
-                if thumbnail == nil { thumbnail = await TrayThumbnails.image(for: item, in: tray, side: 64) }
+        let count = item.kind == .files ? min(max(item.names.count, 1), TrayThumbnails.most) : 1
+        ZStack {
+            // The first in front.
+            ForEach((0..<count).reversed(), id: \.self) { index in
+                let place = FileStack.place(of: index, among: count, seed: item.id)
+                Image(nsImage: image(at: index)).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                    .scaleEffect(place.scale)
+                    .rotationEffect(.degrees(place.angle))
             }
-    }
-
-    @ViewBuilder private var picture: some View {
-        switch item.kind {
-        case .text:
-            TextPage(text: item.text ?? "", side: side)
-        case .link:
-            if let site = link?.icon, Self.isSharp(site) {
-                let shape = RoundedRectangle(cornerRadius: side * 0.18, style: .continuous)
-                Image(nsImage: site).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                    .frame(width: side * 0.8, height: side * 0.8)
-                    .clipShape(shape)
-                    .overlay { shape.strokeBorder(.white.opacity(0.15), lineWidth: 0.5) }
-                    // Centered, with as much room above as below, so a selection's square sits
-                    // evenly around it.
-                    .frame(width: side, height: side)
-            } else {
-                icon(Self.location)
-            }
-        case .files where item.names.count > 1:
-            // The next two behind the first, askew, as files pile on the desktop.
-            ZStack(alignment: .bottom) {
-                ForEach(Array(item.names.dropFirst().prefix(2).enumerated().reversed()), id: \.offset) { index, name in
-                    icon(Self.icon(for: name))
-                        .scaleEffect(0.86, anchor: .bottom)
-                        .rotationEffect(.degrees(index == 0 ? -9 : 8), anchor: .bottom)
-                }
-                single
-            }
-        case .files, .image:
-            single
+        }
+        .frame(width: side, height: side)
+        .task(id: item.id) {
+            images = TrayThumbnails.cached(item)
+            if images == nil { images = await TrayThumbnails.images(for: item, in: tray, side: 64) }
         }
     }
 
-    /// Quick Look's picture fills the square as it comes, edged and placed in it as Finder shows it.
-    private var single: some View {
-        icon(thumbnail ?? Self.icon(for: item.names.first))
-    }
-
-    private func icon(_ image: NSImage) -> some View {
-        Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
-    }
-
-    private static let location = NSWorkspace.shared.icon(for: UTType("com.apple.web-internet-location") ?? .url)
-
-    private static func icon(for name: String?) -> NSImage {
-        let ext = ((name ?? "") as NSString).pathExtension
-        return NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data)
-    }
-
-    /// Big enough to show at an icon's size without blurring.
-    private static func isSharp(_ image: NSImage) -> Bool {
-        (image.representations.map(\.pixelsWide).max() ?? 0) >= 64
+    private func image(at index: Int) -> NSImage {
+        if let images, images.indices.contains(index) { return images[index] }
+        return TrayThumbnails.icon(of: item, at: index)
     }
 
     // MARK: Names
@@ -146,81 +94,17 @@ struct TrayItemPicture: View {
     }
 }
 
-/// Copied text as a page of its first words, as Finder draws a text file, so two notes never look
-/// alike: a sheet of paper, as tall as a document's preview, with the words small and dark at its top.
-private struct TextPage: View {
-    let text: String
-    let side: CGFloat
-
-    var body: some View {
-        let height = side * 0.88, width = height * 0.77
-        Text(text)
-            .font(.system(size: side * 0.1))
-            .foregroundStyle(Color(white: 0.25))
-            .frame(width: width - side * 0.12, height: height - side * 0.12, alignment: .topLeading)
-            .clipped()
-            .frame(width: width, height: height)
-            .background(.white)
-            .overlay { Rectangle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
-            .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
-            .padding(.bottom, side * 0.06)
-            .accessibilityHidden(true)
-    }
-}
-
-/// A link's site's icon, as macOS's link previews show it.
-struct LinkPreview {
-    var icon: NSImage?
-}
-
-/// Link previews, fetched once for each site, as Messages fetches a link's, and kept while Glance
-/// runs. Only the site's home page is asked, never the address copied: a link can do something
-/// just by being opened, like a sign-in or unsubscribe link, which works only once.
-@MainActor
-enum LinkPreviews {
-    private static var previews: [URL: LinkPreview] = [:]
-    private static var fetching: [URL: Task<LinkPreview, Never>] = [:]
-
-    static func cached(_ item: TrayItem) -> LinkPreview? { site(of: item).flatMap { previews[$0] } }
-
-    static func preview(for item: TrayItem) async -> LinkPreview? {
-        guard let site = site(of: item) else { return nil }
-        if let preview = previews[site] { return preview }
-        let task =
-            fetching[site]
-            ?? Task {
-                let provider = LPMetadataProvider()
-                provider.timeout = 6
-                guard let metadata = try? await provider.startFetchingMetadata(for: site) else { return LinkPreview() }
-                var preview = LinkPreview()
-                if let icon = metadata.iconProvider { preview.icon = await load(icon) }
-                return preview
-            }
-        fetching[site] = task
-        let preview = await task.value
-        fetching[site] = nil
-        previews[site] = preview
-        return preview
-    }
-
-    /// The home page of the link's site: its scheme, host and port, and nothing of the rest.
-    static func site(of item: TrayItem) -> URL? {
-        guard let address = item.text, let link = URLComponents(string: address), let host = link.encodedHost, !host.isEmpty else {
-            return nil
-        }
-        var site = URLComponents()
-        site.scheme = link.scheme
-        site.encodedHost = host
-        site.port = link.port
-        site.path = "/"
-        return site.url
-    }
-
-    private static func load(_ provider: NSItemProvider) async -> NSImage? {
-        await withCheckedContinuation { continuation in
-            _ = provider.loadObject(ofClass: NSImage.self) { image, _ in
-                continuation.resume(returning: image as? NSImage)
-            }
-        }
+/// Files stacked as Finder stacks them on the desktop: the first three, each turned about its middle.
+/// The one at the back is whole and the ones before it a little smaller, the front one straight and
+/// the others turned 5 to 10 degrees, one each way.
+enum FileStack {
+    /// How large the file at `index` is and how far it's turned, clockwise, the front one being 0.
+    /// Finder picks the angles at random; here they come from the item, so it's drawn the same each
+    /// time.
+    static func place(of index: Int, among count: Int, seed: UUID) -> (scale: CGFloat, angle: Double) {
+        let scale = index == count - 1 ? 1 : index == 0 ? 0.85 : 0.94
+        guard index > 0 else { return (scale, 0) }
+        let turn = 5 + 5 * Double(index == 1 ? seed.uuid.0 : seed.uuid.1) / 255
+        return (scale, index == 1 ? -turn : turn)
     }
 }

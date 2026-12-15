@@ -540,27 +540,43 @@ private struct DropZone<Glyph: View>: View {
     }
 }
 
-/// The row's mask: solid, but for a short fade at each end there's more past.
+/// The row's mask: solid, but for a soft fade at each end there's more past, so that what goes on
+/// past the notch's edge fades into it, as content fades where it meets the glass, rather than being
+/// cut there.
 private struct EdgeFade: View {
     let start: Bool
     let end: Bool
+    /// How far in from each end it fades: most of the half item the row shows past its fourth, which
+    /// still shows the row goes on, and none of the fourth.
+    static let width: CGFloat = 40
 
     var body: some View {
         HStack(spacing: 0) {
             ZStack {
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                Self.ramp(startPoint: .leading, endPoint: .trailing)
                 Color.black.opacity(start ? 0 : 1)
             }
-            .frame(width: 16)
+            .frame(width: Self.width)
             Color.black
             ZStack {
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                Self.ramp(startPoint: .trailing, endPoint: .leading)
                 Color.black.opacity(end ? 0 : 1)
             }
-            .frame(width: 16)
+            .frame(width: Self.width)
         }
         .animation(.easeOut(duration: 0.18), value: start)
         .animation(.easeOut(duration: 0.18), value: end)
+    }
+}
+
+extension EdgeFade {
+    /// Clear at the edge to solid inward, eased at both ends, so the fade has no line where it starts.
+    static func ramp(startPoint: UnitPoint, endPoint: UnitPoint) -> LinearGradient {
+        let stops = (0...12).map { step in
+            let t = Double(step) / 12
+            return Gradient.Stop(color: .black.opacity(t * t * (3 - 2 * t)), location: t)
+        }
+        return LinearGradient(stops: stops, startPoint: startPoint, endPoint: endPoint)
     }
 }
 

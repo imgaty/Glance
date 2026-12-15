@@ -58,8 +58,10 @@ final class TileInteractionView: NSView, NSDraggingSource {
         let side = Shelf.icon
         goingOut = Set(tray.targets(of: item).map(\.id))
         for target in tray.targets(of: item) {
-            let picture = TrayThumbnails.cached(target) ?? TileDrag.picture(for: target, in: tray)
-            for writer in TileDrag.writers(for: target, in: tray) {
+            let pictures = TrayThumbnails.cached(target) ?? []
+            for (index, writer) in TileDrag.writers(for: target, in: tray).enumerated() {
+                // Each of a group's files as itself.
+                let picture = pictures.indices.contains(index) ? pictures[index] : TrayThumbnails.icon(of: target, at: index)
                 let dragging = NSDraggingItem(pasteboardWriter: writer)
                 // Fanned a little, as Finder fans files dragged together.
                 let step = CGFloat(min(items.count, 4)) * 3
@@ -130,14 +132,6 @@ enum TileDrag {
         case .files, .image: tray.files(of: [item]).map { $0 as NSURL }
         case .link, .text: tray.writers(for: item)
         }
-    }
-
-    /// Without a thumbnail, as text and links are, an item is dragged as the tray draws it: a note
-    /// as its page of words, a link as its site's icon.
-    static func picture(for item: TrayItem, in tray: Tray) -> NSImage {
-        let renderer = ImageRenderer(content: TrayItemPicture(item: item, tray: tray, side: Shelf.icon).environment(\.colorScheme, .dark))
-        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
-        return renderer.nsImage ?? NSImage(size: CGSize(width: Shelf.icon, height: Shelf.icon))
     }
 }
 
