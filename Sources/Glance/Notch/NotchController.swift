@@ -280,6 +280,8 @@ final class NotchController {
 
     var screenFrame: CGRect { screen.frame }
     var screenID: String { screen.notchID }
+    /// Nothing that comes would be seen in it.
+    var hidden: Bool { fullScreen || locked }
     var hidesInFullScreen: Bool { Preferences.hidesInFullScreen(screen.notchID, builtIn: screen.isBuiltIn) }
 
     /// The notch at rest on a display: the camera housing's own size where there is one; otherwise a
@@ -432,7 +434,10 @@ final class NotchController {
             MainActor.assumeIsolated { self?.lostKeys() }
         }
 
-        alertWatch = Activities.shared.$alert.removeDuplicates().sink { [weak self] alert in
+        // What's announced, and what comes and goes beside the camera, show on one display only (see
+        // `ActivityDisplay`).
+        let display = screen.notchID, place = ActivityDisplay.shared
+        alertWatch = Activities.shared.alert(on: display).sink { [weak self] alert in
             MainActor.assumeIsolated { self?.show(alert) }
         }
         // Clock's timer and stopwatch (see `ClockActivity`).
@@ -446,11 +451,15 @@ final class NotchController {
             MainActor.assumeIsolated { self?.model.timerName = title }
         }
         // A call (see `CallWatch`), refitting as its time gains a digit.
-        callWatch = CallWatch.shared.$call.removeDuplicates().sink { [weak self] call in
-            MainActor.assumeIsolated { self?.show(call: call) }
-        }
+        callWatch = CallWatch.shared.$call.combineLatest(place.notches)
+            .map { call, _ in Self.call(call, on: display) }
+            .removeDuplicates()
+            .sink { [weak self] call in
+                MainActor.assumeIsolated { self?.show(call: call) }
+            }
         // The screen or a voice memo being recorded (see `ScreenRecordingWatch` and `VoiceMemoWatch`).
-        recordingWatch = ScreenRecordingWatch.shared.$recording.combineLatest(VoiceMemoWatch.shared.$memo)
+        recordingWatch = ScreenRecordingWatch.shared.$recording.combineLatest(VoiceMemoWatch.shared.$memo, place.notches)
+            .map { screen, memo, _ in (Self.recording(screen, on: display), memo) }
             .removeDuplicates { $0 == $1 }
             .sink { [weak self] screen, memo in
                 MainActor.assumeIsolated { self?.show(screen: screen, memo: memo) }
@@ -487,19 +496,26 @@ final class NotchController {
             }
         }
         // A file coming in over AirDrop (see `AirDropWatch`).
-        airDropWatch = AirDropWatch.shared.$transfer.removeDuplicates().sink { [weak self] transfer in
-            MainActor.assumeIsolated { self?.show(airdrop: transfer) }
-        }
+        airDropWatch = AirDropWatch.shared.$transfer.combineLatest(place.notches)
+            .map { transfer, _ in transfer.flatMap { place.shows(.airdrop, $0.id, on: display) ? $0 : nil } }
+            .removeDuplicates()
+            .sink { [weak self] transfer in
+                MainActor.assumeIsolated { self?.show(airdrop: transfer) }
+            }
 
         alarmWatch = AlarmActivity.shared.$shown.removeDuplicates().sink { [weak self] shown in
             MainActor.assumeIsolated { self?.show(alarm: shown) }
         }
 
-        shortcutWatch = ShortcutActivity.shared.$shown.removeDuplicates().sink { [weak self] shown in
-            MainActor.assumeIsolated { self?.show(shortcut: shown) }
-        }
+        shortcutWatch = ShortcutActivity.shared.$shown.combineLatest(place.notches)
+            .map { shown, _ in shown.flatMap { place.shows(.shortcut, $0.run.id, on: display) ? $0 : nil } }
+            .removeDuplicates()
+            .sink { [weak self] shown in
+                MainActor.assumeIsolated { self?.show(shortcut: shown) }
+            }
 
-        recognitionWatch = MusicRecognitionActivity.shared.$state.combineLatest(MusicRecognitionActivity.shared.$identity)
+        recognitionWatch = MusicRecognitionActivity.shared.$state.combineLatest(MusicRecognitionActivity.shared.$identity, place.notches)
+            .map { state, identity, _ in Self.recognition(state, identity, on: display) }
             .removeDuplicates { $0 == $1 }
             .sink { [weak self] state, identity in
                 MainActor.assumeIsolated { self?.show(recognition: state, identity: identity) }
@@ -620,6 +636,35 @@ final class NotchController {
                     self.showActivity(self.nowPlaying.isPlaying, immediately: true)
                 }
             }
+    }
+
+    /// A recording shows on every display, and what came of it only on the one in focus as it ends.
+    private static func recording(_ recording: ScreenRecording?, on display: String) -> ScreenRecording? {
+        guard recording?.hasEnded == true else {
+            ActivityDisplay.shared.ended(.recordingResult)
+            return recording
+        }
+        return ActivityDisplay.shared.shows(.recordingResult, on: display) ? recording : nil
+    }
+
+    /// Searching again stays where the last search showed, until it's put away.
+    private static func recognition(
+        _ state: MusicRecognitionActivity.State, _ identity: UUID?, on display: String
+    ) -> (MusicRecognitionActivity.State, UUID?) {
+        guard state != .idle else {
+            ActivityDisplay.shared.ended(.recognition)
+            return (state, identity)
+        }
+        return ActivityDisplay.shared.shows(.recognition, on: display) ? (state, identity) : (.idle, nil)
+    }
+
+    /// A call shows on every display, and while it rings only on the one in focus as it came.
+    private static func call(_ call: CallShown?, on display: String) -> CallShown? {
+        guard call?.rings == true else {
+            ActivityDisplay.shared.ended(.ringing)
+            return call
+        }
+        return ActivityDisplay.shared.shows(.ringing, on: display) ? call : nil
     }
 
     /// Brought on screen: softly, or, as the notch is turned on, out of where it went when it was
@@ -824,7 +869,7 @@ final class NotchController {
             }
         }
         guard alert == nil else { return }
-        if let page = reopening, Activities.shared.waiting.isEmpty {
+        if let page = reopening, !Activities.shared.nextShows(on: screenID) {
             reopening = nil
             if openZone.contains(NSEvent.mouseLocation) {
                 holdUntilExit = false

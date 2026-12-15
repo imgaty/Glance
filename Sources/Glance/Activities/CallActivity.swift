@@ -1563,7 +1563,8 @@ final class CallWatch: ObservableObject {
         if next?.rings == true, before?.rings != true, let next {
             Activities.shared.post(
                 NotchAlert(
-                    kind: .incomingCall, content: .incomingCall(next), spoken: String(localized: "\(next.name), incoming call"), stays: true))
+                    kind: .incomingCall, content: .incomingCall(next), spoken: String(localized: "\(next.name), incoming call"), stays: true,
+                    display: ActivityDisplay.shared.place(of: .ringing)))
         } else if next?.rings != true {
             Activities.shared.dismiss(.incomingCall)
         }

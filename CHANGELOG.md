@@ -10,6 +10,12 @@
 
 ### Live Activities
 
+- Changed what comes and goes to show on one display only, with more than one:
+  the battery, devices connecting, a Focus change, the volume and the
+  brightness, a call coming in, AirDrop, song searches, shortcuts and where a
+  recording was saved show on the display in focus, and stay there until
+  they're over, even if you move to another. Music, timers, the stopwatch,
+  alarms, calls, recordings and a shared screen still show on every display.
 - Changed what needs you to open the notch by itself: `No song found.`,
   microphone access off or restricted, music recognition offline or failing, a
   shortcut that couldn't finish, and AirPods or their case running low, which

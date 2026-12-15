@@ -53,6 +53,37 @@ enum NotchSpace {
             })
     }
 
+    /// The display in focus, by its identifier: the one whose menu bar is lit, where the window in use
+    /// is and new ones open. With one set of Spaces for every display only the main one has a menu
+    /// bar, so there it's the display most of the window in front is on.
+    static func focusedDisplay() -> String? {
+        guard NSScreen.screensHaveSeparateSpaces else { return displayOfFrontWindow() ?? NSScreen.main?.notchID }
+        guard let calls, let copyFocused else { return NSScreen.main?.notchID }
+        return copyFocused(calls.connection())?.takeRetainedValue() as String? ?? NSScreen.main?.notchID
+    }
+
+    private static func displayOfFrontWindow() -> String? {
+        guard let app = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+            let window = windows.first(where: { $0[kCGWindowOwnerPID as String] as? Int32 == app && $0[kCGWindowLayer as String] as? Int == 0 }),
+            let bounds = window[kCGWindowBounds as String], let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary)
+        else { return nil }
+        let screens = NSScreen.screens
+        return mostCovered(by: frame, of: screens.map(\.frame)).map { screens[$0].notchID }
+    }
+
+    /// Which of the screens most of a window is on; nil if it's on none. A window's bounds have their
+    /// origin at the top left of the main screen, the first.
+    nonisolated static func mostCovered(by window: CGRect, of screens: [CGRect]) -> Int? {
+        guard let main = screens.first else { return nil }
+        let window = CGRect(x: window.minX, y: main.maxY - window.maxY, width: window.width, height: window.height)
+        let covered = screens.map { screen in
+            let shared = screen.intersection(window)
+            return shared.isNull ? 0 : shared.width * shared.height
+        }
+        return covered.indices.max { covered[$0] < covered[$1] }.flatMap { covered[$0] > 0 ? $0 : nil }
+    }
+
     /// Whether WindowServer is sliding from one Space to another on a display, by its identifier.
     /// Until it's done, nothing drawn above the Spaces in the meantime shows, so a change made then
     /// plays unseen and only its end appears.
@@ -70,6 +101,12 @@ enum NotchSpace {
     private static let copySpaces: CopySpaces? = {
         guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return nil }
         return dlsym(skyLight, "SLSCopyManagedDisplaySpaces").map { unsafeBitCast($0, to: CopySpaces.self) }
+    }()
+
+    private typealias CopyFocused = @convention(c) (Int32) -> Unmanaged<CFString>?
+    private static let copyFocused: CopyFocused? = {
+        guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return nil }
+        return dlsym(skyLight, "SLSCopyActiveMenuBarDisplayIdentifier").map { unsafeBitCast($0, to: CopyFocused.self) }
     }()
 
     private typealias IsAnimating = @convention(c) (Int32, CFString) -> Bool

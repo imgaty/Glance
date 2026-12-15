@@ -578,6 +578,9 @@ final class NotchManager {
         Preferences.showEveryLiveActivity()
         LiveActivityPlace.apply()
         Preferences.registerDefaults()
+        let place = ActivityDisplay.shared
+        place.focused = { NotchSpace.focusedDisplay() }
+        place.inSight = { [weak self] display in self?.controllers.first { $0.screenID == display }?.hidden != true }
         reload()
         Activities.shared.holding = { [weak self] in self?.controllers.contains(where: \.holdsAlert) == true }
 
@@ -653,12 +656,15 @@ final class NotchManager {
         guard defaults.bool(forKey: Preferences.notchEnabled) else {
             previous.forEach { $0.tearDown(collapsing: switching) }
             controllers = []
+            place([])
             return
         }
         Preferences.migrateExternalDisplays(NSScreen.screens.filter { !$0.isBuiltIn }.map(\.notchID), defaults: defaults)
         let hidden = Set((defaults.string(forKey: Preferences.notchHiddenDisplays) ?? "").split(separator: ",").map(String.init))
         let screens = NSScreen.screens
         let wanted = screens.filter { $0.isBuiltIn || !hidden.contains($0.notchID) }
+        // Before any new notch is made, so each starts with only what's its own.
+        place(wanted.map(\.notchID))
         controllers = wanted.compactMap { screen in
             Preferences.seed(screen.notchID)
             let configuration = NotchController.configuration(on: screen)
@@ -672,6 +678,13 @@ final class NotchManager {
         updateFullScreen()
         updateLock()
         pointerMoved()
+    }
+
+    /// The displays with a notch, for what shows on only one of them (see `ActivityDisplay`).
+    private func place(_ notches: [String]) {
+        guard ActivityDisplay.shared.notches.value != notches else { return }
+        ActivityDisplay.shared.notches.send(notches)
+        Activities.shared.displaysChanged(to: notches)
     }
 
     func refreshFullScreen() { updateFullScreen() }

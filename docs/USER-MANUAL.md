@@ -606,6 +606,16 @@ A live activity shows in the notch whatever app is in front, the app it comes
 from included: a call while you're in its app, a timer or the stopwatch in
 `Clock`, a voice memo in `Voice Memos` and a shortcut as it runs in `Shortcuts`.
 
+With more than one display, what goes on for a while shows on every display's
+notch: music, a timer or the stopwatch, an alarm, a call you're on, a voice
+memo, and the screen being recorded or shared. So do a timer that's done and an
+alarm ringing. What comes and goes shows only on the display in focus, the one
+you're working on: the battery, a device connecting or running low, a Focus
+change, the volume and the brightness, a call coming in, AirDrop, a song search,
+a shortcut, and what came of a recording. It stays there until it's over, even
+if you move to another display, and the next one shows where you are by then. If
+that display has no notch, or hides it in full screen, another display shows it.
+
 ### What the Mac announces
 
 As the iPhone's Dynamic Island does, the closed notch widens for a few seconds,
@@ -1271,6 +1281,9 @@ With more than one display, choose one at the top of the page. Both switches
 apply to that display. Each external display has one switch to show its notch;
 there is no separate master switch. A new external display starts with
 `Hide in full screen` on; an explicit choice for it is kept.
+
+Some live activities show on every display, and others only on the one in focus:
+see [Live Activities](#live-activities).
 
 Turning on **Show notch on external display** slides the empty housing down
 from the display edge before its Live Activities appear. Reduce Motion skips

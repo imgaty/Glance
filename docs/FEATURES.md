@@ -54,7 +54,8 @@ their buttons, and shows the screen or a voice memo being recorded, with a
 button to stop it, and the screen shared by another app in place of macOS's
 pill in the menu bar. With several at once, the first keeps the left of the
 notch and the second goes in a bubble of its own off the right, as on the
-iPhone.
+iPhone. With more than one display, music, timers, calls and recordings show on
+all of them, and what comes and goes only on the one in focus.
 Clock alarms appear when an identifiable ringing alert is available, with the
 actions that alert actually offers. Focus changes appear as short
 announcements, and the volume and the brightness show as you press their keys.

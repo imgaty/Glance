@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
 
 /// A moment the Mac announces beside the camera, drawn as the iPhone's Dynamic Island draws its
@@ -19,6 +20,8 @@ struct NotchAlert: Identifiable, Equatable {
         var runsLow: Bool { self == .deviceBattery || self == .caseBattery }
         /// With a button of its own to reach, which a timed one can't take away.
         var hasButton: Bool { self == .lowBattery }
+        /// A timer or an alarm going off, which shows on every display, as it did while it ran.
+        var showsEverywhere: Bool { self == .timerDone || self == .alarm }
     }
 
     /// What shows on either side of the camera.
@@ -75,6 +78,9 @@ struct NotchAlert: Identifiable, Equatable {
     var waitsToBeReached: Bool { kind.hasButton }
     /// A device's name, as it extends under the pointer.
     var name: String?
+    /// The display whose notch shows it, chosen as it first shows (see `ActivityDisplay`); nil for
+    /// every one.
+    var display: String?
 
     static func == (a: NotchAlert, b: NotchAlert) -> Bool { a.id == b.id }
 }
@@ -97,14 +103,18 @@ enum BatteryColor {
     static let yellow = Color.p3(0xF5, 0xC8, 0x51)
 }
 
-/// Every display's notch shows what's announced, one thing at a time, in turn: each waits for the
-/// one before it. The same kind announced again while it waits takes its place in line rather than
-/// showing twice.
+/// What's announced shows one thing at a time, in turn: each waits for the one before it. It shows in
+/// the notch of the display in focus, or, a timer or an alarm going off, in every one. The same kind
+/// announced again while it waits takes its place in line rather than showing twice.
 @MainActor
 final class Activities: ObservableObject {
     static let shared = Activities()
 
     @Published private(set) var alert: NotchAlert?
+    /// What a level took the notch from, until it's back: on the other displays it never went.
+    @Published private var interrupted: (alert: NotchAlert, by: String)?
+    /// Where what's announced now shows.
+    private let place: @MainActor () -> String?
     private(set) var waiting: [NotchAlert] = []
     private var shownTask: Task<Void, Never>?
     /// Between one and the next, the notch rests a moment; what's announced then waits its turn.
@@ -112,6 +122,38 @@ final class Activities: ObservableObject {
     /// When the Mac last woke: what reconnects as it wakes isn't news, for a little while.
     private(set) var wokeAt = Date.distantPast
     private var watches: [AnyObject] = []
+
+    init(place: @escaping @MainActor () -> String? = { ActivityDisplay.shared.current() }) {
+        self.place = place
+    }
+
+    /// What's announced, as one display's notch shows it.
+    func alert(on display: String) -> AnyPublisher<NotchAlert?, Never> {
+        $alert.combineLatest($interrupted)
+            .map { alert, interrupted in
+                if let alert, alert.display == nil || alert.display == display { return alert }
+                guard let interrupted, interrupted.by != display else { return nil }
+                return interrupted.alert.display == nil || interrupted.alert.display == display ? interrupted.alert : nil
+            }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
+    }
+
+    /// The displays with a notch changed: what shows where there's none any more goes where it would
+    /// show now.
+    func displaysChanged(to notches: [String]) {
+        func gone(_ alert: NotchAlert) -> Bool { alert.display.map { !notches.contains($0) } ?? false }
+        for index in waiting.indices where gone(waiting[index]) { waiting[index].display = nil }
+        if interrupted.map({ gone($0.alert) }) == true { interrupted = nil }
+        guard let alert, !alert.kind.showsEverywhere, gone(alert) || alert.display == nil else { return }
+        self.alert?.display = place()
+    }
+
+    /// Whether the next in line would show on a display, after what's just gone from it.
+    func nextShows(on display: String) -> Bool {
+        guard let next = waiting.first else { return false }
+        return next.kind.showsEverywhere || (next.display ?? place() ?? display) == display
+    }
 
     /// The watches that announce, each following its setting.
     func start() {
@@ -176,8 +218,13 @@ final class Activities: ObservableObject {
     func level(_ alert: NotchAlert) {
         if self.alert?.kind == .level { return keep(.level, for: alert.seconds, holds: false) }
         waiting.removeAll { $0.kind == .level }
-        if let shown = self.alert { waiting.insert(shown, at: 0) }
+        let shown = self.alert ?? interrupted?.alert
+        if let showing = self.alert { waiting.insert(showing, at: 0) }
         resting = false
+        var alert = alert
+        alert.display = place()
+        // Before it shows, so the other displays never see what it interrupts go.
+        interrupted = shown.flatMap { shown in alert.display.map { (shown, $0) } }
         show(alert)
     }
 
@@ -211,6 +258,7 @@ final class Activities: ObservableObject {
     /// One that stays, of this kind, goes; or one waiting.
     func dismiss(_ kind: NotchAlert.Kind) {
         waiting.removeAll { $0.kind == kind }
+        if interrupted?.alert.kind == kind { interrupted = nil }
         guard alert?.kind == kind else { return }
         next()
     }
@@ -218,12 +266,17 @@ final class Activities: ObservableObject {
     /// One announcement, by name: a later one of the same kind keeps its place.
     func dismiss(id: NotchAlert.ID) {
         waiting.removeAll { $0.id == id }
+        if interrupted?.alert.id == id { interrupted = nil }
         guard alert?.id == id else { return }
         next()
     }
 
-    private func show(_ alert: NotchAlert) {
+    private func show(_ new: NotchAlert) {
+        var alert = new
+        // Interrupted, it comes back where it was.
+        if !alert.kind.showsEverywhere, alert.display == nil { alert.display = place() }
         self.alert = alert
+        if alert.kind != .level { interrupted = nil }
         // Said to VoiceOver too, which can't see the notch change.
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
@@ -255,7 +308,7 @@ final class Activities: ObservableObject {
     private func next() {
         shownTask?.cancel()
         alert = nil
-        guard !waiting.isEmpty else { return }
+        guard !waiting.isEmpty else { return interrupted = nil }
         resting = true
         shownTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.6))
