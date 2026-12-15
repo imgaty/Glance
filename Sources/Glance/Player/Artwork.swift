@@ -144,12 +144,13 @@ struct HeroArtwork: View {
             }
             // Looked up when the player opens on a new album.
             .onChange(
-                of: isOpen && animated ? [nowPlaying.artist, nowPlaying.album, nowPlaying.artwork == nil ? "" : "cover"] : [],
+                of: isOpen && animated ? [nowPlaying.catalogSong.artist, nowPlaying.catalogSong.album, nowPlaying.artwork == nil ? "" : "cover"] : [],
                 initial: true
             ) {
                 if isOpen, animated, !thumbnail, !nowPlaying.isDemo, !reduceMotion {
+                    let song = nowPlaying.catalogSong
                     motion.load(
-                        title: nowPlaying.title, artist: nowPlaying.artist, album: nowPlaying.album,
+                        title: song.title, artist: song.artist, album: song.album,
                         albumID: nowPlaying.albumID, artwork: nowPlaying.artwork)
                 }
             }
@@ -286,7 +287,12 @@ struct HeroArtwork: View {
 
     /// The song, as the cover turns for a new one.
     private var song: String { nowPlaying.title + "\u{1F}" + nowPlaying.artist }
-    private var album: MotionAlbum { MotionAlbum(artist: nowPlaying.artist, album: nowPlaying.album, id: nowPlaying.albumID) }
+    /// A cover of the user's own has no moving one: Apple's would be of another picture.
+    private var album: MotionAlbum {
+        guard !nowPlaying.hasOwnCover else { return MotionAlbum(artist: "", album: "", id: nil) }
+        let song = nowPlaying.catalogSong
+        return MotionAlbum(artist: song.artist, album: song.album, id: nowPlaying.albumID)
+    }
 
     /// A new song's cover, which comes in as the last one turns over, rather than fading in: while
     /// a cover shows and another song's comes, or while a turn is still bringing one. A cover coming

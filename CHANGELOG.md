@@ -614,6 +614,10 @@
 - Changed new installs to start with `Background` set to `None`,
   `Tint progress bar` off and `Show app icon on cover` on. Existing choices
   stay as they were. Removed `Fullscreen`, replacing it with `Tint`.
+- Fixed what you change in a song's info in `Music`, such as its composer, not
+  showing. Your library now comes first for a song's name, artist, album,
+  composer, length, cover and lyrics, and Apple Music fills in what it leaves
+  empty.
 - Fixed background reads reopening Music or Spotify after they were quit,
   and improved Music favorites and volume control for other apps.
 - Renamed `Replace glass` to `Tint`, as the cover's colors now tint the glass
@@ -666,8 +670,7 @@
 - Fixed lines giving way to the next before their last word had lit all the way.
 - Fixed lyrics you write yourself in `Music` not showing for a song from Apple
   Music. They now come first, as they do in `Music`, whether the song is
-  downloaded or in iCloud, and ones written after the song last played show the
-  next time it does.
+  downloaded or in iCloud.
 - Fixed lyrics without times scrolling a little each time the notch opened.
 - Fixed lyrics jumping to the next line in an eighth of a second. The lines now
   glide over about half a second, each below the line that was sung setting

@@ -25,31 +25,16 @@ enum AppLyrics {
     static let patience = 6.0
     /// How often to look again while waiting.
     static let interval = 0.5
-    /// How long Music may still say it's on the last song, in seconds, before its own lyrics for this
-    /// one are shown without knowing whether the user saved others with it.
-    static let changeover = 1.0
 
     /// The playing app's lyrics for the song: nil if it has none kept for it, within `patience`.
-    ///
-    /// In Music, lyrics saved with the song, as the user writes in its Song Info, come before Apple's:
-    /// Music shows those and doesn't even ask Apple for a song that has them (its cache on macOS 27.3,
-    /// 2026-12-15: every song on an album asked about but the one with lyrics of the user's own).
     nonisolated static func find(
-        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache,
-        savedLyrics: @Sendable () async -> (title: String, lyrics: String)? = PlayerScripting.savedLyrics
+        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache
     ) async -> LyricsStore.Content? {
         let start = Date.now
         var spotifyTrack: SpotifyLyrics.Track?
         while !Task.isCancelled {
             if app == PlayerScripting.music {
-                let saved = await savedLyrics()
-                if let saved, saved.title == title, let own = MusicLyrics.content(saved: saved.lyrics) { return own }
-                let isBehind = saved.map { $0.title != title } ?? false
-                if !isBehind || Date.now.timeIntervalSince(start) >= changeover,
-                    let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration, in: musicCache)
-                {
-                    return found
-                }
+                if let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration, in: musicCache) { return found }
             } else {
                 if spotifyTrack == nil { spotifyTrack = await SpotifyLyrics.playingTrack(titled: title) }
                 if let track = spotifyTrack, let found = SpotifyLyrics.lyrics(of: track, duration: duration) { return found }

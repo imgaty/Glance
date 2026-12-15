@@ -74,6 +74,8 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
         // And which song: the id Music asks Apple's catalog for its lyrics by.
         let songID = info["kMRMediaRemoteNowPlayingInfoiTunesStoreIdentifier"]
         report["songID"] = ((songID as? NSNumber)?.intValue ?? (songID as? String).flatMap { Int($0) }).flatMap { $0 > 0 ? $0 : nil }
+        // And which in the user's library (Music's persistent ID, as a number), to ask Music about it.
+        report["libraryID"] = (info["kMRMediaRemoteNowPlayingInfoUniqueIdentifier"] as? NSNumber)?.int64Value
         report["duration"] = number("Duration")
         report["elapsed"] = number("ElapsedTime")
         report["rate"] = number("PlaybackRate")

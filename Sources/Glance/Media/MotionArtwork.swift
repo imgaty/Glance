@@ -205,7 +205,7 @@ final class MotionArtworkStore: ObservableObject {
 
     /// The average difference per color, 0 for the same picture. The same cover scores about 0; a
     /// different one, 0.2 and up.
-    nonisolated private static func difference(_ a: [Double], _ b: [Double]) -> Double {
+    nonisolated static func difference(_ a: [Double], _ b: [Double]) -> Double {
         guard a.count == b.count, !a.isEmpty else { return 1 }
         return zip(a, b).map { abs($0 - $1) }.reduce(0, +) / Double(a.count)
     }

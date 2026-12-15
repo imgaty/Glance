@@ -381,29 +381,35 @@ enum PlayerScripting {
 
     private static let positionQueue = DispatchQueue(label: "Glance.PlayerPosition", qos: .userInitiated)
 
-    /// The lyrics saved with the song Music plays, written by the user in its Song Info or kept in the
-    /// song's file, and the song's name: empty for a song with none, whose lyrics in Apple's catalog
-    /// aren't among them. The song can be downloaded or only in iCloud. Asked as the volume is, about
-    /// 20 ms each. The name is asked last: if the song changes in between, it isn't the song asked for.
-    static func savedLyrics() async -> (title: String, lyrics: String)? {
+    /// The song Music plays, as the user's library has it: everything Music knows of it in one answer,
+    /// so never half of one song and half of the next, then its cover. Asked as the volume is: a couple
+    /// of milliseconds for each, or 50 when Music hasn't been asked for a while (macOS 27.3). Read as
+    /// songs start, not because anything was clicked, so macOS never asks for permission here.
+    static func librarySong(withCover: Bool = true) async -> LibrarySong? {
         await withCheckedContinuation { continuation in
-            lyricsQueue.async {
-                guard isRunning(music) else { return continuation.resume(returning: nil) }
-                func text(_ code: OSType) -> String? {
-                    let reply = try? event(kAEGetData, code, of: currentTrack, for: music).sendEvent(options: [.waitForReply], timeout: 2)
-                    guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil,
-                        let value = reply.paramDescriptor(forKeyword: keyDirectObject)
-                    else { return nil }
-                    // A song that can't have lyrics answers with a type's name, not with text.
-                    return value.descriptorType == typeType ? "" : value.stringValue
+            libraryQueue.async {
+                func ask(_ question: NSAppleEventDescriptor) -> NSAppleEventDescriptor? {
+                    let quietly = NSAppleEventDescriptor.SendOptions(rawValue: UInt(kAEDoNotPromptForUserConsent))
+                    let reply = try? question.sendEvent(options: [.waitForReply, quietly], timeout: 2)
+                    guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil else { return nil }
+                    return reply.paramDescriptor(forKeyword: keyDirectObject)
                 }
-                let lyrics = text(trackLyrics)
-                continuation.resume(returning: text(trackName).map { ($0, lyrics ?? "") })
+                guard isRunning(music), var song = ask(event(kAEGetData, allProperties, of: playingTrack, for: music)).flatMap(LibrarySong.init) else {
+                    return continuation.resume(returning: nil)
+                }
+                if withCover {
+                    let file = ask(event(kAEGetData, rawData, of: first(trackCover, of: playingTrack), for: music))
+                    // The song may have changed since: its cover is the next one's.
+                    if let file, ask(event(kAEGetData, trackID, of: playingTrack, for: music))?.stringValue == song.id {
+                        song.cover = LibrarySong.Cover(file.data)
+                    }
+                }
+                continuation.resume(returning: song)
             }
         }
     }
 
-    private static let lyricsQueue = DispatchQueue(label: "Glance.PlayerLyrics", qos: .userInitiated)
+    private static let libraryQueue = DispatchQueue(label: "Glance.PlayerLibrary", qos: .userInitiated)
 
     /// `get player position`, as AppleScript sends it.
     static func positionEvent(for app: String) -> NSAppleEventDescriptor { event(kAEGetData, playerPosition, for: app) }
@@ -415,23 +421,30 @@ enum PlayerScripting {
         return event
     }
 
-    /// `get` or `set`, about one of the app's own properties, or of one of its objects, as its current
-    /// track.
-    static func event(_ verb: OSType, _ code: OSType, of object: OSType? = nil, for app: String) -> NSAppleEventDescriptor {
+    /// `get` or `set`, about one of the app's own properties, or of one of its objects'.
+    static func event(_ verb: OSType, _ code: OSType, of object: NSAppleEventDescriptor = .null(), for app: String) -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(verb), targetDescriptor: target(app),
             returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
-        event.setParam(property(code, of: object.map { property($0, of: .null()) } ?? .null()), forKeyword: AEKeyword(keyDirectObject))
+        event.setParam(specifier(DescType(typeProperty), DescType(formPropertyID), .init(typeCode: code), of: object), forKeyword: AEKeyword(keyDirectObject))
         return event
     }
 
-    private static func property(_ code: OSType, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
-        let property = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
-        property.setDescriptor(NSAppleEventDescriptor(typeCode: DescType(typeProperty)), forKeyword: AEKeyword(keyAEDesiredClass))
-        property.setDescriptor(NSAppleEventDescriptor(enumCode: DescType(formPropertyID)), forKeyword: AEKeyword(keyAEKeyForm))
-        property.setDescriptor(NSAppleEventDescriptor(typeCode: code), forKeyword: AEKeyword(keyAEKeyData))
-        property.setDescriptor(container, forKeyword: AEKeyword(keyAEContainer))
-        return property
+    /// Music's `current track`.
+    static var playingTrack: NSAppleEventDescriptor { specifier(DescType(typeProperty), DescType(formPropertyID), .init(typeCode: currentTrack), of: .null()) }
+
+    /// The first of an object's elements, as `artwork 1 of current track`.
+    static func first(_ element: OSType, of object: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+        specifier(element, DescType(formAbsolutePosition), .init(int32: 1), of: object)
+    }
+
+    private static func specifier(_ want: OSType, _ form: OSType, _ data: NSAppleEventDescriptor, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+        let specifier = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
+        specifier.setDescriptor(NSAppleEventDescriptor(typeCode: want), forKeyword: AEKeyword(keyAEDesiredClass))
+        specifier.setDescriptor(NSAppleEventDescriptor(enumCode: form), forKeyword: AEKeyword(keyAEKeyForm))
+        specifier.setDescriptor(data, forKeyword: AEKeyword(keyAEKeyData))
+        specifier.setDescriptor(container, forKeyword: AEKeyword(keyAEContainer))
+        return specifier
     }
 
     /// The app's running process, as the events are sent: Spotify never answers an event addressed
@@ -448,10 +461,19 @@ enum PlayerScripting {
     /// `sound volume`'s and `player position`'s codes in both apps' scripting dictionaries.
     static let soundVolume: OSType = 0x7056_6F6C  // 'pVol'
     static let playerPosition: OSType = 0x7050_6F73  // 'pPos'
-    /// `current track` in Music's, and a track's `lyrics` and `name`.
+    /// `current track` in Music's, all of a track's properties at once, and those Glance reads.
     static let currentTrack: OSType = 0x7054_726B  // 'pTrk'
-    static let trackLyrics: OSType = 0x704C_7972  // 'pLyr'
+    static let allProperties: OSType = 0x7041_4C4C  // 'pALL'
+    static let trackID: OSType = 0x7050_4953  // 'pPIS'
     static let trackName: OSType = 0x706E_616D  // 'pnam'
+    static let trackArtist: OSType = 0x7041_7274  // 'pArt'
+    static let trackAlbum: OSType = 0x7041_6C62  // 'pAlb'
+    static let trackComposer: OSType = 0x7043_6D70  // 'pCmp'
+    static let trackDuration: OSType = 0x7044_7572  // 'pDur'
+    static let trackLyrics: OSType = 0x704C_7972  // 'pLyr'
+    /// A track's `artwork`, and an artwork's `raw data`.
+    static let trackCover: OSType = 0x6341_7274  // 'cArt'
+    static let rawData: OSType = 0x7052_6177  // 'pRaw'
 
     static func isRunning(_ app: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }

@@ -265,6 +265,11 @@ the controls. Drag the progress bar to move through the song. With
 **Show app icon on cover** on, the playing app's icon sits on the cover's
 corner, sized with the cover.
 
+For a song in your `Music` library, downloaded or in iCloud, everything the
+player shows is as your library has it: if you change the song's name, artist,
+album, composer, cover or lyrics in `Music`, the player follows. Anything your
+library leaves empty comes from Apple Music.
+
 Play, pause, back and forward move as the buttons in macOS's own Now Playing
 activity do: they shrink a little as a faint circle closes in around them, and
 spring back as they're let go. The other buttons use the system's symbol
@@ -435,9 +440,7 @@ whose lyrics the app hasn't fetched before.
 Lyrics you write yourself in `Music`, in a song's info under `Custom Lyrics`,
 show in place of Apple's, as they do in `Music`, and so do lyrics kept in a
 song's file. The song can be from Apple Music or your own, downloaded or in
-iCloud. These lyrics can't be timed, so scroll through them to read along. If
-you write them while the song plays, they show the next time it starts, or the
-next time you open the lyrics if the song had none.
+iCloud. These lyrics can't be timed, so scroll through them to read along.
 
 When `Music`'s lyrics time each word, the line being sung starts dim and each
 word lights as it's sung, sweeping across from its first letter, and lifts a
@@ -454,7 +457,9 @@ For other players, lyrics come from [LRCLIB](https://lrclib.net), found as each
 song starts so they're ready when you ask for them, and show only when a record
 matches the song's title, artist and length.
 
-After the last line, who wrote the song shows, when that's known.
+After the last line, who wrote the song shows, when that's known. For a song in
+your `Music` library, it's the `composer` in the song's info.
+
 Closed lyrics stay out of VoiceOver and pointer navigation.
 With Reduce Motion on, each line fades in where it rests rather than gliding
 up, words light without lifting or swelling, and the dots in a pause in the
@@ -1295,7 +1300,7 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | Permission | Why |
 | --- | --- |
 | `Screen & System Audio Recording` (audio only) | The waveform, the colors behind the player pulsing on the beat, and the volume slider for apps other than `Music` and `Spotify`. Nothing is recorded or leaves your Mac |
-| `Automation` for `Music` | The shuffle, repeat, favorite and volume controls, showing the song in its playlist when the cover is clicked, and the lyrics you write in a song's info or that its file holds |
+| `Automation` for `Music` | The shuffle, repeat, favorite and volume controls, showing the song in its playlist when the cover is clicked, and a song's details, cover and lyrics as your library has them |
 | `Automation` for `Spotify` | The shuffle, repeat and volume controls, reading the song link as a fallback when the cover is clicked, and knowing which song's lyrics to read |
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |

@@ -566,6 +566,9 @@ final class LyricsStore: ObservableObject {
     @Published private(set) var content = Content.none
     @Published private(set) var credits = Credits()
     private var track = ""
+    private var composer = ""
+    /// The lyrics the user's library has for the song.
+    private var own: Content?
     private var cache: [String: Content] = [:]
     private var creditsCache: [String: Credits] = [:]
     private var task: Task<Void, Never>?
@@ -577,61 +580,51 @@ final class LyricsStore: ObservableObject {
     /// `composer` is who the playing app says wrote the song (Music says); otherwise Apple Music's
     /// page for the song is asked. `songID` is the song's id in Apple's catalog, which Music gives.
     /// Nothing is looked up without an artist: a title alone, like "Untitled", could be any song.
-    func load(title: String, artist: String, album: String, duration: Double, composer: String, app: String?, songID: Int? = nil) {
+    ///
+    /// `saved` is what the user's library has for the song, which comes before Apple's: Music shows
+    /// those and doesn't even ask Apple for a song that has them (its cache on macOS 27.3, 2026-12-15:
+    /// every song on an album asked about but the one with lyrics of the user's own). The user can
+    /// write them, and change the composer, while the song plays.
+    func load(title: String, artist: String, album: String, duration: Double, composer: String, app: String?, songID: Int? = nil, saved: String = "") {
         guard !isDemo else { return }
         let fromApp = AppLyrics.reads(app)
         // Versions of a song differ in length, and in timing: each is its own, and so is each app's.
         let track = [title, artist, String(Int(duration.rounded())), fromApp ? app ?? "" : ""].joined(separator: "\u{1F}")
         let due = unanswered.map { $0.track == track && Date.now >= $0.retry } ?? false
-        guard track != self.track || due else { return }
+        let own = MusicLyrics.content(saved: saved)
+        let isNew = track != self.track
+        let identifiable = !title.isEmpty && !artist.isEmpty
         self.track = track
+        if isNew || composer != self.composer {
+            self.composer = composer
+            loadCredits(title: title, artist: artist, album: album, composer: composer, identifiable: identifiable)
+        }
+        guard isNew || due || own != self.own else { return }
+        self.own = own
         unanswered = nil
         task?.cancel()
-        creditsTask?.cancel()
-        let identifiable = !title.isEmpty && !artist.isEmpty
-        if !composer.isEmpty {
-            credits = Credits(writers: composer)
-        } else if let cached = creditsCache[track] {
-            credits = cached
-        } else {
-            credits = Credits()
-            if identifiable {
-                creditsTask = Task {
-                    let writers = await MotionArtworkStore.songwriters(title: title, artist: artist, album: album)
-                    guard !Task.isCancelled, self.track == track else { return }
-                    let found = Credits(writers: writers)
-                    creditsCache[track] = found
-                    credits = found
-                }
-            }
+        if let own {
+            content = own
+            return
         }
         guard identifiable else {
             content = title.isEmpty ? .none : .unavailable
             return
         }
-        // In Music the user can write a song's lyrics at any time: those found before show at once, and
-        // it's asked again each time the song starts.
-        let isMusic = app == PlayerScripting.music
-        let cached = cache[track]
-        if let cached { content = cached }
-        guard cached == nil || isMusic else { return }
+        if let cached = cache[track] {
+            content = cached
+            return
+        }
         // Asked again, what's showing stays until there's an answer.
-        if cached == nil, !due { content = .loading }
+        if !due { content = .loading }
         if fromApp, let app {
             task = Task {
                 let found = await searchApp(app, songID, title, artist, duration)
                 guard !Task.isCancelled, self.track == track else { return }
                 // None kept, as when the app couldn't fetch them offline: none to show. The app may
                 // still fetch them, as when its own lyrics are opened, so they're looked for again later.
-                let shown = found ?? cached ?? .unavailable
-                if shown != content { content = shown }
-                // Nor is a song Apple has none for done with: the user may be writing them.
-                if let found, !(isMusic && found == .unavailable) {
-                    cache[track] = found
-                } else {
-                    if found != nil { cache[track] = nil }
-                    unanswered = (track, .now + Self.retryAfter)
-                }
+                content = found ?? .unavailable
+                if let found { cache[track] = found } else { unanswered = (track, .now + Self.retryAfter) }
             }
             return
         }
@@ -642,6 +635,26 @@ final class LyricsStore: ObservableObject {
             // A song with no lyrics isn't asked about again; one LRCLIB was too busy to answer is,
             // after a moment.
             if let found { cache[track] = found } else { unanswered = (track, .now + Self.retryAfter) }
+        }
+    }
+
+    private func loadCredits(title: String, artist: String, album: String, composer: String, identifiable: Bool) {
+        let track = track
+        creditsTask?.cancel()
+        if !composer.isEmpty {
+            credits = Credits(writers: composer)
+        } else if let cached = creditsCache[track] {
+            credits = cached
+        } else {
+            credits = Credits()
+            guard identifiable else { return }
+            creditsTask = Task {
+                let writers = await MotionArtworkStore.songwriters(title: title, artist: artist, album: album)
+                guard !Task.isCancelled, self.track == track else { return }
+                let found = Credits(writers: writers)
+                creditsCache[track] = found
+                credits = found
+            }
         }
     }
 
@@ -946,9 +959,10 @@ extension NowPlaying {
     /// wrong length, the words wouldn't match it.
     func loadLyrics() {
         guard !isDemo else { return }
+        let song = catalogSong
         lyricsStore.load(
-            title: title, artist: artist, album: album, duration: duration,
-            composer: composer, app: appBundleID, songID: songID)
+            title: song.title, artist: song.artist, album: song.album, duration: song.duration,
+            composer: composer, app: appBundleID, songID: songID, saved: savedLyrics)
     }
 }
 

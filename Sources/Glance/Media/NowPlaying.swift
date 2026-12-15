@@ -24,6 +24,18 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var explicit = false
     /// Who wrote the song, which Music reports.
     @Published private(set) var composer = ""
+    /// The lyrics the user's library in Music has for the song, as the user wrote them.
+    private(set) var savedLyrics = ""
+    /// The cover is the user's own, not the one Apple has for the song.
+    @Published private(set) var hasOwnCover = false
+    /// The song as macOS names it, where the user's library names it otherwise (see `LibrarySong`).
+    private var reported: CatalogSong?
+    /// The song by the names Apple's catalog knows it by, which is looked up by them: not by those the
+    /// user gave it.
+    var catalogSong: CatalogSong { reported ?? CatalogSong(title: title, artist: artist, album: album, duration: duration) }
+    struct CatalogSong: Equatable {
+        var title: String, artist: String, album: String, duration: Double
+    }
     /// Something is loaded and it's a song, not a video, a podcast or an audiobook, so it can have
     /// lyrics.
     @Published private(set) var isSong = false
@@ -82,6 +94,18 @@ final class NowPlaying: ObservableObject {
     /// disagrees; reports already on their way would otherwise flip it back and forth.
     private var heldPlaying: (value: Bool, until: Date)?
 
+    /// The song Music plays, as the user's library has it, and the one it was last asked for.
+    private var library: LibrarySong?
+    private var libraryAsked: String?
+    private var libraryRead: Task<Void, Never>?
+    /// A new song waits for Music's answer, so it never shows as macOS names it first.
+    private var awaitsLibrary = false
+    private let readLibrary: @Sendable () async -> LibrarySong?
+    /// Whether the library's cover is another than the one macOS gives, for the last two compared.
+    private var coverCompared: (key: String, encoded: String, isOwn: Bool)?
+    /// How long a new song waits, in seconds: Music answers in 5 to 70 ms (macOS 27.3).
+    nonisolated static let libraryWait = 0.25
+
     /// Plays a made-up song, for the welcome tour's pictures, rather than what the Mac plays.
     private(set) var isDemo = false
     /// Where its lyrics come from: the playing app or LRCLIB, or for the made-up song, the song itself.
@@ -102,8 +126,12 @@ final class NowPlaying: ObservableObject {
     }
     private let demoCommand: ((DemoCommand) -> Void)?
 
-    init(followsPlayers: Bool = true, lyrics: LyricsStore? = nil, onDemoCommand: ((DemoCommand) -> Void)? = nil) {
+    init(
+        followsPlayers: Bool = true, lyrics: LyricsStore? = nil, library: @escaping @Sendable () async -> LibrarySong? = { await PlayerScripting.librarySong() },
+        onDemoCommand: ((DemoCommand) -> Void)? = nil
+    ) {
         if let lyrics { lyricsStore = lyrics }
+        readLibrary = library
         self.followsPlayers = followsPlayers
         isDemo = !followsPlayers
         demoCommand = followsPlayers ? nil : onDemoCommand
@@ -236,6 +264,8 @@ final class NowPlaying: ObservableObject {
     /// song changes while it shows.
     func refreshOptions(songChanged: Bool = false) {
         guard !isDemo else { return }
+        // The user may have changed the song's info in Music since it started.
+        if !songChanged, let libraryAsked { readSong(libraryAsked) }
         guard let app = appBundleID, let script = PlayerScripting.readScript(for: app) else {
             options = PlaybackOptions()
             return
@@ -635,7 +665,7 @@ final class NowPlaying: ObservableObject {
                 MainActor.assumeIsolated {
                     guard let self, MusicApps.signature != self.shownSources else { return }
                     self.shownSources = MusicApps.signature
-                    withAnimation(.easeInOut(duration: 0.4)) { self.apply(self.latest) }
+                    withAnimation(.easeInOut(duration: 0.4)) { self.take(self.latest) }
                 }
             }
         }
@@ -680,11 +710,83 @@ final class NowPlaying: ObservableObject {
             buffer.removeSubrange(buffer.startIndex...newline)
             if var report = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
                 report["app"] = Self.app(of: report)
+                if let id = (report["libraryID"] as? NSNumber)?.int64Value { report["libraryID"] = LibrarySong.id(from: id) }
                 if let artwork = report["artwork"] as? String { latestArtwork = artwork }
-                latest = report
-                apply(report)
+                take(report)
             }
         }
+    }
+
+    // MARK: The user's library
+
+    /// Shows a report as it comes. A song new in Music waits a moment for what the user's library has
+    /// for it; each report of the same one reads it again, as the user can change it while it plays.
+    func take(_ report: [String: Any]) {
+        latest = report
+        guard report["app"] as? String == PlayerScripting.music, MusicApps.shows(PlayerScripting.music), let id = report["libraryID"] as? String else {
+            libraryAsked = nil
+            libraryRead?.cancel()
+            libraryRead = nil
+            awaitsLibrary = false
+            return apply(report)
+        }
+        if id != libraryAsked {
+            libraryAsked = id
+            libraryRead?.cancel()
+            libraryRead = nil
+            awaitsLibrary = library?.id != id
+            if awaitsLibrary {
+                Task {
+                    try? await Task.sleep(for: .seconds(Self.libraryWait))
+                    if libraryAsked == id, awaitsLibrary { showLatest() }
+                }
+            }
+        }
+        readSong(id)
+        if !awaitsLibrary { apply(report) }
+    }
+
+    /// Reads the song from the library, and shows it if that says anything new.
+    private func readSong(_ id: String) {
+        guard libraryRead == nil else { return }
+        libraryRead = Task {
+            let found = await librarySong(id)
+            guard !Task.isCancelled, libraryAsked == id else { return }
+            libraryRead = nil
+            let isNews = found != nil && found != library
+            if let found { library = found }
+            if isNews || awaitsLibrary { showLatest() }
+        }
+    }
+
+    private func showLatest() {
+        awaitsLibrary = false
+        apply(latest)
+    }
+
+    /// Music can still be on the last song as macOS says the next one's playing, so it's asked again
+    /// for a moment. nil if it doesn't answer, or Glance may not ask it.
+    private func librarySong(_ id: String) async -> LibrarySong? {
+        for _ in 0..<20 {
+            guard var song = await readLibrary(), !Task.isCancelled else { return nil }
+            // A song that isn't in the library can go by another id in Music than macOS gives.
+            let isNamed = song.title == latest["title"] as? String && song.artist == latest["artist"] as? String
+            if song.id == id || isNamed {
+                song.id = id
+                return song
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
+    }
+
+    /// The library's cover, if it's another than the one macOS gives, which is kept otherwise.
+    private func ownCover(of song: LibrarySong?, over encoded: String) -> LibrarySong.Cover? {
+        guard let cover = song?.cover, !encoded.isEmpty else { return nil }
+        if let coverCompared, coverCompared.key == cover.key, coverCompared.encoded == encoded { return coverCompared.isOwn ? cover : nil }
+        let isOwn = !cover.isSame(as: encoded)
+        coverCompared = (cover.key, encoded, isOwn)
+        return isOwn ? cover : nil
     }
 
     /// The app a report is about. macOS names a browser's video by the helper playing it (WebKit's
@@ -709,16 +811,24 @@ final class NowPlaying: ObservableObject {
         }
         lastShownApp = report["app"] as? String
         let shown = position(at: .now)
-        let sameSong = title == report["title"] as? String ?? "" && artist == report["artist"] as? String ?? ""
-        title = report["title"] as? String ?? ""
-        artist = report["artist"] as? String ?? ""
-        album = report["album"] as? String ?? ""
+        let said = CatalogSong(
+            title: report["title"] as? String ?? "", artist: report["artist"] as? String ?? "", album: report["album"] as? String ?? "",
+            duration: report["duration"] as? Double ?? 0)
+        let sameSong = catalogSong.title == said.title && catalogSong.artist == said.artist
+        // What the user's library has comes first, and what macOS says fills in the rest.
+        let own = (report["libraryID"] as? String).flatMap { id in library.flatMap { $0.id == id ? $0 : nil } }
+        func first(_ own: String?, _ said: String) -> String { own.flatMap { $0.isEmpty ? nil : $0 } ?? said }
+        reported = own == nil ? nil : said
+        title = first(own?.title, said.title)
+        artist = first(own?.artist, said.artist)
+        album = first(own?.album, said.album)
         albumID = (report["albumID"] as? NSNumber)?.intValue
         songID = (report["songID"] as? NSNumber)?.intValue
         // Spotify doesn't say whether a song is explicit; Apple's catalog does.
         explicit = report["explicit"] as? Bool ?? catalogExplicit[track] ?? false
-        composer = report["composer"] as? String ?? ""
-        duration = report["duration"] as? Double ?? 0
+        composer = first(own?.composer, report["composer"] as? String ?? "")
+        savedLyrics = own?.lyrics ?? ""
+        duration = own.flatMap { $0.duration > 0 ? $0.duration : nil } ?? said.duration
         let playing = report["playing"] as? Bool ?? false
         let wasPlaying = isPlaying
         // A report sent before the click arrived would undo it; ignore it while the hold lasts.
@@ -756,10 +866,15 @@ final class NowPlaying: ObservableObject {
             djReading = DJReading()
             heldFavorite = nil
         }
+        let encoded = report["artwork"] as? String ?? latestArtwork
+        let ownCover = ownCover(of: own, over: encoded ?? "")
+        if hasOwnCover != (ownCover != nil) { hasOwnCover = ownCover != nil }
         if djTalking {
             // Spotify gives no picture while its DJ talks: its own, for the colors behind the player too.
             if shownArtwork != DJCover.key { show(artwork: DJCover.picture, encoded: DJCover.key) }
-        } else if let encoded = report["artwork"] as? String ?? latestArtwork, encoded != shownArtwork {
+        } else if let ownCover {
+            if shownArtwork != ownCover.key { show(artwork: NSImage(cgImage: ownCover.picture, size: .zero), encoded: ownCover.key) }
+        } else if let encoded, encoded != shownArtwork {
             show(artwork: Data(base64Encoded: encoded).flatMap(NSImage.init(data:)), encoded: encoded)
         } else if shownArtwork == DJCover.key {
             show(artwork: nil, encoded: nil)
@@ -794,12 +909,12 @@ final class NowPlaying: ObservableObject {
         let track = track
         guard !explicitAsked.contains(track) else { return }
         explicitAsked.insert(track)
-        let (title, artist, album, app) = (title, artist, album, appBundleID)
+        let (song, app) = (catalogSong, appBundleID)
         Task {
             let marked =
                 app == PlayerScripting.spotify
                 ? await PlayerScripting.spotifyExplicit()
-                : await MotionArtworkStore.isExplicit(title: title, artist: artist, album: album)
+                : await MotionArtworkStore.isExplicit(title: song.title, artist: song.artist, album: song.album)
             guard let marked else { return }
             catalogExplicit[track] = marked
             // Coming after the song, the badge fades in; with the song, it's there with its title.
@@ -884,6 +999,9 @@ final class NowPlaying: ObservableObject {
             }
             if chosen == nil || app == lastShownApp { chosen = (app, parts) }
         }
+        // Its scripting says all that's in the library but the composer and the lyrics.
+        var own: LibrarySong?
+        if let chosen, chosen.app == PlayerScripting.music { own = await PlayerScripting.librarySong(withCover: false) }
         guard directPoll != nil, !Task.isCancelled else { return }
         guard let (app, parts) = chosen else {
             directApp = nil
@@ -907,6 +1025,10 @@ final class NowPlaying: ObservableObject {
         if let pid = NSRunningApplication.runningApplications(withBundleIdentifier: app).first?.processIdentifier {
             report["pid"] = NSNumber(value: pid)
         }
+        if let own, own.title == parts[1] {
+            library = own
+            report["libraryID"] = own.id
+        }
         apply(report)
     }
 
@@ -919,6 +1041,9 @@ final class NowPlaying: ObservableObject {
         songID = nil
         explicit = false
         composer = ""
+        savedLyrics = ""
+        reported = nil
+        hasOwnCover = false
         isSong = false
         duration = 0
         isPlaying = false
