@@ -455,8 +455,9 @@ the lines go to the other side when another singer takes over.
 
 A long line, or two sung at the same time, moves up to use all the height there
 is. If that isn't enough, it shrinks with its background vocals as it comes in,
-only as much as it has to, and goes back to its size as it leaves. The notch
-stays the same size.
+only as much as it has to, and goes back to its size as it leaves. The very
+longest lines are smaller from the start instead, in longer rows across the full
+width, so their words stay as large as they can. The notch stays the same size.
 
 For other players, lyrics come from [LRCLIB](https://lrclib.net), found as each
 song starts so they're ready when you ask for them, and show only when a record

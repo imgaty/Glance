@@ -41,6 +41,54 @@ struct LyricsFitTests {
         #expect(abs(scale * 120 - height * LyricsFit.bottom) < 0.001)
     }
 
+    /// How tall text of so many rows is set so many times as wide: the rows get fewer as they get
+    /// longer.
+    private func tall(_ rows: CGFloat, _ spread: CGFloat) -> CGFloat { (rows / spread).rounded(.up) * 25 }
+
+    @Test("Far too long for its rows, it's set in longer ones and stays larger than it would shrunk")
+    func longerRows() {
+        // What fits, or shrinks a little, keeps its rows.
+        #expect(LyricsFit.spread(in: height) { tall(4, $0) } == 1)
+        #expect(LyricsFit.spread(in: height) { _ in 118 } == 1)
+        // Seven rows, as the user's line had: five.
+        let spread = LyricsFit.spread(in: height) { tall(6.2, $0) }
+        #expect(spread > 1)
+        let scale = LyricsFit.scale(of: [tall(6.2, spread)], gap: 20, in: height)
+        #expect(scale >= 1 / spread - 0.0001, "It's drawn to fill the column, and that has to fit")
+        #expect(1 / spread > LyricsFit.scale(of: [tall(6.2, 1)], gap: 20, in: height) + 0.1)
+        // As wide as lines go, and no wider.
+        #expect(abs(LyricsFit.spread(in: height) { tall(40, $0) } - 1 / LyricsFit.smallest) < 0.001)
+    }
+
+    @Test("Lines sung together are set as wide as each other, for as long as they're there")
+    func longerRowsTogether() {
+        let entries = [
+            TimedLyrics.Entry(start: 0, end: 3, item: .line("a")),
+            TimedLyrics.Entry(start: 4, end: 9, item: .line("b"), until: 9),
+            TimedLyrics.Entry(start: 6, end: 12, item: .line("c")),
+            TimedLyrics.Entry(start: 13, end: 14, item: .interlude),
+            TimedLyrics.Entry(start: 15, end: 18, item: .line("d")),
+        ]
+        let rows: [CGFloat] = [2, 2.6, 2.6, 0, 6.2]
+        let spreads = LyricsFit.spreads(of: entries, in: height) { tall(rows[$0], $1) }
+        #expect(Set(spreads.keys) == [1, 2, 4])
+        #expect(spreads[1] == spreads[2])
+        // Each alone would have fit as it was.
+        #expect(LyricsFit.spread(in: height) { tall(2.6, $0) } == 1)
+        #expect(LyricsFit.spreads(of: [], in: height) { _, _ in 0 }.isEmpty)
+    }
+
+    @Test("Set in longer rows, it's at its size before it's sung, while it is and after")
+    func longerRowsStill() {
+        let motion = LyricsMotion(), start = Date(timeIntervalSinceReferenceDate: 0)
+        let rest: [Int: CGFloat] = [1: 0.8]
+        motion.follow(sung: 0...0, focus: 0, targets: [0: 10, 1: 80, 2: 200], rest: rest, still: false, at: start)
+        #expect(motion.fit(1, at: start) == 0.8 && motion.fit(0, at: start) == 1)
+        motion.follow(sung: 1...1, focus: 1, targets: [0: -60, 1: 0, 2: 125], fit: 0.8, rest: rest, still: false, at: start + 1)
+        motion.follow(sung: 2...2, focus: 2, targets: [1: -120, 2: 10], rest: rest, still: false, at: start + 4)
+        for step in 0...80 { #expect(abs(motion.fit(1, at: start + 4 + Double(step) / 20) - 0.8) < 0.0001) }
+    }
+
     @Test("The fade at the bottom keeps under what's sung, and stays where it was for anything shorter or too long")
     func fade() {
         #expect(LyricsFit.fade(under: 50, in: height) == LyricsFit.fade)

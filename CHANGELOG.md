@@ -676,7 +676,8 @@
 - Fixed long lines being cut off at the bottom of the notch, most often with
   background vocals under them or with another line sung at the same time. They
   now use all the height there is and, if that isn't enough, shrink as they come
-  in, going back to their size as they leave.
+  in, going back to their size as they leave. The very longest are set in longer
+  rows instead, across the full width, so their words stay larger.
 - Fixed lines giving way to the next before their last word had lit all the way.
 - Fixed lyrics you write yourself in `Music` not showing for a song from Apple
   Music. They now come first, as they do in `Music`, whether the song is
