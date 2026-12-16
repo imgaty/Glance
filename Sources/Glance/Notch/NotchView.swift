@@ -1572,7 +1572,7 @@ struct NotchView: View {
             }
         }
         // Open, it casts a soft shadow, as the Mac's island's open views do; closed, none.
-        .background { OpenShadow(shape: shape, height: m.height, restingHeight: closed.height, shown: isOpen) }
+        .background { OpenShadow(shape: shape, height: m.height, restingHeight: closed.height, shown: isOpen, blurs: !thumbnail && !accessibility.opaque) }
         // Room on the far side for the outline's lean, so the notch's own frame stays in the middle.
         .modifier(SteppedOutline(swell: outline, balancing: true))
         // Pushed up, the open notch shrinks a little as a whole, so nothing in it is cut off.
@@ -2342,12 +2342,24 @@ struct OpenShadow: View {
     let height: CGFloat
     let restingHeight: CGFloat
     let shown: Bool
+    /// Whether what's behind blurs under it: not in Settings' small pictures, nor while macOS reduces
+    /// transparency or increases contrast.
+    var blurs = true
 
     /// Measured under the open player on white: a blurred copy with these, fitting 32% darker just
     /// under its edge, 23% 10 points down and 12% 20 points down.
     static let opacity = 0.42
     static let blur: CGFloat = 16.5
     static let drop: CGFloat = 11.5
+    /// How far past the notch any of it reaches.
+    static let room = blur * 3 + drop
+    /// What's behind only goes a little out of focus under it, right at the notch's edge, easing away
+    /// with the shadow (the user, 2026-12-16: "at the edge of the notch when open where theres a
+    /// shadow, add also blur", then "real subtle"). macOS does the same where a window's content goes
+    /// under its toolbar: 2 points there, read on 27.3, eased in on a cosine; half that here, so the
+    /// words by the edge still read. Without the wide blur macOS lays over it, which spreads the
+    /// colors around into a haze ("the blur has color, it should be transparent").
+    static let softens: CGFloat = 1
     /// The open player's height on the Mac's island, and its compact's.
     private static let measuredOpen: CGFloat = 153.1
     private static let measuredClosed: CGFloat = 34.5
@@ -2359,19 +2371,161 @@ struct OpenShadow: View {
     }
 
     var body: some View {
-        let room = Self.blur * 3 + Self.drop
+        let dark = shown ? Self.opacity(height: height, restingHeight: restingHeight) : 0
         shape.fill(.black)
             .offset(y: Self.drop)
             .blur(radius: Self.blur)
             // Drawn past the notch's frame, where the blur and the drop take it, but never inside it.
             .mask {
-                Rectangle().padding(-room)
+                Rectangle().padding(-Self.room)
                     .overlay { shape.fill(.black).blendMode(.destinationOut) }
                     .compositingGroup()
             }
-            .opacity(shown ? Self.opacity(height: height, restingHeight: restingHeight) : 0)
+            .opacity(dark)
+            .background {
+                if blurs { EasedShadowBlur(shape: shape, amount: dark / Self.opacity).padding(-Self.room) }
+            }
             .animation((shown ? Animation.easeOut(duration: 0.2).delay(0.08) : .easeOut(duration: 0.12)).paced, value: shown)
             .allowsHitTesting(false)
+    }
+}
+
+/// `ShadowBlur`, how much it blurs and the notch's outline eased frame by frame.
+private struct EasedShadowBlur: View, Animatable {
+    var shape: NotchShape
+    var amount: Double
+
+    var animatableData: AnimatablePair<NotchShape.AnimatableData, Double> {
+        get { AnimatablePair(shape.animatableData, amount) }
+        set { (shape.animatableData, amount) = (newValue.first, newValue.second) }
+    }
+
+    var body: some View { ShadowBlur(shape: shape, amount: amount) }
+}
+
+/// What's behind the open notch's shadow, blurred, as much as the shadow is dark there: a backdrop
+/// like the glass's own (see `GlassBlur`), through a blur that varies over it, `amount` of it from 0
+/// to 1. It reaches `OpenShadow.room` past the notch on every side, and shows nothing under the notch
+/// itself.
+private struct ShadowBlur: NSViewRepresentable {
+    let shape: NotchShape
+    let amount: Double
+
+    func makeNSView(context: Context) -> ShadowBlurView { ShadowBlurView() }
+    func updateNSView(_ view: ShadowBlurView, context: Context) { view.set(shape: shape, amount: amount) }
+}
+
+final class ShadowBlurView: NSView {
+    private var shape: NotchShape?
+    private var amount = 0.0
+    private var drawn: CGPath?
+    private let outline = CAShapeLayer()
+    private static let name = "shadowBlur"
+    /// The picture of how much it blurs where is drawn this small, being soft all over.
+    private static let detail: CGFloat = 0.25
+
+    /// Private, so looked up by name; without it, there's only the shadow.
+    private let backdrop: CALayer? = {
+        guard let type = NSClassFromString("CABackdropLayer") as? CALayer.Type,
+            let filterType = NSClassFromString("CAFilter") as? NSObject.Type,
+            let blur = filterType.perform(NSSelectorFromString("filterWithType:"), with: "variableBlur")?.takeUnretainedValue() as? NSObject
+        else { return nil }
+        let backdrop = type.init()
+        backdrop.setValue(true, forKey: "windowServerAware")
+        blur.setValue(ShadowBlurView.name, forKey: "name")
+        blur.setValue(0, forKey: "inputRadius")
+        blur.setValue(true, forKey: "inputNormalizeEdges")
+        backdrop.filters = [blur]
+        backdrop.isHidden = true
+        return backdrop
+    }()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        guard let backdrop else { return }
+        outline.fillRule = .evenOdd
+        backdrop.mask = outline
+        layer?.addSublayer(backdrop)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func set(shape: NotchShape, amount: Double) {
+        self.shape = shape
+        self.amount = amount
+        update()
+    }
+
+    override func layout() {
+        super.layout()
+        update()
+    }
+
+    /// With no blur, the backdrop goes, so a closed notch costs nothing.
+    private func update() {
+        guard let backdrop, let shape else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let notch = bounds.insetBy(dx: OpenShadow.room, dy: OpenShadow.room)
+        backdrop.isHidden = amount <= 0.01 || notch.width <= 0 || notch.height <= 0
+        guard !backdrop.isHidden else { return }
+        backdrop.setValue(OpenShadow.softens * amount, forKeyPath: "filters.\(Self.name).inputRadius")
+        let path = shape.path(in: notch).cgPath
+        guard path != drawn || backdrop.frame != bounds else { return }
+        drawn = path
+        backdrop.frame = bounds
+        outline.frame = bounds
+        let around = CGMutablePath(rect: bounds, transform: nil)
+        around.addPath(path)
+        outline.path = around
+        if let picture = Self.picture(around: path, in: bounds.size) {
+            backdrop.setValue(picture, forKeyPath: "filters.\(Self.name).inputMaskImage")
+        }
+    }
+
+    /// How much it blurs where, as a picture, white for whole: the shadow itself, whole at the darkest
+    /// it gets outside the notch, under its bottom edge, and eased, so neither end of it shows.
+    static func picture(around path: CGPath, in size: CGSize) -> CGImage? {
+        let width = Int((size.width * detail).rounded(.up)), height = Int((size.height * detail).rounded(.up))
+        guard width > 0, height > 0,
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        // Down the page, as the path is.
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: CGFloat(width) / size.width, y: -CGFloat(height) / size.height)
+        // Only the shadow: what casts it is out of the picture. Its offset and blur are in pixels.
+        let aside = size.width * 2
+        context.setShadow(
+            offset: CGSize(width: aside * CGFloat(width) / size.width, height: -OpenShadow.drop * detail), blur: OpenShadow.blur * 2 * detail,
+            color: CGColor(gray: 1, alpha: 1))
+        context.translateBy(x: -aside, y: 0)
+        // Carried on up past the top of the screen, so the blur keeps its strength up the sides and
+        // round the corners there, where the shadow, falling down, thins out (the user, 2026-12-16:
+        // "make the blur go around the top corners of the notch too when open").
+        let notch = path.boundingBoxOfPath
+        context.addPath(path.union(CGPath(rect: CGRect(x: notch.minX, y: notch.minY - OpenShadow.room * 2, width: notch.width, height: OpenShadow.room * 2 + 1), transform: nil)))
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.fillPath()
+        guard let data = context.data else { return nil }
+        // Half of a wide edge's shadow is past it; the drop moves it on, so it's this dark at the edge.
+        let most = 0.5 * (1 + erf(OpenShadow.drop / (OpenShadow.blur * 2.0.squareRoot())))
+        let pixels = data.bindMemory(to: UInt8.self, capacity: context.bytesPerRow * height)
+        for row in 0..<height {
+            for column in 0..<width {
+                let at = row * context.bytesPerRow + column * 4
+                let dark = min(CGFloat(pixels[at + 3]) / (most * 255), 1)
+                let eased = UInt8(255 * 0.5 * (1 - cos(.pi * dark)))
+                for channel in 0..<4 { pixels[at + channel] = eased }
+            }
+        }
+        return context.makeImage()
     }
 }
 

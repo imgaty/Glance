@@ -148,10 +148,11 @@ it as a bubble, and clicking that bubble opens it. What opens comes in once the
 notch has grown, sharp in about a quarter of a second, and goes at once as it
 closes. What shows beside the camera does the reverse: it goes at once as the
 notch opens, and comes back out of a blur as it closes. After closing, the notch
-comes back a little taller and settles. Only the open notch casts a shadow.
-Device announcements use this sequence too. When the last activity ends, it
-stays at the housing. Time and progress updates keep their place, and a new
-action replaces an unfinished transition.
+comes back a little taller and settles. Only the open notch casts a shadow, and
+what's behind its edge blurs slightly, fading out with the shadow. Device
+announcements use this sequence too. When the last activity ends, it stays at
+the housing. Time and progress updates keep their place, and a new action
+replaces an unfinished transition.
 
 With Reduce Motion on, nothing bounces or swells: the notch, bubbles and cover
 settle straight where they're going, the star glows without swelling, the skip
@@ -1159,13 +1160,14 @@ shows a sharp circle at one end and the same circle blurred at the other.
 | `Liquid Glass` | From black on the left to clear glass on the right |
 | `Blur` | How much the glass blurs what's behind it |
 
-With **Reduce transparency** or **Increase contrast** on in **System Settings >
-Accessibility > Display**, the notch is opaque, and with **Increase contrast**
-the cover's colors behind the player are darker and hold still, so its words
-read on any cover, and a call's green Accept button is darker, so its phone
-stands out. With **Reduce motion** on, covers hold still, the colors behind the
-player move ten times slower, the spotlight stays by the cover, and long titles
-end in an ellipsis instead of scrolling.
+With **Reduce transparency** or **Increase contrast** on in
+**System Settings > Accessibility > Display**, the notch is opaque and nothing
+blurs around it, and with **Increase contrast** the cover's colors behind the
+player are darker and hold still, so its words read on any cover, and a call's
+green Accept button is darker, so its phone stands out. With **Reduce motion**
+on, covers hold still, the colors behind the player move ten times slower, the
+spotlight stays by the cover, and long titles end in an ellipsis instead of
+scrolling.
 
 VoiceOver identifies the Liquid Glass and Blur sliders by name. Only the
 visible notch page exposes its controls, and the sound menu identifies the

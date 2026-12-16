@@ -770,7 +770,8 @@
   hidden under it, so moved fast it slides under the notch as it shrinks, and
   it's gone at once when flung up against the top of the screen under the
   notch. The notch no longer swells before the pointer touches it.
-- Added a soft shadow under the open notch.
+- Added a soft shadow under the open notch, and a slight blur to what's behind
+  its edge, around the top corners too, which fades out with the shadow.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to
   open or close, swipe to change songs or move through the tray, and touch
   and hold for menus.
