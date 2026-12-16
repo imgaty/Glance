@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 15 December 2026`
+`Created: 11 October 2026` | `Last updated: 16 December 2026`
 
 <br>
 
@@ -673,6 +673,10 @@
   is set to.
 - Changed lyrics to keep their colors while the song is paused. A word being
   sung finishes lighting, and nothing new starts.
+- Fixed long lines being cut off at the bottom of the notch, most often with
+  background vocals under them or with another line sung at the same time. They
+  now use all the height there is and, if that isn't enough, shrink as they come
+  in, going back to their size as they leave.
 - Fixed lines giving way to the next before their last word had lit all the way.
 - Fixed lyrics you write yourself in `Music` not showing for a song from Apple
   Music. They now come first, as they do in `Music`, whether the song is

@@ -995,9 +995,9 @@ private enum LyricsStyle {
     static let clear: CGFloat = 0.82
     /// Lines fade in and out softly at the top and bottom edges: at the top through the gap above
     /// them, so a long line being sung, which reaches right up to that edge, stays whole, and at the
-    /// bottom over a quarter of the height. It stays open past the sides, so a blurred letter's soft
-    /// edge is never cut off.
-    static func edges(fadingBottom: Bool) -> some View {
+    /// bottom from `fade` down, as a share of the height (see `LyricsFit`). It stays open past the
+    /// sides, so a blurred letter's soft edge is never cut off.
+    static func edges(fadingBottom: Bool, from fade: CGFloat = LyricsFit.fade) -> some View {
         let steps = (0...12).map { i -> (t: CGFloat, eased: CGFloat) in
             let t = CGFloat(i) / 12
             return (t, t * t * (3 - 2 * t))
@@ -1009,7 +1009,7 @@ private enum LyricsStyle {
             )
             .frame(height: LyricsView.gap)
             LinearGradient(
-                stops: steps.map { .init(color: .black.opacity(fadingBottom ? 1 - $0.eased : 1), location: 0.75 + 0.25 * $0.t) },
+                stops: steps.map { .init(color: .black.opacity(fadingBottom ? 1 - $0.eased : 1), location: fade + (1 - fade) * $0.t) },
                 startPoint: .top, endPoint: .bottom)
         }
         .padding(.top, -LyricsView.gap)
@@ -1033,6 +1033,34 @@ private enum LyricsStyle {
     /// While their line isn't sung, they're gone, at 90 percent of their size
     /// (`backgroundVocalsDeselectedTransform`).
     static let backingHidden: CGFloat = 0.9
+}
+
+/// How a long line gets in whole while it's sung, its background vocals with it, in the room the
+/// lyrics have: it goes as high as it can, the fade at the bottom keeps off it, and only then is it
+/// made smaller, on the spring the lines move on (the user, 2026-12-16: "i dont want to expand the
+/// notch maybe reducing the size with a nice flex like feel"). Its words stay in the rows they were in.
+enum LyricsFit {
+    /// Where the lines start to fade at the bottom, as a share of the height.
+    static let fade: CGFloat = 0.75
+    /// How far down a line being sung can go, with the fade kept off it.
+    static let bottom: CGFloat = 0.97
+    /// Never smaller than this, about the Mac's own text size: what's longer still fades out at the
+    /// bottom.
+    static let smallest: CGFloat = 0.6
+
+    /// How large the lines being sung are, 1 at full size, by their heights and the gap between them,
+    /// which goes with them.
+    static func scale(of lines: [CGFloat], gap: CGFloat, in height: CGFloat) -> CGFloat {
+        let room = height * bottom, needed = lines.reduce(0, +) + gap * CGFloat(max(lines.count - 1, 0))
+        guard needed > room, needed > 0 else { return 1 }
+        return max(room / needed, smallest)
+    }
+
+    /// Where the fade starts with the lines being sung ending at `end`.
+    static func fade(under end: CGFloat, in height: CGFloat) -> CGFloat {
+        guard height > 0, end <= height * bottom + 0.5 else { return fade }
+        return max(end / height, fade)
+    }
 }
 
 /// Where each line is, and how lit, as the lines move on from one being sung to the next: worked
@@ -1100,6 +1128,15 @@ final class LyricsMotion {
     private var sizes: [Int: Fade] = [:]
     private var blurs: [Int: Fade] = [:]
     private var backings: [Int: Glide] = [:]
+    private var fits: [Int: Glide] = [:]
+    private var fade: Glide?
+    /// How tall each text is at each size, kept as it's asked for every frame.
+    private var measured: [Measured: CGFloat] = [:]
+    private struct Measured: Hashable {
+        let text: String
+        let width: CGFloat
+        let size: CGFloat
+    }
     /// The song's pauses, which what was under way runs on through.
     var pauses = TimedLyrics.Pauses()
     private var sung: ClosedRange<Int>?
@@ -1117,10 +1154,11 @@ final class LyricsMotion {
     /// was being sung and those above it at once, and each below it a moment after the one above,
     /// as filmed in Apple Music (2026-11-30: 0, 51, 120 and 177 ms). Going back, the last that shows,
     /// above `bottom`, sets off first, and each above it a moment after. `sung` are those being sung,
-    /// lit, and `focus` the one the lines are placed around.
+    /// lit, and `focus` the one the lines are placed around. Those being sung go to `fit` of their
+    /// size, and the fade at the bottom to where it's to start (see `LyricsFit`).
     func follow(
         sung: ClosedRange<Int>?, focus: Int, targets: [Int: CGFloat], spring: TimedLyrics.Spring = .lineChange,
-        bottom: CGFloat = .infinity, still: Bool, at now: Date
+        bottom: CGFloat = .infinity, fit: CGFloat = 1, fade: CGFloat = LyricsFit.fade, still: Bool, at now: Date
     ) {
         let moved = sung != self.sung || focus != self.focus
         let leaving = self.focus ?? focus
@@ -1146,11 +1184,18 @@ final class LyricsMotion {
             places[index] = Glide(to: target, from: still ? target : target + shift, start: now, delay: delay(index), spring: spring)
         }
         for index in places.keys where targets[index] == nil { places[index] = nil }
+        func glide(_ glide: Glide?, to target: CGFloat) -> Glide {
+            if let glide, glide.to == target { return glide }
+            let (value, velocity) = glide?.value(at: now) ?? (target, 0)
+            return Glide(to: target, from: still ? target : value, velocity: still ? 0 : velocity, start: now, spring: spring)
+        }
+        self.fade = glide(self.fade, to: fade)
         // Before the song reaches any, the first is as sharp as one being sung, though not lit.
         let sharp = sung ?? focus...focus
         for index in targets.keys {
             let isSung = sung?.contains(index) == true
             let on: CGFloat = isSung ? 1 : 0
+            fits[index] = glide(fits[index], to: isSung ? fit : 1)
             // A line's background vocals come as it's taken up and go as it's left, each on its spring.
             if backings[index]?.to != on {
                 let (value, velocity) = backings[index]?.value(at: now) ?? (on, 0)
@@ -1176,6 +1221,7 @@ final class LyricsMotion {
             sizes[index] = nil
             blurs[index] = nil
             backings[index] = nil
+            fits[index] = nil
         }
     }
 
@@ -1200,6 +1246,23 @@ final class LyricsMotion {
     /// How far a line's background vocals have come, 1 while it's sung, 0 when it isn't: on a
     /// spring, so a little past 1 as they come.
     func backing(_ index: Int, at now: Date) -> CGFloat { backings[index]?.value(at: now).place ?? 0 }
+    /// How large it is, 1 unless it's being sung and is too long to get in whole.
+    func fit(_ index: Int, at now: Date) -> CGFloat { fits[index]?.value(at: now).place ?? 1 }
+    /// Where the lines start to fade at the bottom, as a share of the height.
+    func fade(at now: Date) -> CGFloat { min(max(fade?.value(at: now).place ?? LyricsFit.fade, LyricsFit.fade), LyricsFit.bottom) }
+
+    func height(of text: String, width: CGFloat, size: CGFloat) -> CGFloat {
+        let key = Measured(text: text, width: width, size: size)
+        if let height = measured[key] { return height }
+        let height = ceil(
+            (text as NSString).boundingRect(
+                with: CGSize(width: max(width, 1), height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]
+            ).height)
+        measured[key] = height
+        return height
+    }
 }
 
 private struct TimedLyricsView: View {
@@ -1248,7 +1311,9 @@ private struct TimedLyricsView: View {
             let _ = motion.follow(
                 sung: sung, focus: focus,
                 targets: Dictionary(uniqueKeysWithValues: shown.map { ($0, offset(of: $0, focus: focus, sung: sung)) }),
-                spring: sung.flatMap { entries[$0.upperBound].spring } ?? .lineChange, bottom: height, still: reduceMotion, at: now)
+                spring: sung.flatMap { entries[$0.upperBound].spring } ?? .lineChange, bottom: height, fit: fit(sung),
+                // Scrolled by hand, other lines go by down there, and fade as ever.
+                fade: browse == 0 ? fade(focus: focus, sung: sung) : LyricsFit.fade, still: reduceMotion, at: now)
             let _ = motion.pauses.follow(time: time, playing: nowPlaying.isPlaying, at: now)
             ZStack(alignment: .topLeading) {
                 ForEach(shown, id: \.self) { index in
@@ -1263,7 +1328,10 @@ private struct TimedLyricsView: View {
                         .offset(y: y)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // To size, for the fade: left to itself, it's as tall as the tallest line.
+            .frame(width: width, height: height, alignment: .topLeading)
+            // Nothing follows the credits, so they're never faded.
+            .mask { LyricsStyle.edges(fadingBottom: !showsCredits, from: motion.fade(at: now)) }
             .onChange(of: [focus, sung?.lowerBound ?? -1, sung?.upperBound ?? -1, isVisible ? 1 : 0], initial: true) {
                 limit(focus: focus, sung: sung)
             }
@@ -1272,8 +1340,6 @@ private struct TimedLyricsView: View {
             .transition(.opacity)
             .animation(reduceMotion ? .easeInOut(duration: 0.3) : nil, value: sung?.lowerBound)
         }
-        // Nothing follows the credits, so they're never faded.
-        .mask { LyricsStyle.edges(fadingBottom: !showsCredits) }
         .onChange(of: nowPlaying.artwork, initial: true) {
             edgeShown = SungLine.edgeShown(over: nowPlaying.artwork.flatMap(ArtworkFlow.of)?.brightness ?? 0.5)
         }
@@ -1382,6 +1448,7 @@ private struct TimedLyricsView: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Goes to this line")
                 .accessibilityAction { go(to: entry) }
+                .scaleEffect(motion.fit(index, at: now), anchor: entry.trailing ? .topTrailing : .topLeading)
         case .credits:
             CreditsView(credits: credits)
         case .interlude where notes:
@@ -1477,45 +1544,60 @@ private struct TimedLyricsView: View {
 
     /// A pause's dots only take room while they're on; the note keeps its place as a line does.
     /// A line's height is worked out from its text before it's ever drawn, so nothing jumps when it
-    /// appears. Its background vocals take room under it, or over it, while it's sung, as Music's do.
+    /// appears. Its background vocals take room under it, or over it, while it's sung, as Music's do,
+    /// and it's then as large as fits (see `LyricsFit`).
     private func size(_ k: Int, sung: ClosedRange<Int>?) -> CGFloat {
         switch entries[k].item {
-        case .interlude where notes: return heights[k] ?? Self.measure("♪", width: width)
+        case .interlude where notes: return heights[k] ?? measure("♪")
         case .interlude: return isSung(k, sung) ? InterludeDots.height : 0
         case .credits: return heights[k] ?? 44
-        case .line(let text):
-            let line = heights[k] ?? Self.measure(text, width: width)
-            guard isSung(k, sung), let backing = entries[k].backing else { return line }
-            return line + LyricsStyle.backingGap + Self.measure(backing.text, width: width, size: LyricsStyle.backingSize)
+        case .line(let text): return isSung(k, sung) ? whole(k) * fit(sung) : heights[k] ?? measure(text)
         }
     }
 
     /// The line's own height, without its background vocals.
     private func lineSize(_ k: Int, sung: ClosedRange<Int>?) -> CGFloat {
         guard case .line(let text) = entries[k].item else { return size(k, sung: sung) }
-        return heights[k] ?? Self.measure(text, width: width)
+        return (heights[k] ?? measure(text)) * (isSung(k, sung) ? fit(sung) : 1)
     }
 
-    private static func measure(_ text: String, width: CGFloat, size: CGFloat = LyricsStyle.size) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: size, weight: .bold)
-        return ceil(
-            (text as NSString).boundingRect(
-                with: CGSize(width: max(width, 1), height: .greatestFiniteMagnitude),
-                options: [.usesLineFragmentOrigin, .usesFontLeading],
-                attributes: [.font: font]
-            ).height)
+    /// A line's height with its background vocals, at full size; nothing for what isn't a line.
+    private func whole(_ k: Int) -> CGFloat {
+        guard case .line(let text) = entries[k].item else { return 0 }
+        let line = heights[k] ?? measure(text)
+        guard let backing = entries[k].backing else { return line }
+        return line + LyricsStyle.backingGap + measure(backing.text, size: LyricsStyle.backingSize)
     }
+
+    /// How large the lines being sung are, together, to get in whole.
+    private func fit(_ sung: ClosedRange<Int>?) -> CGFloat {
+        guard let sung else { return 1 }
+        return LyricsFit.scale(of: sung.map(whole), gap: LyricsStyle.spacing, in: height)
+    }
+
+    /// Where the lines start to fade at the bottom: under those being sung.
+    private func fade(focus: Int, sung: ClosedRange<Int>?) -> CGFloat {
+        guard let sung, isLine(sung.upperBound) else { return LyricsFit.fade }
+        let last = sung.upperBound, over = entries[last].backing?.above == true ? size(last, sung: sung) - lineSize(last, sung: sung) : 0
+        return LyricsFit.fade(under: offset(of: last, focus: focus, sung: sung) - over + size(last, sung: sung), in: height)
+    }
+
+    private func measure(_ text: String, size: CGFloat = LyricsStyle.size) -> CGFloat { motion.height(of: text, width: width, size: size) }
 
     /// The line being sung is centered on the anchor; the rest stack above and below it. Where
     /// the entry's own text starts.
     private func offset(of index: Int, focus: Int, sung: ClosedRange<Int>?) -> CGFloat {
         func size(_ k: Int) -> CGFloat { self.size(k, sung: sung) }
-        func room(_ k: Int) -> CGFloat { size(k) > 0 ? size(k) + LyricsStyle.spacing : 0 }
+        // Between lines sung together, the gap is as much smaller as they are.
+        func gap(_ k: Int) -> CGFloat { LyricsStyle.spacing * (isSung(k, sung) && isSung(k + 1, sung) ? fit(sung) : 1) }
+        func room(_ k: Int) -> CGFloat { size(k) > 0 ? size(k) + gap(k) : 0 }
         // The room background vocals over a line take.
         func over(_ k: Int) -> CGFloat { entries[k].backing?.above == true ? size(k) - lineSize(k, sung: sung) : 0 }
-        // Centered on the anchor, but kept whole inside the space when it's tall, like the credits.
-        // Its background vocals hang below it or stand over it, rather than moving it.
-        var y = min(max(anchor - lineSize(focus, sung: sung) / 2 - over(focus), 0), max(height - size(focus), 0))
+        // Centered on the anchor, but higher when it's tall, clear of the fade at the bottom while it
+        // can be; the credits, which never fade, only inside the space. Its background vocals hang
+        // below it or stand over it, and move it only then.
+        let bottom = isLine(focus) ? height * LyricsStyle.clear : height
+        var y = min(max(anchor - lineSize(focus, sung: sung) / 2 - over(focus), 0), max(bottom - size(focus), 0))
         // Lines sung together are all shown: as another joins in further down than can be read, they
         // move up to make room for it, as Music scrolls to one that isn't in view.
         if let sung, sung.count > 1, sung.contains(focus) {

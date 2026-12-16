@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 15 December 2026`
+`Created: 11 October 2026` | `Last updated: 16 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -452,6 +452,11 @@ by letter, settles back and glows until it ends.
 Background vocals in those songs have a smaller row of their own, below their
 line, or above it when they start first. In songs that say who sings each line,
 the lines go to the other side when another singer takes over.
+
+A long line, or two sung at the same time, moves up to use all the height there
+is. If that isn't enough, it shrinks with its background vocals as it comes in,
+only as much as it has to, and goes back to its size as it leaves. The notch
+stays the same size.
 
 For other players, lyrics come from [LRCLIB](https://lrclib.net), found as each
 song starts so they're ready when you ask for them, and show only when a record
