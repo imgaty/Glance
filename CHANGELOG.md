@@ -10,6 +10,13 @@
 
 ### Live Activities
 
+- Changed AirPods, Beats or their case running low to show beside the camera,
+  as they do connecting, and to extend with their name only when clicked or
+  pointed at.
+- Changed an open live activity to go back beside the camera by itself three
+  seconds after the pointer leaves it, clicked open or hovered over, and music
+  with it when opened by hovering. Pointing at it again starts the three seconds
+  over. The player and the tray still stay open after a click.
 - Changed what comes and goes to show on one display only, with more than one:
   the battery, devices connecting, a Focus change, the volume and the
   brightness, a call coming in, AirDrop, song searches, shortcuts and where a
@@ -17,9 +24,8 @@
   they're over, even if you move to another. Music, timers, the stopwatch,
   alarms, calls, recordings and a shared screen still show on every display.
 - Changed what needs you to open the notch by itself: `No song found.`,
-  microphone access off or restricted, music recognition offline or failing, a
-  shortcut that couldn't finish, and AirPods or their case running low, which
-  come extended with their name.
+  microphone access off or restricted, music recognition offline or failing, and
+  a shortcut that couldn't finish.
 - Changed swiping up on the notch to end what only says how something went,
   such as `No song found.` or a recording saved, while a call, an AirDrop
   request or anything else still going on is only put away.

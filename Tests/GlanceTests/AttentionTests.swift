@@ -55,23 +55,40 @@ struct AttentionTests {
         }
     }
 
-    @Test("AirPods or their case running low show as long as the Mac's low battery, and stay extended as the pointer leaves")
-    func deviceLowStays() {
+    @Test("AirPods or their case running low show beside the camera as long as the Mac's low battery, and extend as any device does")
+    func deviceLowInLine() {
         let low = DeviceWatch.lowBattery(name: "AirPods Pro", model: .airpodsPro2, battery: 10)
         let lowCase = DeviceWatch.caseLowBattery(name: "AirPods Pro", model: .airpodsPro2Case, battery: 20)
         #expect(low.seconds == BatteryWatch.lowShows && lowCase.seconds == BatteryWatch.lowShows)
-        let model = model()
-        model.activityReducesMotion = true
-        model.alert = low
-        model.alertExtended = true
-        model.peek()
-        model.settle()
-        #expect(model.alertExtended && model.state == .closed)
-        // A device only connecting, extended under the pointer, goes back as it leaves.
-        model.alert = DeviceWatch.alert(name: "AirPods Pro", model: .airpodsPro2, battery: 80)
-        model.peek()
-        model.settle()
-        #expect(!model.alertExtended)
+        for alert in [low, lowCase, DeviceWatch.alert(name: "AirPods Pro", model: .airpodsPro2, battery: 80)] {
+            #expect(!alert.tall, "It comes beside the camera")
+            #expect(NotchController.extendedWing(for: alert, closed: CGSize(width: 185, height: 32)) != nil)
+            let model = model()
+            model.activityReducesMotion = true
+            model.alert = alert
+            model.extend()
+            // Left by the pointer, it's still extended, until it goes back beside the camera.
+            model.settle()
+            #expect(model.alertExtended && model.state == .closed)
+            model.unextend()
+            #expect(!model.alertExtended && model.alert?.id == alert.id)
+        }
+    }
+
+    @Test("Left by the pointer, a live activity goes back beside the camera by itself; clicked open, the player and the tray stay")
+    func goesBack() {
+        let activities: [NotchModel.Activity] = [.call, .airdrop, .timer, .stopwatch, .alarm, .voiceMemo, .screenRecording, .screenSharing, .shortcut, .recognition]
+        for activity in activities {
+            #expect(NotchController.closesAfter(held: false, clicked: true, showing: .activity(activity)) == 3)
+            #expect(NotchController.closesAfter(held: false, clicked: false, showing: .activity(activity)) == 3)
+            // A menu, the keyboard, a finger or what needs the user keeps it.
+            #expect(NotchController.closesAfter(held: true, clicked: true, showing: .activity(activity)) == nil)
+        }
+        #expect(NotchController.closesAfter(held: false, clicked: true, showing: .player) == nil)
+        #expect(NotchController.closesAfter(held: false, clicked: true, showing: .tray) == nil)
+        // Opened by the pointer, music goes back as the others do.
+        #expect(NotchController.closesAfter(held: false, clicked: false, showing: .player) == 3)
+        #expect(NotchController.closesAfter(held: false, clicked: false, showing: .tray) == NotchController.grace)
     }
 
     @Test("A recording's result swiped up goes at once; a recording still going doesn't")

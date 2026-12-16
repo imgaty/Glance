@@ -93,21 +93,25 @@ song. Times and percentages use the digits of your language and region.
 
 Click the notch to open it, or hover over it, depending on
 **Settings > Opening > Open with**: `Click` at first, `Hover`, or
-`Hover or click`. Opened with a click, the notch stays open with the pointer
-away, until you click outside it, press Escape (with `Accessibility` allowed) or
-swipe up. Opened by hovering, it closes when the pointer leaves it. The choice
-holds for every live activity: with `Click`, the pointer only swells the notch,
-and a device or a Focus extends only when clicked. What needs you opens by
-itself (see [Live Activities](#live-activities)). With no song, playing or
-paused, and no live activity, there's no player to open: the notch opens to the
-tray, and with the tray off it stays closed, though it still swells under the
-pointer and gives under a click. The player's shortcut then does
-nothing, and swiping stays on the tray. A paused song leaves the notch after a
-moment; clicking or hovering then opens the tray, with the player a swipe away,
-or the player with the tray off. The player's shortcut still opens the player.
-Swipes follow your fingers and settle on their own spring; changing tools keeps
-the notch open, including while the pointer remains over the wider tray. Tools
-remain interactive during animation.
+`Hover or click`. Opened with a click, the player and the tray stay open with
+the pointer away, until you click outside the notch, press Escape (with
+`Accessibility` allowed) or swipe up. Opened by hovering, the player closes
+three seconds after the pointer leaves it, and the tray as it leaves. A live
+activity, clicked or hovered over, goes back beside the camera by itself three
+seconds after the pointer leaves it; point at it again and the three seconds
+start over. The choice of `Open with` holds for every live activity: with
+`Click`, the pointer only swells the notch, and a device or a Focus extends only
+when clicked. What needs you opens by itself (see [Live
+Activities](#live-activities)). With no song, playing or paused, and no live
+activity, there's no player to open: the notch opens to the tray, and with the
+tray off it stays closed, though it still swells under the pointer and gives
+under a click. The player's shortcut then does nothing, and swiping stays on the
+tray. A paused song leaves the notch after a moment; clicking or hovering then
+opens the tray, with the player a swipe away, or the player with the tray off.
+The player's shortcut still opens the player. Swipes follow your fingers and
+settle on their own spring; changing tools keeps the notch open, including while
+the pointer remains over the wider tray. Tools remain interactive during
+animation.
 
 With the pointer on it, the closed notch swells a little at its ends and bottom,
 leaning toward the pointer: the end nearer the pointer reaches out, the other
@@ -177,7 +181,7 @@ sight. Unlocked, it comes back as it was.
 | Gesture | Operation |
 | --- | --- |
 | Hover | Swells the notch toward the pointer, and with `Click` does nothing more, whatever live activity shows; with `Hover` or `Hover or click`, opens it after the hover delay, or extends a device or a Focus showing, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
-| Click | Opens the notch, which stays open until you click anywhere outside it, right up to its edge, or extends a device or a Focus showing; click and hold, if a hold time is set |
+| Click | Opens the notch, and the player and the tray then stay open until you click anywhere outside the notch, right up to its edge; or extends a device or a Focus showing; click and hold, if a hold time is set |
 | Swipe up with two fingers | Closes the notch, and ends what only says how something went, such as `No song found.`; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it; on a live activity's own view, does nothing |
 | Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches (with `Accessibility` allowed) |
@@ -585,12 +589,13 @@ side sits at its own end, as far in from it as from the top and bottom, and on
 the taller views, both ends alike. Any room to spare is beside the camera. The
 notch widens or narrows as a timer or the stopwatch gains or loses a digit.
 
-What needs you opens the notch by itself; everything else opens only when you
-hover over it or click it. That's a file someone asks to share over AirDrop, a
-call coming in, a timer that's done, an alarm ringing, the Mac's battery or
-AirPods' running low, `No song found.`, microphone access that's off or
-restricted, recognition that's offline or failing, a shortcut that couldn't
-finish, and a recording saved or not saved.
+What needs you opens the notch by itself; everything else, AirPods or their case
+running low included, shows beside the camera and opens only when you hover over
+it or click it. What needs you is a file someone asks to share over AirDrop, a
+call coming in, a timer that's done, an alarm ringing, the Mac's battery running
+low, `No song found.`, microphone access that's off or restricted, recognition
+that's offline or failing, a shortcut that couldn't finish, and a recording
+saved or not saved.
 
 Swipe up with two fingers on the notch to swipe away what it shows, as on the
 iPhone. What only tells you how something went ends: an announcement folds away,
@@ -634,8 +639,8 @@ sliding under the notch as it folds:
 | Plugging in a MacBook | `Charging`, and the battery's level beside a battery, yellow in Low Power Mode |
 | A MacBook's battery at 20%, again at 10%, and when macOS warns that it's low | The notch grows taller: its level, as `10% Battery`, and the battery in a capsule, a ripple running out of its level every two seconds. Click the capsule to turn on Low Power Mode: it turns yellow, the ripple stops, and the notch says `Low Power Mode enabled`. Click it again to turn it off |
 | AirPods or Beats connecting | The AirPods or Beats themselves in 3D, from Apple's and Beats' own models, turning, and their battery as a ring: the lower earbud's |
-| A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside, extended at once with `Low Battery` and its name, for as long as the Mac's low battery shows |
-| The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It comes extended, as the earbuds do. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
+| A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside, for as long as the Mac's low battery shows. Extended, it says `Low Battery` with its name |
+| The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It extends as the earbuds do. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
 | Pressing the keys for the volume, the display's brightness or the keyboard's | From macOS 27.3, the notch grows taller, with the speaker, the sun or the keyboard's light at the left end and a slider in 16 steps, as macOS's own banner shows it. Each press changes it in place, and it goes a second after the last one. It comes at once, in place of whatever the notch shows, which comes back after |
 | A call coming in | The notch grows as tall as the Alarm: the caller and what the call is over, with a red button to decline and a green one to accept, in place of macOS's popup, or from macOS 27.3, of the call's banner and pill in the menu bar, which stay out of sight while the notch's buttons press them. FaceTime and phone callers show their initial in a purple to teal circle; other apps' show no picture. Swiped up, a gray handset stays beside the camera while it rings, with the caller's initial for FaceTime and phone calls |
 | A phone call you place from your Mac | From macOS 27.3, from the moment you place it: a green phone beside the camera, with no time until they answer, in place of the call's pill in the menu bar, which stays out of sight, as does macOS's banner saying the call ended. Click it and the notch opens to who you're calling, or `Phone` when macOS doesn't say, with a red button to end the call. Once they answer, it's as on a call |
@@ -728,11 +733,12 @@ banner's place. With the pointer on the notch, an announcement stays, and with
 `Hover` or `Hover or click` the notch opens once it's over. Clicked, or with the
 pointer on it when **Open with** includes hovering, a device extends instead, as
 tall as a timer: the device and its ring grow with the notch, and its name and
-its level in numbers show. With `Click`, the pointer only swells the notch
-around it. Sliding down on it puts it away and opens the notch at once. With the
-notch open, it closes to say what happened, and opens again after, if the
-pointer is still on it. Turn these off with `Battery`, `Devices`, `Calls` and
-`Volume and Brightness` in **Settings > Live Activities**.
+its level in numbers show. Three seconds after the pointer leaves, it goes back
+beside the camera for a moment, then goes. With `Click`, the pointer only swells
+the notch around it. Sliding down on it puts it away and opens the notch at
+once. With the notch open, it closes to say what happened, and opens again
+after, if the pointer is still on it. Turn these off with `Battery`, `Devices`,
+`Calls` and `Volume and Brightness` in **Settings > Live Activities**.
 
 Timer, incoming-call and low-battery buttons respond as you press them. Drag
 away before releasing to cancel. A new alert does not inherit an earlier click.
@@ -928,16 +934,16 @@ A confirmed Focus change appears as the iPhone and Apple's MacBook Pro show it:
 the Focus's symbol at the left end and `On` or `Off` at the right, both in the
 Focus's color, or gray when it turned off. Click it, or hover over it when
 **Opening > Open with** includes hovering, and it extends: the symbol in a
-circle beside the Focus's name. It settles back as the pointer leaves, then
-goes. Apple's own Focuses keep their colors; a Focus of your own takes your
-Mac's accent color. Glance reads macOS's own Focus banner and what macOS records
-in its log as a Focus turns on or off, so a change made from Control Center,
-where macOS shows no banner, shows too. Reading the log needs an administrator
-account; without one, only changes macOS announces show. Glance does not infer
-Focus from preferences or show a persistent state that may be out of date. macOS
-keeps its own Focus controls. With `Accessibility` allowed, macOS's own Focus
-banner under the menu bar stays out of sight while the notch shows Focus
-changes; on macOS 27.3 Glance covers it, which needs
+circle beside the Focus's name. Three seconds after the pointer leaves, it
+settles back, then goes. Apple's own Focuses keep their colors; a Focus of your
+own takes your Mac's accent color. Glance reads macOS's own Focus banner and
+what macOS records in its log as a Focus turns on or off, so a change made from
+Control Center, where macOS shows no banner, shows too. Reading the log needs an
+administrator account; without one, only changes macOS announces show. Glance
+does not infer Focus from preferences or show a persistent state that may be out
+of date. macOS keeps its own Focus controls. With `Accessibility` allowed,
+macOS's own Focus banner under the menu bar stays out of sight while the notch
+shows Focus changes; on macOS 27.3 Glance covers it, which needs
 `Screen & System Audio Recording`.
 
 ### AirDrop
@@ -1259,7 +1265,7 @@ Activities**, and turns back on what earlier versions turned off there.
 
 | Setting | Operation |
 | --- | --- |
-| `Open with` | `Click` at first, `Hover`, or `Hover or click`; opened with a click, the notch stays open until you click outside it |
+| `Open with` | `Click` at first, `Hover`, or `Hover or click`; opened with a click, the player and the tray stay open until you click outside the notch, while a live activity goes back by itself three seconds after the pointer leaves it |
 | `Hover delay` | How long the pointer rests on the notch before it opens |
 | `Click and hold` | How long a click is held before it opens |
 | `Haptic feedback` | A light tap as the pointer comes onto the notch or its bubble, as the player starts opening, or when another activity reaches the housing before expanding (at first, as **Force Click and haptic feedback** in **System Settings > Trackpad**); with Reduce Motion, the tap is immediate |

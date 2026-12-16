@@ -232,17 +232,23 @@ final class SettingsPreview: ObservableObject {
                 if model.state == .peek { settle() }
             }
         case .open:
-            if openedByClick || g.rect(.open).insetBy(dx: -8 * g.scale, dy: -8 * g.scale).contains(p) {
+            let wait = NotchController.closesAfter(held: false, clicked: openedByClick, showing: model.spot)
+            if let wait, !g.rect(.open).insetBy(dx: -8 * g.scale, dy: -8 * g.scale).contains(p) {
+                scheduleClose(after: wait)
+            } else {
                 closeTask?.cancel()
                 closeTask = nil
-            } else if closeTask == nil {
-                // A short grace, so grazing the edge doesn't snap it shut.
-                closeTask = Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(280))
-                    guard !Task.isCancelled else { return }
-                    self?.close()
-                }
             }
+        }
+    }
+
+    /// Closes by itself, as on screen, unless it's about to already.
+    private func scheduleClose(after wait: Double) {
+        guard closeTask == nil else { return }
+        closeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            self?.close()
         }
     }
 
@@ -272,16 +278,13 @@ final class SettingsPreview: ObservableObject {
                 closeTask = nil
                 return
             }
-            guard closeTask == nil else { return }
-            closeTask = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(280))
-                guard !Task.isCancelled else { return }
-                self?.close()
-            }
+            if case .activity = model.spot { scheduleClose(after: NotchController.lingers) } else { scheduleClose(after: NotchController.grace) }
         }
     }
 
     private var homeTask: Task<Void, Never>?
+    /// An extended announcement, left by the pointer, on its way back beside the camera.
+    private var lingerTask: Task<Void, Never>?
 
     // MARK: Sliding the tray's row, as on the notch
 
@@ -357,6 +360,7 @@ final class SettingsPreview: ObservableObject {
     }
 
     private func peek() {
+        lingerTask?.cancel()
         model.peek()
         let opening = self.opening()
         if opening.onHover, !holdsHoverOpening, model.detached == nil { scheduleOpen(after: opening.hoverDelay) }
@@ -376,6 +380,14 @@ final class SettingsPreview: ObservableObject {
         openTask?.cancel()
         restPoint = nil
         model.settle()
+        // An extended announcement goes back beside the camera a while after, as on screen.
+        guard model.alertExtended, let alert = model.alert else { return }
+        lingerTask?.cancel()
+        lingerTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(NotchController.lingers))
+            guard let self, !Task.isCancelled, self.model.alert?.id == alert.id, self.model.state == .closed else { return }
+            self.model.unextend()
+        }
     }
 
     /// Where the pointer is on a shape in the preview, whose points count down from the top.

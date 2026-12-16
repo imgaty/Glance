@@ -233,7 +233,10 @@ struct ActivityMotionTests {
         #expect(model.metrics.height > model.closedSize.height)
         let expanded = model.activityTransitionID
 
+        // The pointer gone, it stays a while, then goes back.
         model.settle()
+        #expect(model.alertExtended && model.activityTransitionID == expanded)
+        model.unextend()
         #expect(!model.activityFolded)
         #expect(model.metrics.bodyWidth > model.closedSize.width)
         #expect(model.activityTransitionID > expanded)

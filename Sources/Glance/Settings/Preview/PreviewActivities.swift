@@ -210,12 +210,18 @@ extension SettingsPreview {
             if let extended { model.alertExtendedWing = extended } else { model.alertExtended = false }
         }
         var left = alert.stays ? Self.held : alert.seconds
-        var wasExtended = false
+        var wasExtended = false, wasLeft = false
         while left > 0, !Task.isCancelled {
             await pause(0.1)
             left -= 0.1
-            if model.alertExtended, !wasExtended { left = alert.seconds }
-            wasExtended = model.alertExtended
+            // Left by the pointer, it stays extended a while, then shows beside the camera again.
+            let isLeft = model.alertExtended && model.state == .closed
+            if isLeft, !wasLeft {
+                left = NotchController.lingers + NotchController.compactAgain
+            } else if model.alertExtended, !wasExtended || (wasLeft && !isLeft) {
+                left = alert.seconds
+            }
+            (wasExtended, wasLeft) = (model.alertExtended, isLeft)
         }
         guard !Task.isCancelled else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) {

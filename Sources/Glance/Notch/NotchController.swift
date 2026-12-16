@@ -95,6 +95,8 @@ final class NotchController {
     /// A narrower destination must not interpret the page-changing pointer as a departure.
     private var pageTurnZone: CGRect?
     private var closeTask: Task<Void, Never>?
+    /// An extended announcement, left by the pointer, on its way back beside the camera.
+    private var lingerTask: Task<Void, Never>?
     private var pollTimer: Timer?
     /// After an explicit close, stay shut until the pointer leaves the notch.
     private var holdUntilExit = false
@@ -173,7 +175,8 @@ final class NotchController {
         /// it stays open until that's done, or the pointer visits it and leaves.
         case presented
         /// Opened with a click, as the Mac's island is: it stays open with the pointer away, until a
-        /// click lands outside it, it's swiped up, or the shortcut or Escape closes it.
+        /// click lands outside it, it's swiped up, or the shortcut or Escape closes it. A live
+        /// activity's own view closes by itself all the same (see `closesAfter`).
         case clicked
         /// Siri, asked from one of its menus, is looking at it: it stays open while Siri's panel is
         /// up, and a click on that panel isn't outside it (see `SiriPanel`).
@@ -690,6 +693,7 @@ final class NotchController {
         popTask?.cancel()
         openTask?.cancel()
         closeTask?.cancel()
+        lingerTask?.cancel()
         recordingRefit?.cancel()
         timerWingTask?.cancel()
         relayoutTask?.cancel()
@@ -858,9 +862,6 @@ final class NotchController {
                     for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
                 if let wing = Self.extendedWing(for: alert, closed: model.closedSize) {
                     model.alertExtendedWing = wing
-                    // AirPods or their case running low come extended, as everything that needs the
-                    // user opens by itself (the user, 2026-12-14).
-                    if alert.kind.runsLow { model.alertExtended = true }
                 } else {
                     model.alertExtended = false
                 }
@@ -1425,11 +1426,14 @@ final class NotchController {
             // Once the pointer has been on it, it closes as usual when the pointer leaves.
             if openZone.contains(p) { holds.subtract([.keyboard, .touch, .presented]) }
             // Share's picker over it holds it open too, as a menu from it does.
-            if !holds.isEmpty || Tray.shared.sharing || openZone.contains(p) || besideBubble || pageTurnZone != nil {
+            if Tray.shared.sharing || openZone.contains(p) || besideBubble || pageTurnZone != nil {
                 closeTask?.cancel()
                 closeTask = nil
-            } else if closeTask == nil {
-                scheduleClose()
+            } else if let wait = closesAfter {
+                if closeTask == nil { scheduleClose(after: wait) }
+            } else {
+                closeTask?.cancel()
+                closeTask = nil
             }
         }
         // Only swallow clicks while the pointer is actually on the notch, or while a finger holds it
@@ -1687,6 +1691,9 @@ final class NotchController {
         startPolling()
         let opening = Opening.current
         let announcement = model.alert.flatMap { model.collapsed ? nil : $0 }
+        // Back on one that's still extended: it stays as long again.
+        lingerTask?.cancel()
+        if model.alertExtended, let announcement { Activities.shared.keep(announcement.kind, for: announcement.seconds) }
         let outcome = Self.hoverOutcome(
             onHover: opening.onHover, buttonHeld: NSEvent.pressedMouseButtons & 1 != 0, announcement: announcement != nil,
             extendable: announcement.map { Self.extendedWing(for: $0, closed: model.closedSize) != nil } ?? false,
@@ -1733,10 +1740,11 @@ final class NotchController {
     }
 
     /// How wide each wing is for an announcement's extended view, for one that has one: a device
-    /// arriving says what it is, a Focus changing its name. It extends only clicked, or with the
-    /// pointer on it when the notch opens on hover, as every live activity's extended view does, never
-    /// by itself (the user, 2026-11-28: the extended view "is a view for when the user clicks/hovers
-    /// on the notch"); only AirPods or their case running low come extended, as they need the user.
+    /// arriving or running low says what it is, a Focus changing its name. It extends only clicked, or
+    /// with the pointer on it when the notch opens on hover, as every live activity's extended view
+    /// does, never by itself (the user, 2026-11-28: the extended view "is a view for when the user
+    /// clicks/hovers on the notch"; 2026-12-16, of AirPods running low: "shows in line and on hover
+    /// expands").
     static func extendedWing(for alert: NotchAlert, closed: CGSize) -> CGFloat? {
         switch alert.content {
         case .device: ExpandedDeviceLayout.wing(name: alert.name ?? "", restingHeight: closed.height, closedWidth: closed.width)
@@ -1750,8 +1758,23 @@ final class NotchController {
     private func extend(_ alert: NotchAlert) {
         guard let wing = Self.extendedWing(for: alert, closed: model.closedSize) else { return }
         model.alertExtendedWing = wing
+        lingerTask?.cancel()
         model.extend()
         Activities.shared.keep(alert.kind, for: alert.seconds)
+        // Extended by a finger, with no pointer on it, it goes back as one the pointer has left.
+        startPolling()
+    }
+
+    /// The pointer has left an extended announcement: it stays so for `lingers`, then goes back beside
+    /// the camera for a moment, as it came, and goes.
+    private func linger(_ alert: NotchAlert) {
+        Activities.shared.keep(alert.kind, for: Self.lingers + Self.compactAgain)
+        lingerTask?.cancel()
+        lingerTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.lingers))
+            guard let self, !Task.isCancelled, self.model.alert?.id == alert.id, self.model.state == .closed else { return }
+            self.model.unextend()
+        }
     }
 
     /// An announcement folds away when the notch is opened anyway, from a click or a shortcut, and
@@ -1781,6 +1804,7 @@ final class NotchController {
         model.settle()
         model.hoverBubble(at: nil)
         stopPolling()
+        if model.alertExtended, let alert = model.alert { linger(alert) }
     }
 
     /// Opens on the player, unless told otherwise; for something dragged to it, with its places to
@@ -1865,8 +1889,8 @@ final class NotchController {
                 model.dropTarget = nil
             }
         }
-        // Opened with a click, it stays open until a click outside it, as the Mac's island does;
-        // opened by the pointer resting on it, it closes as the pointer leaves.
+        // Opened with a click, the player and the tray stay open until a click outside them, as the
+        // Mac's island does (see `closesAfter`).
         if byClick { stayOpen() }
         openMerging()
         startPolling()
@@ -2226,7 +2250,8 @@ final class NotchController {
         pointerMoved(to: NSEvent.mouseLocation)
     }
 
-    /// Opened with a click: open with the pointer away, until a click outside, a swipe up or Escape.
+    /// Opened with a click: the player and the tray stay open with the pointer away, until a click
+    /// outside, a swipe up or Escape.
     private func stayOpen() {
         holds.insert(.clicked)
         watchEscape(true)
@@ -2354,12 +2379,37 @@ final class NotchController {
         }
     }
 
+    /// How long a live activity stays expanded once the pointer has left it, before it goes back
+    /// beside the camera by itself; the pointer back on it, the time starts over (the user,
+    /// 2026-12-16: "after a certain time it collapses into inline for all", three seconds).
+    nonisolated static let lingers = 3.0
+    /// How long an announcement then shows beside the camera before it goes.
+    nonisolated static let compactAgain = 1.5
     /// A short grace period so grazing the edge doesn't snap the notch shut.
-    private func scheduleClose() {
+    nonisolated static let grace = 0.28
+
+    /// How long the open notch stays open with the pointer away, in seconds; nil for until it's closed.
+    /// A live activity's own view goes back beside the camera after `lingers`, however it was opened;
+    /// clicked open, the player and the tray stay (the user, 2026-12-16), and so does whatever a menu,
+    /// the keyboard, a finger or what needs the user holds open. Opened by the pointer, the player
+    /// stays as long as a live activity, being what music expands to.
+    nonisolated static func closesAfter(held: Bool, clicked: Bool, showing spot: NotchSpot) -> Double? {
+        if held { return nil }
+        if case .activity = spot { return lingers }
+        if clicked { return nil }
+        return spot == .player ? lingers : grace
+    }
+
+    private var closesAfter: Double? {
+        Self.closesAfter(held: !holds.subtracting([.clicked]).isEmpty, clicked: holds.contains(.clicked), showing: model.spot)
+    }
+
+    private func scheduleClose(after wait: Double) {
         closeTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(280))
-            guard !Task.isCancelled else { return }
-            guard let self, self.holds.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
+            self.closeTask = nil
+            guard self.closesAfter != nil else { return }
             self.close(holdUntilExit: false)
         }
     }

@@ -1049,15 +1049,17 @@ extension NotchModel {
         }
     }
 
-    /// The pointer gone, it settles directly; an extended device or Focus goes straight back to what
-    /// it showed beside the camera, as an activity closes to its own. AirPods or their case running
-    /// low came extended by themselves, and stay so until they go.
+    /// The pointer gone, it settles directly; an extended device or Focus stays so a while longer (see
+    /// `NotchController.lingers`).
     func settle() {
         hover(at: nil)
-        if !alertExtended || alert?.kind.runsLow == true {
-            withAnimation(NotchMotion.feedback) { state = .closed }
-            return
-        }
+        withAnimation(NotchMotion.feedback) { state = .closed }
+    }
+
+    /// Extended → closed: a device or a Focus goes straight back to what it showed beside the camera,
+    /// as an activity closes to its own.
+    func unextend() {
+        guard alertExtended else { return }
         changeActivityPresentation(animation: IslandMotion.fold, opensDirectly: true) {
             state = .closed
             alertExtended = false
