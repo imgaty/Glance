@@ -251,7 +251,8 @@ final class NotchController {
     /// back, but nothing opens: not a click, the pointer resting, a shortcut or an activity; nor its
     /// menu, swipes or buttons. Unlocked, it comes back as it was. With no camera, it folds the same
     /// way to the notch it rests as, and stays there in sight (the user, 2026-12-17: it went up out
-    /// of sight, fading as it went).
+    /// of sight, fading as it went). Only the volume and the brightness come out of it while locked,
+    /// as their keys change them over the lock screen (see `show(_:)`).
     var locked = false {
         didSet {
             guard locked != oldValue else { return }
@@ -874,6 +875,9 @@ final class NotchController {
         model.changeActivityPresentation(opensDirectly: straight) {
             model.switching = false
             model.alert = alert
+            // Locked, the volume and the brightness come out of the housing as their keys are
+            // pressed over the lock screen, and fold back into it as they go; nothing else does.
+            if locked { model.collapsed = alert?.kind != .level }
             if let alert {
                 model.alertWing = SystemActivityView.wing(
                     for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)

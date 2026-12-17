@@ -176,9 +176,9 @@ camera housing. Leaving full screen restores the compact activities and bubble.
 When the screen locks, the notch folds into the camera housing, above the lock
 screen, and stays there until you unlock. It still swells under the pointer and
 shrinks it, but a click, a swipe or a shortcut opens nothing, and no live
-activity comes out beside it. On a display without a camera, it folds the same
-way to the notch it rests as, and stays in sight. Unlocked, it comes back as it
-was.
+activity comes out beside it except the volume and the brightness, as you press
+their keys. On a display without a camera, it folds the same way to the notch it
+rests as, and stays in sight. Unlocked, it comes back as it was.
 
 | Gesture | Operation |
 | --- | --- |

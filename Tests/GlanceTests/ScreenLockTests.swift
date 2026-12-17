@@ -113,4 +113,31 @@ struct ScreenLockTests {
         controller.fullScreen = false
         #expect(!controller.model.collapsed)
     }
+
+    @Test("Locked, the volume and the brightness come out of the housing as they're pressed and fold back as they go; nothing else does")
+    func levelsWhileLocked() async throws {
+        _ = NSApplication.shared
+        let player = NowPlaying.demo(.tour, looksUpSong: false)
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
+        defer {
+            controller.tearDown()
+            Activities.shared.dismiss(.level)
+            Activities.shared.dismiss(.focus)
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        controller.locked = true
+        #expect(controller.model.collapsed)
+        Activities.shared.level(NotchAlert(kind: .level, content: .level, spoken: "Volume", seconds: 0.8))
+        try await settle { controller.model.alert?.kind == .level }
+        #expect(!controller.model.collapsed)
+        try await settle { controller.model.alert == nil }
+        #expect(controller.model.collapsed)
+        // Anything else announced stays folded away.
+        Activities.shared.post(NotchAlert(kind: .focus, content: .status(symbol: "moon.fill", tint: .indigo, text: "On"), spoken: "On", seconds: 0.8))
+        try await settle { controller.model.alert?.kind == .focus }
+        #expect(controller.model.collapsed)
+        controller.locked = false
+        #expect(!controller.model.collapsed)
+    }
 }

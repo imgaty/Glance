@@ -737,6 +737,9 @@
 - Fixed the notch on a display without a camera going up out of sight as the
   screen locked, fading as it went. It now folds to rest and stays in sight
   above the lock screen, as on the MacBook.
+- Fixed the volume and the brightness not showing in the notch on the lock
+  screen. Pressed while the screen is locked, they now come out of the notch at
+  rest as they do unlocked, and it folds back as they go.
 
 - Changed the notch to no longer open as two fingers swipe down on it, or a
   finger drags it down, nor stretch down after them. Swiping up still closes
