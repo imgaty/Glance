@@ -734,6 +734,9 @@
   camera housing, above the lock screen, where it still swells under the
   pointer and shrinks it, but a click opens nothing. On a display without a
   camera, it goes up out of sight. Unlocked, it comes back as it was.
+- Fixed the notch on a display without a camera going up out of sight as the
+  screen locked, fading as it went. It now folds to rest and stays in sight
+  above the lock screen, as on the MacBook.
 
 - Changed the notch to no longer open as two fingers swipe down on it, or a
   finger drags it down, nor stretch down after them. Swiping up still closes

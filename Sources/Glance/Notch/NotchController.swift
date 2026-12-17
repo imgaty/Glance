@@ -231,11 +231,13 @@ final class NotchController {
             guard fullScreen != oldValue else { return }
             if model.hasCamera {
                 keepToCamera()
+            } else if locked {
+                // Kept at rest over the lock screen, whatever goes on under it.
             } else if fullScreen {
                 // At once, as the menu bar goes with the app growing to fill the screen: a slide
                 // up showed the notch over the app as it came into view (the user, 2026-12-05).
                 tuck(atOnce: true)
-            } else if !locked {
+            } else {
                 untuck()
             }
         }
@@ -247,8 +249,9 @@ final class NotchController {
     /// left beside the camera with nothing drawn there (the user, 2026-12-10). The pointer still
     /// shrinks into the housing and swells it as it does unlocked, and a press still gives the swell
     /// back, but nothing opens: not a click, the pointer resting, a shortcut or an activity; nor its
-    /// menu, swipes or buttons. Unlocked, it comes back as it was. With no camera to fold into, it
-    /// goes up out of sight, as in full screen.
+    /// menu, swipes or buttons. Unlocked, it comes back as it was. With no camera, it folds the same
+    /// way to the notch it rests as, and stays there in sight (the user, 2026-12-17: it went up out
+    /// of sight, fading as it went).
     var locked = false {
         didSet {
             guard locked != oldValue else { return }
@@ -256,9 +259,14 @@ final class NotchController {
             if model.hasCamera {
                 keepToCamera()
             } else if locked {
-                tuck()
-            } else if !fullScreen {
                 untuck()
+                keepToCamera()
+            } else if fullScreen {
+                // Back to the full-screen app, out of sight at once, as it would be.
+                tuck(atOnce: true)
+                model.collapsed = false
+            } else {
+                keepToCamera()
             }
         }
     }
