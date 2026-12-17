@@ -1765,6 +1765,12 @@ final class DiscordCall {
     /// following it costs a few reads where looking through the whole window cost about a quarter
     /// of a second, every second, on the thread that draws the notch.
     private var linkPath: [Int]?
+    /// Looking through the whole window for the link, on another thread, while it lasts.
+    private var looking = false
+    /// Who a call coming in is from, as the last look found it, until it's read.
+    private var rung: Reading?
+    /// What was read last, and when: it stands, its time moved on, while the window is looked through.
+    private var lastRead: (reading: Reading, at: Date)?
     /// When the whole window was last looked through for a call coming in, which needn't be
     /// every second: only when Discord's window says one rings, or every few seconds otherwise.
     private var lookedForRinging = Date.distantPast
@@ -1788,25 +1794,94 @@ final class DiscordCall {
         }
         // What was found last, if it still says something; Discord redraws it as its time ticks, and
         // then it's found again the same way down; failing that, looked for afresh.
-        if let link, let found = Self.reading(link) { return found }
+        if let link, let found = Self.reading(link) { return remembered(found) }
         if let linkPath, let followed = Self.follow(linkPath, in: element), Self.isCallLink(followed), let found = Self.reading(followed) {
             if link == nil || !CFEqual(link, followed) {
                 link = followed
                 leave = Self.leaveButton(beside: followed)
             }
-            return found
+            return remembered(found)
         }
-        let found = Self.findLink(in: element)
-        link = found?.element
-        linkPath = found?.path
-        leave = link.flatMap(Self.leaveButton(beside:))
-        if let link { return Self.reading(link) }
-        // Not joined yet: a call coming in shows in the list of messages, by who it's from. Its
-        // window says so in its title first, so looking through it all waits for that, or a while.
-        guard ringingAsked || Date.now.timeIntervalSince(lookedForRinging) > 5 else { return nil }
-        lookedForRinging = .now
-        join = Self.findJoin(in: element)
-        return Self.ringingName(in: element).map { Reading(name: $0, ringing: true) }
+        // Looking through the whole window takes about a quarter of a second, and on some calls the
+        // way down doesn't hold from one second to the next, so it was done every second on the
+        // thread that draws the notch, freezing whatever moved there: it's done on another thread,
+        // and what was read last stands meanwhile. Not joined yet, a call coming in shows in the
+        // list of messages, by who it's from; the window says so in its title first, so looking
+        // through it all for that waits for the title, or a while.
+        look(in: app.processIdentifier, forRinging: ringingAsked || Date.now.timeIntervalSince(lookedForRinging) > 5)
+        if let lastRead, Date.now.timeIntervalSince(lastRead.at) < Self.standing {
+            return Self.movedOn(lastRead.reading, since: lastRead.at, now: .now)
+        }
+        guard link == nil, let rung else { return nil }
+        self.rung = nil
+        return rung
+    }
+
+    /// How long what was read last stands while the window is looked through again.
+    static let standing: TimeInterval = 5
+
+    private func remembered(_ reading: Reading) -> Reading {
+        lastRead = (reading, .now)
+        return reading
+    }
+
+    /// A reading taken a while ago, as it would read now: the call's time gone on as long.
+    nonisolated static func movedOn(_ reading: Reading, since: Date, now: Date) -> Reading {
+        var moved = reading
+        moved.elapsed = reading.elapsed.map { $0 + Int(max(now.timeIntervalSince(since), 0)) }
+        return moved
+    }
+
+    /// Looks through Discord's whole window on another thread for the call's link, and failing that,
+    /// if asked, for a call coming in; then takes what it found, unless the call's been forgotten or
+    /// Discord started again meanwhile.
+    private func look(in pid: pid_t, forRinging: Bool) {
+        guard !looking else { return }
+        looking = true
+        Task.detached(priority: .userInitiated) {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.3)
+            var found = Found()
+            if let link = Self.findLink(in: app) {
+                found.link = link.element
+                found.path = link.path
+                found.leave = Self.leaveButton(beside: link.element)
+                found.reading = Self.reading(link.element)
+            } else if forRinging {
+                found.lookedForRinging = true
+                found.join = Self.findJoin(in: app)
+                found.ringing = Self.ringingName(in: app)
+            }
+            await MainActor.run { [found] in DiscordCall.shared.found(found, in: pid) }
+        }
+    }
+
+    private func found(_ found: Found, in pid: pid_t) {
+        looking = false
+        guard pid == askedPID else { return }
+        link = found.link
+        linkPath = found.path
+        leave = found.leave
+        if let reading = found.reading { lastRead = (reading, .now) }
+        if found.link != nil { rung = nil }
+        if found.lookedForRinging {
+            lookedForRinging = .now
+            join = found.join
+            rung = found.ringing.map { Reading(name: $0, ringing: true) }
+        }
+    }
+
+    /// What looking through the window found, brought back from its thread: the call's link, the way
+    /// down to it, the button to leave and what it says; or else who a call coming in is from, and
+    /// the button to answer it.
+    private struct Found: @unchecked Sendable {
+        var link: AXUIElement?
+        var path: [Int]?
+        var leave: AXUIElement?
+        var reading: Reading?
+        var lookedForRinging = false
+        var join: AXUIElement?
+        var ringing: String?
     }
 
     /// Set while `ringing()` asks, as Discord's window says a call is coming in.
@@ -1826,12 +1901,12 @@ final class DiscordCall {
     }
 
     /// A link whose words end in a running time: the call's.
-    private static func isCallLink(_ element: AXUIElement) -> Bool {
+    nonisolated private static func isCallLink(_ element: AXUIElement) -> Bool {
         SystemNotices.value(element, kAXRoleAttribute) as? String == "AXLink"
             && CallPopup.elapsed(in: SystemNotices.value(element, kAXDescriptionAttribute) as? String) != nil
     }
 
-    private static func reading(_ link: AXUIElement) -> Reading? {
+    nonisolated private static func reading(_ link: AXUIElement) -> Reading? {
         let parts = parts(of: link)
         return reading(name: parts.name, time: parts.time)
     }
@@ -1849,7 +1924,7 @@ final class DiscordCall {
         return name.isEmpty ? nil : name
     }
 
-    private static func ringingName(in app: AXUIElement) -> String? {
+    nonisolated private static func ringingName(in app: AXUIElement) -> String? {
         for window in SystemNotices.value(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
             let links = SystemNotices.findAll(in: window) { SystemNotices.value($0, kAXRoleAttribute) as? String == "AXLink" }
             for link in links {
@@ -1859,7 +1934,7 @@ final class DiscordCall {
         return nil
     }
 
-    private static func findJoin(in app: AXUIElement) -> AXUIElement? {
+    nonisolated private static func findJoin(in app: AXUIElement) -> AXUIElement? {
         for window in SystemNotices.value(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
             let buttons = SystemNotices.findAll(in: window) {
                 SystemNotices.value($0, kAXRoleAttribute) as? String == kAXButtonRole
@@ -1904,6 +1979,8 @@ final class DiscordCall {
         askedPID = 0
         link = nil
         linkPath = nil
+        lastRead = nil
+        rung = nil
         leave = nil
         join = nil
     }
@@ -1916,7 +1993,7 @@ final class DiscordCall {
 
     /// The call's link, and the way down to it: the first link whose words end in a running time,
     /// looking no further once it's found.
-    private static func findLink(in app: AXUIElement) -> (element: AXUIElement, path: [Int])? {
+    nonisolated private static func findLink(in app: AXUIElement) -> (element: AXUIElement, path: [Int])? {
         var seen = 0
         func walk(_ element: AXUIElement, _ path: [Int]) -> (element: AXUIElement, path: [Int])? {
             seen += 1
@@ -1936,7 +2013,7 @@ final class DiscordCall {
     /// Its words, in order: the status first, in a group of its own; then who it's with; the time
     /// last. A call with one person has their name on its own; a group's has its names in one line,
     /// in the same group as the time.
-    private static func parts(of link: AXUIElement) -> (name: String?, time: String?) {
+    nonisolated private static func parts(of link: AXUIElement) -> (name: String?, time: String?) {
         func texts(in element: AXUIElement) -> [String] {
             SystemNotices.findAll(in: element) { SystemNotices.value($0, kAXRoleAttribute) as? String == kAXStaticTextRole }
                 .compactMap { SystemNotices.value($0, kAXValueAttribute) as? String }
@@ -1957,7 +2034,7 @@ final class DiscordCall {
 
     /// The button to leave, among the call's controls beside the link: named so in English, or else
     /// the one just before the camera's switch, where Discord keeps it in every language.
-    private static func leaveButton(beside link: AXUIElement) -> AXUIElement? {
+    nonisolated private static func leaveButton(beside link: AXUIElement) -> AXUIElement? {
         guard let parent = SystemNotices.value(link, kAXParentAttribute), let row = SystemNotices.value(parent as! AXUIElement, kAXParentAttribute)
         else { return nil }
         let controls = SystemNotices.value(row as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] ?? []

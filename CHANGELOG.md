@@ -512,6 +512,10 @@
   and AirDrop's ring changing shape partway through the notch opening or
   closing. What shows beside the camera now goes at once as the notch opens and
   comes back out of a blur as it closes.
+- Fixed the notch stopping for a moment about every second during a Discord
+  call, which made opening and closing beside a bubble jump: the bubble showed
+  up or was gone at once, rather than stretching out of the notch's end and
+  back.
 
 ### Player
 

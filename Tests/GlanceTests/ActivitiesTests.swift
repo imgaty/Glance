@@ -1540,6 +1540,10 @@ struct SystemBannersTests {
         #expect(DiscordCall.reading(name: "Gilberto Fuseta", time: "05:42") == .init(name: "Gilberto Fuseta", elapsed: 342))
         #expect(DiscordCall.reading(name: "  ", time: "05:42") == nil)
         #expect(DiscordCall.reading(name: "Gilberto", time: nil) == .init(name: "Gilberto", elapsed: nil))
+        // While the window's looked through again, what was read last stands, its time gone on.
+        let read = Date(timeIntervalSinceReferenceDate: 1000)
+        #expect(DiscordCall.movedOn(.init(name: "Gilberto", elapsed: 342), since: read, now: read + 2.6) == .init(name: "Gilberto", elapsed: 344))
+        #expect(DiscordCall.movedOn(.init(name: "Gilberto", elapsed: nil), since: read, now: read + 2) == .init(name: "Gilberto", elapsed: nil))
         // The link's words: with one person, their name on its own; on a group call, the names in
         // one line beside the time.
         let one = DiscordCall.words(afterStatus: 1, in: ["Voice Connected", "Gilberto Fuseta", "04:05"])
