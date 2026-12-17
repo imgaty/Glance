@@ -2899,7 +2899,8 @@ final class NotchController {
     private static let swipeTravel: CGFloat = 520
 
     /// Three fingers go between the pages as two do (the user, 2026-12-05): toward the page on the
-    /// right with the fingers going right when scrolling is natural, going left when it isn't.
+    /// right with the fingers going left when scrolling is natural, as a page follows them, going
+    /// right when it isn't.
     /// macOS doesn't scroll with three fingers, so no app can turn them around: they go by the
     /// trackpad's own setting.
     nonisolated static func scrolled(_ share: CGFloat, natural: Bool = scrollsNaturally) -> CGFloat {
@@ -2936,17 +2937,17 @@ final class NotchController {
         (swipe >= 0 ? 1 : -1) * 20 * (1 - 1 / (abs(swipe) * 0.012 + 1))
     }
 
-    /// Which way along the row a sideways swipe or scroll goes: toward the right, which macOS's
-    /// scroll values already say the way this Mac scrolls, natural or not, on toward the tray;
-    /// toward the left, back toward the live activities' own views.
+    /// Which way along the row a sideways swipe or scroll goes, given the way the notch goes, as
+    /// `right` says it for a scroll: toward the right, on toward the tray; toward the left, back
+    /// toward the live activities' own views, as the tray's own row scrolls.
     nonisolated static func pageStep(_ swipe: CGFloat) -> Int {
-        swipe < 0 ? 1 : -1
+        swipe > 0 ? 1 : -1
     }
 
     /// Which way along the row three fingers flicked go: as they would have gone dragged that far,
     /// the way `Natural scrolling` is set, and mirrored where the notch reads right to left.
     nonisolated static func flickStep(_ flick: Bool, natural: Bool, rightToLeft: Bool) -> Int {
-        (natural ? !flick : flick) != rightToLeft ? 1 : -1
+        (natural ? flick : !flick) != rightToLeft ? 1 : -1
     }
 
     /// The open notch's pages, in order: see `NotchModel.pageRow`.

@@ -825,6 +825,10 @@
 - Fixed the notch doing nothing under the pointer or a click with no song, no
   live activity and the tray off. It now swells and leans toward the pointer
   and gives under a click, as it always does, without opening.
+- Fixed three fingers, and Shift with a scroll, going the wrong way along the
+  open notch's pages, so that on a call the tray seemed to come first from the
+  left. They now go the way the tray's own row scrolls: the call's view on the
+  left, the player next and the tray on the right.
 
 ### Tray
 

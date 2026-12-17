@@ -174,11 +174,22 @@ struct PlayerKeysTests {
         #expect(!NotchController.scrollsNaturally && NotchController.scrolled(0.2) == 0.2)
     }
 
+    /// On a call, the tray came to the left of the player and the call's own view to its right
+    /// (the user, 2026-12-17): live activities, the player, then the tray, left to right.
     @Test("Along the row of pages, a swipe goes one way with natural scrolling and the other way without, mirrored right to left")
     func pageDirections() {
-        // Toward the right, as the scroll's values say it the way the Mac scrolls: on toward the tray.
-        #expect(NotchController.pageStep(-60) == 1)
-        #expect(NotchController.pageStep(60) == -1)
+        // The notch going right, as a scroll says it the way the Mac scrolls: on toward the tray.
+        #expect(NotchController.pageStep(60) == 1)
+        #expect(NotchController.pageStep(-60) == -1)
+        // Two fingers going left with natural scrolling: macOS gives a negative sideways scroll, which
+        // takes the notch right, as `right` is the scroll turned around.
+        let twoFingersLeft: CGFloat = -0.2
+        #expect(NotchController.pageStep(-twoFingersLeft) == 1)
+        // Three fingers going left, which the Dock calls toward the desktop on the right, go on to
+        // the tray with natural scrolling, as the desktops do, and back without it.
+        #expect(NotchController.pageStep(-NotchController.scrolled(0.2, natural: true)) == 1)
+        #expect(NotchController.pageStep(-NotchController.scrolled(0.2, natural: false)) == -1)
+        #expect(NotchController.flickStep(true, natural: true, rightToLeft: false) == 1)
         // Three fingers moving the same way go along the row the other way once scrolling isn't
         // natural: their share of a swipe turned around, as `scrolled` does it.
         let natural = NotchController.pageStep(-NotchController.scrolled(0.2, natural: true))
@@ -189,7 +200,7 @@ struct PlayerKeysTests {
             #expect(NotchController.flickStep(flick, natural: true, rightToLeft: false) == -NotchController.flickStep(flick, natural: false, rightToLeft: false))
             #expect(NotchController.flickStep(flick, natural: true, rightToLeft: false) == -NotchController.flickStep(flick, natural: true, rightToLeft: true))
         }
-        #expect(NotchController.flickStep(true, natural: false, rightToLeft: false) == 1)
+        #expect(NotchController.flickStep(true, natural: false, rightToLeft: false) == -1)
     }
 
     @Test("Up and down go to an activity, through the lyrics' lines, or turn the sound up and down")
