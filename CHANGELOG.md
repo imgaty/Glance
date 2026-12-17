@@ -691,6 +691,9 @@
 - Fixed songs in `Spotify` without lyrics taking six seconds to show that none
   are available. It now shows in about a second and a half, once `Spotify`
   knows the song has none.
+- Fixed lyrics that `Music` or `Spotify` fetched late never showing once the
+  notch had shown that none were available. They now show as soon as the app
+  has them, until the song changes.
 - Fixed lyrics without times scrolling a little each time the notch opened.
 - Fixed lyrics jumping to the next line in an eighth of a second. The lines now
   glide over about half a second, each below the line that was sung setting

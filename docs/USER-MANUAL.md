@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 16 December 2026`
+`Created: 11 October 2026` | `Last updated: 17 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -440,7 +440,8 @@ same lines, timed the same, with pauses in the singing where the app shows
 them. The app fetches them as each song starts, and Glance reads them from where
 the app keeps them on your Mac, so nothing is sent for them. A song the app has
 no lyrics for shows that none are available, and so does one playing offline
-whose lyrics the app hasn't fetched before.
+whose lyrics the app hasn't fetched before. If the app fetches them later, they
+show as soon as it has them.
 
 Lyrics you write yourself in `Music`, in a song's info under `Custom Lyrics`,
 show in place of Apple's, as they do in `Music`, and so do lyrics kept in a

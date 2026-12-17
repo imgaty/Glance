@@ -29,6 +29,8 @@ enum AppLyrics {
     /// none when it hasn't asked for them. It asks right after it learns there are some: 0.15 s later
     /// at the median, of 2,301 tracks in a cache read on 2026-12-17.
     static let spotifyQuiet = 1.5
+    /// How often to look for lyrics the app fetched after `find` gave up, in seconds.
+    static let lateInterval = 2.0
 
     /// The playing app's lyrics for the song: nil if it has none kept for it, within `patience`.
     nonisolated static func find(
@@ -59,6 +61,26 @@ enum AppLyrics {
         // started, whatever their names.
         guard !Task.isCancelled, let track = spotifyTrack else { return nil }
         return SpotifyLyrics.lyrics(of: track, duration: duration, scanningSince: start.addingTimeInterval(-60))
+    }
+
+    /// Lyrics the app fetched after `find` gave up, looked for every `lateInterval` seconds until
+    /// there are some or the task is cancelled: late, as when the app was slow or offline, or asked
+    /// only when its own lyrics were opened.
+    nonisolated static func late(
+        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache
+    ) async -> LyricsStore.Content? {
+        var spotifyTrack: SpotifyLyrics.Track?
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(lateInterval))
+            guard !Task.isCancelled else { break }
+            if app == PlayerScripting.music {
+                if let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration, in: musicCache) { return found }
+            } else {
+                if spotifyTrack == nil { spotifyTrack = await SpotifyLyrics.playingTrack(titled: title) }
+                if let track = spotifyTrack, let found = SpotifyLyrics.lyrics(of: track, duration: duration) { return found }
+            }
+        }
+        return nil
     }
 }
 

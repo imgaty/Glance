@@ -727,6 +727,28 @@ struct AppLyricsTests {
         #expect(SpotifyLyrics.learned(about: track, in: folder) == nil)
     }
 
+    @Test("A song the app had no lyrics for shows none, then those it fetches later, but not once the song has changed")
+    @MainActor func lateLyrics() async throws {
+        let store = LyricsStore(
+            searchApp: { _, _, _, _, _ in nil },
+            searchLate: { _, _, title, _, _ in
+                try? await Task.sleep(for: .milliseconds(300))
+                return Task.isCancelled ? nil : .plain(["\(title), fetched later"])
+            })
+        func play(_ title: String) {
+            store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: PlayerScripting.spotify)
+        }
+        play("One")
+        try await settle { store.content == .unavailable }
+        try await settle { store.content == .plain(["One, fetched later"]) }
+        play("Two")
+        try await settle { store.content == .unavailable }
+        play("Three")
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(store.content == .unavailable)
+        try await settle { store.content == .plain(["Three, fetched later"]) }
+    }
+
     @Test("Spotify's scripting names the track only once it's the song shown")
     func spotifyTrack() {
         let reply = "spotify:track:0QPdjsMOUhwouq1NS3HwfQ\nhttps://i.scdn.co/image/ab67616d0000b273abc\nHangover Chasing"
