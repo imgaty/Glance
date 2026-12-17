@@ -10,9 +10,9 @@ import ApplicationServices
 
 /// Spotify's own "Get some different DJ picks" button, pressed through Accessibility, as a person's
 /// click does: the DJ jumps to other picks, as only that button can make it. Spotify shows its
-/// controls to Accessibility only when started with Chromium's accessibility switch, so the first
-/// time it's needed in a Spotify that wasn't, Spotify is started again with it, the DJ goes on, and
-/// the button is pressed then.
+/// controls to Accessibility only when started with Chromium's accessibility switch, and only in an
+/// open window, so where it wasn't or its window is closed, Spotify is started again with it,
+/// hidden, the DJ goes on, and the button is pressed then. Spotify is then left as it was.
 @MainActor
 enum SpotifyDJ {
     /// The switch that shows Spotify's controls to Accessibility.
@@ -199,11 +199,26 @@ enum SpotifyDJ {
         return !has
     }
 
-    /// Starts Spotify again with the switch, goes on with the DJ, and presses its button once it
-    /// shows. Whether it did.
+    /// Whether Spotify has a window open. Closed, Spotify shows none of its controls, switch or not.
+    static func hasWindow() async -> Bool {
+        guard let spotify = running else { return false }
+        let pid = spotify.processIdentifier
+        return await Task.detached { !Self.windows(of: Self.app(pid)).isEmpty }.value
+    }
+
+    nonisolated private static func windows(of app: AXUIElement) -> [AXUIElement] {
+        (SystemNotices.value(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter {
+            SystemNotices.value($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole as String
+        }
+    }
+
+    /// Starts Spotify again with the switch and hidden, goes on with the DJ, and presses its button
+    /// once it shows; then leaves Spotify as it was. Whether it pressed.
     static func restartAndPress() async -> Bool {
         let log = NowPlaying.djLog
         guard let spotify = running, let url = spotify.bundleURL else { return false }
+        let hadWindow = await hasWindow()
+        let wasHidden = spotify.isHidden
         let asked = spotify.terminate()
         for _ in 0..<50 where !spotify.isTerminated { try? await Task.sleep(for: .milliseconds(100)) }
         log.notice("Asked Spotify to quit: \(asked ? "taken" : "refused", privacy: .public), \(spotify.isTerminated ? "quit" : "still open after 5 s", privacy: .public)")
@@ -211,8 +226,11 @@ enum SpotifyDJ {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.arguments = [accessibilitySwitch]
         configuration.activates = false
+        // Its window opens as it starts, out of sight, and the button is pressed there.
+        configuration.hides = true
+        let opened: NSRunningApplication
         do {
-            try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+            opened = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
         } catch {
             log.error("Spotify didn't open again: \(error.localizedDescription, privacy: .public)")
             return false
@@ -229,15 +247,43 @@ enum SpotifyDJ {
         }
         log.notice("Spotify opened with the switch; the DJ \(played ? "asked to play" : "not asked: Spotify never answered", privacy: .public)")
         // Its button shows once the DJ plays.
+        var pressed = false
         for attempt in 0..<20 {
             try? await Task.sleep(for: .milliseconds(500))
             if await press() {
                 log.notice("Pressed after \(Double(attempt + 1) / 2, privacy: .public) s")
-                return true
+                pressed = true
+                break
             }
         }
-        log.notice("Spotify's button never showed in 10 s")
-        return false
+        if !pressed { log.notice("Spotify's button never showed in 10 s") }
+        await leave(opened, window: hadWindow, hidden: wasHidden)
+        return pressed
+    }
+
+    /// Leaves Spotify, started again hidden, as it was: its window closed again if it was closed, or
+    /// shown again unless Spotify was hidden.
+    private static func leave(_ spotify: NSRunningApplication, window: Bool, hidden: Bool) async {
+        let log = NowPlaying.djLog
+        guard !window else {
+            if !hidden { spotify.unhide() }
+            return log.notice("Spotify left with its window open, \(hidden ? "hidden" : "shown", privacy: .public)")
+        }
+        // A moment for the press to reach Spotify's page before the window holding it goes.
+        try? await Task.sleep(for: .seconds(1))
+        let pid = spotify.processIdentifier
+        let closed = await Task.detached { Self.closeWindows(of: Self.app(pid)) }.value
+        // With no window, nothing shows as it's shown again; one left open stays out of sight.
+        if !hidden, closed > 0 { spotify.unhide() }
+        log.notice("Spotify's window closed again: \(closed, privacy: .public) closed")
+    }
+
+    /// Closes each of Spotify's windows with its own close button. How many it closed.
+    nonisolated private static func closeWindows(of app: AXUIElement) -> Int {
+        windows(of: app).count { window in
+            guard let button = SystemNotices.value(window, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID() else { return false }
+            return AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success
+        }
     }
 
     /// Spotify shows its button only while the DJ plays: paused, it's played, and the button pressed

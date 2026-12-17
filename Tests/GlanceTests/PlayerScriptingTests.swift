@@ -600,6 +600,29 @@ struct PlayerScriptingTests {
         let event = PlayerScripting.positionEvent(for: "com.apple.finder")
         #expect(event.attributeDescriptor(forKeyword: AEKeyword(keyAddressAttr))?.descriptorType == DescType(typeKernelProcessID))
     }
+
+    /// The DJ's button with Spotify's window closed turned the cover into the music note, as Spotify
+    /// was started again to press it (the user, 2026-12-17).
+    @Test("While Spotify starts again for its DJ, its song stays, and goes if nothing plays after")
+    @MainActor func songHeldThroughRestart() {
+        let player = NowPlaying(followsPlayers: false)
+        let song: [String: Any] = ["app": spotify, "title": "Song", "artist": "Artist", "album": "Album", "duration": 200.0, "playing": true]
+        player.take(song)
+        player.holdSong(for: 20)
+        // Spotify quits: nothing plays for a moment.
+        player.take([:])
+        #expect(player.title == "Song" && player.isPlaying)
+        // Back, it plays the DJ's next pick, shown at once.
+        var next = song
+        next["title"] = "Next"
+        player.take(next)
+        #expect(player.title == "Next")
+        // Gone again and never back: once the restart is over, nothing shows.
+        player.take([:])
+        #expect(player.title == "Next")
+        player.holdSong(for: 0)
+        #expect(!player.hasMedia)
+    }
 }
 
 private extension UInt32 {

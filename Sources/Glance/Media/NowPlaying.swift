@@ -200,10 +200,13 @@ final class NowPlaying: ObservableObject {
 
     /// Pressing Spotify's own button, until it's done.
     private var pickingDJ = false
+    /// While Spotify is started again for its DJ, gone for a moment, the song it played stays.
+    private(set) var holdsSongUntil = Date.distantPast
 
     /// Different picks from Spotify's DJ, with Spotify's own button, pressed through Accessibility
-    /// (see `SpotifyDJ`). In a Spotify started without its accessibility switch, Spotify is started
-    /// again with it, the first time. Without Accessibility, Spotify, where its button is.
+    /// (see `SpotifyDJ`). In a Spotify started without its accessibility switch, or with its window
+    /// closed, Spotify is started again with it, hidden. Without Accessibility, Spotify, where its
+    /// button is.
     func differentDJPicks() {
         guard !recordDemo(.differentDJPicks) else { return }
         guard !pickingDJ else { return Self.djLog.notice("Pressed while the last press is still going") }
@@ -221,10 +224,23 @@ final class NowPlaying: ObservableObject {
             defer { pickingDJ = false }
             if await SpotifyDJ.press() { return Self.djLog.notice("Spotify's button pressed") }
             let lacksSwitch = SpotifyDJ.lacksSwitch
-            Self.djLog.notice("Spotify's button not found; Spotify \(lacksSwitch ? "without" : "with", privacy: .public) its accessibility switch")
-            let done = lacksSwitch ? await SpotifyDJ.restartAndPress() : await SpotifyDJ.playAndPress()
-            Self.djLog.notice("\(lacksSwitch ? "Restarting Spotify" : "Playing", privacy: .public) and pressing: \(done ? "pressed" : "not pressed", privacy: .public)")
+            let hasWindow = await SpotifyDJ.hasWindow()
+            Self.djLog.notice(
+                "Spotify's button not found; Spotify \(lacksSwitch ? "without" : "with", privacy: .public) its accessibility switch, its window \(hasWindow ? "open" : "closed", privacy: .public)"
+            )
+            let restarts = lacksSwitch || !hasWindow
+            if restarts { holdSong(for: 20) }
+            let done = restarts ? await SpotifyDJ.restartAndPress() : await SpotifyDJ.playAndPress()
+            if restarts { holdSong(for: 0) }
+            Self.djLog.notice("\(restarts ? "Restarting Spotify" : "Playing", privacy: .public) and pressing: \(done ? "pressed" : "not pressed", privacy: .public)")
         }
+    }
+
+    /// Keeps the song shown through reports of nothing playing, for a while; for none, shows what
+    /// was last reported, if that's nothing.
+    func holdSong(for seconds: TimeInterval) {
+        holdsSongUntil = seconds > 0 ? .now + seconds : .distantPast
+        if seconds <= 0, (latest["title"] as? String ?? "").isEmpty, hasMedia { apply(latest) }
     }
 
     func next() {
@@ -801,6 +817,8 @@ final class NowPlaying: ObservableObject {
     }
 
     func apply(_ report: [String: Any]) {
+        // Spotify, started again for its DJ, is gone for a moment: its song stays meanwhile.
+        if Date.now < holdsSongUntil, (report["title"] as? String ?? "").isEmpty { return }
         if followsPlayers {
             // Every app that plays something is listed in Settings, to turn on or off.
             if let app = report["app"] as? String, report["direct"] == nil { MusicApps.remember(app) }
