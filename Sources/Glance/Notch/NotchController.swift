@@ -3109,16 +3109,21 @@ final class NotchController {
         guard !tornDown, !tucked, model.state != .open, !model.activityControlsHidden else { return nil }
         let m = model.metrics(for: model.state), now = CACurrentMediaTime()
         let swell = drawnOutline.follow(model.outline, at: now), rightToLeft = Self.readsRightToLeft
+        // As it's drawn, still on its way where it's going, and slid up through the top edge as it
+        // comes and goes.
+        let drawn = model.drawn
+        let width = drawn.width ?? m.bodyWidth, height = drawn.height ?? m.height, fold = drawn.fold ?? m.fold
+        let lift = (drawn.vanish ?? model.vanish) * (model.closedSize.height + 2)
         // Up past the top edge, which the pointer can't go beyond.
         let notch = CGRect(
-            x: centerX - m.bodyWidth / 2 - (rightToLeft ? swell.trailing : swell.leading), y: topY - m.height - swell.bottom,
-            width: m.bodyWidth - m.fold + swell.across, height: m.height + swell.bottom + 4)
-        let radius = model.corners.radii(forHeight: m.height, wingEnds: model.wing > 0 ? 1 : 0).bottom
+            x: centerX - width / 2 - (rightToLeft ? swell.trailing : swell.leading), y: topY - height - swell.bottom + lift,
+            width: width - fold + swell.across, height: height + swell.bottom + 4)
+        let radius = model.corners.radii(forHeight: height, wingEnds: model.wing > 0 ? 1 : 0).bottom
         guard let zone = bubbleZone else { return (PointerShrink.Shape(rect: notch, radius: radius, top: topY), nil) }
         let bubble = drawnBubbleOutline.follow(model.bubbleOutline, at: now), push = swell.trailing / 2 * (rightToLeft ? -1 : 1)
         let h = model.closedSize.height
         let beside = CGRect(
-            x: zone.minX + 4 + push - (rightToLeft ? bubble.trailing : bubble.leading), y: topY - h - bubble.bottom,
+            x: zone.minX + 4 + push - (rightToLeft ? bubble.trailing : bubble.leading), y: topY - h - bubble.bottom + lift,
             width: zone.width - 8 + bubble.across, height: h + bubble.bottom + 4)
         return (PointerShrink.Shape(rect: notch, radius: radius, top: topY), PointerShrink.Shape(rect: beside, radius: h / 2, top: topY))
     }

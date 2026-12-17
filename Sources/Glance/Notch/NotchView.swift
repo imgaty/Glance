@@ -149,6 +149,42 @@ struct NotchCorners: Equatable {
 }
 
 /// The size the view draws for a given moment.
+/// Tells where the notch is drawn on each frame of its animations: its size, and how far it's slid
+/// up through the display's edge. The pointer then shrinks into the notch where it is, rather than
+/// where it's going (the user, 2026-12-17: it shrank as Glance opened, while the notch was still
+/// sliding in and couldn't be seen).
+struct DrawnPlace: GeometryEffect {
+    /// What was last drawn; nil until it's drawn.
+    final class Report: @unchecked Sendable {
+        var width: CGFloat?
+        var height: CGFloat?
+        var fold: CGFloat?
+        var vanish: CGFloat?
+    }
+
+    var width: CGFloat
+    var height: CGFloat
+    var fold: CGFloat
+    var vanish: CGFloat
+    let report: Report
+
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(width, height), AnimatablePair(fold, vanish)) }
+        set {
+            (width, height) = (newValue.first.first, newValue.first.second)
+            (fold, vanish) = (newValue.second.first, newValue.second.second)
+        }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        report.width = width
+        report.height = height
+        report.fold = fold
+        report.vanish = vanish
+        return ProjectionTransform()
+    }
+}
+
 struct NotchMetrics {
     var bodyWidth: CGFloat
     var height: CGFloat
@@ -666,6 +702,8 @@ final class NotchModel: ObservableObject {
 
     /// Turning the notch off and on, 0 to 1: translation above the display edge.
     @Published var vanish: CGFloat = 0
+    /// Where the notch is drawn as it animates, frame by frame (see `DrawnPlace`).
+    let drawn = DrawnPlace.Report()
 
     init(closedSize: CGSize, layout: PlayerLayout, hasCamera: Bool) {
         self.closedSize = closedSize
@@ -1579,6 +1617,7 @@ struct NotchView: View {
         .scaleEffect(model.activityFolded ? 1 : 1 + min(model.stretch, 0) * 0.005, anchor: .top)
         // The housing travels through the display edge without changing its shape.
         .offset(y: -model.vanish * (model.closedSize.height + 2))
+        .modifier(DrawnPlace(width: m.bodyWidth, height: m.height, fold: m.fold, vanish: model.vanish, report: model.drawn))
         // Reaching out to the bubble, it's that much wider on its trailing side alone.
         .offset(x: reach / 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

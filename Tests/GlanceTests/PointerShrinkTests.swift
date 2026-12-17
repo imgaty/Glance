@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import Glance
@@ -398,6 +399,43 @@ struct PointerShrinkTests {
         #expect(abs(setOff.rect.height - notch.rect.height) < 0.1)
         controller.pointerMoved(to: CGPoint(x: resting.centerX, y: top - 300))
         #expect(controller.model.outline == .zero)
+    }
+
+    @Test("As the notch comes in, the arrow shrinks into it as drawn, never where it's still going")
+    func followsTheEntry() async throws {
+        _ = NSApplication.shared
+        let player = NowPlaying.demo(.tour, looksUpSong: false)
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
+        defer { controller.tearDown() }
+        let resting = NotchController.resting(on: screen)
+        let top = screen.frame.maxY
+        controller.show(expanding: true)
+        try await Task.sleep(for: .seconds(1.2))
+        let settled = try #require(controller.pointerShapes.first)
+        // The music beside the camera makes it wider than the housing.
+        #expect(settled.rect.width > resting.size.width + 20)
+        // Turned off and on again: as it slides up through the top edge, then down, and widens.
+        controller.model.vanish = 1
+        try await Task.sleep(for: .milliseconds(150))
+        let gone = try #require(controller.pointerShapes.first)
+        #expect(!gone.contains(CGPoint(x: resting.centerX, y: top - 1)))
+        withAnimation(.easeOut(duration: 0.6)) { controller.model.vanish = 0 }
+        try await Task.sleep(for: .milliseconds(150))
+        let coming = try #require(controller.pointerShapes.first)
+        #expect(coming.rect.minY > settled.rect.minY + 1 && coming.rect.minY < top)
+        try await Task.sleep(for: .milliseconds(700))
+        let back = try #require(controller.pointerShapes.first)
+        #expect(abs(back.rect.minY - settled.rect.minY) < 0.5)
+        // Back to the housing at once, then widening on the island's spring.
+        controller.model.entering = true
+        try await Task.sleep(for: .milliseconds(150))
+        let housing = try #require(controller.pointerShapes.first)
+        #expect(abs(housing.rect.width - resting.size.width) < 0.5)
+        withAnimation(.spring(response: 1.2, dampingFraction: 1)) { controller.model.entering = false }
+        try await Task.sleep(for: .milliseconds(150))
+        let widening = try #require(controller.pointerShapes.first)
+        #expect(widening.rect.width > housing.rect.width + 0.5 && widening.rect.width < settled.rect.width - 0.5)
     }
 
     @Test("The arrow is read with its point among its opaque pixels")

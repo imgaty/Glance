@@ -783,6 +783,9 @@
   hidden under it, so moved fast it slides under the notch as it shrinks, and
   it's gone at once when flung up against the top of the screen under the
   notch. The notch no longer swells before the pointer touches it.
+- Fixed the pointer shrinking as Glance came on, while the notch was still
+  sliding in and couldn't be seen. It now shrinks into the notch where it's
+  drawn, as it slides in and widens.
 - Added a soft shadow under the open notch, and a slight blur to what's behind
   its edge, around the top corners too, which fades out with the shadow.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to
