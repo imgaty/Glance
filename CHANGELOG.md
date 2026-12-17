@@ -645,6 +645,9 @@
 - Fixed `Tint` ending inside the glass as the notch widened for the tray,
   leaving bare glass at its ends. The colors now cover the glass as it widens
   and narrows back.
+- Fixed a Focus, the battery or a device that changed again while the notch
+  showed it waiting to show again afterward, as when a Focus was turned on and
+  off quickly. What shows now changes in place.
 - Changed the app's icon on the cover to grow and shrink with the cover,
   keeping the same size beside it in every layout: larger with
   `Cover on the side`, smaller with `Cover on top`.

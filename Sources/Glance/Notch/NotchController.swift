@@ -847,6 +847,15 @@ final class NotchController {
     /// Announcements use the same housing midpoint as activity opens and switches. Their data is
     /// set immediately; the shared transition chooses when the new presentation becomes visible.
     private func show(_ alert: NotchAlert?) {
+        // The one showing, changed: in place, its wings sliding to what it now says.
+        if let alert, let shown = model.alert, shown.id == alert.id {
+            withAnimation(IslandMotion.resize) {
+                model.alert = alert
+                model.alertWing = SystemActivityView.wing(for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
+                if let wing = Self.extendedWing(for: alert, closed: model.closedSize) { model.alertExtendedWing = wing }
+            }
+            return
+        }
         if let alert, model.state == .open, !alert.stays, holds.isEmpty, !model.dropping {
             reopening = model.page
             close(holdUntilExit: true)

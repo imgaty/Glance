@@ -59,7 +59,8 @@ struct NotchAlert: Identifiable, Equatable {
         }
     }
 
-    let id = UUID()
+    /// Kept by a later one telling of the same thing, which changes it in place as it shows.
+    fileprivate(set) var id = UUID()
     /// When it was made, for what it shows of when it happened.
     let shownAt = Date.now
     let kind: Kind
@@ -83,6 +84,23 @@ struct NotchAlert: Identifiable, Equatable {
     var display: String?
 
     static func == (a: NotchAlert, b: NotchAlert) -> Bool { a.id == b.id }
+
+    /// Whether `next` tells of the same thing as this one, changed since: a Focus, the Mac's battery,
+    /// or a device by its name. As this one shows, it changes in place, rather than showing after it
+    /// (the user, 2026-12-17: a Focus turned on and off quickly).
+    func isChanged(by next: NotchAlert) -> Bool {
+        guard kind == next.kind else { return false }
+        switch kind {
+        case .focus, .charging, .lowBattery: return true
+        case .device, .deviceBattery, .caseBattery: return name == next.name
+        case .timerDone, .incomingCall, .alarm, .level: return false
+        }
+    }
+
+    /// Whether it shows the same as `other`, which may be it, changed in place.
+    func showsSame(as other: NotchAlert) -> Bool {
+        id == other.id && content == other.content && spoken == other.spoken && name == other.name
+    }
 }
 
 /// A battery, as its symbol shows it: how full, and whether it's charging.
@@ -135,7 +153,10 @@ final class Activities: ObservableObject {
                 guard let interrupted, interrupted.by != display else { return nil }
                 return interrupted.alert.display == nil || interrupted.alert.display == display ? interrupted.alert : nil
             }
-            .removeDuplicates()
+            .removeDuplicates { old, new in
+                guard let old, let new else { return old == nil && new == nil }
+                return old.showsSame(as: new)
+            }
             .eraseToAnyPublisher()
     }
 
@@ -202,6 +223,12 @@ final class Activities: ObservableObject {
     var settling: Bool { Date.now.timeIntervalSince(wokeAt) < 10 }
 
     func post(_ alert: NotchAlert) {
+        if let shown = self.alert, shown.isChanged(by: alert) {
+            var alert = alert
+            alert.id = shown.id
+            alert.display = shown.display
+            return show(alert)
+        }
         guard self.alert != nil || resting else { return show(alert) }
         if let index = waiting.firstIndex(where: { $0.kind == alert.kind }) {
             waiting[index] = alert

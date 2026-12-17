@@ -840,6 +840,8 @@ struct ArrivingSymbol: View {
         SystemSymbol.glyph(symbol, size: size)
             .foregroundStyle(color)
             .frame(width: side, height: side)
+            // Another, as a Focus changes while it shows.
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             .symbolEffect(.bounce, value: arrived && !reduceMotion)
             .symbolEffect(.wiggle, options: .repeat(.continuous), isActive: shakes && !reduceMotion)
             .onAppear { arrived = true }

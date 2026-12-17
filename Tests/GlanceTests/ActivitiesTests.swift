@@ -34,9 +34,45 @@ struct ActivitiesTests {
         #expect(activities.waiting.map(\.spoken) == ["Magic Mouse", "Title"])
         // A short line: the oldest of too many goes.
         activities.post(alert(.lowBattery))
-        activities.post(alert(.charging))
+        activities.post(alert(.focus))
         #expect(activities.waiting.count == 3)
         #expect(activities.waiting.first?.kind == .timerDone)
+    }
+
+    @Test("Told again while it shows, the same thing changes in place: a Focus turned off just as it came on, a device by its name")
+    func changedInPlace() {
+        let activities = Activities(place: { nil })
+        var seen: [NotchAlert.Content?] = []
+        let watching = activities.alert(on: "Display").sink { seen.append($0?.content) }
+        defer { watching.cancel() }
+        let on = NotchAlert(
+            kind: .focus, content: .status(symbol: "moon.fill", tint: .indigo, text: "On"), spoken: "Do Not Disturb, On", name: "Do Not Disturb")
+        let off = NotchAlert(
+            kind: .focus, content: .status(symbol: "moon.fill", tint: .gray, text: "Off", on: false), spoken: "Do Not Disturb, Off",
+            name: "Do Not Disturb")
+        activities.post(on)
+        activities.post(off)
+        #expect(activities.alert?.id == on.id && activities.alert?.content == off.content)
+        #expect(activities.waiting.isEmpty)
+        #expect(seen == [nil, on.content, off.content])
+        // Another Focus is still the Focus.
+        let work = NotchAlert(
+            kind: .focus, content: .status(symbol: "person.lanyardcard.fill", tint: .teal, text: "On"), spoken: "Work, On", name: "Work")
+        activities.post(work)
+        #expect(activities.alert?.id == on.id && activities.alert?.name == "Work")
+        // A device by its name; another device waits its turn.
+        let devices = Activities(place: { nil })
+        let airPods = NotchAlert(kind: .device, content: .status(symbol: "airpods", tint: .white, text: ""), spoken: "AirPods", name: "AirPods")
+        devices.post(airPods)
+        devices.post(NotchAlert(kind: .device, content: .status(symbol: "airpods", tint: .white, text: "80%"), spoken: "AirPods, 80%", name: "AirPods"))
+        #expect(devices.alert?.id == airPods.id && devices.alert?.spoken == "AirPods, 80%")
+        devices.post(NotchAlert(kind: .device, content: .status(symbol: "magicmouse", tint: .white, text: ""), spoken: "Magic Mouse", name: "Magic Mouse"))
+        #expect(devices.alert?.id == airPods.id && devices.waiting.map(\.spoken) == ["Magic Mouse"])
+        // What's separate never is: a second timer done waits.
+        let timers = Activities(place: { nil })
+        timers.post(alert(.timerDone, "Tea"))
+        timers.post(alert(.timerDone, "Eggs"))
+        #expect(timers.alert?.spoken == "Tea" && timers.waiting.map(\.spoken) == ["Eggs"])
     }
 
     @Test("One that stays shows until it's dismissed")
@@ -1347,8 +1383,10 @@ struct SystemBannersTests {
     @Test("Dismissing one announcement by name keeps a queued one of the same kind")
     @MainActor func queuedAnnouncement() {
         let activities = Activities()
-        let first = NotchAlert(kind: .lowBattery, content: .lowBattery(percent: 20), spoken: "Low battery", stays: true)
-        let next = NotchAlert(kind: .lowBattery, content: .lowBattery(percent: 10), spoken: "Low battery", stays: true)
+        // Two timers done, as Clock's are dismissed by name: each is its own, unlike a battery
+        // running lower, which changes the one showing.
+        let first = NotchAlert(kind: .timerDone, content: .timerDone(length: 60, name: "Tea"), spoken: "Tea", stays: true)
+        let next = NotchAlert(kind: .timerDone, content: .timerDone(length: 120, name: "Eggs"), spoken: "Eggs", stays: true)
         activities.post(first)
         activities.post(next)
         activities.dismiss(id: UUID())
