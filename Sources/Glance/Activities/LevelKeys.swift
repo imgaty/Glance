@@ -66,11 +66,13 @@ final class LevelKeys: @unchecked Sendable {
             return
         }
         guard type.rawValue == Self.systemDefined, BannerCover.covers(.level), let event = NSEvent(cgEvent: event),
-            Self.presses(subtype: event.subtype.rawValue, data: event.data1)
+            let kind = Self.pressed(subtype: event.subtype.rawValue, data: event.data1)
         else { return }
         let began = ContinuousClock.now
         let covered = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.cover(ahead: .level, "a key") { covered.signal() } } }
+        // Named by its kind, as Control Center names the banner after it: the brightness's goes where
+        // the display brightness's comes.
+        DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.cover(ahead: .level, kind.rawValue) { covered.signal() } } }
         let late = covered.wait(timeout: .now() + .milliseconds(Int(Self.longest.components.attoseconds / 1_000_000_000_000_000))) == .timedOut
         let held = ContinuousClock.now - began
         if late || held > .milliseconds(5) {
@@ -80,10 +82,18 @@ final class LevelKeys: @unchecked Sendable {
 
     /// Whether an event is a press of a key for the sound or the brightness, the display's or the
     /// keyboard's.
-    static func presses(subtype: Int16, data: Int) -> Bool {
+    static func presses(subtype: Int16, data: Int) -> Bool { pressed(subtype: subtype, data: data) != nil }
+
+    /// Which level an event presses a key for, if it's a press of one.
+    static func pressed(subtype: Int16, data: Int) -> LevelKind? {
         // IOKit's NX_SUBTYPE_AUX_CONTROL_BUTTONS, the key in the high half, then 0xA for down.
-        guard subtype == 8, (data & 0xFF00) >> 8 == 0xA else { return false }
-        // NX_KEYTYPE: sound up, down, brightness up, down, mute, keyboard's light up, down, toggled.
-        return [0, 1, 2, 3, 7, 21, 22, 23].contains((data & 0xFFFF_0000) >> 16)
+        guard subtype == 8, (data & 0xFF00) >> 8 == 0xA else { return nil }
+        // NX_KEYTYPE: sound up, down and mute; brightness up and down; keyboard's light up, down, toggled.
+        switch (data & 0xFFFF_0000) >> 16 {
+        case 0, 1, 7: return .volume
+        case 2, 3: return .display
+        case 21, 22, 23: return .keyboard
+        default: return nil
+        }
     }
 }

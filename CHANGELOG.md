@@ -132,6 +132,10 @@
 - Fixed macOS's banner for AirPods connecting sometimes showing under the menu
   bar on macOS 27.3, when a banner for their listening mode came first and the
   Connected banner took its place.
+- Fixed macOS's banner for the brightness showing on the MacBook's display on
+  macOS 27.3 while another display was in focus. macOS shows it on the display
+  whose brightness the keys change, so Glance now covers it there, whichever
+  display shows the level in its notch.
 
 - Changed Glance to cover all of macOS's banners under the menu bar on macOS
   27.3 unless you leave them to the menu bar, even those the notch has nothing

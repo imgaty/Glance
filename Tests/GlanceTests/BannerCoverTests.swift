@@ -263,6 +263,30 @@ struct BannerCoverTests {
         #expect(places.count == 2)
     }
 
+    @Test("The brightness's banner is covered on the Mac's own display whichever is in focus; others where the menu bar is")
+    func brightnessOnItsOwnDisplay() {
+        let displays = [Self.main, Self.builtIn]
+        #expect(BannerCover.ownDisplay(for: LevelKind.display.rawValue, among: displays, builtIn: Self.builtIn) == Self.builtIn)
+        #expect(BannerCover.ownDisplay(for: LevelKind.volume.rawValue, among: displays, builtIn: Self.builtIn) == nil)
+        #expect(BannerCover.ownDisplay(for: LevelKind.keyboard.rawValue, among: displays, builtIn: Self.builtIn) == nil)
+        #expect(BannerCover.ownDisplay(for: "AirPods Pro", among: displays, builtIn: Self.builtIn) == nil)
+        // Alone, or with its lid closed, it's wherever the menu bar is.
+        #expect(BannerCover.ownDisplay(for: LevelKind.display.rawValue, among: [Self.builtIn], builtIn: Self.builtIn) == nil)
+        #expect(BannerCover.ownDisplay(for: LevelKind.display.rawValue, among: [Self.main], builtIn: nil) == nil)
+    }
+
+    /// On 2026-12-16, with the other display in focus, the brightness's banner hung at x -351 on the
+    /// Mac's own display, under Control Center as far from its right edge as on the other's.
+    @Test("The menu bar's items on another display are as far from its right edge")
+    func itemsOnAnotherDisplay() {
+        let controlCenter = CGRect(x: 2304 - 179, y: 0, width: 22, height: 26)
+        let moved = BannerCover.items([controlCenter], from: Self.main, to: Self.builtIn)
+        #expect(moved == [CGRect(x: -179, y: 458, width: 22, height: 26)])
+        let places = BannerCover.expected(items: moved, displays: [Self.builtIn], menuBarHeight: Self.menuBar)
+        #expect(places.first == CGRect(x: -367, y: 490, width: 367, height: 151))
+        #expect(BannerCover.items([controlCenter], from: Self.main, to: Self.main) == [controlCenter])
+    }
+
     @Test("Without any item, only the middle of the menu bar's display")
     func noItems() {
         let places = BannerCover.expected(items: [], displays: [Self.main, Self.builtIn], menuBarHeight: Self.menuBar)
@@ -321,6 +345,10 @@ struct BannerCoverTests {
         // Play, and another kind of event.
         #expect(!LevelKeys.presses(subtype: 8, data: 16 << 16 | 0xA00))
         #expect(!LevelKeys.presses(subtype: 1, data: 0xA00))
+        // Each told by the level it changes.
+        #expect([0, 1, 7].allSatisfy { LevelKeys.pressed(subtype: 8, data: $0 << 16 | 0xA00) == .volume })
+        #expect([2, 3].allSatisfy { LevelKeys.pressed(subtype: 8, data: $0 << 16 | 0xA00) == .display })
+        #expect([21, 22, 23].allSatisfy { LevelKeys.pressed(subtype: 8, data: $0 << 16 | 0xA00) == .keyboard })
     }
 
     /// The menu bar's "AV" Live Activity, which shows macOS's capture pill, as Control Center logs

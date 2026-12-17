@@ -730,7 +730,9 @@ pointer is on it, and with VoiceOver or Switch Control on, it stays until you
 press its button or swipe it up.
 On macOS 27.3, macOS's own banners for the volume and the brightness are covered
 the same way while the notch shows them. Glance reads macOS's log to know when
-you press the keys, which needs an administrator account.
+you press the keys, which needs an administrator account. macOS shows the
+brightness's banner on the MacBook's own display even while another display is
+in focus, so it's covered there, while the level shows on the display in focus.
 
 What's connected when Glance starts isn't announced. What reconnects as the Mac
 wakes is announced only if macOS shows its own banner for it, and then in the

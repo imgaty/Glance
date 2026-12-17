@@ -501,20 +501,27 @@ final class BannerCover {
     /// Covers a banner said to come wherever it may hang (see `expected`), until its window says where
     /// it is. One said while another's covered may come anywhere, so it's all covered again at once.
     private func cover(_ name: String) {
+        let displays = Self.displays()
+        let own = Self.ownDisplay(for: name, among: displays, builtIn: Self.builtInDisplay())
         if let current {
-            current.expect()
-            place(current, for: name, again: true)
-            return
+            // Where it comes: its own display, or for one that follows the menu bar's, where that is.
+            let comes = own ?? (current.pinned ? lastDisplay ?? current.display : current.display)
+            if current.display == comes {
+                current.expect()
+                place(current, for: name, again: true)
+                return
+            }
+            // Another display's covered: this one's covered where it comes instead.
+            finish("one comes on another display")
         }
         nextNumber += 1
         let said = ContinuousClock.now
-        let displays = Self.displays()
         // The display the items were on last, as the picture can't wait for them to be read again.
-        guard let display = lastDisplay.flatMap({ last in displays.first { $0 == last } }) ?? displays.first else { return }
+        guard let display = own ?? lastDisplay.flatMap({ last in displays.first { $0 == last } }) ?? displays.first else { return }
         // The display's whole width, as tall as the banner: any place along it can be covered at once.
         let top = display.minY + Self.menuBarHeight(display)
         let strip = CGRect(x: display.minX, y: top, width: display.width, height: Self.bannerSize.height + Self.margin)
-        let covering = Covering(number: nextNumber, name: name, strip: strip, display: display, said: said)
+        let covering = Covering(number: nextNumber, name: name, strip: strip, display: display, said: said, pinned: own != nil)
         current = covering
         covering.start(content: content)
         if content == nil { fetchContent() }
@@ -531,16 +538,21 @@ final class BannerCover {
         for place in Self.expected(items: [], displays: [display], menuBarHeight: { _ in top - display.minY }) { covering.add(place) }
         let displays = Self.displays()
         let heights = displays.map { Self.menuBarHeight($0) }
+        let pinned = covering.pinned
         Task.detached(priority: .userInitiated) {
-            let items = Self.items()
-            let places = Self.expected(items: items, displays: displays) { display in
+            let read = Self.items()
+            let on = displays.first { display in read.contains { display.contains(CGPoint(x: $0.midX, y: $0.midY)) } }
+            // Pinned to a display the menu bar isn't in focus on, its items are where they are on that
+            // one's, as far from its right edge.
+            let items = pinned ? on.map { Self.items(read, from: $0, to: display) } ?? [] : read
+            let places = Self.expected(items: items, displays: pinned ? [display] : displays) { display in
                 heights[displays.firstIndex(of: display) ?? 0]
             }
             await MainActor.run {
                 let cover = BannerCover.shared
-                if let on = displays.first(where: { display in items.contains { display.contains(CGPoint(x: $0.midX, y: $0.midY)) } }) {
+                if let on {
                     cover.lastDisplay = on
-                    if on != display, cover.current === covering {
+                    if on != display, !pinned, cover.current === covering {
                         cover.finish("the menu bar's items are on another display")
                         cover.cover(name)
                         return
@@ -557,6 +569,30 @@ final class BannerCover {
 
     /// The display the menu bar's items were last on.
     private var lastDisplay: CGRect?
+
+    /// The display a banner comes on whichever display is in focus, if there's more than one: the
+    /// display brightness's, on the Mac's own display, whose brightness its keys change. On
+    /// 2026-12-16, with another display in focus or not, 13 of 13 came there.
+    nonisolated static func ownDisplay(for name: String, among displays: [CGRect], builtIn: CGRect?) -> CGRect? {
+        guard name == LevelKind.display.rawValue, displays.count > 1, let builtIn, displays.contains(builtIn) else { return nil }
+        return builtIn
+    }
+
+    /// The Mac's own display, in screen points from the top left of the main display.
+    nonisolated static func builtInDisplay() -> CGRect? {
+        var count: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &count)
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        CGGetActiveDisplayList(count, &ids, &count)
+        return ids.first { CGDisplayIsBuiltin($0) != 0 }.map(CGDisplayBounds)
+    }
+
+    /// The menu bar's items on one display, where they are on another's: as far from its right edge
+    /// and its top, as every display's menu bar shows the same items from the right.
+    nonisolated static func items(_ items: [CGRect], from display: CGRect, to other: CGRect) -> [CGRect] {
+        guard display != other else { return items }
+        return items.map { $0.offsetBy(dx: other.maxX - display.maxX, dy: other.minY - display.minY) }
+    }
 
     /// The menu bar's items found ahead, for the next banner's sake.
     private func findItems() {
@@ -598,7 +634,11 @@ final class Covering {
     /// Over: nothing's covered any more, whatever comes late.
     private var closed = false
 
-    fileprivate init(number: Int, name: String, strip: CGRect, display: CGRect, said: ContinuousClock.Instant) {
+    /// Kept to its display, wherever the menu bar's in focus (see `BannerCover.ownDisplay`).
+    let pinned: Bool
+
+    fileprivate init(number: Int, name: String, strip: CGRect, display: CGRect, said: ContinuousClock.Instant, pinned: Bool = false) {
+        self.pinned = pinned
         self.number = number
         self.name = name
         self.strip = strip
