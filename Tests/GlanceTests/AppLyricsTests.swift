@@ -700,6 +700,33 @@ struct AppLyricsTests {
         #expect(SpotifyLyrics.lyrics(of: track, duration: 60, in: folder, scanningSince: .now.addingTimeInterval(60)) == nil)
     }
 
+    @Test("A track's id is the 128-bit number Spotify's servers name it by, in hex")
+    func spotifyHexID() {
+        #expect(SpotifyLyrics.hexID("0QPdjsMOUhwouq1NS3HwfQ") == "1bfec07805944265beec12e184fe772e")
+        #expect(SpotifyLyrics.hexID("0QPdjsMOUhwouq1NS3Hwf") == nil)
+        #expect(SpotifyLyrics.hexID("0QPdjsMOUhwouq1NS3Hwf-") == nil)
+        // Past 128 bits.
+        #expect(SpotifyLyrics.hexID("ZZZZZZZZZZZZZZZZZZZZZZ") == nil)
+    }
+
+    @Test("Spotify has learned whether a track has lyrics once its reply about the track is kept, not a busy one")
+    func spotifyLearned() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let track = SpotifyLyrics.Track(id: "0QPdjsMOUhwouq1NS3HwfQ", artwork: "")
+        #expect(SpotifyLyrics.learned(about: track, in: folder) == nil)
+        let key =
+            "1/0/_dk_https://spotify.com https://spotify.com https://spclient.wg.spotify.com/metadata/4/track/1bfec07805944265beec12e184fe772e?market=from_token"
+        let file = folder.appending(path: SpotifyLyrics.fileName(of: key))
+        #expect(file.lastPathComponent == "5a4e486d003232aa_0")
+        // Its reply comes compressed with zstd, which isn't read.
+        try Self.entry(key: key, status: 200, body: Data([0x28, 0xb5, 0x2f, 0xfd, 0x60])).write(to: file)
+        let learned = try #require(SpotifyLyrics.learned(about: track, in: folder))
+        #expect(abs(learned.timeIntervalSinceNow) < 60)
+        try Self.entry(key: key, status: 429, body: Data()).write(to: file)
+        #expect(SpotifyLyrics.learned(about: track, in: folder) == nil)
+    }
+
     @Test("Spotify's scripting names the track only once it's the song shown")
     func spotifyTrack() {
         let reply = "spotify:track:0QPdjsMOUhwouq1NS3HwfQ\nhttps://i.scdn.co/image/ab67616d0000b273abc\nHangover Chasing"

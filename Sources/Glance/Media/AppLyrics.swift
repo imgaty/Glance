@@ -25,6 +25,10 @@ enum AppLyrics {
     static let patience = 6.0
     /// How often to look again while waiting.
     static let interval = 0.5
+    /// How long Spotify has known whether a track has lyrics, in seconds, before it's believed to have
+    /// none when it hasn't asked for them. It asks right after it learns there are some: 0.15 s later
+    /// at the median, of 2,301 tracks in a cache read on 2026-12-17.
+    static let spotifyQuiet = 1.5
 
     /// The playing app's lyrics for the song: nil if it has none kept for it, within `patience`.
     nonisolated static func find(
@@ -37,7 +41,16 @@ enum AppLyrics {
                 if let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration, in: musicCache) { return found }
             } else {
                 if spotifyTrack == nil { spotifyTrack = await SpotifyLyrics.playingTrack(titled: title) }
-                if let track = spotifyTrack, let found = SpotifyLyrics.lyrics(of: track, duration: duration) { return found }
+                if let track = spotifyTrack {
+                    if let found = SpotifyLyrics.lyrics(of: track, duration: duration) { return found }
+                    // Spotify asks for a track's lyrics only once it has learned it has some. Learned a
+                    // while ago, and none asked for since, it has none.
+                    if let learned = SpotifyLyrics.learned(about: track),
+                        Date.now.timeIntervalSince(max(learned, start)) >= spotifyQuiet
+                    {
+                        break
+                    }
+                }
             }
             guard Date.now.timeIntervalSince(start) < patience else { break }
             try? await Task.sleep(for: .seconds(interval))
@@ -627,6 +640,36 @@ enum SpotifyLyrics {
             if let found = content(ofFile: file, track: track.id, duration: duration) { return found }
         }
         return nil
+    }
+
+    /// When Spotify learned whether the track has lyrics, as it does for each track it plays before
+    /// asking for them: the time its reply about the track was kept, whose `has_lyrics` says
+    /// (`spclient.wg.spotify.com/metadata/4/track/{id}`, read from Spotify 1.3.12's code). nil if
+    /// it hasn't learned.
+    nonisolated static func learned(about track: Track, in folder: URL = cache) -> Date? {
+        guard let hex = hexID(track.id) else { return nil }
+        let key = "1/0/_dk_https://spotify.com https://spotify.com https://spclient.wg.spotify.com/metadata/4/track/\(hex)?market=from_token"
+        let file = folder.appending(path: fileName(of: key))
+        guard let data = try? Data(contentsOf: file), let entry = CacheEntry(data), entry.key == key, entry.status == 200 else { return nil }
+        return (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    /// A track's id as Spotify's servers name it in a path: its 22 base-62 digits as a 128-bit
+    /// number, in 32 hex digits.
+    nonisolated static func hexID(_ id: String) -> String? {
+        let digits = Array("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        guard id.count == 22 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: 16)
+        for character in id {
+            guard var carry = digits.firstIndex(of: character) else { return nil }
+            for index in bytes.indices.reversed() {
+                let value = Int(bytes[index]) * 62 + carry
+                bytes[index] = UInt8(value & 0xff)
+                carry = value >> 8
+            }
+            guard carry == 0 else { return nil }
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
     }
 
     /// The requests Spotify makes for a track's lyrics. The cover comes as its address or as a
