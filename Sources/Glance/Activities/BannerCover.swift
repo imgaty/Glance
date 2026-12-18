@@ -70,6 +70,10 @@ final class BannerCover {
     /// The banner being covered, from when it's said to come until it's gone, and what it is.
     private var current: Covering?
     private var kind: MenuBarBanners.Banner?
+    /// With more than one display, the others covered too (see `displaysCovered`).
+    private var spares: [Covering] = []
+    /// Every display covered now, the one expected first.
+    private var coverings: [Covering] { (current.map { [$0] } ?? []) + spares }
     private var nextNumber = 0
 
     // MARK: Following audioaccessoryd
@@ -281,7 +285,7 @@ final class BannerCover {
 
     /// The level's banner covered stays as long as it's said to again.
     private func renew() {
-        current?.renew()
+        for covering in coverings { covering.renew() }
     }
 
     /// What a banner up now is called, by the menu bar's own count of them, which it writes as one
@@ -309,13 +313,22 @@ final class BannerCover {
     /// bring the cover back.
     func shows(_ kind: MenuBarBanners.Banner?, _ name: String) {
         guard Self.covers(kind) else { return }
-        if let current { current.renew() } else { said(kind, name) }
+        if current != nil { renew() } else { said(kind, name) }
     }
 
     /// A banner is about to be asked for: told once it's covered, or won't be.
     func cover(ahead kind: MenuBarBanners.Banner?, _ name: String, then: @escaping () -> Void) {
         shows(kind, name)
-        if let current { current.whenCovered(then) } else { then() }
+        let all = coverings
+        guard !all.isEmpty else { return then() }
+        // Every display it may come on, covered.
+        var left = all.count
+        for covering in all {
+            covering.whenCovered {
+                left -= 1
+                if left == 0 { then() }
+            }
+        }
     }
 
     private func said(_ kind: MenuBarBanners.Banner?, _ name: String) {
@@ -498,34 +511,55 @@ final class BannerCover {
 
     // MARK: Covering
 
-    /// Covers a banner said to come wherever it may hang (see `expected`), until its window says where
-    /// it is. One said while another's covered may come anywhere, so it's all covered again at once.
+    /// Covers a banner said to come wherever it may hang (see `expected`), on every display it may
+    /// come on (see `displaysCovered`), until its window says where it is. One said while another's
+    /// covered may come anywhere, so it's all covered again at once.
     private func cover(_ name: String) {
         let displays = Self.displays()
         let own = Self.ownDisplay(for: name, among: displays, builtIn: Self.builtInDisplay())
-        if let current {
-            // Where it comes: its own display, or for one that follows the menu bar's, where that is.
-            let comes = own ?? (current.pinned ? lastDisplay ?? current.display : current.display)
-            if current.display == comes {
-                current.expect()
-                place(current, for: name, again: true)
-                return
-            }
-            // Another display's covered: this one's covered where it comes instead.
-            finish("one comes on another display")
-        }
-        nextNumber += 1
-        let said = ContinuousClock.now
         // The display the items were on last, as the picture can't wait for them to be read again.
-        guard let display = own ?? lastDisplay.flatMap({ last in displays.first { $0 == last } }) ?? displays.first else { return }
-        // The display's whole width, as tall as the banner: any place along it can be covered at once.
-        let top = display.minY + Self.menuBarHeight(display)
-        let strip = CGRect(x: display.minX, y: top, width: display.width, height: Self.bannerSize.height + Self.margin)
-        let covering = Covering(number: nextNumber, name: name, strip: strip, display: display, said: said, pinned: own != nil)
-        current = covering
-        covering.start(content: content)
-        if content == nil { fetchContent() }
-        place(covering, for: name, again: false)
+        let guess = lastDisplay.flatMap { last in displays.first { $0 == last } } ?? displays.first
+        let said = ContinuousClock.now
+        var fetches = content == nil
+        for display in Self.displaysCovered(own: own, guess: guess, among: displays) {
+            if let covering = coverings.first(where: { $0.display == display }) {
+                covering.expect()
+                place(covering, for: name, again: true)
+                continue
+            }
+            nextNumber += 1
+            // The display's whole width, as tall as the banner: any place along it can be covered at once.
+            let top = display.minY + Self.menuBarHeight(display)
+            let strip = CGRect(x: display.minX, y: top, width: display.width, height: Self.bannerSize.height + Self.margin)
+            let covering = Covering(
+                number: nextNumber, name: name, strip: strip, display: display, said: said, pinned: own != nil || displays.count > 1)
+            if current == nil { current = covering } else { spares.append(covering) }
+            covering.start(content: content)
+            if fetches {
+                fetchContent()
+                fetches = false
+            }
+            place(covering, for: name, again: false)
+        }
+    }
+
+    /// The displays a banner's covered on, from when it's said to come until it's gone: its own, if
+    /// it has one, or every display, the one the menu bar's items were last on first. The menu bar
+    /// asks for the sound's banner, and others, for no display (`targetDisplayID: nil` in its log),
+    /// shows it where it chooses and moves it as another display takes focus: on 2026-12-18, the user
+    /// moving between two displays, it came or moved to the one the cover wasn't on three times in a
+    /// minute, and showed there uncovered, once for 5 s.
+    nonisolated static func displaysCovered(own: CGRect?, guess: CGRect?, among displays: [CGRect]) -> [CGRect] {
+        if let own { return [own] }
+        guard let guess else { return [] }
+        return [guess] + displays.filter { $0 != guess }
+    }
+
+    /// Whether a banner was found under another display's cover than this one. Up there, it can be
+    /// moved here: macOS moves a banner showing to the display taking focus (on 2026-12-18 at
+    /// 18:33:54, the sound's, a second and a half after it came).
+    fileprivate func found(besides covering: Covering) -> Bool {
+        coverings.contains { $0 !== covering && $0.hasFound }
     }
 
     /// The places a banner's expected, covered: the middle at once, and under the menu bar's items once
@@ -604,10 +638,12 @@ final class BannerCover {
     }
 
     fileprivate func finish(_ why: String, of covering: Covering? = nil) {
-        guard let current, covering == nil || covering === current else { return }
-        self.current = nil
-        current.close(why)
-        findItems()
+        let closing = coverings.filter { covering == nil || $0 === covering }
+        guard !closing.isEmpty else { return }
+        spares.removeAll { spare in closing.contains { $0 === spare } }
+        if let current, closing.contains(where: { $0 === current }) { self.current = spares.isEmpty ? nil : spares.removeFirst() }
+        for each in closing { each.close(why) }
+        if current == nil { findItems() }
     }
 }
 
@@ -634,8 +670,11 @@ final class Covering {
     /// Over: nothing's covered any more, whatever comes late.
     private var closed = false
 
-    /// Kept to its display, wherever the menu bar's in focus (see `BannerCover.ownDisplay`).
+    /// Kept to its display, wherever the menu bar's in focus (see `BannerCover.ownDisplay` and
+    /// `BannerCover.displaysCovered`).
     let pinned: Bool
+    /// Whether a banner's window was found under it.
+    var hasFound: Bool { !found.isEmpty }
 
     fileprivate init(number: Int, name: String, strip: CGRect, display: CGRect, said: ContinuousClock.Instant, pinned: Bool = false) {
         self.pinned = pinned
@@ -737,13 +776,15 @@ final class Covering {
         return true
     }
 
-    /// The one said to come wasn't made: where it was expected is left.
+    /// The one said to come wasn't made: where it was expected is left, unless it came on another
+    /// display, from where it can be moved here (see `BannerCover.found(besides:)`).
     private func late(_ awaited: ContinuousClock.Instant) {
         guard !closed, word.withLock({ word in
             guard word.awaited == awaited else { return false }
             word.awaited = nil
             return true
         }) else { return }
+        if found.isEmpty, BannerCover.shared.found(besides: self) { return }
         trim()
     }
 
@@ -812,7 +853,7 @@ final class Covering {
         tellCovered()
         let shown = shownAfter.map { "covered after \(Self.ms($0))" } ?? "never covered"
         BannerCover.log.notice(
-            "Banner \(self.number, privacy: .public) for \(self.name, privacy: .public): \(why, privacy: .public), \(shown, privacy: .public), for \(Self.ms(.now - self.said), privacy: .public), \(self.mirror.pictures, privacy: .public) pictures"
+            "Banner \(self.number, privacy: .public) for \(self.name, privacy: .public) on the display at \("\(self.display.origin)", privacy: .public): \(why, privacy: .public), \(shown, privacy: .public), for \(Self.ms(.now - self.said), privacy: .public), \(self.mirror.pictures, privacy: .public) pictures"
         )
     }
 

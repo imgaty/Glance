@@ -275,6 +275,17 @@ struct BannerCoverTests {
         #expect(BannerCover.ownDisplay(for: LevelKind.display.rawValue, among: [Self.main], builtIn: nil) == nil)
     }
 
+    /// The user, 2026-12-18: banners "render without being hidden multiple times on both monitors".
+    @Test("A banner the menu bar puts where it chooses is covered on every display, the likely one first")
+    func everyDisplay() {
+        let displays = [Self.main, Self.builtIn]
+        #expect(BannerCover.displaysCovered(own: nil, guess: Self.builtIn, among: displays) == [Self.builtIn, Self.main])
+        #expect(BannerCover.displaysCovered(own: nil, guess: Self.main, among: displays) == [Self.main, Self.builtIn])
+        #expect(BannerCover.displaysCovered(own: Self.builtIn, guess: Self.main, among: displays) == [Self.builtIn])
+        #expect(BannerCover.displaysCovered(own: nil, guess: Self.main, among: [Self.main]) == [Self.main])
+        #expect(BannerCover.displaysCovered(own: nil, guess: nil, among: []).isEmpty)
+    }
+
     /// On 2026-12-16, with the other display in focus, the brightness's banner hung at x -351 on the
     /// Mac's own display, under Control Center as far from its right edge as on the other's.
     @Test("The menu bar's items on another display are as far from its right edge")

@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 17 December 2026`
+`Created: 11 October 2026` | `Last updated: 18 December 2026`
 
 <br>
 
@@ -161,6 +161,11 @@
 
 - Fixed the light line at the top of a window turning dark where Glance covers
   one of macOS's banners.
+
+- Fixed macOS's banners showing on macOS 27.3 with more than one display, when
+  macOS put a banner on another display than the one Glance covered, or moved
+  it there as you went from one display to the other. Each banner is now
+  covered on every display for as long as it's up.
 
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now

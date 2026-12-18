@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 17 December 2026`
+`Created: 11 October 2026` | `Last updated: 18 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -737,6 +737,9 @@ the same way while the notch shows them. Glance reads macOS's log to know when
 you press the keys, which needs an administrator account. macOS shows the
 brightness's banner on the MacBook's own display even while another display is
 in focus, so it's covered there, while the level shows on the display in focus.
+macOS can show its other banners on any display, and moves one as you go from
+one display to another, so with more than one display, each is covered on all
+of them while it's up.
 
 What's connected when Glance starts isn't announced. What reconnects as the Mac
 wakes is announced only if macOS shows its own banner for it, and then in the
