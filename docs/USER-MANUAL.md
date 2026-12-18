@@ -630,8 +630,10 @@ alarm ringing. What comes and goes shows only on the display in focus, the one
 you're working on: the battery, a device connecting or running low, a Focus
 change, the volume and the brightness, a call coming in, AirDrop, a song search,
 a shortcut, and what came of a recording. It stays there until it's over, even
-if you move to another display, and the next one shows where you are by then. If
-that display has no notch, or hides it in full screen, another display shows it.
+if you move to another display, and the next one shows where you are by then.
+The volume and the brightness are the exception: changed again on another
+display, they move there, as macOS's banner does. If that display has no notch,
+or hides it in full screen, another display shows it.
 
 ### What the Mac announces
 

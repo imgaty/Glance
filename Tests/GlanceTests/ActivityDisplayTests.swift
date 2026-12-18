@@ -129,6 +129,43 @@ struct ActivityDisplayTests {
         activities.dismiss(.incomingCall)
     }
 
+    /// The user, 2026-12-18: changed on one display, then on another, it stayed on the first.
+    @Test("A level changed again from another display goes there, and what it took the place of comes back")
+    func levelFollows() async throws {
+        let focus = Focus("main")
+        let activities = Activities { focus.display }
+        let shown = Shown(activities, on: ["main", "other"])
+        activities.level(level)
+        #expect(shown.kind(on: "main") == .level)
+        focus.display = "other"
+        activities.level(level)
+        #expect(shown.kind(on: "main") == nil)
+        #expect(shown.kind(on: "other") == .level)
+        try await settle { activities.alert == nil }
+    }
+
+    @Test("A level moved to another display gives back what it took the place of on the one it left")
+    func levelFollowsOverCall() async throws {
+        let focus = Focus("main")
+        let activities = Activities { focus.display }
+        let shown = Shown(activities, on: ["main", "other"])
+        activities.post(alert(.incomingCall, stays: true))
+        activities.level(level)
+        #expect(shown.kind(on: "main") == .level)
+        #expect(shown.kind(on: "other") == nil)
+        focus.display = "other"
+        activities.level(level)
+        #expect(shown.kind(on: "main") == .incomingCall)
+        #expect(shown.kind(on: "other") == .level)
+        // Changed again where it is, it stays.
+        activities.level(level)
+        #expect(shown.kind(on: "other") == .level)
+        try await settle { activities.alert?.kind == .incomingCall }
+        #expect(shown.kind(on: "main") == .incomingCall)
+        #expect(shown.kind(on: "other") == nil)
+        activities.dismiss(.incomingCall)
+    }
+
     @Test("A call answered or swiped away while a level shows elsewhere goes at once")
     func dismissedMeanwhile() {
         let focus = Focus("main")

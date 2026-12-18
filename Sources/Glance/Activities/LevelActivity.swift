@@ -102,17 +102,12 @@ final class LevelActivity: ObservableObject {
         if shown != self.shown { self.shown = shown }
     }
 
-    /// A level changed: shown, or changed where it shows.
+    /// A level changed: shown, or changed where it shows, which is the display in focus.
     func changed(_ kind: LevelKind, to value: Double) {
         let showing = Activities.shared.alert?.kind == .level
         let next = shown.changed(to: kind, value: value, showing: showing)
         if next != shown { shown = next }
-        let alert = NotchAlert(kind: .level, content: .level, spoken: next.spoken, seconds: Self.seconds)
-        if showing {
-            Activities.shared.keep(.level, for: Self.seconds, holds: false)
-        } else {
-            Activities.shared.level(alert)
-        }
+        Activities.shared.level(NotchAlert(kind: .level, content: .level, spoken: next.spoken, seconds: Self.seconds))
     }
 }
 

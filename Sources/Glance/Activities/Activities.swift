@@ -241,9 +241,12 @@ final class Activities: ObservableObject {
 
     /// A level the keys changed (see `LevelActivity`): shown at once, as macOS's banner takes the
     /// island over, in place of what shows, which goes back to the front of the line to show again
-    /// after it. Changed again while it shows, it stays where it is a while longer.
+    /// after it. Changed again while it shows, it stays a while longer, on the display in focus now.
     func level(_ alert: NotchAlert) {
-        if self.alert?.kind == .level { return keep(.level, for: alert.seconds, holds: false) }
+        if self.alert?.kind == .level {
+            moveLevel()
+            return keep(.level, for: alert.seconds, holds: false)
+        }
         waiting.removeAll { $0.kind == .level }
         let shown = self.alert ?? interrupted?.alert
         if let showing = self.alert { waiting.insert(showing, at: 0) }
@@ -253,6 +256,16 @@ final class Activities: ObservableObject {
         // Before it shows, so the other displays never see what it interrupts go.
         interrupted = shown.flatMap { shown in alert.display.map { (shown, $0) } }
         show(alert)
+    }
+
+    /// The level shows on another display than the one in focus: it goes there, as macOS's banner
+    /// does, and what it took the place of comes back on the display it left. Changed on one display
+    /// and then on another, it stayed on the first (the user, 2026-12-18).
+    private func moveLevel() {
+        guard let shown = alert, shown.kind == .level, let display = place(), shown.display != display else { return }
+        // What it interrupted first, so the display it leaves is never left with nothing.
+        if let interrupted { self.interrupted = (interrupted.alert, display) }
+        alert?.display = display
     }
 
     /// What shows, of this kind, stays a while longer: what was done on it is seen.

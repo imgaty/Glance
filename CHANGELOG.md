@@ -166,6 +166,9 @@
   macOS put a banner on another display than the one Glance covered, or moved
   it there as you went from one display to the other. Each banner is now
   covered on every display for as long as it's up.
+- Fixed the volume and the brightness staying on the display where you first
+  changed them when you went on changing them on another display. They now move
+  to the display in focus, as macOS's banner does.
 
 - Fixed song searches started from Control Center or Siri: Control Center's
   showed in the notch as a shortcut, and Siri's showed nowhere. Glance now
