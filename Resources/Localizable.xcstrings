@@ -12731,6 +12731,226 @@
         }
       }
     },
+    "Behavior": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السلوك"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportament"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chování"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adfærd"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verhalten"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Συμπεριφορά"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behaviour"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behaviour"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportamiento"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toiminta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportement"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התנהגות"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "व्यवहार"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponašanje"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viselkedés"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perilaku"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportamento"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動作"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동작"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tingkah Laku"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Virkemåte"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedrag"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zachowanie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportamento"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportamento"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comportament"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поведение"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Správanie"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vedenje"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beteende"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลักษณะการทำงาน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Davranış"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поведінка"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hành vi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行为"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行為"
+          }
+        }
+      }
+    },
     "Black": {
       "localizations": {
         "ar": {
@@ -47754,6 +47974,214 @@
         }
       }
     },
+    "No Lyrics Available": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تتوفر كلمات"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hi ha lletra disponible"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text není k dispozici"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen sangtekst tilgængelig"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Text verfügbar"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Δεν υπάρχουν διαθέσιμοι στίχοι"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letra no disponible"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sanoja ei saatavilla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucunes paroles disponibles"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין מילים זמינות"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बोल उपलब्ध नहीं हैं"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst nije dostupan"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nincs elérhető dalszöveg"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lirik Tidak Tersedia"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun testo disponibile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞はありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가사 없음"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiada Lirik Tersedia"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen sangtekst tilgjengelig"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen songtekst beschikbaar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak dostępnego tekstu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma letra disponível"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letra não disponível"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu există versuri disponibile"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст песни недоступен"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text nie je k dispozícii"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Besedilo ni na voljo"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen låttext tillgänglig"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่มีเนื้อเพลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şarkı Sözü Yok"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст пісні недоступний"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có lời bài hát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可用的歌词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有可用的歌詞"
+          }
+        }
+      }
+    },
     "No Song Found": {
       "localizations": {
         "ar": {
@@ -48166,214 +48594,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此處沒有按鈕"
-          }
-        }
-      }
-    },
-    "No lyrics available for this song": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا تتوفر كلمات لهذه الأغنية"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hi ha lletra per a aquesta cançó"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro tuto skladbu není text k dispozici"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der er ingen sangtekst til denne sang"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Für diesen Song ist kein Text verfügbar"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Δεν υπάρχουν στίχοι για αυτό το τραγούδι"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay letra disponible para esta canción"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kappaleelle ei ole sanoja"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucunes paroles disponibles pour ce morceau"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "אין מילים זמינות לשיר זה"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इस गीत के लिए बोल उपलब्ध नहीं हैं"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nema dostupnog teksta za ovu pjesmu"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ehhez a dalhoz nincs dalszöveg"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tidak ada lirik untuk lagu ini"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun testo disponibile per questo brano"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この曲の歌詞はありません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 노래의 가사가 없습니다"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiada lirik untuk lagu ini"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen sangtekst tilgjengelig for denne sangen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geen songtekst beschikbaar voor dit nummer"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brak tekstu dla tego utworu"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhuma letra disponível para esta música"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não há letra disponível para esta música"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nu există versuri pentru această melodie"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для этой песни нет текста"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pre túto skladbu nie je text k dispozícii"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Za to skladbo ni besedila"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen låttext tillgänglig för den här låten"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ไม่มีเนื้อเพลงสำหรับเพลงนี้"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu şarkı için söz yok"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для цієї пісні немає тексту"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không có lời cho bài hát này"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这首歌没有可用的歌词"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這首歌沒有可用的歌詞"
           }
         }
       }
@@ -54626,214 +54846,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟方式"
-          }
-        }
-      }
-    },
-    "Opening": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الفتح"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obertura"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otevírání"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Åbning"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Άνοιγμα"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apertura"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avaaminen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouverture"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "פתיחה"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "खोलना"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otvaranje"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Megnyitás"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pembukaan"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apertura"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開きかた"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "열기"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pembukaan"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Åpning"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Openen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otwieranie"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abertura"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abertura"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deschidere"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открытие"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otváranie"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odpiranje"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öppning"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "การเปิด"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Açılış"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкриття"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mở"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟"
           }
         }
       }
@@ -92750,214 +92762,6 @@
         }
       }
     },
-    "hover click delay hold haptic feedback gestures swipe slide tool tools scrolling trackpad keyboard shortcut hotkey": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تمرير المؤشر نقر مهلة استمرار استجابة لمسية إيماءات تحريك أداة أدوات تمرير لوحة التعقب لوحة المفاتيح اختصار"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "passar punter clic retard mantenir resposta hàptica gestos lliscar eina eines desplaçament trackpad teclat drecera"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "najetí kliknutí prodleva podržení haptická odezva gesta přejetí nástroj nástroje posouvání trackpad klávesnice zkratka"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "hold over klik forsinkelse hold haptisk feedback bevægelser skub værktøj værktøjer rul pegefelt tastatur genvej"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "bewegen klicken verzögerung halten haptisches feedback gesten streichen wischen werkzeug werkzeuge scrollen trackpad tastatur kurzbefehl"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "πέρασμα κλικ καθυστέρηση κράτημα απτική απόκριση χειρονομίες σάρωση εργαλείο εργαλεία κύλιση trackpad πληκτρολόγιο συντόμευση"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pasar puntero clic retardo mantener respuesta háptica gestos deslizar herramienta herramientas desplazamiento trackpad teclado atajo tecla rápida"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "osoitin klikkaus viive pito haptinen palaute eleet pyyhkäisy työkalu työkalut vieritys ohjauslevy näppäimistö oikotie"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "survol clic délai maintien retour haptique gestes balayer glisser outil outils défilement trackpad clavier raccourci"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ריחוף לחיצה השהיה החזקה משוב הפטי מחוות החלקה כלי כלים גלילה משטח מגע מקלדת קיצור"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पॉइंटर क्लिक देरी होल्ड हैप्टिक फ़ीडबैक जेस्चर स्वाइप टूल स्क्रोल ट्रैकपैड कीबोर्ड शॉर्टकट"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "prelazak klik odgoda držanje haptička povratna informacija geste povlačenje alat alati listanje dodirna površina tipkovnica prečac"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "rámutatás kattintás késleltetés tartás haptikus visszajelzés gesztusok legyintés eszköz eszközök görgetés trackpad billentyűzet billentyűparancs"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "arahkan klik jeda tahan umpan balik haptik gerakan gesek alat gulir trackpad papan ketik pintasan"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "passaggio clic ritardo tenere feedback aptico gesti scorrere strumento strumenti trackpad tastiera abbreviazione scorciatoia"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ポインタ クリック 遅延 長押し 触覚フィードバック ジェスチャ スワイプ ツール スクロール トラックパッド キーボード ショートカット ホットキー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "포인터 클릭 지연 길게 누르기 햅틱 피드백 제스처 쓸어넘기기 도구 스크롤 트랙패드 키보드 단축키"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "hala klik lengah tahan maklum balas haptik gerak isyarat leret alat skrol pad jejak papan kekunci pintasan"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "hold over klikk forsinkelse hold haptisk tilbakemelding bevegelser sveip verktøy rulling styreflate tastatur snarvei"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "aanwijzen klikken vertraging vasthouden haptische feedback gebaren vegen gereedschap scrollen trackpad toetsenbord toetscombinatie"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "najechanie kliknięcie opóźnienie przytrzymanie reakcja haptyczna gesty przesuwanie narzędzie narzędzia przewijanie gładzik klawiatura skrót"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "passar cursor clicar atraso segurar resposta tátil gestos deslizar ferramenta ferramentas rolar trackpad teclado atalho tecla"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "passar cursor clicar atraso manter feedback tátil gestos deslizar ferramenta ferramentas percorrer trackpad teclado atalho tecla"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "trecere cursor clic întârziere menținere feedback haptic gesturi glisare instrument instrumente derulare trackpad tastatură scurtătură"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "наведение нажатие задержка удержание тактильный отклик жесты смахивание инструмент инструменты прокрутка трекпад клавиатура сочетание клавиш"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "prejdenie kliknutie oneskorenie podržanie haptická odozva gestá potiahnutie nástroj nástroje posúvanie trackpad klávesnica skratka"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "lebdenje klik zamik držanje haptični odziv poteze podrsaj orodje orodja pomikanje sledilna ploščica tipkovnica bližnjica"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "hovra klicka fördröjning håll haptisk feedback gester svep verktyg verktyg rulla styrplatta tangentbord kortkommando"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "วางตัวชี้ คลิก หน่วงเวลา ค้าง การตอบสนองแบบสัมผัส ท่าทาง ปัด เครื่องมือ เลื่อน แทร็คแพด แป้นพิมพ์ ปุ่มลัด"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "üzerine gelme tıklama gecikme basılı tutma dokunsal geri bildirim hareketler kaydırma araç araçlar izleme dörtgeni klavye kestirme"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "наведення натискання затримка утримання тактильний відгук жести змахування інструмент інструменти прокручування трекпад клавіатура сполучення клавіш"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "di con trỏ bấm độ trễ giữ phản hồi xúc giác cử chỉ vuốt công cụ cuộn bàn di chuột bàn phím phím tắt"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "悬停 点按 延迟 按住 触感反馈 手势 轻扫 工具 滚动 触控板 键盘 快捷键"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停留 按一下 延遲 按住 觸覺回饋 手勢 滑動 工具 捲動 觸控式軌跡板 鍵盤 快速鍵"
-          }
-        }
-      }
-    },
     "live activity activities music cover waveform closed announce new audio songs battery charging low power plugged devices airpods beats headphones bluetooth airdrop alarm alarms snooze focus recognize recognition shazam microphone shortcut shortcuts workflow run automation timer timers countdown clock stopwatch menu bar": {
       "localizations": {
         "ar": {
@@ -94018,6 +93822,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "music apps sources apple spotify safari browser layout cover progress bar tint controls customise buttons favourite shuffle repeat sound output volume lyrics animated art artwork background spotlight"
+          }
+        }
+      }
+    },
+    "opening hover click delay hold haptic feedback gestures swipe slide tool tools scrolling trackpad keyboard shortcut hotkey": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفتح تمرير المؤشر نقر مهلة استمرار استجابة لمسية إيماءات تحريك أداة أدوات تمرير لوحة التعقب لوحة المفاتيح اختصار"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "obertura passar punter clic retard mantenir resposta hàptica gestos lliscar eina eines desplaçament trackpad teclat drecera"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "otevírání najetí kliknutí prodleva podržení haptická odezva gesta přejetí nástroj nástroje posouvání trackpad klávesnice zkratka"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "åbning hold over klik forsinkelse hold haptisk feedback bevægelser skub værktøj værktøjer rul pegefelt tastatur genvej"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "öffnen bewegen klicken verzögerung halten haptisches feedback gesten streichen wischen werkzeug werkzeuge scrollen trackpad tastatur kurzbefehl"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "άνοιγμα πέρασμα κλικ καθυστέρηση κράτημα απτική απόκριση χειρονομίες σάρωση εργαλείο εργαλεία κύλιση trackpad πληκτρολόγιο συντόμευση"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "apertura pasar puntero clic retardo mantener respuesta háptica gestos deslizar herramienta herramientas desplazamiento trackpad teclado atajo tecla rápida"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "avaaminen osoitin klikkaus viive pito haptinen palaute eleet pyyhkäisy työkalu työkalut vieritys ohjauslevy näppäimistö oikotie"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ouverture survol clic délai maintien retour haptique gestes balayer glisser outil outils défilement trackpad clavier raccourci"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פתיחה ריחוף לחיצה השהיה החזקה משוב הפטי מחוות החלקה כלי כלים גלילה משטח מגע מקלדת קיצור"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खोलना पॉइंटर क्लिक देरी होल्ड हैप्टिक फ़ीडबैक जेस्चर स्वाइप टूल स्क्रोल ट्रैकपैड कीबोर्ड शॉर्टकट"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "otvaranje prelazak klik odgoda držanje haptička povratna informacija geste povlačenje alat alati listanje dodirna površina tipkovnica prečac"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "megnyitás rámutatás kattintás késleltetés tartás haptikus visszajelzés gesztusok legyintés eszköz eszközök görgetés trackpad billentyűzet billentyűparancs"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pembukaan arahkan klik jeda tahan umpan balik haptik gerakan gesek alat gulir trackpad papan ketik pintasan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "apertura passaggio clic ritardo tenere feedback aptico gesti scorrere strumento strumenti trackpad tastiera abbreviazione scorciatoia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開きかた ポインタ クリック 遅延 長押し 触覚フィードバック ジェスチャ スワイプ ツール スクロール トラックパッド キーボード ショートカット ホットキー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열기 포인터 클릭 지연 길게 누르기 햅틱 피드백 제스처 쓸어넘기기 도구 스크롤 트랙패드 키보드 단축키"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pembukaan hala klik lengah tahan maklum balas haptik gerak isyarat leret alat skrol pad jejak papan kekunci pintasan"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "åpning hold over klikk forsinkelse hold haptisk tilbakemelding bevegelser sveip verktøy rulling styreflate tastatur snarvei"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "openen aanwijzen klikken vertraging vasthouden haptische feedback gebaren vegen gereedschap scrollen trackpad toetsenbord toetscombinatie"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "otwieranie najechanie kliknięcie opóźnienie przytrzymanie reakcja haptyczna gesty przesuwanie narzędzie narzędzia przewijanie gładzik klawiatura skrót"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "abertura passar cursor clicar atraso segurar resposta tátil gestos deslizar ferramenta ferramentas rolar trackpad teclado atalho tecla"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "abertura passar cursor clicar atraso manter feedback tátil gestos deslizar ferramenta ferramentas percorrer trackpad teclado atalho tecla"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deschidere trecere cursor clic întârziere menținere feedback haptic gesturi glisare instrument instrumente derulare trackpad tastatură scurtătură"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "открытие наведение нажатие задержка удержание тактильный отклик жесты смахивание инструмент инструменты прокрутка трекпад клавиатура сочетание клавиш"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "otváranie prejdenie kliknutie oneskorenie podržanie haptická odozva gestá potiahnutie nástroj nástroje posúvanie trackpad klávesnica skratka"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "odpiranje lebdenje klik zamik držanje haptični odziv poteze podrsaj orodje orodja pomikanje sledilna ploščica tipkovnica bližnjica"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "öppning hovra klicka fördröjning håll haptisk feedback gester svep verktyg verktyg rulla styrplatta tangentbord kortkommando"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเปิด วางตัวชี้ คลิก หน่วงเวลา ค้าง การตอบสนองแบบสัมผัส ท่าทาง ปัด เครื่องมือ เลื่อน แทร็คแพด แป้นพิมพ์ ปุ่มลัด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "açılış üzerine gelme tıklama gecikme basılı tutma dokunsal geri bildirim hareketler kaydırma araç araçlar izleme dörtgeni klavye kestirme"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "відкриття наведення натискання затримка утримання тактильний відгук жести змахування інструмент інструменти прокручування трекпад клавіатура сполучення клавіш"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mở di con trỏ bấm độ trễ giữ phản hồi xúc giác cử chỉ vuốt công cụ cuộn bàn di chuột bàn phím phím tắt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 悬停 点按 延迟 按住 触感反馈 手势 轻扫 工具 滚动 触控板 键盘 快捷键"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 停留 按一下 延遲 按住 觸覺回饋 手勢 滑動 工具 捲動 觸控式軌跡板 鍵盤 快速鍵"
           }
         }
       }

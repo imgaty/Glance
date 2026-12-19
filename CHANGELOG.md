@@ -703,7 +703,7 @@
   the same lines, timed the same, with pauses in the singing where the app
   shows them, read from what the app keeps on your Mac, so nothing is sent for
   them. A song the app has no lyrics for, such as one played offline whose
-  lyrics it never fetched, shows that no lyrics are available.
+  lyrics it never fetched, shows `No Lyrics Available`.
 - Added word-by-word lyrics for songs in `Music` that time each word: the words
   light as they're sung, sweeping across each word, and lift a little. Lines
   change when `Music` changes them, the next coming a moment before it's sung
@@ -816,7 +816,7 @@
 - Changed a new install to open the notch with a click. Opened with a click,
   the notch stays open with the pointer away, until you click outside it, press
   Escape (with `Accessibility` allowed) or swipe up; opened by hovering, it
-  closes as the pointer leaves. Hover is still a choice in **Settings > Opening
+  closes as the pointer leaves. Hover is still a choice in **Settings > Behavior
   > Open with**, and an install that never changed it keeps `Hover or click`.
 - Changed the closed notch and its bubble to swell a little under the pointer
   and lean toward it, the nearer end reaching out. Pressing gives back the
@@ -839,7 +839,7 @@
   open or close, swipe to change songs or move through the tray, and touch
   and hold for menus.
 - Changed gestures to stretch the notch with the movement and settle into
-  place when released. **Settings > Opening > Gestures** controls them.
+  place when released. **Settings > Behavior > Gestures** controls them.
 - Changed opening, closing and page changes to share one motion and consistent
   corners. Reduce Motion removes bounce, blur and extra movement.
 - Changed every display to use the notch style, with a separate switch for
@@ -920,6 +920,7 @@
 
 ### Settings
 
+- Changed the name of the `Opening` page to `Behavior`.
 - Changed **Settings > General > About** to be laid out as macOS's own About:
   a larger icon over Glance's name and version, then when it was built and
   from where, its date written out, in a build made from source. Added the
@@ -950,7 +951,7 @@
 - Removed `Match system Liquid Glass` and `Use artwork colors` from
   **Settings > Appearance**. The notch always keeps its own glass, and the
   player always takes the cover's colors.
-- Added each gesture under `Gestures` in **Settings > Opening**, with what it
+- Added each gesture under `Gestures` in **Settings > Behavior**, with what it
   does and how it's made. With the pointer over one, the picture at the top of
   the page makes it on a notch with your notch's look: changing songs slides
   to the songs before and after the welcome tour's song on its album, even
@@ -958,9 +959,9 @@
   made-up tray the way your Mac scrolls.
 - Added the picture at the top of **Settings > Live Activities** showing only
   the kind the pointer is over, with `Custom` chosen.
-- Fixed **Settings > Opening** stuttering while the pointer moved over the
+- Fixed **Settings > Behavior** stuttering while the pointer moved over the
   picture at its top.
-- Fixed the gestures' picture in **Settings > Opening** stalling as the
+- Fixed the gestures' picture in **Settings > Behavior** stalling as the
   pointer went from one gesture to the next, and coming in without its cover
   or with the song changing partway. It's ready as the page opens, and every
   gesture plays on the welcome tour's song.

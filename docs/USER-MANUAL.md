@@ -92,7 +92,7 @@ song. Times and percentages use the digits of your language and region.
 ## Opening and closing
 
 Click the notch to open it, or hover over it, depending on
-**Settings > Opening > Open with**: `Click` at first, `Hover`, or
+**Settings > Behavior > Open with**: `Click` at first, `Hover`, or
 `Hover or click`. Opened with a click, the player and the tray stay open with
 the pointer away, until you click outside the notch, press Escape (with
 `Accessibility` allowed) or swipe up. Opened by hovering, the player closes
@@ -163,7 +163,7 @@ slide.
 
 Activity controls become available as they appear. Escape can close an opening
 activity, and the activity navigation keys can change its destination during the
-animation. With `Haptic feedback` on in **Settings > Opening**, the pointer
+animation. With `Haptic feedback` on in **Settings > Behavior**, the pointer
 coming onto the notch or its bubble gives one light tap as it swells, and
 opening an activity gives one when the notch reaches the housing, just before
 expanding. Tools give their tap when opening starts. Canceling before a delayed
@@ -234,7 +234,7 @@ keyboard the same way:
 | Type a name | On the tray, selects the first item whose name starts with it; Space typed partway is part of the name |
 
 ⌥⇧1 and ⌥⇧2 work ahead of every app's own shortcuts. To use other shortcuts,
-change them in **Settings > Opening**.
+change them in **Settings > Behavior**.
 
 ### With a finger
 
@@ -252,7 +252,7 @@ works with a finger:
 A finger brings no pointer to leave the notch with, so once it opens the notch,
 the notch stays open until you swipe it up, tap just outside it, switch to
 another app, or move the pointer onto it and away. Dragging is turned on and off
-with swiping on the trackpad, by `Gestures` in **Settings > Opening**. Three
+with swiping on the trackpad, by `Gestures` in **Settings > Behavior**. Three
 fingers on the display are macOS's, as they are on the trackpad.
 
 <br>
@@ -445,9 +445,9 @@ For songs playing in `Music` or `Spotify`, the lyrics are the app's own: the
 same lines, timed the same, with pauses in the singing where the app shows
 them. The app fetches them as each song starts, and Glance reads them from where
 the app keeps them on your Mac, so nothing is sent for them. A song the app has
-no lyrics for shows that none are available, and so does one playing offline
-whose lyrics the app hasn't fetched before. If the app fetches them later, they
-show as soon as it has them.
+no lyrics for shows `No Lyrics Available`, and so does one playing offline whose
+lyrics the app hasn't fetched before. If the app fetches them later, they show
+as soon as it has them.
 
 Lyrics you write yourself in `Music`, in a song's info under `Custom Lyrics`,
 show in place of Apple's, as they do in `Music`, and so do lyrics kept in a
@@ -966,7 +966,7 @@ permissions or input.
 A confirmed Focus change appears as the iPhone and Apple's MacBook Pro show it:
 the Focus's symbol at the left end and `On` or `Off` at the right, both in the
 Focus's color, or gray when it turned off. Click it, or hover over it when
-**Opening > Open with** includes hovering, and it extends: the symbol in a
+**Behavior > Open with** includes hovering, and it extends: the symbol in a
 circle beside the Focus's name. Three seconds after the pointer leaves, it
 settles back, then goes. Apple's own Focuses keep their colors; a Focus of your
 own takes your Mac's accent color. Glance reads macOS's own Focus banner and
@@ -1294,7 +1294,7 @@ Activities**, and turns back on what earlier versions turned off there.
 | `Music Recognition` | Enables recognition started from Glance's menu, and follows song searches started from Control Center, Siri or another app |
 | `Shortcuts` | Shows shortcuts as they run, wherever you start them, with a button to stop each; turning this off does not interrupt them |
 
-### Opening
+### Behavior
 
 | Setting | Operation |
 | --- | --- |

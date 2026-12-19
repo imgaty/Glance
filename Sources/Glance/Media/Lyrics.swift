@@ -931,7 +931,7 @@ struct LyricsView: View {
                         LoadingDots(breathing: isVisible)
                             .position(x: proxy.size.width / 2, y: middle)
                     case .instrumental, .unavailable:
-                        message(String(localized: "No lyrics available for this song"))
+                        message(String(localized: "No Lyrics Available"))
                             .position(x: proxy.size.width / 2, y: middle)
                     case .unreachable:
                         message(String(localized: "Lyrics can't be reached right now"))

@@ -437,7 +437,7 @@ struct PlayerOptionsTests {
 struct SettingsPaneTests {
     @Test("The sidebar's pages, in order")
     func order() {
-        #expect(SettingsPane.allCases.map(\.title) == ["General", "Appearance", "Player", "Tray", "Live Activities", "Opening", "Displays"])
+        #expect(SettingsPane.allCases.map(\.title) == ["General", "Appearance", "Player", "Tray", "Live Activities", "Behavior", "Displays"])
     }
 
     @Test("Each page has its own icon", arguments: SettingsPane.allCases)

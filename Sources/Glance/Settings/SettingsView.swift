@@ -420,7 +420,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .player: String(localized: "Player")
         case .tray: String(localized: "Tray")
         case .activities: String(localized: "Live Activities")
-        case .opening: String(localized: "Opening")
+        case .opening: String(localized: "Behavior")
         case .displays: String(localized: "Displays")
         }
     }
@@ -471,7 +471,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
                 localized:
                     "live activity activities music cover waveform closed announce new audio songs battery charging low power plugged devices airpods beats headphones bluetooth airdrop alarm alarms snooze focus recognize recognition shazam microphone shortcut shortcuts workflow run automation timer timers countdown clock stopwatch menu bar"
             )
-        case .opening: String(localized: "hover click delay hold haptic feedback gestures swipe slide tool tools scrolling trackpad keyboard shortcut hotkey")
+        case .opening: String(localized: "opening hover click delay hold haptic feedback gestures swipe slide tool tools scrolling trackpad keyboard shortcut hotkey")
         case .displays: String(localized: "monitor external virtual notch full screen menu bar")
         }
     }
