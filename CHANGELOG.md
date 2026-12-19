@@ -60,6 +60,12 @@
 - Fixed a timer that's done staying at 0 in the menu bar after it was stopped in
   the notch, and ringing there rather than in the notch.
 - Fixed a timer that's done showing as an alarm as well on macOS 27.3.
+- Fixed macOS's own alert opening under the menu bar for a moment as a timer
+  ended on macOS 27.3. Glance now covers its place from just before the end.
+- Fixed the notch disappearing for a moment as it opened, when AirPods connected
+  at the same time on macOS 27.3.
+- Fixed the pointer staying hidden over an extended live activity. It now grows
+  back as the activity opens, and shrinks into the notch again once it's closed.
 
 - Removed the notch's right-click menu: right-clicking the notch, or holding a
   finger on it, no longer shows a menu, while each item in the tray keeps its

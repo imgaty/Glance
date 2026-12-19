@@ -85,6 +85,11 @@ enum ClockMenuBar {
         return false
     }
 
+    /// Whether a card's open here, under the menu bar.
+    static func showsCard(in area: CGRect) -> Bool {
+        elements().cards.contains { SharingPillCover.frame(of: $0)?.intersects(area) == true }
+    }
+
     /// Clock's pills, one or two for each display, and the cards open under the menu bar, any app's.
     private static func elements() -> (pills: [AXUIElement], cards: [AXUIElement]) {
         guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.MenuBarAgent").first else { return ([], []) }
@@ -134,6 +139,8 @@ final class ClockPillCover {
     private var covers: [CGDirectDisplayID: PillCover] = [:]
     private var watching: Task<Void, Never>?
     private var watches: Set<AnyCancellable> = []
+    /// The timer to end next, and what covers its card (see `coverCard`).
+    private var ending: (date: Date, task: Task<Void, Never>)?
 
     func start(clock: ClockActivity? = nil) {
         guard watches.isEmpty, ActivityBench.scene == nil else { return }
@@ -143,6 +150,14 @@ final class ClockPillCover {
             .removeDuplicates()
             .sink { [weak self] shown in
                 MainActor.assumeIsolated { self?.show(shown) }
+            }
+            .store(in: &watches)
+        clock.$timer
+            .sink { [weak self] timer in
+                MainActor.assumeIsolated {
+                    guard case .running(let until, _) = timer else { return self?.timerEnds(at: nil) ?? () }
+                    self?.timerEnds(at: until)
+                }
             }
             .store(in: &watches)
         NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
@@ -224,7 +239,85 @@ final class ClockPillCover {
         }
     }
 
+    // MARK: The card of a timer that ends
+
+    /// As a timer ends, macOS 27.3 opens its card under the pill, on the display in focus, and the
+    /// notch has it dismissed as it rings instead (see `ClockActivity.ringInstead`): open 150 ms later,
+    /// it took 0.8 s to fold away, all of it seen (the user, 2026-12-19). Nothing keeps it from opening
+    /// but leaving Clock out of the menu bar, so it's covered, from just before the timer ends.
+    /// Covered that long before: it took 0.35 s to be found, pictured and up.
+    nonisolated static let ahead: TimeInterval = 1
+    /// How long the card's covered for while it's open: the notch has stopped trying to dismiss it by
+    /// then, and it's left to say the timer's over.
+    nonisolated static let answered: TimeInterval = 4.5
+    /// The card's window, as WindowServer has it, in the middle under the pill: its card is 260 by 60
+    /// points, and the rest is for its shadow and its spring. Far taller than the card ever is, it's
+    /// covered as far down as a banner is.
+    nonisolated static let cardSize = CGSize(width: 408, height: 151)
+
+    /// Where the card opens under a pill, kept on its display.
+    nonisolated static func cardArea(under pill: CGRect, on display: CGRect, menuBarHeight: CGFloat) -> CGRect {
+        let middle = CGRect(origin: CGPoint(x: pill.midX - cardSize.width / 2, y: display.minY + menuBarHeight), size: cardSize)
+        let kept = middle.offsetBy(dx: min(display.maxX - middle.maxX, 0) + max(display.minX - middle.minX, 0), dy: 0)
+        return middle.union(kept).intersection(display).integral
+    }
+
+    /// A timer running to then, or none any more. Paused or cancelled before it ended, its card won't
+    /// open; over, what covers its card goes by itself, whatever runs next.
+    private func timerEnds(at date: Date?) {
+        if let ending {
+            if let date, abs(date.timeIntervalSince(ending.date)) < 0.05 { return }
+            if ending.date.timeIntervalSinceNow > 0.1 { ending.task.cancel() }
+        }
+        ending = date.map { date in (date, Task { [weak self] in await self?.coverCard(endingAt: date) }) }
+    }
+
+    func coverCard(endingAt end: Date) async {
+        try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow - Self.ahead, 0)))
+        guard !Task.isCancelled, Self.hides,
+            let agent = NSRunningApplication.runningApplications(withBundleIdentifier: BannerCover.menuBarAgent).first?.processIdentifier
+        else { return }
+        let pills = await Task.detached(priority: .userInitiated) { ClockMenuBar.pills() }.value
+        guard !Task.isCancelled else { return }
+        let fullScreen = SharingPillCover.fullScreenDisplays()
+        let own = Mirror.ownWindows()
+        var cards: [(area: CGRect, cover: Cover, mirror: Mirror)] = []
+        // Accessibility can give a display's pill more than once.
+        var covered: Set<CGDirectDisplayID> = []
+        for pill in pills where pill.kind != .alarm {
+            guard let number = NSScreen.screens.compactMap(\.displayNumber).first(where: { CGDisplayBounds($0).contains(CGPoint(x: pill.frame.midX, y: pill.frame.midY)) }),
+                !fullScreen.contains(number), covered.insert(number).inserted
+            else { continue }
+            let display = CGDisplayBounds(number)
+            let area = Self.cardArea(under: pill.frame, on: display, menuBarHeight: BannerCover.menuBarHeight(display))
+            let mirror = Mirror(strip: area, display: display)
+            let cover = Cover(area: area, strip: area, mirror: mirror)
+            mirror.pictured = { DispatchQueue.main.async { MainActor.assumeIsolated { if !mirror.isStopped { cover.show() } } } }
+            let content = self.content
+            Task.detached(priority: .userInitiated) { await mirror.start(content: content, display: display, menuBar: agent, keeping: own) }
+            cards.append((area, cover, mirror))
+        }
+        defer {
+            for card in cards {
+                card.mirror.stop()
+                card.cover.close()
+            }
+        }
+        // Until it has folded away, or an alarm rings, whose card is never covered.
+        let areas = cards.map(\.area)
+        var last = ContinuousClock.now
+        while !cards.isEmpty, !Task.isCancelled, AlarmActivity.shared.current == nil {
+            let open = await Task.detached(priority: .userInitiated) { areas.contains(where: ClockMenuBar.showsCard) }.value
+            if open { last = .now }
+            let over = Date.now.timeIntervalSince(end)
+            if open ? over > Self.answered : over > 1 && ContinuousClock.now - last > Self.fadesWithin { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     private func closeAll(_ why: String) {
+        ending?.task.cancel()
+        ending = nil
         watching?.cancel()
         watching = nil
         for cover in covers.values { cover.close(why) }

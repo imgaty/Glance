@@ -438,6 +438,29 @@ struct PointerShrinkTests {
         #expect(widening.rect.width > housing.rect.width + 0.5 && widening.rect.width < settled.rect.width - 0.5)
     }
 
+    @Test("It stays over something opened, by the pointer or by itself, and shrinks again once it's closed")
+    func opened() async throws {
+        _ = NSApplication.shared
+        let player = NowPlaying.demo(.tour, looksUpSong: false)
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
+        defer { controller.tearDown() }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!controller.pointerShapes.isEmpty)
+        controller.model.alert = DeviceWatch.alert(name: "AirPods", model: .airpods, battery: 50)
+        controller.model.alertWing = 80
+        #expect(!controller.pointerShapes.isEmpty)
+        controller.model.alertExtended = true
+        #expect(controller.pointerShapes.isEmpty)
+        controller.model.alertExtended = false
+        #expect(!controller.pointerShapes.isEmpty)
+        // A timer that's done, with its buttons.
+        controller.model.alert = NotchAlert(kind: .timerDone, content: .timerDone(length: 60, name: "Tea"), spoken: "", stays: true)
+        #expect(controller.pointerShapes.isEmpty)
+        controller.model.alert = nil
+        #expect(!controller.pointerShapes.isEmpty)
+    }
+
     @Test("The arrow is read with its point among its opaque pixels")
     func systemArrow() {
         // AppKit draws its cursors only with an app running, as Glance always has.

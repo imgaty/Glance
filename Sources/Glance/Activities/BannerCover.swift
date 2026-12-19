@@ -451,7 +451,7 @@ final class BannerCover {
         let strip = CGRect(x: display.minX, y: display.minY + menuBarHeight(display), width: display.width, height: bannerSize.height + margin)
         let mirror = Mirror(strip: strip, display: display)
         let agent = NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgent).first?.processIdentifier
-        let picturing = Task.detached(priority: .userInitiated) { await mirror.start(content: nil, display: display, menuBar: agent) }
+        let picturing = Task.detached(priority: .userInitiated) { await mirror.start(content: nil, display: display, menuBar: agent, keeping: []) }
         try? await Task.sleep(for: duration)
         mirror.stop()
         await picturing.value
@@ -742,7 +742,8 @@ final class Covering {
         }
         let mirror = self.mirror
         let display = self.display
-        Task.detached(priority: .userInitiated) { await mirror.start(content: content, display: display, menuBar: agent) }
+        let own = Mirror.ownWindows()
+        Task.detached(priority: .userInitiated) { await mirror.start(content: content, display: display, menuBar: agent, keeping: own) }
         guard let agent else {
             BannerCover.shared.finish("no menu bar", of: self)
             return
@@ -879,10 +880,18 @@ final class Covering {
     }
 }
 
-/// A window above the banner showing its part of the strip's picture.
+/// A window above the banner showing its part of the strip's picture. While one's up, the notch is
+/// above it, as it may be opening in the same place (see `NotchPanel.overCovers`).
 @MainActor
-private final class Cover {
+final class Cover {
+    static let level = Int(CGWindowLevelForKey(.screenSaverWindow))
+    /// How many are up.
+    private static var up = 0 {
+        didSet { if (up > 0) != (oldValue > 0) { NotchPanel.overCovers(up > 0) } }
+    }
+
     let area: CGRect
+    private var isUp = false
     private let window: NSPanel
     private let image = CALayer()
     private let mirror: Mirror
@@ -891,7 +900,7 @@ private final class Cover {
         self.area = area
         self.mirror = mirror
         window = NSPanel(contentRect: BannerCover.flipped(area), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
+        window.level = NSWindow.Level(rawValue: Self.level)
         window.ignoresMouseEvents = true
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -917,6 +926,10 @@ private final class Cover {
     }
 
     func show() {
+        if !isUp {
+            isUp = true
+            Self.up += 1
+        }
         window.orderFrontRegardless()
     }
 
@@ -924,18 +937,22 @@ private final class Cover {
         mirror.remove(image)
         window.orderOut(nil)
         window.close()
+        guard isUp else { return }
+        isUp = false
+        Self.up -= 1
     }
 }
 
-/// Pictures of the strip, without the menu bar's windows, taken one after another and given to each
-/// cover's layer as they come, off the main thread, which may be drawing. Still pictures, never a
+/// Pictures of the strip, without the menu bar's windows nor the notch, which is above the covers and
+/// would show in them a moment late (seen 2026-12-19, as a timer ended), taken one after another and
+/// given to each cover's layer as they come, off the main thread, which may be drawing. Still pictures, never a
 /// stream: macOS shows its screen-capture pill in the menu bar for as long as an app streams the
 /// screen, from about 0.3 s in, as Control Center opens an "AV" session for it (`audioVideoLA` in its
 /// log), so the stream that showed each banner's cover until 2026-12-10 put that pill up beside every
 /// banner it covered (the user saw it as AirPods connected). A still picture opens no such session:
 /// 100 taken back to back, 4.5 s of them, lit nothing (measured 2026-12-10), and the strip comes in
 /// about 65 ms (the main display's whole width).
-private final class Mirror: @unchecked Sendable {
+final class Mirror: @unchecked Sendable {
     let strip: CGRect
     let scale: CGFloat
     private let lock = NSLock()
@@ -947,6 +964,7 @@ private final class Mirror: @unchecked Sendable {
     var failed: (@Sendable (String) -> Void)?
 
     var hasPicture: Bool { lock.withLock { pictureCount > 0 } }
+    var isStopped: Bool { lock.withLock { stopped } }
     /// How many pictures have been shown.
     var pictures: Int { lock.withLock { pictureCount } }
 
@@ -972,7 +990,13 @@ private final class Mirror: @unchecked Sendable {
         lock.withLock { layers.removeAll { $0 === layer } }
     }
 
-    func start(content known: SCShareableContent?, display frame: CGRect, menuBar pid: pid_t?) async {
+    /// Glance's other windows on the screen, as its settings: they're in the pictures.
+    @MainActor static func ownWindows() -> [CGWindowID] {
+        (NSApp?.windows ?? []).filter { $0.isVisible && !($0 is NotchPanel) && $0.sharingType != .none && $0.windowNumber > 0 }.map { CGWindowID($0.windowNumber) }
+    }
+
+    /// `keeping`: Glance's own windows to be in the pictures (see `ownWindows`).
+    func start(content known: SCShareableContent?, display frame: CGRect, menuBar pid: pid_t?, keeping: [CGWindowID]) async {
         func display(in content: SCShareableContent?) -> SCDisplay? {
             guard let content, let index = BannerCover.displayIndex(at: frame, among: content.displays.map(\.frame)) else { return nil }
             return content.displays[index]
@@ -983,7 +1007,9 @@ private final class Mirror: @unchecked Sendable {
             else { return nil }
             return content.applications[index]
         }
-        var content = known
+        // One of Glance's own windows opened since isn't known, and would be left out with the notch.
+        func knowsOwn(_ content: SCShareableContent?) -> Bool { Set(keeping).isSubset(of: content?.windows.map(\.windowID) ?? []) }
+        var content = knowsOwn(known) ? known : nil
         var problem = "no display at \(frame)"
         // What was known can be from before the displays changed or slept, as on 2026-12-09 when the
         // banner came as the display woke, or from before the menu bar's app started again: asked
@@ -1002,7 +1028,9 @@ private final class Mirror: @unchecked Sendable {
             if lock.withLock({ !stopped }) { failed?(problem) }
             return
         }
-        let filter = SCContentFilter(display: display, excludingApplications: [menuBar], exceptingWindows: [])
+        let filter = SCContentFilter(
+            display: display, excludingApplications: [menuBar] + content.applications.filter { $0.processID == getpid() },
+            exceptingWindows: content.windows.filter { keeping.contains($0.windowID) })
         // A screenshot's own configuration, not a stream's: with that one, a picture of a display has no
         // window's shadow, nor the light line around each window that macOS draws with it, whatever it's
         // asked for. The cover then turned that line dark at the top of the app in front, which the user

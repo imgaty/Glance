@@ -348,7 +348,7 @@ final class NotchController {
         restingOrigin = panel.frame.origin
         if screen.takesTouch {
             let target = NotchPanel(frame: .zero)
-            target.level = NSWindow.Level(rawValue: panel.level.rawValue - 1)
+            target.isTouchTarget = true
             target.ignoresMouseEvents = false
             target.contentView = touchView
             touchTarget = target
@@ -3107,10 +3107,12 @@ final class NotchController {
     private var openZone: CGRect { rect(for: .open).insetBy(dx: -8, dy: -8) }
 
     /// What the pointer shrinks into, as they're drawn: the closed notch, swell and all, and the
-    /// bubble beside it. Never the open notch, whose buttons it's needed for (see `PointerShrink`).
+    /// bubble beside it. Never the open notch, whose buttons it's needed for (see `PointerShrink`), nor
+    /// something announced in a view of its own, opened by the pointer or by itself (the user,
+    /// 2026-12-19).
     var pointerShapes: [PointerShrink.Shape] {
         guard let targets = pointerTargets else { return [] }
-        return [targets.notch] + (targets.bubble.map { [$0] } ?? [])
+        return (model.restingTall ? [] : [targets.notch]) + (targets.bubble.map { [$0] } ?? [])
     }
 
     /// The notch's and the bubble's swell as they're drawn, still on their way where they're going:
@@ -3184,6 +3186,27 @@ final class NotchController {
 /// keyboard only while the notch is opened from it, as Spotlight's window does, without making
 /// Glance the app in front.
 final class NotchPanel: NSPanel {
+    private static let resting = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+    private static var isOverCovers = false
+
+    /// Above the covers Glance puts over macOS's banners, while one's up, then back where it was. They
+    /// have to be above the banners, which are above the notch, and one comes down over the place the
+    /// notch opens in: as a timer ended on 2026-12-19, it hid the notch opening to say so.
+    static func overCovers(_ over: Bool) {
+        isOverCovers = over
+        // Only one that's where the notch goes: a picture's is kept out of sight.
+        for case let panel as NotchPanel in NSApp?.windows ?? [] where panel.level == panel.place(overCovers: !over) {
+            panel.level = panel.place(overCovers: over)
+        }
+    }
+
+    /// Under the notch, taking its touches.
+    var isTouchTarget = false { didSet { level = place(overCovers: Self.isOverCovers) } }
+
+    private func place(overCovers: Bool) -> NSWindow.Level {
+        NSWindow.Level(rawValue: (overCovers ? Cover.level + 2 : Self.resting.rawValue) - (isTouchTarget ? 1 : 0))
+    }
+
     /// Opened with a shortcut: the notch has the keyboard until it closes.
     var takesKeys = false
     override var canBecomeKey: Bool { takesKeys }
@@ -3198,7 +3221,7 @@ final class NotchPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
-        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        level = place(overCovers: Self.isOverCovers)
         // Allowed over full-screen apps; the "Hide in full screen" setting folds it there, or with no
         // camera makes it follow the menu bar.
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]

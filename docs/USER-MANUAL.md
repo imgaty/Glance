@@ -134,6 +134,8 @@ on your screen, at the size set in **System Settings > Accessibility >
 Display**; other pointers, such as the text cursor, don't shrink. Pressing on
 the notch keeps it shrunk until the notch opens, and a pointer coming onto it
 with a button held, such as while dragging a file to the tray, doesn't shrink.
+Nor does one over a live activity that's extended, where its buttons are: as one
+opens under the pointer, the arrow grows back.
 
 Every opening, closing and switch moves on one spring, with a slight overshoot.
 What the notch shows grows straight into its open view and closes straight back
@@ -866,11 +868,12 @@ Without `Accessibility`, macOS's own alert and chime show beside the notch:
 or repeated in macOS's alert, the timer goes from the notch as well.
 
 On macOS 27.3, Glance covers Clock's own Live Activity in the menu bar with
-what's behind it while the notch shows its timer or stopwatch. Once a timer is
-done, stopping it in the notch dismisses it in the menu bar too, and so does its
-going by itself. An alarm's is never covered, nor is any in full screen, where
-the menu bar shows only as you point at it. Covering it needs `Accessibility`
-and `Screen & System Audio Recording`; without either, it shows in both places.
+what's behind it while the notch shows its timer or stopwatch, and the alert
+that opens under it as a timer ends. Once a timer is done, stopping it in the
+notch dismisses it in the menu bar too, and so does its going by itself. An
+alarm's is never covered, nor is any in full screen, where the menu bar shows
+only as you point at it. Covering it needs `Accessibility` and
+`Screen & System Audio Recording`; without either, it shows in both places.
 
 VoiceOver reads the timer as its name and the time left in words, and whether
 it's paused, and the stopwatch as its time. It reads each, in the notch or a
