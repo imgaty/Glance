@@ -117,6 +117,9 @@ extension EnvironmentValues {
     @Entry var controlPlaces: ControlPlaces? = nil
     /// The notch itself on the screen, rather than a picture of it.
     @Entry var notchOnScreen = false
+    /// The waveform is macOS's to move (see `LiveBars`), as it is in the notch on the screen: in
+    /// Settings' large picture too, but not in those drawn whole as one picture, which can't hold it.
+    @Entry var livesBars = false
     /// What an opened activity shows at its trailing end grows out of where it showed beside the
     /// camera: not while another activity is detached in that side's place, when it fades in.
     @Entry var trailingGrows = true

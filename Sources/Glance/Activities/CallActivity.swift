@@ -374,7 +374,7 @@ struct CallWaveform: View {
             if onScreen {
                 LiveCallBars(core: core)
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+                Beating(every: 1.0 / 30) { _ in
                     let bars = CallVoices.shared.bars
                     Canvas { context, size in
                         for (index, voices) in bars.enumerated() {

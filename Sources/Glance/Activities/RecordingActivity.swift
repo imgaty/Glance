@@ -742,7 +742,7 @@ struct MemoWaveform: View {
             if onScreen {
                 LiveMemoBars(spec: spec)
             } else {
-                TimelineView(.animation(minimumInterval: RecordingLook.barTime, paused: !live)) { _ in
+                Beating(every: RecordingLook.barTime, paused: !live) { _ in
                     let levels = RecordingLevels.shared.levels
                     Canvas { context, _ in
                         for (index, bar) in spec.frames(levels).enumerated() {

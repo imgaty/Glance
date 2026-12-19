@@ -63,8 +63,8 @@ struct DJGlyph: View {
 
     var body: some View {
         let animates = moving && !reduceMotion
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animates)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
+        Beating(every: 1.0 / 30, paused: !animates) { now in
+            let t = now.timeIntervalSinceReferenceDate
             let strength = animates ? Self.strength() : 0
             GeometryReader { proxy in
                 let side = min(proxy.size.width, proxy.size.height)
@@ -117,8 +117,8 @@ struct DJCover: View {
 
     var body: some View {
         let moving = talking && !reduceMotion
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
-            DJCoverDrawing(heard: moving ? Self.heard(at: context.date) : .loudest)
+        Beating(every: 1.0 / 30, paused: !moving) { now in
+            DJCoverDrawing(heard: moving ? Self.heard(at: now) : .loudest)
         }
     }
 

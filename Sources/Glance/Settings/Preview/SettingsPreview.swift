@@ -537,6 +537,7 @@ struct PreviewHeader: View {
             // Under a gesture's picture, it holds still, unseen, rather than playing on.
             .environment(\.notchPaused, !pane.showsPreview || chosenGesture != nil)
             .environment(\.previewPageMotion, true)
+            .environment(\.livesBars, true)
             // The made-up tray the welcome tour shows: what's really in yours stays out of the picture.
             .environment(\.tray, .demo)
             .environmentObject(song)

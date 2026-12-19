@@ -13,9 +13,8 @@ import SwiftUI
 /// Apple Park across the top, then Apple's words about it, its architecture, the Rainbow and the
 /// Pond. It scrolls slowly to the end and back up, again and again, so what the glass and the blur
 /// do to what moves behind them shows. Its text and background are light or dark with the system.
-/// It's drawn once into a picture, which scrolls thirty times a second, under a point at a time:
-/// laid out afresh at every frame, its words and photos kept the whole window busy, and every toggle
-/// in it waited behind them.
+/// It's drawn once into a picture, which macOS scrolls (see `ScrollingPage`): moved from here at every
+/// frame, it kept a quarter of a core busy for as long as Settings was open, even behind other windows.
 struct ApplePage: View {
     /// Held still where it is, on pages without the preview.
     var scrolls = true
@@ -31,10 +30,9 @@ struct ApplePage: View {
         GeometryReader { proxy in
             let pixels = displayScale * scale
             let travel = max(CGFloat(drawn?.height ?? 0) / pixels - proxy.size.height, 0)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !scrolls || reduceMotion || drawn == nil)) { context in
+            Group {
                 if let drawn {
-                    Image(decorative: drawn, scale: pixels)
-                        .offset(y: -Self.offset(at: preview.scrollClock.time(at: context.date), travel: travel))
+                    ScrollingPage(picture: drawn, scale: pixels, travel: travel, clock: preview.scrollClock, scrolls: scrolls && !reduceMotion)
                 } else {
                     // Until it's drawn, the page itself, still, which looks the same.
                     Self.article(width: proxy.size.width)
@@ -81,23 +79,6 @@ struct ApplePage: View {
         let picture = renderer.cgImage
         pictures[key] = picture
         return picture
-    }
-
-    /// Down to the end at about 28 points a second, easing in and out, a pause, back up, a pause.
-    private static func offset(at time: Double, travel: CGFloat) -> CGFloat {
-        guard travel > 0 else { return 0 }
-        let move = Double(travel) / 28, hold = 1.5
-        let t = time.truncatingRemainder(dividingBy: 2 * (move + hold))
-        func ease(_ x: Double) -> CGFloat {
-            let x = min(max(x, 0), 1)
-            return CGFloat(x * x * (3 - 2 * x))
-        }
-        switch t {
-        case ..<hold: return 0
-        case ..<(hold + move): return travel * ease((t - hold) / move)
-        case ..<(2 * hold + move): return travel
-        default: return travel * (1 - ease((t - 2 * hold - move) / move))
-        }
     }
 
     /// The photo across the page, then the words in a column down its middle.
@@ -200,4 +181,99 @@ private enum ApplePark {
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 ? NSColor(srgbRed: 24 / 255, green: 22 / 255, blue: 19 / 255, alpha: 1) : .white
         })
+}
+
+/// The drawn page scrolling: down to the end at about 28 points a second, easing in and out, a pause,
+/// back up, a pause, again and again. A Core Animation, so nothing runs here while it moves, and
+/// nothing at all while its window is behind others.
+struct ScrollingPage: NSViewRepresentable {
+    let picture: CGImage
+    let scale: CGFloat
+    /// How far it goes.
+    let travel: CGFloat
+    /// Where in its round it is, held while it doesn't scroll.
+    let clock: ScrollClock
+    let scrolls: Bool
+
+    /// At the top and at the end.
+    nonisolated static let hold = 1.5
+    nonisolated static func round(travel: CGFloat) -> Double { 2 * (Double(travel) / 28 + hold) }
+
+    /// How far down it is, `time` into its rounds.
+    nonisolated static func offset(at time: Double, travel: CGFloat) -> CGFloat {
+        guard travel > 0 else { return 0 }
+        let move = Double(travel) / 28
+        let t = time.truncatingRemainder(dividingBy: round(travel: travel))
+        func ease(_ x: Double) -> CGFloat {
+            let x = min(max(x, 0), 1)
+            return CGFloat(x * x * (3 - 2 * x))
+        }
+        switch t {
+        case ..<hold: return 0
+        case ..<(hold + move): return travel * ease((t - hold) / move)
+        case ..<(2 * hold + move): return travel
+        default: return travel * (1 - ease((t - 2 * hold - move) / move))
+        }
+    }
+
+    /// The same round as `offset`, for Core Animation: its easing is this curve exactly.
+    nonisolated static func animation(travel: CGFloat) -> CAKeyframeAnimation {
+        let whole = round(travel: travel), move = Double(travel) / 28
+        let ease = CAMediaTimingFunction(controlPoints: 1.0 / 3, 0, 2.0 / 3, 1), still = CAMediaTimingFunction(name: .linear)
+        let animation = CAKeyframeAnimation(keyPath: "position.y")
+        animation.values = [0, 0, -travel, -travel, 0]
+        animation.keyTimes = [0, hold, hold + move, 2 * hold + move, whole].map { NSNumber(value: $0 / whole) }
+        animation.timingFunctions = [still, ease, still, ease]
+        animation.duration = whole
+        animation.repeatCount = .infinity
+        animation.isRemovedOnCompletion = false
+        // Under a point at a time as it is.
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+        return animation
+    }
+
+    func makeNSView(context: Context) -> Page { Page() }
+
+    func updateNSView(_ view: Page, context: Context) { view.show(self) }
+
+    final class Page: NSView {
+        private let page = CALayer()
+        private var shown: ScrollingPage?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            page.anchorPoint = .zero
+            page.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull()]
+            layer?.addSublayer(page)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override var isFlipped: Bool { true }
+
+        /// Taken out of its window, a layer loses its animations.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil, let last = shown else { return }
+            shown = nil
+            show(last)
+        }
+
+        func show(_ new: ScrollingPage) {
+            let same = shown.map { $0.picture === new.picture && $0.scale == new.scale && $0.travel == new.travel && $0.scrolls == new.scrolls } ?? false
+            shown = new
+            guard !same else { return }
+            page.contents = new.picture
+            page.contentsScale = new.scale
+            page.bounds = CGRect(x: 0, y: 0, width: CGFloat(new.picture.width) / new.scale, height: CGFloat(new.picture.height) / new.scale)
+            let time = new.clock.time(at: .now)
+            page.position = CGPoint(x: 0, y: -ScrollingPage.offset(at: time, travel: new.travel))
+            page.removeAnimation(forKey: "scroll")
+            guard new.scrolls, new.travel > 0 else { return }
+            let animation = ScrollingPage.animation(travel: new.travel)
+            animation.beginTime = page.convertTime(CACurrentMediaTime(), from: nil) - time.truncatingRemainder(dividingBy: animation.duration)
+            page.add(animation, forKey: "scroll")
+        }
+    }
 }

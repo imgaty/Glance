@@ -696,6 +696,9 @@
 - Changed the app's icon on the cover to grow and shrink with the cover,
   keeping the same size beside it in every layout: larger with
   `Cover on the side`, smaller with `Cover on top`.
+- Fixed Glance keeping the processor busy for as long as the player showed a
+  song playing or Settings was open, even behind other windows. What moves in
+  them looks the same.
 
 ### Lyrics
 

@@ -155,8 +155,8 @@ struct StopwatchMark: View {
         let side = height * TimerLayout.ring
         // The crown and its button stand out past the ring by as much as the ring is thick.
         let stem = height * TimerLayout.ringLine * 2
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: motionReduced || !watch.isRunning)) { context in
-            let second = watch.elapsed(at: context.date).truncatingRemainder(dividingBy: 60)
+        Beating(every: 1.0 / 30, paused: motionReduced || !watch.isRunning) { now in
+            let second = watch.elapsed(at: now).truncatingRemainder(dividingBy: 60)
             ZStack {
                 ZStack {
                     Circle().stroke(TimerLayout.ink, lineWidth: line).padding(line / 2)
@@ -206,8 +206,8 @@ struct StopwatchReading: View {
     let size: CGFloat
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !watch.isRunning)) { context in
-            let elapsed = watch.elapsed(at: context.date)
+        Beating(every: 1.0 / 30, paused: !watch.isRunning) { now in
+            let elapsed = watch.elapsed(at: now)
             HStack(alignment: .firstTextBaseline, spacing: size * StopwatchReading.gap) {
                 Text(Stopwatch.format(elapsed))
                     .font(.system(size: size, weight: .semibold).monospacedDigit())
@@ -365,8 +365,8 @@ struct ExpandedTimerView: View {
         return Group {
             if case .stopwatch = shown {
                 // Alone, to the hundredth, as Clock's own counts, while it runs.
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !ticking)) { context in
-                    Text(shown.reading(at: context.date))
+                Beating(every: 1.0 / 30, paused: !ticking) { now in
+                    Text(shown.reading(at: now))
                         .font(TimerLayout.stopwatchFont(h))
                         .tracking(h * TimerLayout.stopwatchTracking)
                 }

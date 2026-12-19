@@ -2149,12 +2149,10 @@ enum Spotlight {
     }
 }
 
-/// How everything on a page comes and goes as the notch opens, closes, or turns to the other page:
-/// the player's words and buttons, its cover and its waveform, and the tray, all with one fade and
-/// one blur, so nothing lingers or leaves ahead of the rest.
 /// Seconds that run only while `running`, from nothing each time `shown` comes back: how far the
 /// spotlight has travelled, which holds where it is while the music pauses, and starts at the
-/// cover again each time it comes out.
+/// cover again each time it comes out. Thirty times a second, as the colors it shows are drawn: half a
+/// point at a time, on an edge blurred by nine.
 private struct LightClock<Content: View>: View {
     let running: Bool
     let shown: Bool
@@ -2163,8 +2161,8 @@ private struct LightClock<Content: View>: View {
     @State private var since: Date?
 
     var body: some View {
-        TimelineView(.animation(paused: !running)) { context in
-            content(banked + (since.map { max(context.date.timeIntervalSince($0), 0) } ?? 0))
+        Beating(every: 1.0 / BackdropMotion.frameRate, paused: !running) { now in
+            content(banked + (since.map { max(now.timeIntervalSince($0), 0) } ?? 0))
         }
         .onChange(of: running, initial: true) { _, running in
             if running {
@@ -2182,6 +2180,9 @@ private struct LightClock<Content: View>: View {
     }
 }
 
+/// How everything on a page comes and goes as the notch opens, closes, or turns to the other page:
+/// the player's words and buttons, its cover and its waveform, and the tray, all with one fade and
+/// one blur, so nothing lingers or leaves ahead of the rest.
 struct PageFade: ViewModifier {
     let hidden: Bool
     func body(content: Content) -> some View {

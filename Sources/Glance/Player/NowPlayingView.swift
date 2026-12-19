@@ -219,13 +219,13 @@ struct NowPlayingView: View {
     static let barPixels: Double = 400
 
     private var timeline: some View {
-        TimelineView(.animation(minimumInterval: 0.5, paused: !(isVisible && nowPlaying.isPlaying))) { context in
+        Beating(every: 0.5, paused: !(isVisible && nowPlaying.isPlaying)) { now in
             // With nothing playing, no times and an empty bar, as on the iPhone.
             let playing = nowPlaying.hasMedia
             // A stream or a DJ segment without a known length has neither times nor seeking.
             let timed = hasTimeline
             let duration = timed ? nowPlaying.duration : 0
-            let position = scrub.map { $0 * duration } ?? (playing ? nowPlaying.position(at: context.date) : 0)
+            let position = scrub.map { $0 * duration } ?? (playing ? nowPlaying.position(at: now) : 0)
             // Said on the times' half second, not on each of the bar's moves: writing a time out is
             // slow enough to show (profiled 2026-11-30).
             let spoken = timed ? String(localized: "\(Self.time(position)) of \(Self.time(duration))") : ""
@@ -234,8 +234,8 @@ struct NowPlayingView: View {
                     .frame(minWidth: 26, alignment: .leading)
                 // The bar on a clock of its own, every frame: on the times' half second, it moved a
                 // pixel or more at a time, in jerks (the user, 2026-11-30).
-                TimelineView(.animation(minimumInterval: Self.barTick(duration: duration), paused: !(isVisible && nowPlaying.isPlaying) || scrub != nil)) { bar in
-                    let shown = scrub.map { $0 * duration } ?? (playing ? nowPlaying.position(at: bar.date) : 0)
+                Beating(every: Self.barTick(duration: duration), paused: !(isVisible && nowPlaying.isPlaying) || scrub != nil) { now in
+                    let shown = scrub.map { $0 * duration } ?? (playing ? nowPlaying.position(at: now) : 0)
                     Scrubber(
                         fraction: duration > 0 ? shown / duration : 0,
                         color: accentTimeline ? accent : .white.opacity(0.7),

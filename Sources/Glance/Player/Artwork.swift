@@ -543,8 +543,8 @@ struct ArtworkSwirl: View {
         // With Increase Contrast on, Apple's background holds still.
         let frozen = !active || accessibility.increasesContrast
         GeometryReader { proxy in
-            TimelineView(.animation(minimumInterval: 1.0 / BackdropMotion.frameRate, paused: frozen)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
+            Beating(every: 1.0 / BackdropMotion.frameRate, paused: frozen) { now in
+                let t = now.timeIntervalSinceReferenceDate
                 if let frame = engine.frame(for: flow, at: t, aspect: spread.width / max(spread.height, 1), reduceMotion: reduceMotion, frozen: frozen) {
                     Image(decorative: frame, scale: 1)
                         .resizable()

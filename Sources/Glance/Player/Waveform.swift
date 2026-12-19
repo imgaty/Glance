@@ -74,10 +74,11 @@ struct WaveformGlyph: View {
     /// The welcome tour's made-up song, which moves the bars by itself.
     var demo = false
     @Environment(\.notchOnScreen) private var onScreen
+    @Environment(\.livesBars) private var livesBars
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if onScreen {
+        if onScreen || livesBars {
             // The bars go as the rest of the glyph does, without drawing together one by one. The
             // made-up song's too, so it moves exactly as music does.
             ZStack {
@@ -92,8 +93,8 @@ struct WaveformGlyph: View {
             glyph(levels: Self.motionless)
         } else if demo {
             // As often as music's levels come.
-            TimelineView(.animation(minimumInterval: 1.0 / Self.demoRate, paused: !isPlaying)) { context in
-                glyph(levels: Self.demoLevels(at: context.date.timeIntervalSinceReferenceDate))
+            Beating(every: 1.0 / Self.demoRate, paused: !isPlaying) { now in
+                glyph(levels: Self.demoLevels(at: now.timeIntervalSinceReferenceDate))
             }
         } else {
             HeardLevels { glyph(levels: $0) }
