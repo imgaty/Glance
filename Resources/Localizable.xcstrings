@@ -22734,6 +22734,422 @@
         }
       }
     },
+    "Copies and screenshots show up too.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر النسخ ولقطات الشاشة أيضًا."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "També hi apareixen còpies i captures de pantalla."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazí se i kopie a snímky obrazovky."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopier og skærmbilleder vises også."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopien und Bildschirmfotos erscheinen ebenfalls."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εμφανίζονται και αντίγραφα και στιγμιότυπα οθόνης."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También aparecen copias y capturas de pantalla."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Myös kopiot ja kuvakaappaukset näkyvät."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les copies et captures d’écran apparaissent aussi."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גם העתקות וצילומי מסך יופיעו."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कॉपी और स्क्रीनशॉट भी दिखेंगे।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikazuju se i kopije i snimke zaslona."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A másolatok és képernyőképek is megjelennek."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salinan dan jepretan layar juga muncul."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compaiono anche copie e istantanee."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピーとスクリーンショットも表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복사한 항목과 스크린샷도 표시됩니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salinan dan syot layar juga muncul."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopier og skjermbilder vises også."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieën en schermafbeeldingen verschijnen ook."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pojawią się też kopie i zrzuty ekranu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópias e capturas de tela também aparecem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também aparecem cópias e capturas de ecrã."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apar și copiile și capturile de ecran."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь же появятся копии и снимки экрана."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazia sa aj kópie a snímky obrazovky."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikažejo se tudi kopije in posnetki zaslona."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopior och skärmavbilder visas också."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สำเนาและภาพหน้าจอจะแสดงด้วย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyalar ve ekran resimleri de görünür."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут також з’являться копії та знімки екрана."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản sao và ảnh màn hình cũng hiển thị."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷贝内容和截屏也会显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷貝內容和截圖也會顯示。"
+          }
+        }
+      }
+    },
+    "Copies show up too.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر النسخ أيضًا."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "També hi apareixen còpies."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazí se i kopie."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopier vises også."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopien erscheinen ebenfalls."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εμφανίζονται και αντίγραφα."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También aparecen copias."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Myös kopiot näkyvät."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les copies apparaissent aussi."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גם העתקות יופיעו."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कॉपी भी दिखेंगी।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikazuju se i kopije."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A másolatok is megjelennek."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salinan juga muncul."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compaiono anche le copie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピーも表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복사한 항목도 표시됩니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salinan juga muncul."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopier vises også."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieën verschijnen ook."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pojawią się też kopie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópias também aparecem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também aparecem cópias."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apar și copiile."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь же появятся копии."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazia sa aj kópie."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikažejo se tudi kopije."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopior visas också."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สำเนาจะแสดงด้วย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyalar da görünür."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут також з’являться копії."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản sao cũng hiển thị."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷贝内容也会显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷貝內容也會顯示。"
+          }
+        }
+      }
+    },
     "Copy": {
       "localizations": {
         "ar": {
@@ -28162,834 +28578,210 @@
         }
       }
     },
-    "Drop files here to keep them close.": {
+    "Drop Files Here": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أفلت الملفات هنا لإبقائها قريبة."
+            "value": "أفلت الملفات هنا"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deixa anar fitxers aquí per tenir-los a mà."
+            "value": "Deixa anar fitxers aquí"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přetáhněte sem soubory a mějte je po ruce."
+            "value": "Přetáhněte sem soubory"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slip arkiver her for at have dem lige ved hånden."
+            "value": "Slip arkiver her"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lege Dateien hier ab, um sie griffbereit zu haben."
+            "value": "Lege Dateien hier ab"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Αφήστε αρχεία εδώ για να τα έχετε κοντά σας."
+            "value": "Αφήστε αρχεία εδώ"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suelta archivos aquí para tenerlos cerca."
+            "value": "Suelta archivos aquí"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pudota tiedostoja tähän, niin ne pysyvät lähellä."
+            "value": "Pudota tiedostoja tähän"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Déposez des fichiers ici pour les garder à portée de main."
+            "value": "Déposez des fichiers ici"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש לשחרר כאן קבצים כדי לשמור אותם בהישג יד."
+            "value": "יש לשחרר כאן קבצים"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "फ़ाइलें यहाँ ड्रॉप करें ताकि वे पास रहें।"
+            "value": "फ़ाइलें यहाँ ड्रॉप करें"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ispustite datoteke ovdje da ih imate pri ruci."
+            "value": "Ispustite datoteke ovdje"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ejtse ide a fájlokat, hogy kéznél legyenek."
+            "value": "Ejtse ide a fájlokat"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Letakkan file di sini agar tetap dekat."
+            "value": "Letakkan File di Sini"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trascina qui i file per tenerli a portata di mano."
+            "value": "Trascina qui i file"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ファイルをここにドロップして手元に置いておけます。"
+            "value": "ファイルをここにドロップ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "파일을 여기에 놓아 가까이 두십시오."
+            "value": "파일을 여기에 놓으십시오"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lepaskan fail di sini supaya sentiasa dekat."
+            "value": "Lepaskan Fail di Sini"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slipp filer her for å ha dem nær."
+            "value": "Slipp filer her"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sleep hier bestanden naartoe om ze bij de hand te houden."
+            "value": "Sleep bestanden hierheen"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upuść tu pliki, aby mieć je pod ręką."
+            "value": "Upuść tu pliki"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solte arquivos aqui para mantê-los por perto."
+            "value": "Solte arquivos aqui"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Largue aqui ficheiros para os manter por perto."
+            "value": "Largue aqui ficheiros"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plasați fișiere aici pentru a le avea la îndemână."
+            "value": "Plasați fișiere aici"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перетащите файлы сюда, чтобы держать их под рукой."
+            "value": "Перетащите файлы сюда"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pretiahnite sem súbory a majte ich poruke."
+            "value": "Pretiahnite sem súbory"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spustite datoteke sem, da jih imate pri roki."
+            "value": "Spustite datoteke sem"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Släpp filer här för att ha dem nära till hands."
+            "value": "Släpp filer här"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "วางไฟล์ที่นี่เพื่อเก็บไว้ใกล้มือ"
+            "value": "วางไฟล์ที่นี่"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yakınınızda tutmak için dosyaları buraya bırakın."
+            "value": "Dosyaları buraya bırakın"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перетягніть файли сюди, щоб тримати їх під рукою."
+            "value": "Перетягніть файли сюди"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thả tệp vào đây để giữ chúng ở gần."
+            "value": "Thả tệp vào đây"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将文件拖放到这里以便随手取用。"
+            "value": "将文件拖放到这里"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將檔案拖放到這裡以便隨手取用。"
-          }
-        }
-      }
-    },
-    "Drop files here. Copies and screenshots show up too.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أفلت الملفات هنا. تظهر النسخ ولقطات الشاشة أيضًا."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deixa anar fitxers aquí. També hi apareixen còpies i captures de pantalla."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přetáhněte sem soubory. Zobrazí se i kopie a snímky obrazovky."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slip arkiver her. Kopier og skærmbilleder vises også."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lege Dateien hier ab. Kopien und Bildschirmfotos erscheinen ebenfalls."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Αφήστε αρχεία εδώ. Εμφανίζονται και αντίγραφα και στιγμιότυπα οθόνης."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta archivos aquí. También aparecen copias y capturas de pantalla."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pudota tiedostoja tähän. Myös kopiot ja kuvakaappaukset näkyvät."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déposez des fichiers ici. Les copies et captures d’écran apparaissent aussi."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש לשחרר כאן קבצים. גם העתקות וצילומי מסך יופיעו."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "फ़ाइलें यहाँ ड्रॉप करें। कॉपी और स्क्रीनशॉट भी दिखेंगे।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ispustite datoteke ovdje. Prikazuju se i kopije i snimke zaslona."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejtse ide a fájlokat. A másolatok és képernyőképek is megjelennek."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Letakkan file di sini. Salinan dan jepretan layar juga muncul."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina qui i file. Compaiono anche copie e istantanee."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ファイルをここにドロップ。コピーとスクリーンショットも表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "파일을 여기에 놓으십시오. 복사한 항목과 스크린샷도 표시됩니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lepaskan fail di sini. Salinan dan syot layar juga muncul."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slipp filer her. Kopier og skjermbilder vises også."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sleep hier bestanden naartoe. Kopieën en schermafbeeldingen verschijnen ook."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upuść tu pliki. Pojawią się też kopie i zrzuty ekranu."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solte arquivos aqui. Cópias e capturas de tela também aparecem."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largue aqui ficheiros. Também aparecem cópias e capturas de ecrã."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plasați fișiere aici. Apar și copiile și capturile de ecran."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перетащите файлы сюда. Здесь же появятся копии и снимки экрана."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pretiahnite sem súbory. Zobrazia sa aj kópie a snímky obrazovky."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spustite datoteke sem. Prikažejo se tudi kopije in posnetki zaslona."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Släpp filer här. Kopior och skärmavbilder visas också."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "วางไฟล์ที่นี่ สำเนาและภาพหน้าจอจะแสดงด้วย"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dosyaları buraya bırakın. Kopyalar ve ekran resimleri de görünür."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перетягніть файли сюди. Тут також з’являться копії та знімки екрана."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thả tệp vào đây. Bản sao và ảnh màn hình cũng hiển thị."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将文件拖放到这里。拷贝内容和截屏也会显示。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將檔案拖放到這裡。拷貝內容和截圖也會顯示。"
-          }
-        }
-      }
-    },
-    "Drop files here. Copies show up too.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أفلت الملفات هنا. تظهر النسخ أيضًا."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deixa anar fitxers aquí. També hi apareixen còpies."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přetáhněte sem soubory. Zobrazí se i kopie."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slip arkiver her. Kopier vises også."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lege Dateien hier ab. Kopien erscheinen ebenfalls."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Αφήστε αρχεία εδώ. Εμφανίζονται και αντίγραφα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta archivos aquí. También aparecen copias."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pudota tiedostoja tähän. Myös kopiot näkyvät."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déposez des fichiers ici. Les copies apparaissent aussi."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש לשחרר כאן קבצים. גם העתקות יופיעו."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "फ़ाइलें यहाँ ड्रॉप करें। कॉपी भी दिखेंगी।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ispustite datoteke ovdje. Prikazuju se i kopije."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejtse ide a fájlokat. A másolatok is megjelennek."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Letakkan file di sini. Salinan juga muncul."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina qui i file. Compaiono anche le copie."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ファイルをここにドロップ。コピーも表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "파일을 여기에 놓으십시오. 복사한 항목도 표시됩니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lepaskan fail di sini. Salinan juga muncul."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slipp filer her. Kopier vises også."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sleep hier bestanden naartoe. Kopieën verschijnen ook."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upuść tu pliki. Pojawią się też kopie."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solte arquivos aqui. Cópias também aparecem."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largue aqui ficheiros. Também aparecem cópias."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plasați fișiere aici. Apar și copiile."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перетащите файлы сюда. Здесь же появятся копии."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pretiahnite sem súbory. Zobrazia sa aj kópie."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spustite datoteke sem. Prikažejo se tudi kopije."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Släpp filer här. Kopior visas också."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "วางไฟล์ที่นี่ สำเนาจะแสดงด้วย"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dosyaları buraya bırakın. Kopyalar da görünür."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перетягніть файли сюди. Тут також з’являться копії."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thả tệp vào đây. Bản sao cũng hiển thị."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将文件拖放到这里。拷贝内容也会显示。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將檔案拖放到這裡。拷貝內容也會顯示。"
-          }
-        }
-      }
-    },
-    "Drop files here. Screenshots show up too.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أفلت الملفات هنا. تظهر لقطات الشاشة أيضًا."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deixa anar fitxers aquí. També hi apareixen captures de pantalla."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přetáhněte sem soubory. Zobrazí se i snímky obrazovky."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slip arkiver her. Skærmbilleder vises også."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lege Dateien hier ab. Bildschirmfotos erscheinen ebenfalls."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Αφήστε αρχεία εδώ. Εμφανίζονται και στιγμιότυπα οθόνης."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta archivos aquí. También aparecen capturas de pantalla."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pudota tiedostoja tähän. Myös kuvakaappaukset näkyvät."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déposez des fichiers ici. Les captures d’écran apparaissent aussi."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש לשחרר כאן קבצים. גם צילומי מסך יופיעו."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "फ़ाइलें यहाँ ड्रॉप करें। स्क्रीनशॉट भी दिखेंगे।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ispustite datoteke ovdje. Prikazuju se i snimke zaslona."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejtse ide a fájlokat. A képernyőképek is megjelennek."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Letakkan file di sini. Jepretan layar juga muncul."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina qui i file. Compaiono anche le istantanee."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ファイルをここにドロップ。スクリーンショットも表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "파일을 여기에 놓으십시오. 스크린샷도 표시됩니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lepaskan fail di sini. Syot layar juga muncul."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slipp filer her. Skjermbilder vises også."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sleep hier bestanden naartoe. Schermafbeeldingen verschijnen ook."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upuść tu pliki. Pojawią się też zrzuty ekranu."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solte arquivos aqui. Capturas de tela também aparecem."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largue aqui ficheiros. Também aparecem capturas de ecrã."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plasați fișiere aici. Apar și capturile de ecran."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перетащите файлы сюда. Здесь же появятся снимки экрана."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pretiahnite sem súbory. Zobrazia sa aj snímky obrazovky."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spustite datoteke sem. Prikažejo se tudi posnetki zaslona."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Släpp filer här. Skärmavbilder visas också."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "วางไฟล์ที่นี่ ภาพหน้าจอจะแสดงด้วย"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dosyaları buraya bırakın. Ekran resimleri de görünür."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перетягніть файли сюди. Тут також з’являться знімки екрана."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thả tệp vào đây. Ảnh màn hình cũng hiển thị."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将文件拖放到这里。截屏也会显示。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將檔案拖放到這裡。截圖也會顯示。"
+            "value": "將檔案拖放到這裡"
           }
         }
       }
@@ -67988,6 +67780,214 @@
         }
       }
     },
+    "Screenshots show up too.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر لقطات الشاشة أيضًا."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "També hi apareixen captures de pantalla."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazí se i snímky obrazovky."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skærmbilleder vises også."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmfotos erscheinen ebenfalls."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Εμφανίζονται και στιγμιότυπα οθόνης."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También aparecen capturas de pantalla."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Myös kuvakaappaukset näkyvät."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les captures d’écran apparaissent aussi."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גם צילומי מסך יופיעו."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्क्रीनशॉट भी दिखेंगे।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikazuju se i snimke zaslona."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A képernyőképek is megjelennek."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jepretan layar juga muncul."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compaiono anche le istantanee."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットも表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크린샷도 표시됩니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syot layar juga muncul."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skjermbilder vises også."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schermafbeeldingen verschijnen ook."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pojawią się też zrzuty ekranu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturas de tela também aparecem."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também aparecem capturas de ecrã."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apar și capturile de ecran."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь же появятся снимки экрана."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazia sa aj snímky obrazovky."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikažejo se tudi posnetki zaslona."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skärmavbilder visas också."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ภาพหน้าจอจะแสดงด้วย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran resimleri de görünür."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тут також з’являться знімки екрана."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ảnh màn hình cũng hiển thị."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏也会显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截圖也會顯示。"
+          }
+        }
+      }
+    },
     "Search": {
       "localizations": {
         "ar": {
@@ -84426,214 +84426,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "托盤"
-          }
-        }
-      }
-    },
-    "Tray Is Empty": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الدرج فارغ"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La safata és buida"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zásobník je prázdný"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bakken er tom"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ablage ist leer"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ο δίσκος είναι κενός"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La bandeja está vacía"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tarjotin on tyhjä"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le plateau est vide"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "המגש ריק"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ट्रे ख़ाली है"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ladica je prazna"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tálca üres"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Baki Kosong"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il vassoio è vuoto"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トレイは空です"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "트레이가 비어 있음"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dulang Kosong"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brettet er tomt"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lade is leeg"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tacka jest pusta"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A bandeja está vazia"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A bandeja está vazia"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tava este goală"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Лоток пуст"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zásobník je prázdny"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pladenj je prazen"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brickan är tom"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ถาดว่างเปล่า"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tepsi boş"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Лоток порожній"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khay trống"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "托盘为空"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "托盤是空的"
           }
         }
       }

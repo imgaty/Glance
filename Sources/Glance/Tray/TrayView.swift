@@ -7,6 +7,7 @@
 
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The tray's measures, shared by what draws it and what scrolls it.
 enum Shelf {
@@ -82,13 +83,21 @@ enum Shelf {
     }
 }
 
-/// The empty tray's measures: its symbol beside its words, as one group in the middle of the notch.
+/// The empty tray's measures: a few files beside its words, as one group in the middle of the notch.
 enum EmptyTray {
-    /// The symbol, as a font's size: about as tall as the title and two lines under it.
-    static let symbol: CGFloat = 32
-    static let besideSymbol: CGFloat = 16
-    /// The widest the line under the title gets.
-    static let lineLimit: CGFloat = 230
+    /// The file in front, and the two smaller ones leaning out from behind it.
+    static let front: CGFloat = 58
+    static let behind: CGFloat = 52
+    static let lean: Double = 11
+    static let aside: CGFloat = 15
+    static let below: CGFloat = 2
+    /// All three, as they count beside the words.
+    static let files = CGSize(width: 84, height: 64)
+    static let besideFiles: CGFloat = 14
+    /// The widest the title and the line under it get, which leaves the group about 50 points at
+    /// each side of the notch; and a longer message, so that it fits under the camera.
+    static let lineLimit: CGFloat = 190
+    static let messageLimit: CGFloat = 230
     /// How far the words go up from the middle of their lines, so that what's drawn of them sits in
     /// the middle: their lines have more room above the capitals than below the lowest letters. Half
     /// that room.
@@ -100,8 +109,8 @@ enum EmptyTray {
     /// As wide as the line under the title needs, up to `limit`, on as few lines as it takes there
     /// but no wider than that, so they come out about as long as each other rather than a word left
     /// alone on the last one.
-    static func lineWidth(_ text: String, limit: CGFloat = lineLimit) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: NotchType.size)
+    static func lineWidth(_ text: String, weight: NSFont.Weight = .regular, limit: CGFloat = lineLimit) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NotchType.size, weight: weight)
         func height(_ width: CGFloat) -> CGFloat {
             (text as NSString).boundingRect(
                 with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -255,41 +264,46 @@ struct TrayView: View {
 
     // MARK: Empty
 
-    /// With nothing in it: what it's for, its symbol beside its words, the title white and the line
-    /// under it gray, as the player's title and artist are.
+    /// With nothing in it: what it's for, as a few files beside its words, the title white and the
+    /// line under it gray, as the player's title and artist are.
     private var empty: some View {
-        HStack(spacing: EmptyTray.besideSymbol) {
-            Image(systemName: "tray.and.arrow.down")
-                .font(.system(size: EmptyTray.symbol))
-                .foregroundStyle(NotchType.detailColor)
-                .accessibilityHidden(true)
+        HStack(spacing: EmptyTray.besideFiles) {
+            EmptyTrayFiles()
             VStack(alignment: .leading, spacing: 2) {
-                Text("Tray Is Empty")
+                let title = String(localized: "Drop Files Here")
+                Text(title)
                     .font(NotchType.title)
-                Text(emptyLine)
-                    .font(NotchType.detail)
-                    .foregroundStyle(NotchType.detailColor)
-                    .frame(width: EmptyTray.lineWidth(emptyLine), alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: EmptyTray.lineWidth(title, weight: .semibold), alignment: .leading)
+                if let emptyLine {
+                    Text(emptyLine)
+                        .font(NotchType.detail)
+                        .foregroundStyle(NotchType.detailColor)
+                        .frame(
+                            width: EmptyTray.lineWidth(emptyLine, limit: asksToPaste ? EmptyTray.messageLimit : EmptyTray.lineLimit), alignment: .leading)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .offset(y: -EmptyTray.inkLift)
+            // Legible on clear glass over a light window, as the items' names are; on dark glass the
+            // edge doesn't show.
+            .modifier(TrayNameShadow(lit: false))
         }
-        // Legible on clear glass over a light window, as the items' names are; on dark glass the edge
-        // doesn't show.
-        .modifier(TrayNameShadow(lit: false))
         .accessibilityElement(children: .combine)
     }
 
-    /// What shows up here besides what's dropped, as set in Settings.
-    private var emptyLine: String {
-        if keepsCopies, tray.pasteBlocked {
+    /// Copies are kept, but macOS doesn't let Glance see them.
+    private var asksToPaste: Bool { keepsCopies && tray.pasteBlocked }
+
+    /// What shows up here besides what's dropped, as set in Settings, if anything does.
+    private var emptyLine: String? {
+        if asksToPaste {
             return String(localized: "To keep what you copy, allow Glance in Privacy & Security, under Paste from Other Apps.")
         }
         return switch (keepsCopies, keepsScreenshots) {
-        case (true, true): String(localized: "Drop files here. Copies and screenshots show up too.")
-        case (true, false): String(localized: "Drop files here. Copies show up too.")
-        case (false, true): String(localized: "Drop files here. Screenshots show up too.")
-        case (false, false): String(localized: "Drop files here to keep them close.")
+        case (true, true): String(localized: "Copies and screenshots show up too.")
+        case (true, false): String(localized: "Copies show up too.")
+        case (false, true): String(localized: "Screenshots show up too.")
+        case (false, false): nil
         }
     }
 
@@ -310,6 +324,32 @@ struct TrayView: View {
             }
             .reportsFrame(AirDropFrame.self)
         }
+    }
+}
+
+/// A few files as macOS draws them, a document, a picture and a sound, gathered as files dragged
+/// together are.
+private struct EmptyTrayFiles: View {
+    var body: some View {
+        ZStack {
+            file(.pdf, size: EmptyTray.behind)
+                .rotationEffect(.degrees(-EmptyTray.lean), anchor: .bottom)
+                .offset(x: -EmptyTray.aside, y: EmptyTray.below)
+            file(.mp3, size: EmptyTray.behind)
+                .rotationEffect(.degrees(EmptyTray.lean), anchor: .bottom)
+                .offset(x: EmptyTray.aside, y: EmptyTray.below)
+            file(.png, size: EmptyTray.front)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+        .frame(width: EmptyTray.files.width, height: EmptyTray.files.height)
+        .accessibilityHidden(true)
+    }
+
+    private func file(_ type: UTType, size: CGFloat) -> some View {
+        Image(nsImage: NSWorkspace.shared.icon(for: type))
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
     }
 }
 

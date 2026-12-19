@@ -892,9 +892,9 @@
 - Changed links in the tray to no longer fetch their site's icon, so the tray
   needs no internet.
 - Changed the ends of a tray with more than fits to fade out softly.
-- Changed the empty tray to its symbol beside its words, in the middle of the
-  notch, with the title in white and the line under it in gray, as the
-  player's title and artist are.
+- Changed the empty tray to a few files, as macOS draws them, beside
+  `Drop Files Here` in white and what else shows up there in gray, in the middle
+  of the notch.
 - Fixed the empty tray cutting off the message about allowing Glance to paste
   from other apps.
 - Fixed the notch closing as soon as Siri was asked something in the

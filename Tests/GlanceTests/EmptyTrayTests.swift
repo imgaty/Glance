@@ -26,14 +26,14 @@ struct EmptyTrayTests {
     @Test(
         "A line that wraps takes as many lines as at the widest, as narrow as that allows",
         arguments: [
-            "Drop files here. Copies and screenshots show up too.",
-            "To keep what you copy, allow Glance in Privacy & Security, under Paste from Other Apps.",
+            ("Copies and screenshots show up too.", EmptyTray.lineLimit),
+            ("To keep what you copy, allow Glance in Privacy & Security, under Paste from Other Apps.", EmptyTray.messageLimit),
         ])
-    func balanced(text: String) {
-        let width = EmptyTray.lineWidth(text)
-        let widest = lines(text, width: EmptyTray.lineLimit)
+    func balanced(text: String, limit: CGFloat) {
+        let width = EmptyTray.lineWidth(text, limit: limit)
+        let widest = lines(text, width: limit)
         #expect(widest > 1)
-        #expect(width < EmptyTray.lineLimit)
+        #expect(width < limit)
         #expect(lines(text, width: width) == widest)
         // Any narrower, and it would take another line.
         #expect(lines(text, width: width - 3) > widest)
@@ -41,7 +41,7 @@ struct EmptyTrayTests {
 
     @Test("A line that fits stays on one line, as wide as it is")
     func oneLine() {
-        let text = "Drop files here to keep them close."
+        let text = "Screenshots show up too."
         let width = EmptyTray.lineWidth(text)
         let own = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NotchType.size)]).width
         #expect(lines(text, width: width) == 1)
