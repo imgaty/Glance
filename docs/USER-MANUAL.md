@@ -865,8 +865,12 @@ Without `Accessibility`, macOS's own alert and chime show beside the notch:
 **Repeat** and **✕** answer that alert too, which stops its chime, and stopped
 or repeated in macOS's alert, the timer goes from the notch as well.
 
-macOS's own timer stays in the menu bar too, in Clock's Live Activity, which
-Glance never hides, as without it macOS shows ringing alarms nowhere.
+On macOS 27.3, Glance covers Clock's own Live Activity in the menu bar with
+what's behind it while the notch shows its timer or stopwatch. Once a timer is
+done, stopping it in the notch dismisses it in the menu bar too, and so does its
+going by itself. An alarm's is never covered, nor is any in full screen, where
+the menu bar shows only as you point at it. Covering it needs `Accessibility`
+and `Screen & System Audio Recording`; without either, it shows in both places.
 
 VoiceOver reads the timer as its name and the time left in words, and whether
 it's paused, and the stopwatch as its time. It reads each, in the notch or a
@@ -1253,10 +1257,9 @@ point at another.
 
 `Show Live Activities in` chooses where they show. `Notch`, the first value,
 shows every one beside the camera, and hides macOS's own in the menu bar, and
-other apps' too once `Accessibility` is allowed. Clock's stays, as without it
-macOS shows ringing alarms nowhere, not even as a notification. macOS's own
-AirDrop Live Activity shows only while a request someone sends you waits for an
-answer. `Menu Bar` shows none in the notch, not even the song's, and leaves them
+other apps' too once `Accessibility` is allowed. Clock's is covered while the
+notch shows its timer or stopwatch, rather than turned off, as without it macOS
+shows ringing alarms nowhere, not even as a notification. macOS's own Live Activity shows only while a request someone sends you waits for an answer. `Menu Bar` shows none in the notch, not even the song's, and leaves them
 all to macOS, in the menu bar or as its own banners. `Custom` lists each kind,
 as in the table below, with `Notch` or `Menu Bar` beside it, all `Notch` at
 first: those set to `Menu Bar` stay macOS's. On macOS 27.3, Glance covers
@@ -1357,8 +1360,8 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
-| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; changing the brightness of the monitor in focus with the keys; taking macOS's own timer out of the menu bar while the notch shows it; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
-| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and its pill in the menu bar while another app shares the screen or uses the microphone. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
+| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; changing the brightness of the monitor in focus with the keys; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
+| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and its pill in the menu bar while another app shares the screen or uses the microphone, and Clock's while the notch shows its timer or stopwatch. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |
 | `Paste from Other Apps` (only if macOS asks) | Keeping what you copy in the tray |

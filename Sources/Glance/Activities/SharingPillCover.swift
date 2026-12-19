@@ -453,7 +453,7 @@ final class SharingPillCover {
     }
 
     /// The displays showing a full-screen app, whose menu bar is hidden.
-    private static func fullScreenDisplays() -> Set<CGDirectDisplayID> {
+    static func fullScreenDisplays() -> Set<CGDirectDisplayID> {
         let ids = NotchSpace.fullScreenDisplays()
         guard !ids.isEmpty else { return [] }
         return Set(NSScreen.screens.filter { ids.contains($0.notchID) }.compactMap(\.displayNumber))
@@ -544,7 +544,7 @@ final class SharingPillCover {
         }
     }
 
-    nonisolated private static func frame(of element: AXUIElement) -> CGRect? {
+    nonisolated static func frame(of element: AXUIElement) -> CGRect? {
         guard let position = SystemNotices.value(element, kAXPositionAttribute), let size = SystemNotices.value(element, kAXSizeAttribute) else { return nil }
         var point = CGPoint.zero
         var extent = CGSize.zero
@@ -608,7 +608,7 @@ struct SharingNotches {
 
 /// One display's pill covered: a window over it showing the picture of what's behind it.
 @MainActor
-private final class PillCover {
+final class PillCover {
     let display: CGDirectDisplayID
     /// Where it's to be: pictured there, and the window goes there with the picture.
     private(set) var area: CGRect
@@ -626,13 +626,14 @@ private final class PillCover {
     /// How long since it covered a pill showing something, or since it went up.
     var quiet: Duration { ContinuousClock.now - quietSince }
 
-    init(display: CGDirectDisplayID, bounds: CGRect, area: CGRect, seen: Bool) {
+    /// `rests`: pictured less often once what's behind it stays the same (see `PillPicture`).
+    init(display: CGDirectDisplayID, bounds: CGRect, area: CGRect, seen: Bool, rests: Bool = false) {
         self.display = display
         self.area = area
         self.seen = seen
         let screen = NSScreen.screens.first { $0.displayNumber == display }
         let scale = screen?.backingScaleFactor ?? 2
-        picture = PillPicture(display: display, bounds: bounds, scale: scale, area: area)
+        picture = PillPicture(display: display, bounds: bounds, scale: scale, area: area, rests: rests)
         window = NSPanel(contentRect: BannerCover.flipped(area), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
         // Clicks over the pill stop here (see `ClickStop`).
@@ -696,6 +697,9 @@ private final class PillCover {
         picture.move(to: place)
     }
 
+    /// What's behind it may have changed: pictured again at once.
+    func pictureNow() { picture.wake() }
+
     /// Its pill fades out: no more pictures, as each would light the screen in the pill again.
     func fade() {
         guard !faded else { return }
@@ -728,16 +732,22 @@ private final class PillPicture: @unchecked Sendable {
     private var area: CGRect
     private var stopped = false
     private var pictures = 0
+    private let rests: Bool
+    private var awake = false
     var show: (@Sendable (CGImage, CGRect) -> Void)?
     var failed: (@Sendable (String) -> Void)?
 
     /// The soonest a picture is taken after the one before began: a wallpaper moves slowly, and a cover
     /// may stay up for a whole call. A picture takes 35 to 100 ms.
     static let every: Duration = .milliseconds(200)
+    /// And after two alike in a row, for a cover that rests: a timer can run for hours over a wallpaper
+    /// that never moves, and each picture shows for a moment in the pill of an app using the camera.
+    static let rest: Duration = .seconds(10)
     /// Pictures that may fail in a row, the last one staying meanwhile, before the cover gives up.
     static let failures = 3
 
-    init(display: CGDirectDisplayID, bounds: CGRect, scale: CGFloat, area: CGRect) {
+    init(display: CGDirectDisplayID, bounds: CGRect, scale: CGFloat, area: CGRect, rests: Bool) {
+        self.rests = rests
         self.display = display
         self.bounds = bounds
         self.scale = scale
@@ -764,8 +774,11 @@ private final class PillPicture: @unchecked Sendable {
         configuration.ignoreShadows = false
         configuration.dynamicRange = .sdr
         var failedInARow = 0
+        var last: Data?
         while let area = lock.withLock({ stopped ? nil : self.area }) {
             let began = ContinuousClock.now
+            var pause = Self.every
+            lock.withLock { awake = false }
             configuration.sourceRect = area.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
             configuration.width = Int((area.width * scale).rounded())
             configuration.height = Int((area.height * scale).rounded())
@@ -778,6 +791,11 @@ private final class PillPicture: @unchecked Sendable {
                     return true
                 }
                 if wanted { show?(image, area) }
+                if rests {
+                    let data = image.dataProvider?.data as Data?
+                    if data != nil, data == last { pause = Self.rest }
+                    last = data
+                }
                 failedInARow = 0
             } catch {
                 failedInARow += 1
@@ -785,7 +803,7 @@ private final class PillPicture: @unchecked Sendable {
                 if lock.withLock({ pictures == 0 }) || failedInARow >= Self.failures { return fail("\(error)") }
             }
             // Again once it's time, or at once for a new place.
-            while ContinuousClock.now < began + Self.every, lock.withLock({ !stopped && self.area == area }) {
+            while ContinuousClock.now < began + pause, lock.withLock({ !stopped && !awake && self.area == area }) {
                 try? await Task.sleep(for: .milliseconds(20))
             }
         }
@@ -798,6 +816,10 @@ private final class PillPicture: @unchecked Sendable {
 
     func move(to area: CGRect) {
         lock.withLock { self.area = area }
+    }
+
+    func wake() {
+        lock.withLock { awake = true }
     }
 
     func stop() {

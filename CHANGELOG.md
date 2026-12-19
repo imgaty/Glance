@@ -54,6 +54,12 @@
   covered again as soon as the new copy starts.
 - Fixed the covered microphone or screen-sharing pill opening its controls when
   clicked. A click there now does nothing.
+- Fixed Clock's timer and stopwatch showing in macOS 27.3's menu bar while the
+  notch shows them. Glance now covers them there. An alarm's stays, so one is
+  never missed.
+- Fixed a timer that's done staying at 0 in the menu bar after it was stopped in
+  the notch, and ringing there rather than in the notch.
+- Fixed a timer that's done showing as an alarm as well on macOS 27.3.
 
 - Removed the notch's right-click menu: right-clicking the notch, or holding a
   finger on it, no longer shows a menu, while each item in the tray keeps its

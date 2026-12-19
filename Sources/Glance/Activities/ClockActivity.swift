@@ -60,6 +60,8 @@ final class ClockActivity: ObservableObject {
     private let chime = TimerChime()
     /// When the timer whose alert Glance stopped, to ring itself, rang: macOS notes it as answered.
     private var silenced: Date?
+    /// The identifier in Clock of the timer that rang last.
+    private var rangID: String?
     /// Reads again the moment the timer showing ends, so its ring is caught as it starts.
     private var ringCheck: Task<Void, Never>?
     private var repeatTask: Task<Void, Never>?
@@ -75,6 +77,7 @@ final class ClockActivity: ObservableObject {
     /// An isolated preview can supply a delayed or failed restart without touching Clock.
     private let repeatAction: (@MainActor (TimeInterval, String?) async -> Found?)?
     private var poll: Timer?
+    private var changes: ClockChanges?
     private var lastRead = Date.distantPast
     /// What a press makes of the timer and the stopwatch, shown at once, until macOS's own says so,
     /// or for a few seconds, if Clock never does.
@@ -116,6 +119,8 @@ final class ClockActivity: ObservableObject {
         poll.tolerance = 0.2
         RunLoop.main.add(poll, forMode: .common)
         self.poll = poll
+        // And as soon as Clock keeps something new.
+        changes = ClockChanges { [weak self] in self?.read() }
         // Chosen for the notch or the menu bar, they come or go at once.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -243,19 +248,20 @@ final class ClockActivity: ObservableObject {
             // Once its alert is stopped or closed, macOS notes when.
             let dismissed = (timer["MTTimerDismissedDate"] as? Date).map { $0 >= fired } ?? false
             let tone = ((timer["MTTimerSound"] as? [String: Any])?["$MTSound"] as? [String: Any])?["MTSoundToneID"] as? String
-            return Rung(date: fired, length: length, title: title(of: timer), dismissed: dismissed, tone: tone)
+            return Rung(date: fired, length: length, title: title(of: timer), dismissed: dismissed, tone: tone, id: timer["MTTimerID"] as? String)
         }
         .max { $0.date < $1.date }
     }
 
-    /// A timer that rang: when, its length and label, whether its alert has been answered, and the
-    /// tone it rings with, as macOS names it ("system:Radial").
+    /// A timer that rang: when, its length and label, whether its alert has been answered, the tone it
+    /// rings with, as macOS names it ("system:Radial"), and its identifier in Clock.
     struct Rung {
         var date: Date
         var length: TimeInterval
         var title: String?
         var dismissed: Bool
         var tone: String?
+        var id: String?
     }
 
     /// A timer that has just rung says so, as the iPhone's does: once, and only if it rang just now,
@@ -287,6 +293,7 @@ final class ClockActivity: ObservableObject {
             if rang != nil { activities.dismiss(.timerDone) }
         }
         rang = (rung.length, rung.title, rung.date)
+        rangID = rung.id
         let name = rung.title ?? String(localized: "Timer")
         var alert = NotchAlert(kind: .timerDone, content: .timerDone(length: rung.length, name: name), spoken: String(localized: "\(name) done"), stays: true)
         // Rung and said, it goes by itself, its chime with it, as Stop would put it away.
@@ -335,7 +342,8 @@ final class ClockActivity: ObservableObject {
 
     /// While the notch is on, with Accessibility, macOS's alert for the timer that has just rung is
     /// stopped as it shows, which stops its chime, and the notch rings in its place, with the same
-    /// tone. If it never shows, macOS's own rings as before.
+    /// tone: its notification, or since macOS 27.3 its card in the menu bar (see `ClockMenuBar`). If
+    /// it never shows, macOS's own rings as before.
     private func ringInstead(of rung: Rung) {
         guard AXIsProcessTrusted(), UserDefaults.standard.bool(forKey: Preferences.notchEnabled) else { return }
         silenced = rung.date
@@ -344,8 +352,9 @@ final class ClockActivity: ObservableObject {
             for _ in 0..<40 {
                 // Answered in the notch meanwhile.
                 guard rang?.date == rung.date else { return }
-                if Self.answerAlert(.stop, title: rung.title) {
-                    chime.play(tone: rung.tone)
+                if await Self.dismissInMenuBar(rung.id, opening: false) || Self.answerAlert(.stop, title: rung.title) {
+                    // Stopped in the notch as it was answered, it's not to ring any more.
+                    if rang?.date == rung.date { chime.play(tone: rung.tone) }
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(100))
@@ -448,7 +457,35 @@ final class ClockActivity: ObservableObject {
         self.rang = nil
         chime.stop()
         activities.dismiss(.timerDone)
-        if !benched, AXIsProcessTrusted() { _ = Self.answerAlert(.stop, title: rang.title) }
+        guard !benched, AXIsProcessTrusted() else { return }
+        _ = Self.answerAlert(.stop, title: rang.title)
+        let id = rangID
+        Task { _ = await Self.dismissInMenuBar(id, opening: true) }
+    }
+
+    /// Dismisses a timer that's over in the menu bar, where macOS 27.3 says so, off the thread that
+    /// draws the notch. One dismissed already has nothing there to press.
+    private static func dismissInMenuBar(_ id: String?, opening: Bool) async -> Bool {
+        guard let id else { return false }
+        return await Task.detached(priority: .userInitiated) { await ClockMenuBar.press(ClockMenuBar.dismiss, timer: id, opening: opening && !isDismissed(id)) }.value
+    }
+
+    /// Whether Clock has a timer by this identifier.
+    nonisolated static func isTimer(_ id: String) -> Bool {
+        entries().contains { ($0["MTTimerID"] as? String)?.caseInsensitiveCompare(id) == .orderedSame }
+    }
+
+    /// Whether a timer that rang has been dismissed, in Clock's own record.
+    private nonisolated static func isDismissed(_ id: String) -> Bool {
+        guard let timer = entries().first(where: { $0["MTTimerID"] as? String == id }), let fired = timer["MTTimerFiredDate"] as? Date else { return true }
+        return (timer["MTTimerDismissedDate"] as? Date).map { $0 >= fired } ?? false
+    }
+
+    private nonisolated static func entries() -> [[String: Any]] {
+        let domain = "com.apple.mobiletimerd" as CFString
+        CFPreferencesAppSynchronize(domain)
+        let kept = CFPreferencesCopyAppValue("MTTimers" as CFString, domain) as? [String: Any]
+        return (kept?["MTTimers"] as? [[String: Any]] ?? []).compactMap { $0["$MTTimer"] as? [String: Any] }
     }
 
     /// Clock's alert for a timer that has rung, in Notification Center, answered as its own buttons
@@ -796,5 +833,27 @@ final class ClockActivity: ObservableObject {
         // Its own action, named in the system's language, beside Press and Show Menu.
         guard let remove = (actions as? [String])?.first(where: { $0.hasPrefix("Name:") }) else { return }
         AXUIElementPerformAction(item, remove as CFString)
+    }
+}
+
+/// Says when Clock's timers or stopwatch change: macOS tells every app observing another's settings,
+/// 50 ms after Clock's button was pressed (measured 2026-12-19).
+private final class ClockChanges: NSObject {
+    private static let keys = ["MTTimers", "MTStopwatches"]
+    private let defaults = UserDefaults(suiteName: "com.apple.mobiletimerd")
+    private let changed: @MainActor () -> Void
+
+    init(_ changed: @escaping @MainActor () -> Void) {
+        self.changed = changed
+        super.init()
+        for key in Self.keys { defaults?.addObserver(self, forKeyPath: key, options: [], context: nil) }
+    }
+
+    deinit {
+        for key in Self.keys { defaults?.removeObserver(self, forKeyPath: key) }
+    }
+
+    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+        DispatchQueue.main.async { [changed] in MainActor.assumeIsolated { changed() } }
     }
 }

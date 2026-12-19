@@ -191,6 +191,7 @@ final class Activities: ObservableObject {
         ScreenRecordingWatch.shared.start()
         ScreenSharingWatch.shared.start()
         SharingPillCover.shared.start()
+        ClockPillCover.shared.start()
         MenuBarLiveActivities.shared.start()
         VoiceMemoWatch.shared.start()
         AlarmActivity.shared.start()

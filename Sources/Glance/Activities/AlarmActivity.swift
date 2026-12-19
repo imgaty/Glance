@@ -530,8 +530,10 @@ final class AlarmActivity: ObservableObject {
                 }
                 if try value(element, kAXSubroleAttribute, budget: budget) as? String == "AXLiveActivity" {
                     // An expanded activity: a ringing alarm's, or another app's, whose unreadable or
-                    // large tree says nothing about an alarm.
-                    if let alarm = (try? ringingAlarm(element, budget: budget)) ?? nil, !ringing.contains(where: { $0.id == alarm.id }) {
+                    // large tree says nothing about an alarm. A timer that's over has a Dismiss too.
+                    if let alarm = (try? ringingAlarm(element, budget: budget)) ?? nil, !ringing.contains(where: { $0.id == alarm.id }),
+                        !ClockActivity.isTimer(alarm.id)
+                    {
                         ringing.append(alarm)
                     }
                     continue
