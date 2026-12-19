@@ -933,8 +933,7 @@ session by itself.
 
 Recognition needs a network connection and ShazamKit authorization for this
 build. If that authorization is missing, Glance explains that recognition is
-unavailable in the build and offers **Done**. Sessions started in Control
-Center remain separate.
+unavailable in the build and offers **Done**.
 
 ### Running shortcuts
 

@@ -102,16 +102,14 @@ podcast plays, the buttons show dimmed.
 **Copies from other devices.** What you copy on an iPhone or iPad, through
 Universal Clipboard, isn't kept in the tray.
 
-**Clock's alarms.** Glance observes identifiable ringing notifications and the
-menu-bar alarm through Accessibility. Menu-bar alarms offer Open Clock; only
-notifications with advertised actions offer Stop or Snooze. Glance cannot
-read the scheduled alarm list or infer a snoozed
-countdown. Native Clock alerts remain available when observation or controls
-are unavailable.
+**Clock's alarms.** Glance sees an alarm only while it rings, through
+`Accessibility`. It can't read the alarms you've set, so nothing shows before
+one rings, or counts down after you snooze it. Its buttons are the ones Clock's
+own alert offers, and that alert stays available.
 
-**Music recognition.** Recognition starts only when requested and requires
-microphone permission, a network connection and ShazamKit service availability.
-It does not observe sessions started in Control Center.
+**Music recognition.** To name a song itself, Glance needs microphone access, a
+network connection and ShazamKit, which a copy built from source without a paid
+Apple developer account can't use. It then shows the song macOS found.
 
 **Running shortcuts.** Glance shows a run only once Shortcuts reports its
 progress: a shortcut with no actions to count, such as one Spotlight runs for
@@ -123,9 +121,11 @@ automatic AirPods routing offers and forwarded iPhone activities remain with
 macOS. Their cross-app state or actions are not available through a verified
 integration. Glance does not hide them.
 
-**macOS 27.3's device banners.** On macOS 27.3, macOS's banner under the menu
-bar for AirPods and Beats connecting or running low shows beside the notch:
-macOS doesn't let Glance move it out of sight.
+**macOS 27.3's banners.** On macOS 27.3, macOS doesn't let Glance move the
+banners it shows under the menu bar, such as the one for AirPods connecting, out
+of sight. Glance covers them with what's behind them instead, which needs
+`Accessibility` and `Screen & System Audio Recording`. Without either, they show
+beside the notch.
 
 <br>
 
