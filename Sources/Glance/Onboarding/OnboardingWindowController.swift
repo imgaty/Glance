@@ -96,7 +96,13 @@ enum AppWindows {
     static func didClose(_ window: NSWindow) {
         DispatchQueue.main.async {
             let othersOpen = NSApp.windows.contains { $0 !== window && $0.isVisible && $0.styleMask.contains(.titled) }
-            if !othersOpen { NSApp.setActivationPolicy(.accessory) }
+            guard !othersOpen else { return }
+            NSApp.setActivationPolicy(.accessory)
+            // Once the window has given up its pages, what only they showed goes too.
+            DispatchQueue.main.async {
+                Wallpapers.shared.letGo()
+                ApplePage.letGo()
+            }
         }
     }
 }

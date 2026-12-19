@@ -702,6 +702,10 @@
 - Fixed Glance reading the menu bar every second, all day, for alarms,
   recordings and macOS's own Live Activities. It now reads it when something
   there changes, and uses much less power while nothing is going on.
+- Fixed Glance holding on to Settings' and the welcome tour's pictures after
+  their windows were closed.
+- Fixed Settings' pictures of the desktop showing the old wallpaper after it was
+  changed, until Glance was opened again.
 
 ### Lyrics
 

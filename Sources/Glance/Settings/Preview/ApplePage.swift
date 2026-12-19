@@ -70,6 +70,12 @@ struct ApplePage: View {
     /// and the welcome tour's share it.
     private static var pictures: [String: CGImage] = [:]
 
+    /// With no window left to show the page, its pictures go; they're made again when one opens.
+    static func letGo() {
+        pictures = [:]
+        ApplePark.letGo()
+    }
+
     private static func picture(width: CGFloat, pixels: CGFloat, colorScheme: ColorScheme) -> CGImage? {
         let key = "\(colorScheme) \(width) \(pixels)"
         if let picture = pictures[key] { return picture }
@@ -124,6 +130,8 @@ struct ApplePage: View {
 private enum ApplePark {
     private static let bundle = Bundle(path: "/System/Library/PrivateFrameworks/AppearancePreferencesFramework.framework")
     private static var photos: [String: CGImage] = [:]
+
+    static func letGo() { photos = [:] }
 
     @ViewBuilder static func photo(_ name: String) -> some View {
         if let image = image(name) {

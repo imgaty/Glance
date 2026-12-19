@@ -60,6 +60,8 @@ final class SettingsWindowController {
                     guard !window.isVisible else { return }
                     self?.lastFrame = window.frame
                     window.contentViewController = nil
+                    // Its back and forward buttons would keep the pages they were made with.
+                    window.toolbar = NSToolbar()
                 }
             }
         }

@@ -71,6 +71,9 @@ final class ArtworkFlow {
         guard let bars = Self.bars(of: source) else { return nil }
         self.bars = bars
         brightness = Self.brightness(of: CIImage(cgImage: cover))
+        // Otherwise Core Image holds on to about 10 MB of working pictures until the next cover.
+        Self.context.clearCaches()
+        Self.barsContext.clearCaches()
     }
 
     /// How dark a cover is, for its bars: 0 from `barsBright` up, 1 at black.

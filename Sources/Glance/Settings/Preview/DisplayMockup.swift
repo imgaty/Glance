@@ -20,12 +20,12 @@ final class Wallpapers: ObservableObject {
     @Published private(set) var lightTops: Set<String> = []
     private var asked: Set<String> = []
 
-    /// Nil until it's read, in the background; the views asking are drawn again once it is.
+    /// Nil until it's read, in the background; the views asking are drawn again once it is. Asked
+    /// again after `forget`, the last one is shown until the new one is read.
     func image(for screen: NSScreen?) -> CGImage? {
         guard let screen else { return nil }
         let id = screen.notchID
-        if let image = images[id] { return image }
-        guard !asked.contains(id) else { return nil }
+        guard !asked.contains(id) else { return images[id] }
         asked.insert(id)
         let picture = NSWorkspace.shared.desktopImageURL(for: screen)
         Task.detached(priority: .userInitiated) {
@@ -36,7 +36,7 @@ final class Wallpapers: ObservableObject {
                 if light { self.lightTops.insert(id) } else { self.lightTops.remove(id) }
             }
         }
-        return nil
+        return images[id]
     }
 
     /// Whether the menu bar's text is black on this display's picture.
@@ -76,6 +76,29 @@ final class Wallpapers: ObservableObject {
     func forget() {
         asked = []
         StillScreenCache.images = [:]
+    }
+
+    /// With no window left to show them, the pictures go, each 15 MB or more. A small one of each
+    /// stays, to stand in while the next window's is read.
+    func letGo() {
+        forget()
+        images = images.compactMapValues { Self.small($0) }
+    }
+
+    /// The width of the picture standing in, in pixels.
+    nonisolated static let standInWidth = 240
+
+    nonisolated static func small(_ image: CGImage) -> CGImage? {
+        let width = min(image.width, standInWidth)
+        let height = max(Int((Double(image.height) * Double(width) / Double(max(image.width, 1))).rounded()), 1)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
     }
 
     private nonisolated static func read(display: String, picture: URL?) async -> CGImage? {
