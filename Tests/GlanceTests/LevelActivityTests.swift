@@ -1,3 +1,4 @@
+import CoreAudio
 import Foundation
 import SwiftUI
 import Testing
@@ -22,6 +23,31 @@ struct LevelActivityTests {
         #expect(LevelKind.display.symbol(at: 0.333) == "sun.max")
         #expect(LevelKind.keyboard.symbol(at: 0.332) == "light.min")
         #expect(LevelKind.keyboard.symbol(at: 0.333) == "light.max")
+    }
+
+    @Test("The sound's output shows in place of the speaker where macOS's banner pictures it, smaller")
+    @MainActor func outputPicture() {
+        func device(_ transport: UInt32, _ name: String = "Output") -> AudioOutput.Device {
+            AudioOutput.Device(id: 0, name: name, symbol: AudioOutput.symbol(name: name, transport: transport), transport: transport)
+        }
+        #expect(AudioOutput.bannerSymbol(device: nil) == nil)
+        #expect(AudioOutput.bannerSymbol(device: device(kAudioDeviceTransportTypeBuiltIn, "MacBook Pro Speakers")) == nil)
+        #expect(AudioOutput.bannerSymbol(device: device(kAudioDeviceTransportTypeBuiltIn, "External Headphones")) == nil)
+        #expect(AudioOutput.bannerSymbol(device: device(kAudioDeviceTransportTypeHDMI)) == "tv")
+        #expect(AudioOutput.bannerSymbol(device: device(kAudioDeviceTransportTypeDisplayPort)) == "display")
+        #expect(AudioOutput.bannerSymbol(device: device(kAudioDeviceTransportTypeUSB)) == nil)
+        #expect(AudioOutput.bannerSymbol(device: device(kAudioDeviceTransportTypeBluetooth, "Someone's Headphones")) == nil)
+        #expect(AudioOutput.bannerSymbol(device: device(kAudioDeviceTransportTypeAirPlay)) == nil)
+
+        let speaker = LevelShown(kind: .volume, value: 0.5)
+        #expect(speaker.symbol == "speaker.wave.2")
+        #expect(speaker.symbolSize == 26)
+        let airPods = speaker.changed(to: .volume, value: 0.9, showing: true, device: "airpods.pro")
+        #expect(airPods.symbol == "airpods.pro")
+        #expect(airPods.symbolSize == 21)
+        let brightness = airPods.changed(to: .display, value: 0.9, showing: true, device: "airpods.pro")
+        #expect(brightness.symbol == "sun.max")
+        #expect(brightness.symbolSize == 26)
     }
 
     @Test("The symbol bounces only as the level it shows reaches an end")

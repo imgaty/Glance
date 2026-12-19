@@ -67,6 +67,9 @@
   and a slider in 16 steps. They come in place of whatever the notch shows,
   which comes back a second after the last press. Turn them off with `Volume and
   Brightness` in **Settings > Live Activities**.
+- Added the sound's output to the volume in the notch: AirPods, Beats, a HomePod,
+  a TV or a display shows as itself in place of the speaker while the sound
+  plays there, as in macOS's own banner.
 
 - Added the brightness keys for the monitor in focus: they change the monitor
   you're working on rather than always the MacBook's own display, when it's one

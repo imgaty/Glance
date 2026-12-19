@@ -68,6 +68,16 @@ struct LevelShown: Equatable {
     /// Counted up each time the level reaches either end from somewhere else, as SystemBannerUI
     /// bounces its symbol then; pressed again at the end, it doesn't.
     var bounces = 0
+    /// The sound's output, pictured in place of the speaker when macOS's banner pictures it (see
+    /// `AudioOutput.bannerSymbol`); nil for the speaker.
+    var device: String? = nil
+
+    /// The symbol it shows: the output's own, or the kind's for the level.
+    var symbol: String { kind == .volume ? device ?? kind.symbol(at: value) : kind.symbol(at: value) }
+
+    /// How big it's drawn: an output's own picture smaller than the speaker, as SystemBannerUI draws
+    /// it, 21 points to 26 (its `reducedSize`, set when Control Center gives it a device's image).
+    var symbolSize: CGFloat { kind == .volume && device != nil ? LevelLayout.deviceSize : LevelLayout.symbolSize }
 
     /// Said as macOS says it: the name, then the level in percent.
     @MainActor var spoken: String { "\(kind.name), \(Int((value * 100).rounded()).formatted(.percent))" }
@@ -75,9 +85,9 @@ struct LevelShown: Equatable {
     /// Changed to a new level, bouncing at an end it's just reached while it showed: one that comes
     /// already at an end, or another kind taking its place, comes still, as SystemBannerUI bounces
     /// only on a change of the level it shows.
-    func changed(to kind: LevelKind, value: Double, showing: Bool) -> LevelShown {
+    func changed(to kind: LevelKind, value: Double, showing: Bool, device: String? = nil) -> LevelShown {
         let value = min(max(value, 0), 1)
-        var next = LevelShown(kind: kind, value: value, bounces: bounces)
+        var next = LevelShown(kind: kind, value: value, bounces: bounces, device: kind == .volume ? device : nil)
         if showing, kind == self.kind, value != self.value, value <= 0 || value >= 1 { next.bounces += 1 }
         return next
     }
@@ -105,7 +115,9 @@ final class LevelActivity: ObservableObject {
     /// A level changed: shown, or changed where it shows, which is the display in focus.
     func changed(_ kind: LevelKind, to value: Double) {
         let showing = Activities.shared.alert?.kind == .level
-        let next = shown.changed(to: kind, value: value, showing: showing)
+        let output = AudioOutput.shared
+        let device = kind == .volume ? AudioOutput.bannerSymbol(device: output.devices.first { $0.id == output.current }) : nil
+        let next = shown.changed(to: kind, value: value, showing: showing, device: device)
         if next != shown { shown = next }
         Activities.shared.level(NotchAlert(kind: .level, content: .level, spoken: next.spoken, seconds: Self.seconds))
     }

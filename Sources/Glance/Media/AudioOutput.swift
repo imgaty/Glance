@@ -253,6 +253,20 @@ final class AudioOutput: NSObject, ObservableObject {
         return device.model?.symbol ?? device.symbol
     }
 
+    /// What macOS 27.3's volume banner shows in place of the speaker, as Control Center picks it
+    /// (read from its code, 2026-12-18): a model macOS knows, such as AirPods, Beats, a HomePod or an
+    /// Apple display, as itself; a TV or a display as one; anything else, the Mac's own speakers,
+    /// headphones, USB and other makers' Bluetooth and AirPlay, as nothing, so the speaker shows.
+    static func bannerSymbol(device: Device?) -> String? {
+        guard let device, device.transport != kAudioDeviceTransportTypeBuiltIn else { return nil }
+        if let model = device.model { return model.symbol }
+        switch device.transport {
+        case kAudioDeviceTransportTypeHDMI: return "tv"
+        case kAudioDeviceTransportTypeDisplayPort: return "display"
+        default: return nil
+        }
+    }
+
     private static func outputLevel(of device: AudioDeviceID) -> (level: Double, muted: Bool) {
         func value<T: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, channel: AudioObjectPropertyElement, initial: T) -> T? {
             var address = AudioProperty.address(selector, scope: kAudioObjectPropertyScopeOutput)

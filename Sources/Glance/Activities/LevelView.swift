@@ -23,6 +23,8 @@ enum LevelLayout {
     static let symbolColumn: CGFloat = 39
     static let symbolTrailing: CGFloat = 9
     static let symbolSize: CGFloat = 26
+    /// An output's own picture, such as AirPods, in place of the speaker, placed as the speaker is.
+    static let deviceSize: CGFloat = 21
     /// The capitals' height SwiftUI gives a 26-point symbol, by which the speaker is placed.
     static let capHeight: CGFloat = 18.5
 
@@ -44,7 +46,8 @@ enum LevelLayout {
 }
 
 /// The sound, the display's brightness or the keyboard's, as macOS 27.3's banner draws it: the
-/// symbol for the level, swapped at once as it passes a step, bouncing as the level reaches an end;
+/// symbol for the level, swapped at once as it passes a step, or the sound's output where macOS
+/// pictures it, bouncing as the level reaches an end;
 /// the track cut into sixteen steps, white up to the level, which springs to each new one.
 struct LevelView: View {
     let shown: LevelShown
@@ -52,14 +55,14 @@ struct LevelView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Image(systemName: shown.kind.symbol(at: shown.value))
+            Image(systemName: shown.symbol)
                 .symbolVariant(.fill)
-                .font(.system(size: LevelLayout.symbolSize, weight: .regular))
+                .font(.system(size: shown.symbolSize, weight: .regular))
                 .imageScale(.medium)
                 .foregroundStyle(.white)
                 .contentTransition(.identity)
                 .symbolEffect(.bounce.byLayer, value: shown.bounces)
-                .alignmentGuide(.levelCapCenter) { $0[.firstTextBaseline] - LevelLayout.capHeight / 2 }
+                .alignmentGuide(.levelCapCenter) { $0[.firstTextBaseline] - LevelLayout.capHeight * shown.symbolSize / LevelLayout.symbolSize / 2 }
                 .frame(width: LevelLayout.symbolColumn, alignment: shown.kind.alignment)
                 .frame(maxHeight: .infinity)
                 .offset(y: -shown.kind.lift)
