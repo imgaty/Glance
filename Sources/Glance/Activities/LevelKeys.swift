@@ -12,7 +12,9 @@ import os
 /// (see `BannerCover`), a tenth of a second at most times, and only as no cover is up yet: macOS puts
 /// the banner on the screen 55 to 75 ms after it says so, and the cover's first picture takes about
 /// 95 ms when none was taken for a while, so 2 of 9 showed for a moment, 7 and 36 ms, on 2026-12-12.
-/// The press then goes on as it was: macOS still changes the level.
+/// The press then goes on as it was: macOS still changes the level. Only the brightness's, with a
+/// monitor in focus that macOS can't change, goes no further: Glance changes that monitor's (see
+/// `MonitorBrightness`).
 ///
 /// A tap on the session's events, as `NotchSwipes` has, for these keys' kind of event only and on a
 /// thread of its own. It needs Accessibility, as the cover does.
@@ -27,6 +29,9 @@ final class LevelKeys: @unchecked Sendable {
     private let lock = NSLock()
     private var thread: Thread?
     private var tap: CFMachPort?
+    /// The brightness's keys, up or down, taken from macOS as they were pressed, so that letting go of
+    /// one doesn't reach it either. On the tap's thread alone.
+    private var taken: Set<Bool> = []
 
     /// Taps once Accessibility is allowed; asked again as the settings change.
     @MainActor func start() {
@@ -42,8 +47,7 @@ final class LevelKeys: @unchecked Sendable {
 
     private func run() {
         let told: CGEventTapCallBack = { _, type, event, _ in
-            LevelKeys.shared.handle(type, event)
-            return Unmanaged.passUnretained(event)
+            LevelKeys.shared.handle(type, event) ? nil : Unmanaged.passUnretained(event)
         }
         guard
             let tap = CGEvent.tapCreate(
@@ -59,15 +63,16 @@ final class LevelKeys: @unchecked Sendable {
         CFRunLoopRun()
     }
 
-    private func handle(_ type: CGEventType, _ event: CGEvent) {
+    /// Whether an event goes no further.
+    private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         // Turned off for being slow, or by the system: back on, unless Accessibility was taken away.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap = lock.withLock({ tap }), AXIsProcessTrusted() { CGEvent.tapEnable(tap: tap, enable: true) }
-            return
+            return false
         }
-        guard type.rawValue == Self.systemDefined, BannerCover.covers(.level), let event = NSEvent(cgEvent: event),
-            let kind = Self.pressed(subtype: event.subtype.rawValue, data: event.data1)
-        else { return }
+        guard type.rawValue == Self.systemDefined, let event = NSEvent(cgEvent: event) else { return false }
+        if let key = BrightnessKey(subtype: event.subtype.rawValue, data: event.data1, flags: event.modifierFlags), takes(key) { return true }
+        guard BannerCover.covers(.level), let kind = Self.pressed(subtype: event.subtype.rawValue, data: event.data1) else { return false }
         let began = ContinuousClock.now
         let covered = DispatchSemaphore(value: 0)
         // Named by its kind, as Control Center names the banner after it: the brightness's goes where
@@ -78,6 +83,19 @@ final class LevelKeys: @unchecked Sendable {
         if late || held > .milliseconds(5) {
             BannerCover.log.notice("Key held \(Covering.ms(held), privacy: .public)\(late ? ", not covered yet" : "", privacy: .public)")
         }
+        return false
+    }
+
+    /// Whether a key for the display's brightness is for a monitor Glance changes, the one in focus.
+    private func takes(_ key: BrightnessKey) -> Bool {
+        guard key.pressed else { return taken.remove(key.up) != nil }
+        guard let display = MonitorBrightness.shared.inFocus() else {
+            taken.remove(key.up)
+            return false
+        }
+        taken.insert(key.up)
+        MonitorBrightness.shared.press(key, on: display)
+        return true
     }
 
     /// Whether an event is a press of a key for the sound or the brightness, the display's or the

@@ -210,6 +210,7 @@ final class Activities: ObservableObject {
         ShortcutProgressWatch.shared.published = { SystemRecognitionWatch.shared.lookClosely() }
         SystemRecognitionWatch.shared.start()
         LevelWatch.shared.start()
+        MonitorBrightness.shared.start()
         FocusWatch.shared.start { [weak self] change in
             guard ActivityBench.scene == nil,
                 UserDefaults.standard.bool(forKey: Preferences.notchEnabled),

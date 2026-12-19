@@ -244,6 +244,14 @@ final class LevelWatch {
         }
     }
 
+    /// The brightness of a monitor Glance changed itself (see `MonitorBrightness`), of which Control
+    /// Center says nothing: shown as the MacBook's is, with nothing to read again.
+    func changed(monitor value: Double) {
+        settle?.cancel()
+        guard Self.shows() else { return }
+        LevelActivity.shared.changed(.display, to: value)
+    }
+
     // MARK: Reading the levels
 
     /// A level as macOS has it now, from 0 to 1.

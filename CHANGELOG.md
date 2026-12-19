@@ -68,6 +68,11 @@
   which comes back a second after the last press. Turn them off with `Volume and
   Brightness` in **Settings > Live Activities**.
 
+- Added the brightness keys for the monitor in focus: they change the monitor
+  you're working on rather than always the MacBook's own display, when it's one
+  that takes its brightness over its cable, as most do. It needs
+  `Accessibility`.
+
 - Added calls through your iPhone as macOS 27.3 shows them, a banner under the
   menu bar and then a pill in it: the notch shows the call in their place,
   with Accept and Decline, and macOS's banner and pill stay out of sight. A
