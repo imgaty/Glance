@@ -76,17 +76,36 @@ compile_resources() {
     xcrun actool Resources/AppIcon.icon --compile "$1" --platform macosx \
         --target-device mac --minimum-deployment-target 26.0 --app-icon AppIcon \
         --output-partial-info-plist build/AppIcon-Info.plist >/dev/null
+    # What Glance can do in Shortcuts and Spotlight, as Xcode lists it for an app of its own: the
+    # compiler writes down what the actions' file declares, and a tool turns that into the list
+    # macOS reads.
+    local actions=$PWD/Sources/Glance/App/GlanceIntents.swift work=$PWD/build/Actions
+    local sdk=$(xcrun --show-sdk-path) toolchain=${$(xcrun --find swiftc):h:h:h} target=arm64-apple-macos26.0
+    rm -rf "$work"
+    mkdir -p "$work"
+    plutil -extract constValueProtocols json -o "$work/protocols.json" "$toolchain/usr/share/swift/SwiftConstantValues/AppIntents.json"
+    xcrun swiftc -swift-version 5 -module-name Glance -parse-as-library -target "$target" -sdk "$sdk" \
+        -c "$actions" -o "$work/actions.o" -emit-const-values -emit-const-values-path "$work/actions.swiftconstvalues" \
+        -Xfrontend -const-gather-protocols-file -Xfrontend "$work/protocols.json"
+    print -r -- "$actions" >"$work/sources"
+    print -r -- "$work/actions.swiftconstvalues" >"$work/values"
+    xcrun appintentsmetadataprocessor --output "$1" --toolchain-dir "$toolchain" --module-name Glance \
+        --sdk-root "$sdk" --xcode-version "$(xcodebuild -version | sed -n 's/^Build version //p')" \
+        --platform-family macOS --deployment-target 26.0 --target-triple "$target" \
+        --source-file-list "$work/sources" --swift-const-vals-list "$work/values" --force >/dev/null 2>&1
+    rm -rf "$work"
+    [[ -f "$1/Metadata.appintents/extract.actionsdata" ]]
 }
 if $RELEASE; then
     compile_resources "$APP/Contents/Resources"
 else
-    # They take four seconds to compile, so what they compile to is kept, and compiled again only
-    # when the catalogs, the icon, the steps above or Xcode's SDK change.
+    # They take a few seconds to compile, so what they compile to is kept, and compiled again only
+    # when the catalogs, the icon, the actions, the steps above or Xcode's SDK change.
     COMPILED=.build/app/resources
     SOURCES=$({
         functions compile_resources
         xcrun --show-sdk-build-version
-        find Resources/*.xcstrings Resources/AppIcon.icon -type f -print0 | sort -z | xargs -0 shasum
+        find Resources/*.xcstrings Resources/AppIcon.icon Sources/Glance/App/GlanceIntents.swift -type f -print0 | sort -z | xargs -0 shasum
     } | shasum)
     if [[ "$(cat "$COMPILED.sources" 2>/dev/null)" != "$SOURCES" ]]; then
         rm -rf "$COMPILED" "$COMPILED.sources"

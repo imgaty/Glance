@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notches.start()
         MenuBarLiveActivities.shared.active = { [notches] in notches.showsLiveActivities }
         Tray.shared.start()
+        GlanceActions.shared = notches.actions
         NSApp.servicesProvider = trayService
         NSUpdateDynamicServices()
         trayService.start()
@@ -861,6 +862,18 @@ final class NotchManager {
         case .music: controller?.toggleFromKeyboard(.player)
         case .tray: controller?.toggleFromKeyboard(.tray)
         }
+    }
+
+    /// Shortcuts' own actions, on the display the pointer's on, as the keyboard shortcuts are.
+    var actions: GlanceActions {
+        func open(_ page: NotchPage) throws(GlanceActionError) {
+            let location = NSEvent.mouseLocation
+            guard let controller = controllers.first(where: { $0.screenFrame.contains(location) }) ?? controllers.first else { throw .notchAway }
+            try controller.openForShortcuts(page)
+        }
+        return GlanceActions(
+            openPlayer: { try open(.player) }, openTray: { try open(.tray) },
+            keep: { try Tray.shared.keepForShortcuts($0) })
     }
 
     private func clickedElsewhere() {

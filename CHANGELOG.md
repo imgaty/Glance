@@ -780,6 +780,8 @@
 
 ### Opening and displays
 
+- Added actions for the Shortcuts app: `Open Player`, `Open Tray`, and
+  `Keep in Tray`, which keeps the files it's given.
 - Fixed the notch fading away under the lock screen while its unseen sides
   still shrank the pointer. As the screen locks, the notch now folds into the
   camera housing, above the lock screen, where it still swells under the

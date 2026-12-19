@@ -236,6 +236,20 @@ keyboard the same way:
 ⌥⇧1 and ⌥⇧2 work ahead of every app's own shortcuts. To use other shortcuts,
 change them in **Settings > Behavior**.
 
+### In Shortcuts
+
+Glance has three actions of its own in the Shortcuts app, to use in a shortcut
+or an automation:
+
+| Action | What it does |
+| --- | --- |
+| `Open Player` | Opens the notch with the player, or says there's nothing to show |
+| `Open Tray` | Opens the notch with the tray |
+| `Keep in Tray` | Keeps the files you give it in the tray, the first at the front, until you remove them |
+
+They open Glance if it isn't open. An action that can't do what it says, as with
+the tray turned off, stops the shortcut and tells you why.
+
 ### With a finger
 
 On a MacBook Pro with Touch, or an iPad's display over Sidecar, the notch also

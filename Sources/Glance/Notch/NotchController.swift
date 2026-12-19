@@ -1973,6 +1973,16 @@ final class NotchController {
         takeKeys()
     }
 
+    /// Shortcuts' Open Player and Open Tray: as the page's keyboard shortcut, but for a notch already
+    /// showing it, which stays open.
+    func openForShortcuts(_ page: NotchPage) throws(GlanceActionError) {
+        guard page == .player || Tray.isOn else { throw .trayOff }
+        guard !tucked, !locked, ActivityBench.scene == nil else { throw .notchAway }
+        if model.state == .open, model.page == page { return }
+        guard page == .tray || !playerEmpty else { throw .playerEmpty }
+        toggleFromKeyboard(page)
+    }
+
     // MARK: The keyboard
 
     private var lookWatch: AnyCancellable?

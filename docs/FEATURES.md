@@ -33,9 +33,10 @@ Manual](USER-MANUAL.md#the-tray).
 Hover over it, click it, or either, with an optional delay. Swipe up with two
 fingers to close it, and sideways to change songs. From any app,
 ⌥⇧1 opens it with the player and ⌥⇧2 with the tray, or shortcuts of your
-choice, and the keyboard works it until it closes. On a MacBook Pro with Touch,
-or an iPad over Sidecar, tap it and drag it the same ways with a finger. See the
-[User Manual](USER-MANUAL.md#opening-and-closing).
+choice, and the keyboard works it until it closes. In the Shortcuts app, Glance
+has actions to open the player or the tray, and to keep files in the tray. On a
+MacBook Pro with Touch, or an iPad over Sidecar, tap it and drag it the same ways
+with a finger. See the [User Manual](USER-MANUAL.md#opening-and-closing).
 
 ### Layouts and backgrounds
 
@@ -135,7 +136,8 @@ beside the notch.
 - [x] `More Live Activities`: battery, devices, Clock's timer and stopwatch, recordings.
 - [x] `Displays without a notch`: a notch on any display.
 - [x] `Now Playing`: whatever is playing, in any app, with its controls.
-- [x] `Shortcuts`: shortcuts to open the player and the tray.
+- [x] `Shortcuts`: shortcuts to open the player and the tray, and actions in
+  the Shortcuts app.
 - [x] `Timed lyrics`: the words beside the player, line by line.
 - [x] `Tray`: files you drop and what you copy, on the notch.
 - [x] `Updates`: check for updates, and install them automatically.

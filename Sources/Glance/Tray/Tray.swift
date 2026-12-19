@@ -297,6 +297,14 @@ final class Tray: ObservableObject {
         return !types.isDisjoint(with: wanted) || !types.isDisjoint(with: NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) })
     }
 
+    /// Shortcuts' Keep in Tray: each file on its own, in the order given, the first at the front.
+    func keepForShortcuts(_ files: [URL]) throws(GlanceActionError) {
+        guard Self.isOn else { throw .trayOff }
+        let found = files.filter { (try? $0.checkResourceIsReachable()) == true }
+        guard !found.isEmpty else { throw .cannotKeep }
+        for url in found.reversed() { keep(url) }
+    }
+
     /// A file kept where it is; one in a temporary folder, like a screenshot dragged from its
     /// thumbnail, which goes once it's dropped, is copied into a folder of the item's own first.
     private func keep(_ url: URL) {
