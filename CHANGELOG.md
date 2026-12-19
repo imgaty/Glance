@@ -668,6 +668,8 @@
 - Fixed `Tint` ending inside the glass as the notch widened for the tray,
   leaving bare glass at its ends. The colors now cover the glass as it widens
   and narrows back.
+- Fixed `Tint` showing a hard edge inside the notch as it opened, where the
+  colors ended. They now reach the notch's edges all the way.
 - Fixed a Focus, the battery or a device that changed again while the notch
   showed it waiting to show again afterward, as when a Focus was turned on and
   off quickly. What shows now changes in place.

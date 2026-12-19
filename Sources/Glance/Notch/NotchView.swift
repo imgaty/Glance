@@ -2010,13 +2010,19 @@ struct NotchView: View {
     }
 
     /// The spotlight fades out softly a few points before the notch's edges, so its rounded
-    /// corners never cut the glow off. The background fills right to the edges.
+    /// corners never cut the glow off. The background fills right to the edges: its mask is past the
+    /// whole field, whatever size the notch is. Sized from the notch, it grew on the colors' fade
+    /// while the notch grew on its spring, so its edge showed inside the opening notch (the user,
+    /// 2026-12-18: "a harsh line at the end while it expands").
     private func insideTheEdges(_ m: NotchMetrics, spotlight: Bool) -> some View {
-        let margin: CGFloat = spotlight ? 8 : -40
-        return RoundedRectangle(cornerRadius: max(PlayerLayout.cornerRadius - margin, 0), style: .continuous)
-            .frame(width: m.bodyWidth - margin * 2, height: m.height - margin * 2)
+        let margin: CGFloat = 8
+        let size = spotlight
+            ? CGSize(width: m.bodyWidth - margin * 2, height: m.height - margin * 2)
+            : CGSize(width: lightSize.width + 80, height: lightSize.height + 80)
+        return RoundedRectangle(cornerRadius: spotlight ? PlayerLayout.cornerRadius - margin : PlayerLayout.cornerRadius, style: .continuous)
+            .frame(width: size.width, height: size.height)
             .blur(radius: spotlight ? 6 : 0)
-            .position(x: lightSize.width / 2, y: m.height / 2)
+            .position(x: lightSize.width / 2, y: spotlight ? m.height / 2 : lightSize.height / 2)
             .frame(width: lightSize.width, height: lightSize.height)
     }
 
