@@ -699,6 +699,9 @@
 - Fixed Glance keeping the processor busy for as long as the player showed a
   song playing or Settings was open, even behind other windows. What moves in
   them looks the same.
+- Fixed Glance reading the menu bar every second, all day, for alarms,
+  recordings and macOS's own Live Activities. It now reads it when something
+  there changes, and uses much less power while nothing is going on.
 
 ### Lyrics
 

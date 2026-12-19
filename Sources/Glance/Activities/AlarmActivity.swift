@@ -398,6 +398,8 @@ final class AlarmActivity: ObservableObject {
         private var pills = AlarmPillLedger<String>()
         private enum Source { case menu, notification }
         private var lastSource: Source?
+        /// Clock's pills and ringing alarms in the menu bar, looked at every second only while there are any.
+        private let menuBar = MenuBarLook<(pills: [(String, AlarmPillSnapshot)], ringing: [Ringing])> { !$0.pills.isEmpty || !$0.ringing.isEmpty }
 
         private enum Unavailable: Error { case cancelled, timeout, limit, attribute }
 
@@ -451,7 +453,7 @@ final class AlarmActivity: ObservableObject {
             let menu: Reading
             var ringing: [Ringing] = []
             do {
-                let found = try collectPills()
+                let found = try menuBar.read { try collectPills() }
                 ringing = found.ringing
                 menu = pills.read(found.pills)
             } catch { menu = pills.read(nil) }

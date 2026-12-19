@@ -2178,13 +2178,51 @@ enum CallAudio {
         return name?.takeRetainedValue() as String?
     }
 
-    /// A calling app using the microphone now: each process asked only whether it's recording,
-    /// and only those that are, what they are.
+    /// A calling app using the microphone now: only the calling apps' processes are asked whether
+    /// they're recording.
     static func appOnMicrophone() -> App? {
-        for id in processIDs() where flag(id, kAudioProcessPropertyIsRunningInput) {
-            if let bundle = bundle(of: id), let app = callApp(of: bundle) { return app }
+        callers.processes().first { flag($0.id, kAudioProcessPropertyIsRunningInput) }?.app
+    }
+
+    private static let callers = Callers()
+
+    /// The calling apps' processes, among all those Core Audio knows of. Which app a process is never
+    /// changes, so each is asked once, and Core Audio says as one comes or goes. It doesn't say when
+    /// one already playing begins to record (see `SystemRecognitionWatch`), so that's still asked.
+    private final class Callers: @unchecked Sendable {
+        /// How long the list stands though nothing's said to have changed.
+        private static let atMost: TimeInterval = 15
+        private static let queue = DispatchQueue(label: "Glance.CallAudio.callers", qos: .utility)
+
+        private let lock = NSLock()
+        private var known: [AudioObjectID: App?] = [:]
+        private var read = Date.distantPast
+        private var followed = false
+
+        func processes() -> [(id: AudioObjectID, app: App)] {
+            lock.withLock {
+                if !followed {
+                    followed = true
+                    var processes = AudioProperty.address(kAudioHardwarePropertyProcessObjectList)
+                    AudioObjectAddPropertyListenerBlock(AudioProperty.system, &processes, Self.queue) { [weak self] _, _ in
+                        self?.lock.withLock { self?.read = .distantPast }
+                    }
+                }
+                if Date.now.timeIntervalSince(read) > Self.atMost {
+                    read = .now
+                    var next: [AudioObjectID: App?] = [:]
+                    for id in CallAudio.processIDs() {
+                        if let app = known[id] {
+                            next[id] = app
+                        } else if let bundle = CallAudio.bundle(of: id) {
+                            next[id] = .some(CallAudio.callApp(of: bundle))
+                        }
+                    }
+                    known = next
+                }
+                return known.compactMap { id, app in app.map { (id, $0) } }
+            }
         }
-        return nil
     }
 
     /// Every app using the microphone now, by its bundle: each process asked only whether it's

@@ -614,26 +614,31 @@ final class ScreenRecordingWatch: ObservableObject {
         return .recording(since: now)
     }
 
-    /// Screenshot's legacy stop item, or its Live Activity in either menu-bar tree.
-    nonisolated static func stopItem() -> AXUIElement? {
+    /// The one in the menu bar's own tree, looked for there as the menu bar changes, and every time
+    /// while there is one.
+    nonisolated private static let inMenuBar = MenuBarLook<AXUIElement?> { $0 != nil }
+
+    /// Screenshot's legacy stop item, or its Live Activity in either menu-bar tree. `always` looks
+    /// though nothing's changed in the menu bar, as it does while Screenshot runs.
+    nonisolated static func stopItem(always: Bool = false) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
+        let always = always || !NSRunningApplication.runningApplications(withBundleIdentifier: capture).isEmpty
         for bundle in [capture, "com.apple.MenuBarAgent"] {
             guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { continue }
             let element = AXUIElementCreateApplication(app.processIdentifier)
             AXUIElementSetMessagingTimeout(element, 0.1)
-            let roots = indicatorRoots(of: element)
-            if let item = first(
-                in: roots,
-                matching: { item in
-                    isRecordingControl(
-                        role: SystemNotices.value(item, kAXRoleAttribute) as? String,
-                        subrole: SystemNotices.value(item, kAXSubroleAttribute) as? String,
-                        identifier: SystemNotices.value(item, kAXIdentifierAttribute) as? String
-                    )
-                })
-            {
-                return item
+            let find = {
+                first(
+                    in: indicatorRoots(of: element),
+                    matching: { item in
+                        isRecordingControl(
+                            role: SystemNotices.value(item, kAXRoleAttribute) as? String,
+                            subrole: SystemNotices.value(item, kAXSubroleAttribute) as? String,
+                            identifier: SystemNotices.value(item, kAXIdentifierAttribute) as? String
+                        )
+                    })
             }
+            if let item = bundle == capture ? find() : inMenuBar.read(always: always, find) { return item }
             // The older stop button has no identifier, and belongs to Screenshot alone.
             if bundle == capture,
                 let bar = SystemNotices.value(element, kAXExtrasMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
@@ -1058,7 +1063,7 @@ final class ScreenRecordingWatch: ObservableObject {
             AXUIElementPerformAction(button, kAXPressAction as CFString)
             return
         }
-        guard let item = Self.stopItem() else { return stopFromToolbar() }
+        guard let item = Self.stopItem(always: true) else { return stopFromToolbar() }
         AXUIElementPerformAction(item, kAXPressAction as CFString)
         guard SystemNotices.value(item, kAXSubroleAttribute) as? String == Self.liveActivity else { return }
         Task {

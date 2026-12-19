@@ -104,7 +104,7 @@ final class MenuBarLiveActivities {
 
     func start() {
         guard ActivityBench.scene == nil, timer == nil else { return }
-        // A new app's pill can show at any moment; looking for one is a handful of Accessibility calls.
+        // A new app's pill can show at any moment, and is looked for once the menu bar changes.
         let timer = Timer(timeInterval: 3, repeats: true) { _ in
             MainActor.assumeIsolated { MenuBarLiveActivities.shared.check() }
         }
@@ -249,6 +249,9 @@ final class MenuBarLiveActivities {
         }
         Self.opened?.forceTerminate()
     }
+
+    /// The apps whose pills show (see `pills()`), looked for once the menu bar changes.
+    nonisolated private static let shownPills = MenuBarLook<Set<String>> { _ in false }
 
     /// The apps whose pills show, in either native menu bar tree.
     nonisolated static func pills() -> Set<String> {
@@ -429,7 +432,7 @@ final class MenuBarLiveActivities {
                 apps: { MenuBarLiveActivities.hidden(seen: seen()) },
                 seen: seen,
                 saveSeen: { UserDefaults.standard.set($0.sorted(), forKey: MenuBarLiveActivities.seenKey) },
-                pills: { await Task.detached { MenuBarLiveActivities.pills() }.value },
+                pills: { await Task.detached { MenuBarLiveActivities.shownPills.read { MenuBarLiveActivities.pills() } }.value },
                 openSettings: { await MenuBarLiveActivities.openSettings() },
                 denyList: { hidden in
                     // AirDrop's is hidden only while a request would be seen, and none waits for an answer.
