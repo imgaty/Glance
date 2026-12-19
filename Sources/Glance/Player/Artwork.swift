@@ -107,6 +107,14 @@ struct HeroArtwork: View {
     @State private var resting: Task<Void, Never>?
     /// Long enough for the notch's spring to settle closed.
     static let closingSettles: Duration = .milliseconds(700)
+    /// When the cover lands in the open player, and long enough for it to. The pointer does nothing
+    /// to it before then: opened by a click on the closed notch's cover, it flew out from under the
+    /// pointer, and its lift, starting and stopping on the way, threw it off its path (the user,
+    /// 2026-12-18: "the album cover jitters").
+    @State private var lands = ContinuousClock.now
+    static let openingSettles = 0.45
+    /// The lift goes with the notch's own motion as it closes, never on a spring of its own.
+    private var lifted: Bool { coverHovered && isOpen }
 
     /// The app icon's tile on the cover, as a share of the cover's side, so it grows and shrinks
     /// with the cover: 32 points on the cover on the side, 14 on top (the user, 2026-12-13); and how
@@ -117,11 +125,11 @@ struct HeroArtwork: View {
     var body: some View {
         // Under the pointer, it lights and rises, with a soft shadow that spreads as it lifts and
         // draws in close as it's pressed down.
-        let light: Double = coverHovered ? (coverPressed ? 0.04 : 0.08) : 0
-        let shadow: Double = coverHovered ? (coverPressed ? 0.3 : 0.45) : 0
-        let shadowRadius: CGFloat = coverHovered ? (coverPressed ? 4 : 14) : 6
-        let shadowY: CGFloat = coverHovered ? (coverPressed ? 1.5 : 7) : 2
-        let rise: CGFloat = coverHovered && !coverPressed && !reduceMotion ? -1.5 : 0
+        let light: Double = lifted ? (coverPressed ? 0.04 : 0.08) : 0
+        let shadow: Double = lifted ? (coverPressed ? 0.3 : 0.45) : 0
+        let shadowRadius: CGFloat = lifted ? (coverPressed ? 4 : 14) : 6
+        let shadowY: CGFloat = lifted ? (coverPressed ? 1.5 : 7) : 2
+        let rise: CGFloat = lifted && !coverPressed && !reduceMotion ? -1.5 : 0
         // Exactly the square it's given: artwork that isn't square, like a video's thumbnail, is
         // cropped to fill it.
         card(light: light)
@@ -135,11 +143,20 @@ struct HeroArtwork: View {
                 resting?.cancel()
                 var still = Transaction()
                 still.disablesAnimations = true
-                guard !open else { return withTransaction(still) { full = true } }
+                guard !open else {
+                    return withTransaction(still) {
+                        full = true
+                        coverHovered = false
+                        lands = .now + .seconds(Self.openingSettles / max(NotchMotion.pace, 0.01))
+                    }
+                }
                 resting = Task { @MainActor in
                     try? await Task.sleep(for: Self.closingSettles)
                     guard !Task.isCancelled else { return }
-                    withTransaction(still) { full = false }
+                    withTransaction(still) {
+                        full = false
+                        coverHovered = false
+                    }
                 }
             }
             // Looked up when the player opens on a new album.
@@ -191,10 +208,7 @@ struct HeroArtwork: View {
             .animation(CoverMotion.hover, value: coverHovered)
             .animation(coverPressed ? CoverMotion.press : CoverMotion.release, value: coverPressed)
             .onChange(of: isOpen) { _, open in
-                if !open {
-                    coverHovered = false
-                    coverPressed = false
-                }
+                if !open { coverPressed = false }
             }
     }
 
@@ -372,7 +386,7 @@ struct HeroArtwork: View {
     private var coverScale: CGSize {
         guard !reduceMotion else { return CGSize(width: 1, height: 1) }
         if coverPressed { return CoverMotion.squashed }
-        return coverHovered ? CoverMotion.lifted : CGSize(width: 1, height: 1)
+        return lifted ? CoverMotion.lifted : CGSize(width: 1, height: 1)
     }
 }
 
@@ -404,7 +418,12 @@ extension HeroArtwork {
         .keyRing(
             .cover, in: RoundedRectangle(cornerRadius: layout.artworkRadius + 3, style: .continuous), outset: CGSize(width: 3, height: 3)
         )
-        .onHover { coverHovered = $0 && clickable }
+        .onContinuousHover { phase in
+            guard isOpen, ContinuousClock.now >= lands else { return }
+            var over = false
+            if case .active = phase { over = clickable }
+            if over != coverHovered { coverHovered = over }
+        }
         .notchControl(enabled: clickable)
         .allowsHitTesting(clickable)
         .help(sourceName)

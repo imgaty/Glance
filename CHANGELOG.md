@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 18 December 2026`
+`Created: 11 October 2026` | `Last updated: 19 December 2026`
 
 <br>
 
@@ -547,6 +547,9 @@
 - Fixed the cover looking doubled as the player opened: the small cover beside
   the camera and the large one faded into each other as both grew. It now
   grows as one picture.
+
+- Fixed the cover being thrown off its path as the player opened or closed with
+  the pointer on it. It now lifts under the pointer only once it has landed.
 
 - Fixed the light behind the player going out as the song changed, and the
   spotlight starting its way round the cover over. It now stays where it is
