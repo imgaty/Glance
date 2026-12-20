@@ -233,6 +233,17 @@ struct ScreenSharingTests {
         #expect(!covers([mic], microphone: false, share: true))
     }
 
+    @Test("A display showing a full-screen app keeps its pill uncovered, the share's too, as its menu bar is hidden")
+    func fullScreenUncovered() {
+        #expect(SharingPillCover.coversShare(notchShows: true, fullScreen: false))
+        #expect(!SharingPillCover.coversShare(notchShows: true, fullScreen: true))
+        #expect(!SharingPillCover.coversShare(notchShows: false, fullScreen: false))
+        // Nothing's left to cover the share with there, whatever the pill shows.
+        let screen = SharingPillCover.screenSymbol
+        let share = SharingPillCover.coversShare(notchShows: true, fullScreen: true)
+        #expect(!SharingPillCover.covers([screen], microphone: false, share: share, capture: .init()))
+    }
+
     @Test("Control Center's list says the microphone records, and whether Glance alone captures the screen")
     func capture() {
         let own = SharingPillCover.own

@@ -25,10 +25,12 @@ import os
 ///
 /// What's covered (see `covers`): the share, on a display whose notch shows it; and the microphone,
 /// with the notch on and Live Activities not set to show in the menu bar, as the user wants no
-/// microphone pill then (2026-12-13), on every display but one showing a full-screen app. There the
-/// menu bar is hidden until the pointer brings it down over the app, and a cover could only show the
-/// app through it, or a video call's frames late. The camera, or anything else, leaves the pill as it
-/// is. Without Screen Recording or Accessibility nothing is covered.
+/// microphone pill then (2026-12-13). Neither on a display showing a full-screen app: there the menu
+/// bar is hidden until the pointer brings it down over the app, and a cover could only show the app
+/// through it, or a video call's frames late. A game in full screen, under the share's cover through a
+/// call, was a corner of it drawn late, pictured five times a second, and the Mac lagged (2026-12-20).
+/// The camera, or anything else, leaves the pill as it is. Without Screen Recording or Accessibility
+/// nothing is covered.
 ///
 /// The microphone's pill fades in about 70 ms after Control Center lists the microphone (see
 /// `SensorAttributions`; measured 2026-12-13 from stills of the menu bar), so its cover goes up as
@@ -197,6 +199,12 @@ final class SharingPillCover {
         if share && symbols.contains(screenSymbol) { return true }
         guard microphone, symbols.contains(microphoneSymbol) || capture.microphone else { return false }
         return !symbols.isEmpty && symbols.isSubset(of: capture.othersScreen ? [microphoneSymbol] : [microphoneSymbol, screenSymbol])
+    }
+
+    /// Whether a display's pill is covered for the share its notch shows: not with a full-screen app
+    /// on it, whose menu bar is hidden (see the class's comment).
+    nonisolated static func coversShare(notchShows: Bool, fullScreen: Bool) -> Bool {
+        notchShows && !fullScreen
     }
 
     /// What Control Center's list says the pill shows: the microphone recording, for any app, Glance's
@@ -405,18 +413,19 @@ final class SharingPillCover {
             return false
         }
         let microphone = following
-        let fullScreen = microphone ? Self.fullScreenDisplays() : []
+        let fullScreen = Self.fullScreenDisplays()
         let displays = Set(NSScreen.screens.compactMap(\.displayNumber)).union(covers.keys)
         var waiting = false
         for display in displays where !adding || covers[display] == nil {
             let bounds = CGDisplayBounds(display)
             let pill = Self.pill(on: bounds, among: bars.compactMap(\.pill))
-            let mic = microphone && !fullScreen.contains(display)
-            let share = notches.displays.contains(display)
+            let full = fullScreen.contains(display)
+            let mic = microphone && !full
+            let share = Self.coversShare(notchShows: notches.displays.contains(display), fullScreen: full)
             let look = Look(
                 pill: pill,
                 covered: pill.map {
-                    Self.covers($0.symbols, microphone: mic, share: share, capture: capture) || handedOver.covers($0.symbols, on: display)
+                    Self.covers($0.symbols, microphone: mic, share: share, capture: capture) || !full && handedOver.covers($0.symbols, on: display)
                 } ?? false,
                 coming: mic && capture.microphone && !noPill.contains(display),
                 expected: Self.expected(on: bounds, among: bars))
