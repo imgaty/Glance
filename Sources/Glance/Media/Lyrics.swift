@@ -531,13 +531,18 @@ final class LyricsStore: ObservableObject {
     private let searchApp: AppSearch
     /// Looks for them after that came back with none, until there are some (see `AppLyrics.late`).
     private let searchLate: AppSearch
+    /// Looks for a song's lyrics on LRCLIB.
+    typealias WebSearch = @Sendable (_ title: String, _ artist: String, _ album: String, _ duration: Double) async -> Content?
+    private let searchWeb: WebSearch
 
     init(
         searchApp: @escaping AppSearch = { await AppLyrics.find(app: $0, songID: $1, title: $2, artist: $3, duration: $4) },
-        searchLate: @escaping AppSearch = { await AppLyrics.late(app: $0, songID: $1, title: $2, artist: $3, duration: $4) }
+        searchLate: @escaping AppSearch = { await AppLyrics.late(app: $0, songID: $1, title: $2, artist: $3, duration: $4) },
+        searchWeb: WebSearch? = nil
     ) {
         self.searchApp = searchApp
         self.searchLate = searchLate
+        self.searchWeb = searchWeb ?? { await LyricsStore.find(title: $0, artist: $1, album: $2, duration: $3) }
     }
 
     convenience init(demo lyrics: TimedLyrics, credits: Credits) {
@@ -548,6 +553,7 @@ final class LyricsStore: ObservableObject {
     init(demoContent content: Content, credits: Credits = Credits()) {
         searchApp = { _, _, _, _, _ in nil }
         searchLate = { _, _, _, _, _ in nil }
+        searchWeb = { _, _, _, _ in nil }
         isDemo = true
         self.content = content
         self.credits = credits
@@ -632,7 +638,13 @@ final class LyricsStore: ObservableObject {
                 // still fetch them, as when its own lyrics are opened, so they're looked for until it
                 // does or the song changes, rather than only when the song is next reported.
                 if found == nil {
-                    content = .unavailable
+                    // Music shows a song's words from memory once it has fetched them, and lets go of
+                    // the copy on disk, the one read here, within hours (2026-12-20: none kept for a
+                    // song it was showing them for): LRCLIB's stand in until Music's turn up. Spotify
+                    // keeps what it shows, so it has none when it keeps none.
+                    let standIn = app == PlayerScripting.music ? await searchWeb(title, artist, album, duration) : nil
+                    guard !Task.isCancelled, self.track == track else { return }
+                    content = standIn ?? .unavailable
                     found = await searchLate(app, songID, title, artist, duration)
                     guard !Task.isCancelled, self.track == track else { return }
                 }

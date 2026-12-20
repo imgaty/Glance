@@ -749,6 +749,26 @@ struct AppLyricsTests {
         try await settle { store.content == .plain(["Three, fetched later"]) }
     }
 
+    @Test("A Music song with none kept shows LRCLIB's lyrics, then Music's once it keeps them")
+    @MainActor func musicStandIn() async throws {
+        let store = LyricsStore(
+            searchApp: { _, _, _, _, _ in nil },
+            searchLate: { _, _, title, _, _ in
+                try? await Task.sleep(for: .milliseconds(300))
+                return Task.isCancelled ? nil : .plain(["\(title), Music's"])
+            },
+            searchWeb: { title, _, _, _ in title == "Unknown" ? nil : .plain(["\(title), LRCLIB's"]) })
+        func play(_ title: String) {
+            store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: PlayerScripting.music)
+        }
+        play("One")
+        try await settle { store.content == .plain(["One, LRCLIB's"]) }
+        try await settle { store.content == .plain(["One, Music's"]) }
+        play("Unknown")
+        try await settle { store.content == .unavailable }
+        try await settle { store.content == .plain(["Unknown, Music's"]) }
+    }
+
     @Test("Spotify's scripting names the track only once it's the song shown")
     func spotifyTrack() {
         let reply = "spotify:track:0QPdjsMOUhwouq1NS3HwfQ\nhttps://i.scdn.co/image/ab67616d0000b273abc\nHangover Chasing"
