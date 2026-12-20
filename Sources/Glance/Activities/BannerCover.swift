@@ -990,9 +990,12 @@ final class Mirror: @unchecked Sendable {
         lock.withLock { layers.removeAll { $0 === layer } }
     }
 
-    /// Glance's other windows on the screen, as its settings: they're in the pictures.
+    /// Glance's other windows on the screen, as its settings: they're in the pictures. A window
+    /// can answer with a number that isn't the window server's, 2³² (seen in four crashes on
+    /// 2026-12-20), which no window has: it's left out, never turned into an id.
     @MainActor static func ownWindows() -> [CGWindowID] {
-        (NSApp?.windows ?? []).filter { $0.isVisible && !($0 is NotchPanel) && $0.sharingType != .none && $0.windowNumber > 0 }.map { CGWindowID($0.windowNumber) }
+        (NSApp?.windows ?? []).filter { $0.isVisible && !($0 is NotchPanel) && $0.sharingType != .none && $0.windowNumber > 0 }
+            .compactMap { CGWindowID(exactly: $0.windowNumber) }
     }
 
     /// `keeping`: Glance's own windows to be in the pictures (see `ownWindows`).
