@@ -232,7 +232,7 @@ final class SettingsPreview: ObservableObject {
                 if model.state == .peek { settle() }
             }
         case .open:
-            let wait = NotchController.closesAfter(held: false, clicked: openedByClick, showing: model.spot)
+            let wait = NotchController.closesAfter(held: false, clicked: openedByClick, hovered: !openedByClick, showing: model.spot)
             if let wait, !g.rect(.open).insetBy(dx: -8 * g.scale, dy: -8 * g.scale).contains(p) {
                 scheduleClose(after: wait)
             } else {
@@ -278,7 +278,7 @@ final class SettingsPreview: ObservableObject {
                 closeTask = nil
                 return
             }
-            if case .activity = model.spot { scheduleClose(after: NotchController.lingers) } else { scheduleClose(after: NotchController.grace) }
+            if openedByClick, case .activity = model.spot { scheduleClose(after: NotchController.lingers) } else { scheduleClose(after: NotchController.grace) }
         }
     }
 
@@ -382,9 +382,10 @@ final class SettingsPreview: ObservableObject {
         model.settle()
         // An extended announcement goes back beside the camera a while after, as on screen.
         guard model.alertExtended, let alert = model.alert else { return }
+        let wait = openedByClick ? NotchController.lingers : NotchController.grace
         lingerTask?.cancel()
         lingerTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(NotchController.lingers))
+            try? await Task.sleep(for: .seconds(wait))
             guard let self, !Task.isCancelled, self.model.alert?.id == alert.id, self.model.state == .closed else { return }
             self.model.unextend()
         }
@@ -416,6 +417,7 @@ final class SettingsPreview: ObservableObject {
         if let alert = model.alert, !model.collapsed, NotchController.extendedWing(for: alert, closed: model.closedSize) != nil {
             openTask?.cancel()
             restPoint = nil
+            openedByClick = byClick
             if !model.alertExtended { model.extend() }
             return
         }

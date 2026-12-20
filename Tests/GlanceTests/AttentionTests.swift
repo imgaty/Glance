@@ -75,20 +75,29 @@ struct AttentionTests {
         }
     }
 
-    @Test("Left by the pointer, a live activity goes back beside the camera by itself; clicked open, the player and the tray stay")
+    private func closes(held: Bool = false, clicked: Bool, hovered: Bool, _ spot: NotchSpot) -> Double? {
+        NotchController.closesAfter(held: held, clicked: clicked, hovered: hovered, showing: spot)
+    }
+
+    @Test("Opened by the pointer, anything goes as it leaves; a live activity clicked open a while after, and the player and the tray stay")
     func goesBack() {
         let activities: [NotchModel.Activity] = [.call, .airdrop, .timer, .stopwatch, .alarm, .voiceMemo, .screenRecording, .screenSharing, .shortcut, .recognition]
         for activity in activities {
-            #expect(NotchController.closesAfter(held: false, clicked: true, showing: .activity(activity)) == 3)
-            #expect(NotchController.closesAfter(held: false, clicked: false, showing: .activity(activity)) == 3)
-            // A menu, the keyboard, a finger or what needs the user keeps it.
-            #expect(NotchController.closesAfter(held: true, clicked: true, showing: .activity(activity)) == nil)
+            #expect(closes(clicked: true, hovered: false, .activity(activity)) == 3)
+            // It opened by itself, or from the keyboard.
+            #expect(closes(clicked: false, hovered: false, .activity(activity)) == 3)
+            // A menu, the keyboard, a finger or what needs the user keeps it, however it was opened.
+            #expect(closes(held: true, clicked: true, hovered: false, .activity(activity)) == nil)
+            #expect(closes(held: true, clicked: false, hovered: true, .activity(activity)) == nil)
         }
-        #expect(NotchController.closesAfter(held: false, clicked: true, showing: .player) == nil)
-        #expect(NotchController.closesAfter(held: false, clicked: true, showing: .tray) == nil)
-        // Opened by the pointer, music goes back as the others do.
-        #expect(NotchController.closesAfter(held: false, clicked: false, showing: .player) == 3)
-        #expect(NotchController.closesAfter(held: false, clicked: false, showing: .tray) == NotchController.grace)
+        #expect(closes(clicked: true, hovered: false, .player) == nil)
+        #expect(closes(clicked: true, hovered: false, .tray) == nil)
+        #expect(closes(clicked: false, hovered: false, .player) == 3)
+        for spot in [NotchSpot.player, .tray] + activities.map(NotchSpot.activity) {
+            #expect(closes(clicked: false, hovered: true, spot) == NotchController.grace)
+            // Then clicked on to something else, it's as opened with a click.
+            #expect(closes(clicked: true, hovered: true, spot) == closes(clicked: true, hovered: false, spot))
+        }
     }
 
     @Test("A recording's result swiped up goes at once; a recording still going doesn't")
