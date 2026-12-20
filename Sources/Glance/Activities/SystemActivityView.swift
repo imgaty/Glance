@@ -603,8 +603,19 @@ struct SystemActivityView: View {
     /// As numbers are drawn, their digits all as wide as each other: a 1 measured narrower would
     /// leave them too little room.
     static func digitsWidth(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat {
-        ceil((text as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width) + 2
+        // Measured once and kept, as `ClockText` keeps what it writes: the notch asks again and again
+        // as it lays out.
+        let key = "\(size) \(weight.rawValue) \(text)"
+        if let kept = measured.withLock({ $0[key] }) { return kept }
+        let width = ceil((text as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width) + 2
+        measured.withLock {
+            if $0.count > 2000 { $0.removeAll(keepingCapacity: true) }
+            $0[key] = width
+        }
+        return width
     }
+
+    private static let measured = OSAllocatedUnfairLock<[String: CGFloat]>(initialState: [:])
 }
 
 /// How large a device arriving shows, by the notch's height, measured frame by frame from the

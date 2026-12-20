@@ -1,0 +1,51 @@
+//
+//  PointerRedrawTests.swift
+//  GlanceTests
+//
+//  Created by Gaty on 20/12/2026.
+//
+
+import AppKit
+import Combine
+import Foundation
+import Testing
+
+@testable import Glance
+
+/// Moving the pointer about the screen away from the notch changes nothing it draws, so the notch
+/// isn't drawn again on every move: it was, through a call, and lagged (2026-12-20). The notch's
+/// window is never put on screen.
+@MainActor
+@Suite("The pointer moving away from the notch", .serialized)
+struct PointerRedrawTests {
+    @Test("Leaves the notch as it is, and draws nothing again")
+    func noRedraw() async throws {
+        _ = NSApplication.shared
+        let player = NowPlaying.demo(.tour, looksUpSong: false)
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
+        defer { controller.tearDown() }
+        let resting = NotchController.resting(on: screen)
+        // The music has arrived and settled beside the camera.
+        try await Task.sleep(for: .seconds(1))
+        controller.pointerMoved(to: CGPoint(x: resting.centerX, y: screen.frame.maxY - 300))
+        var changes = 0
+        let watching = controller.model.objectWillChange.sink { _ in changes += 1 }
+        defer { watching.cancel() }
+        for step in 0..<50 {
+            controller.pointerMoved(to: CGPoint(x: screen.frame.minX + 40 + CGFloat(step) * 9, y: screen.frame.midY + CGFloat(step % 7)))
+        }
+        #expect(changes == 0)
+    }
+
+    @Test("A call's time and its width are written and measured once, then kept")
+    func keptText() {
+        let text = ClockText.of(3725)
+        #expect(ClockText.of(3725) == text)
+        #expect(ClockText.of(3725, locale: Locale(identifier: "ar-SA")) != text)
+        #expect(ClockText.left(59).hasSuffix(ClockText.of(59)))
+        let width = SystemActivityView.digitsWidth(text, 13, .semibold)
+        #expect(SystemActivityView.digitsWidth(text, 13, .semibold) == width)
+        #expect(SystemActivityView.digitsWidth(text, 15, .semibold) > width)
+    }
+}

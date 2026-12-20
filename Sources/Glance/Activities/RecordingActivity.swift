@@ -1154,12 +1154,18 @@ struct SharingAppButton: View {
         .help(label)
     }
 
-    static func icon(of app: ScreenSharing.App?) -> NSImage {
-        guard let app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundle) else {
-            return NSWorkspace.shared.icon(for: .application)
-        }
-        return NSWorkspace.shared.icon(forFile: url.path)
+    /// Each app's looked up once and kept: the button is drawn again with the rest of the notch.
+    @MainActor static func icon(of app: ScreenSharing.App?) -> NSImage {
+        let bundle = app?.bundle ?? ""
+        if let kept = icons[bundle] { return kept }
+        let icon =
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle).map { NSWorkspace.shared.icon(forFile: $0.path) }
+            ?? NSWorkspace.shared.icon(for: .application)
+        icons[bundle] = icon
+        return icon
     }
+
+    @MainActor private static var icons: [String: NSImage] = [:]
 }
 
 /// Recording, what it's on fades and comes back; counting down or being saved, it stays faded; saved,

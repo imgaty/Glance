@@ -1415,7 +1415,10 @@ final class NotchController {
         if fullScreen, !model.hasCamera, followMenuBar(p) { return }
         let button = alertButton(at: p)
         if model.hoveredButton != button { model.hoveredButton = button }
-        model.pressedAlertButton = alertPress.highlight(over: button, alert: model.alert?.id)
+        // Set only when it changes: each setting redraws the whole notch, and this runs on every move
+        // of the pointer, anywhere on the screen (2026-12-20: the notch lagged through a call).
+        let pressed = alertPress.highlight(over: button, alert: model.alert?.id)
+        if model.pressedAlertButton != pressed { model.pressedAlertButton = pressed }
         // On the closed notch or its bubble once the arrow touches it, as the pointer starts shrinking.
         let touch = model.state == .open ? (notch: false, bubble: false) : touching(at: p)
         switch model.state {
