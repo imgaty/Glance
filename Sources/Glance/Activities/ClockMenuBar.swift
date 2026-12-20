@@ -228,7 +228,7 @@ final class ClockPillCover {
                 if let cover = covers[display] {
                     cover.cover(area, seen: true)
                 } else {
-                    let cover = PillCover(display: display, bounds: bounds, area: area, seen: true, rests: true)
+                    let cover = PillCover(display: display, bounds: bounds, area: area, seen: true)
                     covers[display] = cover
                     cover.start(content: content)
                 }

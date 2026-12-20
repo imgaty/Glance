@@ -63,7 +63,7 @@ final class SharingPillCover {
     /// How long a cover stays over an empty pill, fading out: it was gone 0.8 s after its symbol.
     nonisolated static let fadesWithin: Duration = .seconds(2)
     /// How long a cover stays over a pill showing what isn't covered, in case it's for a moment: a
-    /// picture shows in it about 40 ms, and Glance's own five a second while it covers.
+    /// picture shows in it about 40 ms, and Glance's own as it covers.
     nonisolated static let holds: Duration = .seconds(1)
 
     private var notches = SharingNotches()
@@ -121,7 +121,7 @@ final class SharingPillCover {
         let workspace = NSWorkspace.shared.notificationCenter
         for change in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
             workspace.addObserver(forName: change, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { SharingPillCover.shared.fetchContent() }
+                MainActor.assumeIsolated { SharingPillCover.shared.newSpace() }
             }
         }
         update()
@@ -343,6 +343,13 @@ final class SharingPillCover {
         if began { noPill = [] }
         if began { place(lastBars, allowed: AXIsProcessTrusted() && CGPreflightScreenCaptureAccess(), adding: true) }
         watch(now: began)
+    }
+
+    /// Another Space, or the displays awake: the menu bar's windows are made again, and what's behind a
+    /// pill may be another wallpaper, so each cover takes a picture at once, resting or not.
+    private func newSpace() {
+        fetchContent()
+        covers.values.forEach { $0.pictureNow() }
     }
 
     fileprivate func fetchContent() {
@@ -626,14 +633,13 @@ final class PillCover {
     /// How long since it covered a pill showing something, or since it went up.
     var quiet: Duration { ContinuousClock.now - quietSince }
 
-    /// `rests`: pictured less often once what's behind it stays the same (see `PillPicture`).
-    init(display: CGDirectDisplayID, bounds: CGRect, area: CGRect, seen: Bool, rests: Bool = false) {
+    init(display: CGDirectDisplayID, bounds: CGRect, area: CGRect, seen: Bool) {
         self.display = display
         self.area = area
         self.seen = seen
         let screen = NSScreen.screens.first { $0.displayNumber == display }
         let scale = screen?.backingScaleFactor ?? 2
-        picture = PillPicture(display: display, bounds: bounds, scale: scale, area: area, rests: rests)
+        picture = PillPicture(display: display, bounds: bounds, scale: scale, area: area)
         window = NSPanel(contentRect: BannerCover.flipped(area), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
         // Clicks over the pill stop here (see `ClickStop`).
@@ -720,11 +726,12 @@ final class PillCover {
 }
 
 /// Pictures of what's behind the pill, without the menu bar's windows: the wallpaper it stands on,
-/// taken one after another, five a second, as soon as one's wanted and again as the place changes.
+/// taken one after another, five a second while it moves and every ten seconds once it stays the same,
+/// as soon as one's wanted and again as the place changes.
 /// Still pictures, never a stream: macOS shows a screen being captured in this very pill for as long
 /// as an app streams the screen (see `BannerCover`'s `Mirror`), so a stream would light the pill it
 /// covers, and keep it lit once what it covered had gone. A still opens no such session.
-private final class PillPicture: @unchecked Sendable {
+final class PillPicture: @unchecked Sendable {
     let display: CGDirectDisplayID
     let bounds: CGRect
     let scale: CGFloat
@@ -732,7 +739,6 @@ private final class PillPicture: @unchecked Sendable {
     private var area: CGRect
     private var stopped = false
     private var pictures = 0
-    private let rests: Bool
     private var awake = false
     var show: (@Sendable (CGImage, CGRect) -> Void)?
     var failed: (@Sendable (String) -> Void)?
@@ -740,14 +746,21 @@ private final class PillPicture: @unchecked Sendable {
     /// The soonest a picture is taken after the one before began: a wallpaper moves slowly, and a cover
     /// may stay up for a whole call. A picture takes 35 to 100 ms.
     static let every: Duration = .milliseconds(200)
-    /// And after two alike in a row, for a cover that rests: a timer can run for hours over a wallpaper
-    /// that never moves, and each picture shows for a moment in the pill of an app using the camera.
+    /// And after two alike in a row: a cover can stay up for hours, over a timer or a whole call, over a
+    /// wallpaper that never moves, and each picture shows for a moment in the pill of an app using the
+    /// camera. Five a second, over two displays' pills through a call, kept macOS's privacy indicator
+    /// service busy with a whole core, and the Mac lagged (2026-12-20).
     static let rest: Duration = .seconds(10)
+
+    /// How long after a picture begins till the next is taken: soon, or a while once it's the same as
+    /// the one before.
+    static func pause(after picture: Data?, last: Data?) -> Duration {
+        picture != nil && picture == last ? rest : every
+    }
     /// Pictures that may fail in a row, the last one staying meanwhile, before the cover gives up.
     static let failures = 3
 
-    init(display: CGDirectDisplayID, bounds: CGRect, scale: CGFloat, area: CGRect, rests: Bool) {
-        self.rests = rests
+    init(display: CGDirectDisplayID, bounds: CGRect, scale: CGFloat, area: CGRect) {
         self.display = display
         self.bounds = bounds
         self.scale = scale
@@ -791,11 +804,9 @@ private final class PillPicture: @unchecked Sendable {
                     return true
                 }
                 if wanted { show?(image, area) }
-                if rests {
-                    let data = image.dataProvider?.data as Data?
-                    if data != nil, data == last { pause = Self.rest }
-                    last = data
-                }
+                let data = image.dataProvider?.data as Data?
+                pause = Self.pause(after: data, last: last)
+                last = data
                 failedInARow = 0
             } catch {
                 failedInARow += 1
