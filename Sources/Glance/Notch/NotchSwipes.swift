@@ -138,6 +138,8 @@ final class NotchSwipes: @unchecked Sendable {
                 tracking = CGEvent(source: nil).map { claims($0.location) } ?? false
                 progress = 0
                 if tracking { tell(.began) }
+                // Anywhere else, it's about to slide the desktops.
+                if !tracking { DispatchQueue.main.async { MainActor.assumeIsolated { NotchSpace.mayStartSwitching(surely: true) } } }
                 return tracking ? nil : event
             case Self.changed where tracking:
                 let now = event.getDoubleValueField(Self.progressField)

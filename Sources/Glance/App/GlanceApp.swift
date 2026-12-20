@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ActivityBench.shared.start()
         NotchSwipes.shared.onSwipe = { [notches] motion in notches.swipe(motion) }
         NotchSwipes.shared.start()
+        NotchSpace.staysThroughSwitches()
         Shortcuts.shared.onAction = { [notches] action in notches.perform(action) }
         Shortcuts.shared.register()
         self.statusBar = statusBar

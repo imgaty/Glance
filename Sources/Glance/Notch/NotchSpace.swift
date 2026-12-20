@@ -27,15 +27,94 @@ enum NotchSpace {
     /// into the housing in sight, rather than going under the lock screen as it comes, and swells
     /// under the pointer there; back with the desktop once unlocked (see `ScreenLock`).
     static func aboveLockScreen(_ above: Bool) {
-        guard let calls, let space else { return }
-        calls.setLevel(calls.connection(), space, above ? lockScreenLevel + 1 : desktopLevel)
+        isAboveLockScreen = above
+        setLevel()
+    }
+
+    private static var isAboveLockScreen = false
+    private static var isAboveDesktops = false
+    private(set) static var shownLevel = desktopLevel
+
+    private static func setLevel() {
+        let level = level(aboveLockScreen: isAboveLockScreen, aboveDesktops: isAboveDesktops)
+        guard let calls, let space, level != shownLevel else { return }
+        shownLevel = level
+        calls.setLevel(calls.connection(), space, level)
     }
 
     /// WindowServer's levels for Spaces: the desktop's, and the one loginwindow shows the lock screen
     /// in (`kSLSSpaceAbsoluteLevelScreenLock`, and its log: "screen lock space ... level=300"). It
     /// takes levels up to 600 and turns down anything higher, keeping what the Space had.
-    static let desktopLevel: Int32 = 0
-    static let lockScreenLevel: Int32 = 300
+    nonisolated static let desktopLevel: Int32 = 0
+    nonisolated static let lockScreenLevel: Int32 = 300
+    /// Over every desktop of a display as macOS slides between them, however many it has, and under
+    /// the lock screen.
+    nonisolated static let slidingLevel: Int32 = 200
+
+    nonisolated static func level(aboveLockScreen: Bool, aboveDesktops: Bool) -> Int32 {
+        aboveLockScreen ? lockScreenLevel + 1 : aboveDesktops ? slidingLevel : desktopLevel
+    }
+
+    /// Keeps the notch where it is as macOS slides from one desktop or full-screen app to another.
+    /// For the slide, the Dock lifts each of the display's Spaces to a level of its own, from the
+    /// desktop's up, and the notch goes along with any that's level with its layer or over it. So its
+    /// layer goes above them all, for as long as they slide: kept there, the notch would be over every
+    /// menu, banner and thing being dragged.
+    ///
+    /// Nothing says a slide is starting but the swipe that makes it (see `NotchSwipes`), so after
+    /// whatever comes with one, WindowServer is asked each frame, for a moment, whether it has.
+    static func staysThroughSwitches() {
+        guard !staysThrough else { return }
+        staysThrough = true
+        for notice in spaceNotices {
+            _ = registerNotice?({ _, _, _, _, _ in Task { @MainActor in NotchSpace.mayStartSwitching() } }, notice, nil)
+        }
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { mayStartSwitching() }
+            }
+        }
+    }
+
+    private static var staysThrough = false
+    private static var slideCheck: Timer?
+    /// When to stop waiting for a slide that hasn't started.
+    private static var waitsUntil = Date.distantPast
+    /// A swipe between desktops has begun, so the slide is coming: above them before it starts.
+    private static var expectsSlide = false
+    nonisolated static let startsWithin: TimeInterval = 0.5
+
+    static func mayStartSwitching(surely: Bool = false) {
+        waitsUntil = Date.now + startsWithin
+        if surely { expectsSlide = true }
+        checkSlide()
+        guard slideCheck == nil else { return }
+        let timer = Timer(timeInterval: 1 / 120, repeats: true) { _ in MainActor.assumeIsolated { checkSlide() } }
+        RunLoop.main.add(timer, forMode: .common)
+        slideCheck = timer
+    }
+
+    private static func checkSlide() {
+        let waiting = Date.now < waitsUntil
+        let sliding = NSScreen.screens.contains { isSwitching($0.notchID) }
+        isAboveDesktops = sliding || waiting && expectsSlide
+        setLevel()
+        guard !sliding, !waiting else { return }
+        expectsSlide = false
+        slideCheck?.invalidate()
+        slideCheck = nil
+    }
+
+    /// What WindowServer tells every app as Spaces and their windows change: a window put in a Space
+    /// or taken out, a Space made or gone, and another one shown.
+    private static let spaceNotices: [UInt32] = [1325, 1326, 1327, 1328, 1329, 1401]
+
+    private typealias Notice = @convention(c) (UInt32, UnsafeRawPointer?, Int, UnsafeMutableRawPointer?, Int32) -> Void
+    private typealias RegisterNotice = @convention(c) (Notice, UInt32, UnsafeMutableRawPointer?) -> Int32
+    private static let registerNotice: RegisterNotice? = {
+        guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return nil }
+        return dlsym(skyLight, "SLSRegisterNotifyProc").map { unsafeBitCast($0, to: RegisterNotice.self) }
+    }()
 
     /// The displays, by their identifiers (see `NSScreen.notchID`), whose Space in view is a
     /// full-screen app's, as WindowServer keeps them; none, should it not say.

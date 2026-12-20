@@ -812,6 +812,9 @@
   the waveform hold still.
 - Fixed the cover, the waveform and a bubble's symbol shaking by a hair as the
   pointer moved along the notch.
+- Fixed the notch sliding away with the desktop while moving to another one, or
+  to a full-screen app, and coming back with the next. It stays at the top of
+  the screen.
 
 - Fixed a click on the notch opening the player while the song was paused and
   no longer showed in the notch. It now opens the tray, with the player a swipe

@@ -46,6 +46,21 @@ struct ScreenLockTests {
         #expect(NotchSpace.lockScreenLevel + 1 <= 600)
     }
 
+    @Test("As macOS slides between desktops, over them all and still under the lock screen, then back with the desktop")
+    func sliding() async throws {
+        // The Dock lifts a display's Spaces to 0, 1, 2 and so on, and 16 desktops is the most it makes.
+        #expect(NotchSpace.level(aboveLockScreen: false, aboveDesktops: true) > 32)
+        #expect(NotchSpace.level(aboveLockScreen: false, aboveDesktops: true) < NotchSpace.lockScreenLevel)
+        #expect(NotchSpace.level(aboveLockScreen: true, aboveDesktops: true) > NotchSpace.lockScreenLevel)
+        #expect(NotchSpace.level(aboveLockScreen: false, aboveDesktops: false) == NotchSpace.desktopLevel)
+
+        _ = NSApplication.shared
+        // A swipe that slides nothing, at the last desktop or let go at once, leaves it there no longer.
+        NotchSpace.mayStartSwitching(surely: true)
+        #expect(NotchSpace.shownLevel == NotchSpace.slidingLevel)
+        try await settle("back with the desktop") { NotchSpace.shownLevel == NotchSpace.desktopLevel }
+    }
+
     @Test("Unlocked, no lock screen is left fading out, so the notch goes straight back with the desktop")
     func noLockScreenUnlocked() {
         // Tests run unlocked; loginwindow shows windows only while the lock screen is up or fading out.
