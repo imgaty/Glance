@@ -6,7 +6,7 @@
 //
 
 import AppKit
-import Foundation
+import SwiftUI
 import Testing
 
 @testable import Glance
@@ -61,6 +61,57 @@ struct IslandSwellTests {
         #expect(swell.pressed == IslandSwell(leading: 0, trailing: 0, bottom: swell.bottom))
         let bubble = IslandSwell.bubble(toward: .zero, height: 34.5)
         #expect(isClose(bubble.leading, 1, tolerance: 1e-6) && isClose(bubble.bottom, 1, tolerance: 1e-6))
+    }
+}
+
+/// The notch as it's drawn, the pointer resting on it at one place and another.
+@MainActor
+@Suite("What the closed notch shows holds still under the pointer", .serialized)
+struct StillEndsTests {
+    /// Every point the notch's black covers, however far it leans, and what's lit on it: the two ends
+    /// only, with the black's own edge left out.
+    private func ends(at place: CGPoint?, size: CGSize) throws -> (lit: [UInt8], covered: Int) {
+        let model = NotchModel(closedSize: size, layout: .top, hasCamera: true)
+        model.activityReducesMotion = false
+        model.activity = true
+        model.alert = NotchAlert(kind: .focus, content: .status(symbol: "moon.fill", tint: .indigo, text: "On"), spoken: "On")
+        model.hover(at: place)
+        let renderer = ImageRenderer(
+            content: NotchView(model: model, display: "tests").environmentObject(NowPlaying.demo(.tour, looksUpSong: false))
+                .frame(width: 600, height: 60, alignment: .top).background(.white))
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage), w = image.width, h = image.height
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        try pixels.withUnsafeMutableBytes { raw in
+            let context = try #require(
+                CGContext(
+                    data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        let end = model.metrics(for: .closed).bodyWidth / 2
+        let (near, far) = (Int((300 - end + 8) * 2), Int((300 + end - 8) * 2))
+        var lit: [UInt8] = []
+        for y in 8..<Int((size.height - 4) * 2) { lit += pixels[(y * w + near) * 4..<(y * w + far) * 4] }
+        // How much of the picture the black takes, which is what does follow the pointer.
+        let covered = stride(from: 0, to: pixels.count, by: 4).count { pixels[$0] < 128 }
+        return (lit, covered)
+    }
+
+    @Test("Wherever the pointer is on it, only its black moves: both its ends are drawn on the same pixels")
+    func still() throws {
+        for size in [CGSize(width: 185, height: 32), CGSize(width: 186.5, height: 33), CGSize(width: 190, height: 30)] {
+            let resting = try ends(at: nil, size: size)
+            // The symbol and the word are in the part that's compared.
+            #expect(resting.lit.contains { $0 > 150 && $0 < 255 })
+            for across in stride(from: -1.0, through: 1, by: 0.25) {
+                let leaning = try ends(at: CGPoint(x: across, y: 0.4), size: size)
+                // By a level at most, as the edge of the black is blended in.
+                let moved = zip(leaning.lit, resting.lit).count { abs(Int($0) - Int($1)) > 2 }
+                #expect(moved == 0, "\(size), the pointer at \(across)")
+                #expect(leaning.covered > resting.covered)
+            }
+        }
     }
 }
 

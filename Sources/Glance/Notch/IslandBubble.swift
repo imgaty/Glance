@@ -16,7 +16,7 @@ import SwiftUI
 /// end draws back from it on a neck that thins until it parts, and it runs back into the end as it
 /// goes. Opened from the notch, the notch's end takes it in at once and grows from there; opened
 /// from the bubble, it runs into the notch, which folds to the housing first. The pointer resting on
-/// it swells its outline and leans it toward the pointer, and what's in it moves with it.
+/// it swells its outline and leans it toward the pointer, and what's in it holds still, as on the notch.
 /// With Reduce Motion on, it fades in and out where it rests. VoiceOver names it, and opens it as a
 /// click does.
 struct IslandBubble: View {
@@ -55,6 +55,8 @@ struct IslandBubble: View {
     let hidden: Bool
     /// How far its outline reaches past its circle under the pointer (see `IslandSwell`).
     var swell = IslandSwell.zero
+    /// How far the notch's own swell pushes it along.
+    var push: CGFloat = 0
     var toolMotion = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandExpansionMotion) private var expansionMotion
@@ -120,6 +122,8 @@ struct IslandBubble: View {
             if !reduceMotion {
                 BubbleBlend(out: out, span: span / h, width: w / h)
                     .animation(motion, value: out)
+                    .offset(x: push)
+                    .animation(NotchMotion.hover, value: push)
             }
             ZStack {
                 Capsule().fill(.black)
@@ -133,6 +137,9 @@ struct IslandBubble: View {
                         .offset(x: (swell.trailing - swell.leading) / 2)
                         .animation(NotchMotion.hover, value: swell)
                     }
+                    // And pushed along by the notch's. What it shows holds still, as on the notch.
+                    .offset(x: push)
+                    .animation(NotchMotion.hover, value: push)
                 ZStack {
                     switch kept {
                     case .timer(let timer): TimerRing(state: timer, height: h)
@@ -180,9 +187,6 @@ struct IslandBubble: View {
                 }
                 .modifier(BubbleGlyph(out: reduceMotion ? 1 : out))
                 .animation(motion, value: out)
-                // In the middle of its outline as it leans and swells, as the notch's is.
-                .offset(x: (swell.trailing - swell.leading) / 2, y: swell.bottom / 2)
-                .animation(NotchMotion.hover, value: swell)
                 .animation(Animation.easeOut(duration: 0.1).paced) { $0.opacity(hidden ? 0 : 1) }
             }
             .frame(width: w, height: h)
@@ -212,9 +216,6 @@ struct IslandBubble: View {
                 } else if shown, !hidden, let airdrop {
                     Color.clear
                         .accessibilityElement()
-                // In the middle of its outline as it leans and swells, as the notch's is.
-                .offset(x: (swell.trailing - swell.leading) / 2, y: swell.bottom / 2)
-                .animation(NotchMotion.hover, value: swell)
                         .accessibilityLabel(ExpandedAirDropView.spoken(airdrop))
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction(.default, open)

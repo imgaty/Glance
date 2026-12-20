@@ -1560,25 +1560,25 @@ struct NotchView: View {
         .offset(x: -reach / 2)
         .modifier(SteppedFrame(width: m.bodyWidth + reach, height: m.height, corners: model.corners, least: model.collapsed ? .zero : model.closedSize))
         .coordinateSpace(.named(Self.bodySpace))
-        // Swollen under the pointer, the outline reaches past what's in it, which stays where it is.
-        .modifier(SteppedOutline(swell: outline))
+        // Swollen under the pointer, the outline reaches past what's in it, which keeps its frame and
+        // its place: only what's drawn behind it and where it's cut off reach out with the outline.
         // Spotlight's glass brings its own black layer, so this one would darken it twice; closed,
         // with no glass, it's what keeps the notch black. Gradient glass switched, it goes late and
         // comes back early, so the top is never lighter on the way (see `switchGradient`); in
         // Settings' pictures, it goes as Spotlight's look comes in.
         .background(alignment: .top) {
             shade.opacity(1 - visible * (thumbnail ? gradient : shadeGone))
+                .modifier(SteppedOutline(swell: outline))
         }
         .environment(\.demoPointer, model.demoPointer)
         // Stretched sideways, what's in it stretches with it, staying where it is.
         // Pulled down, too, what's in it stretches with it.
         // Less than the notch does, so it gives a little rather than stretching as far.
         .scaleEffect(contentStretch(m), anchor: .top)
-        .clipShape(shape)
+        .clipShape(SwollenShape(shape: shape, swell: outline))
         // The second activity, detached off the notch's trailing end. Behind the notch, so in its
-        // end, all of it is hidden there, under what the notch shows. Where the notch leans, it's
-        // from the outline's middle; the notch's swell pushes it along.
-        .background(alignment: .top) { bubble(m).offset(x: -reach / 2 - (outline.trailing - outline.leading) / 2 + model.bubblePush) }
+        // end, all of it is hidden there, under what the notch shows.
+        .background(alignment: .top) { bubble(m).offset(x: -reach / 2) }
         .background {
             ZStack {
                 if thumbnail && fades {
@@ -1608,11 +1608,13 @@ struct NotchView: View {
                 shape.fill(.black.opacity(tintsGlass && !tinted ? visible : 0))
                     .animation(Self.fade(in: tintsGlass), value: tintsGlass)
             }
+            .modifier(SteppedOutline(swell: outline))
         }
         // Open, it casts a soft shadow, as the Mac's island's open views do; closed, none.
-        .background { OpenShadow(shape: shape, height: m.height, restingHeight: closed.height, shown: isOpen, blurs: !thumbnail && !accessibility.opaque) }
-        // Room on the far side for the outline's lean, so the notch's own frame stays in the middle.
-        .modifier(SteppedOutline(swell: outline, balancing: true))
+        .background {
+            OpenShadow(shape: shape, height: m.height, restingHeight: closed.height, shown: isOpen, blurs: !thumbnail && !accessibility.opaque)
+                .modifier(SteppedOutline(swell: outline))
+        }
         // Pushed up, the open notch shrinks a little as a whole, so nothing in it is cut off.
         .scaleEffect(model.activityFolded ? 1 : 1 + min(model.stretch, 0) * 0.005, anchor: .top)
         // The housing travels through the display edge without changing its shape.
@@ -1714,7 +1716,7 @@ struct NotchView: View {
             notchEnd: model.state != .open ? m.bodyWidth / 2 - m.fold : beside ? m.bodyWidth / 2 : restingEnd,
             travel: beside ? IslandBubble.clearance(flare: m.flare, height: model.closedSize.height) - model.closedSize.height * IslandBubble.gap : 0,
             hidden: (model.state == .open && !beside) || model.activityFolded,
-            swell: model.bubbleOutline, toolMotion: model.toolPresentation)
+            swell: model.bubbleOutline, push: model.bubblePush, toolMotion: model.toolPresentation)
     }
 
     /// Keep each activity's closed pose mounted, so the notch's own transaction moves it.
@@ -2356,27 +2358,45 @@ private struct SteppedFrame: ViewModifier, Animatable {
 }
 
 /// The outline's swell, laid out afresh at every step as it animates, as the notch's frame is, so
-/// the glass behind it swells with it. Inside, room at the ends and the bottom of what's in the
-/// notch, which stays where it is: only the black follows the pointer (the user, 2026-12-08: "only
-/// the black background should follow, the leading and trailing should stay fixed"); balancing, as
-/// much again on the other side, so the notch's own frame stays in the middle however the outline
-/// leans.
+/// the glass behind it swells with it: what's drawn behind the notch's contents reaches past them by
+/// it. They keep their own frame, so they stay where they are: only the black follows the pointer
+/// (the user, 2026-12-08: "only the black background should follow, the leading and trailing should
+/// stay fixed"). Inside a frame that grew with the outline and gave it back on the other side, they
+/// were rounded to another point with every step of it, and jittered (2026-12-20).
 private struct SteppedOutline: ViewModifier, Animatable {
     var swell: IslandSwell
-    var balancing = false
 
-    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(swell.leading, AnimatablePair(swell.trailing, swell.bottom)) }
-        set { swell = IslandSwell(leading: newValue.first, trailing: newValue.second.first, bottom: newValue.second.second) }
+    var animatableData: IslandSwell.Steps {
+        get { swell.steps }
+        set { swell = IslandSwell(steps: newValue) }
     }
 
     func body(content: Content) -> some View {
-        let (leading, trailing, bottom) = (max(swell.leading, 0), max(swell.trailing, 0), max(swell.bottom, 0))
-        if balancing {
-            content.padding(.leading, trailing).padding(.trailing, leading)
-        } else {
-            content.padding(.leading, leading).padding(.trailing, trailing).padding(.bottom, bottom)
+        content
+            .padding(.leading, -max(swell.leading, 0))
+            .padding(.trailing, -max(swell.trailing, 0))
+            .padding(.bottom, -max(swell.bottom, 0))
+    }
+}
+
+/// The notch's shape reaching past the frame it's given by the outline's swell, to cut off what's in
+/// it, which keeps that frame (see `SteppedOutline`).
+private struct SwollenShape: Shape {
+    var shape: NotchShape
+    var swell: IslandSwell
+
+    var animatableData: AnimatablePair<NotchShape.AnimatableData, IslandSwell.Steps> {
+        get { AnimatablePair(shape.animatableData, swell.steps) }
+        set {
+            shape.animatableData = newValue.first
+            swell = IslandSwell(steps: newValue.second)
         }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let (leading, trailing) = (max(swell.leading, 0), max(swell.trailing, 0))
+        return shape.path(
+            in: CGRect(x: rect.minX - leading, y: rect.minY, width: rect.width + leading + trailing, height: rect.height + max(swell.bottom, 0)))
     }
 }
 

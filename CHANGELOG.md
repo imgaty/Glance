@@ -810,6 +810,8 @@
 - Changed what the closed notch shows to stay where it is as the notch swells
   and leans toward the pointer: only the black follows it, and the cover and
   the waveform hold still.
+- Fixed the cover, the waveform and a bubble's symbol shaking by a hair as the
+  pointer moved along the notch.
 
 - Fixed a click on the notch opening the player while the song was paused and
   no longer showed in the notch. It now opens the tray, with the player a swipe

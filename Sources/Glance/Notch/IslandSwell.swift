@@ -5,7 +5,7 @@
 //  Created by Gaty on 25/11/2026.
 //
 
-import CoreGraphics
+import SwiftUI
 
 /// How far the notch's outline reaches past its resting shape on each side, with what's in it
 /// staying where it is: the pointer resting on it swells it, leaning toward where the pointer is, as
@@ -55,6 +55,18 @@ struct IslandSwell: Equatable {
 
     /// Pressed, it lets go of its width and keeps its height, as a button gives under a finger.
     var pressed: IslandSwell { IslandSwell(leading: 0, trailing: 0, bottom: bottom) }
+
+    /// What a view animates it by.
+    typealias Steps = AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>
+    var steps: Steps { AnimatablePair(leading, AnimatablePair(trailing, bottom)) }
+
+    init(leading: CGFloat = 0, trailing: CGFloat = 0, bottom: CGFloat = 0) {
+        (self.leading, self.trailing, self.bottom) = (leading, trailing, bottom)
+    }
+
+    init(steps: Steps) {
+        self.init(leading: steps.first, trailing: steps.second.first, bottom: steps.second.second)
+    }
 
     /// How much wider it is, all told.
     var across: CGFloat { leading + trailing }
