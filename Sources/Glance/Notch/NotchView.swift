@@ -1132,16 +1132,16 @@ extension NotchModel {
         let straight = opensStraight
         if straight { coverBubble() }
         changeActivityPresentation(animation: Self.activityExpansionMotion, opensDirectly: straight, onCollapse: onCollapse) {
-            state = .open
-            pressed = false
-            bubblePressed = false
-            stretch = 0
-            lean = 0
-            pageStretch = 0
-            pop = false
-            bubbleReach = 0
-            hoverPlace = nil
-            bubbleHoverPlace = nil
+            change(\.state, to: .open)
+            change(\.pressed, to: false)
+            change(\.bubblePressed, to: false)
+            change(\.stretch, to: 0)
+            change(\.lean, to: 0)
+            change(\.pageStretch, to: 0)
+            change(\.pop, to: false)
+            change(\.bubbleReach, to: 0)
+            change(\.hoverPlace, to: nil)
+            change(\.bubbleHoverPlace, to: nil)
         }
     }
 
@@ -1205,17 +1205,17 @@ extension NotchModel {
             // Normalize the closed destination inside the same transaction as its geometry.
             let reduced = activityReducesMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             withAnimation(reduced ? nil : IslandMotion.fold) {
-                state = .closed
+                change(\.state, to: .closed)
                 collapsed = true
-                hoverPlace = nil
-                bubbleHoverPlace = nil
-                pressed = false
-                stretch = 0
-                lean = 0
-                pageStretch = 0
-                alertExtended = false
-                bubbleHovered = false
-                bubblePressed = false
+                change(\.hoverPlace, to: nil)
+                change(\.bubbleHoverPlace, to: nil)
+                change(\.pressed, to: false)
+                change(\.stretch, to: 0)
+                change(\.lean, to: 0)
+                change(\.pageStretch, to: 0)
+                change(\.alertExtended, to: false)
+                change(\.bubbleHovered, to: false)
+                change(\.bubblePressed, to: false)
                 cancelActivityTransition()
             }
             return
@@ -1225,11 +1225,11 @@ extension NotchModel {
             return
         }
         changeActivityPresentation(animation: IslandMotion.fold, opensDirectly: closesStraight) {
-            state = .closed
-            stretch = 0
-            lean = 0
-            pageStretch = 0
-            bubbleReach = 0
+            change(\.state, to: .closed)
+            change(\.stretch, to: 0)
+            change(\.lean, to: 0)
+            change(\.pageStretch, to: 0)
+            change(\.bubbleReach, to: 0)
         }
     }
 

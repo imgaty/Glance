@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
 
 /// Activity presentation changes pass through the housing; tools retain direct navigation.
@@ -161,11 +162,25 @@ extension NotchModel {
         return alert == nil && !collapsed && !entering && !switching && !(musicShown && pop)
     }
 
+    /// Where the notch takes the pointer may have changed: it opened or closed, or folded or grew on
+    /// the way. Said before the value changes, as published values are.
+    var placeChanges: AnyPublisher<Void, Never> {
+        Publishers.CombineLatest3($activityFolded, $activityOpening, $state.map { $0 == .open }.removeDuplicates())
+            .dropFirst().map { _ in }.eraseToAnyPublisher()
+    }
+
+    /// Sets a value only if it changes. Every set has the whole notch worked out again, changed or
+    /// not, all of it before the first frame: opening the player set 29, most of them as they were,
+    /// and held the notch still as it was clicked (2026-12-21).
+    func change<Value: Equatable>(_ key: ReferenceWritableKeyPath<NotchModel, Value>, to value: Value) {
+        if self[keyPath: key] != value { self[keyPath: key] = value }
+    }
+
     /// Where it all rests: the bubble out where it belongs, or kept in a moment more to bud off.
     private func restoreActivityDestination(buds: Bool = false) {
-        bubbleReach = 0
-        bubbleMerged = (state == .open && !openedFromBubble) || (buds && bubbleRests)
-        if state != .open { openedFromBubble = false }
+        change(\.bubbleReach, to: 0)
+        change(\.bubbleMerged, to: (state == .open && !openedFromBubble) || (buds && bubbleRests))
+        if state != .open { change(\.openedFromBubble, to: false) }
     }
 
     /// The player and the tray open on the island's spring. Opened from the notch with music beside
@@ -180,9 +195,8 @@ extension NotchModel {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
-            cancelActivityTransition()
-            toolPresentation = true
-            openedFromBubble = origin
+            cancelActivityTransition(forTools: true)
+            change(\.openedFromBubble, to: origin)
         }
         if !folds, !reduced { coverBubble() }
         let request = activityTransitionID
@@ -193,13 +207,13 @@ extension NotchModel {
             return
         }
         withAnimation(NotchMotion.fold) {
-            activityFolded = true
-            bubbleMerged = true
-            bubbleReach = 0
-            pressed = false
-            bubblePressed = false
-            hoverPlace = nil
-            bubbleHoverPlace = nil
+            change(\.activityFolded, to: true)
+            change(\.bubbleMerged, to: true)
+            change(\.bubbleReach, to: 0)
+            change(\.pressed, to: false)
+            change(\.bubblePressed, to: false)
+            change(\.hoverPlace, to: nil)
+            change(\.bubbleHoverPlace, to: nil)
         }
         let clock = ContinuousClock()
         let pace = max(NotchMotion.pace, 0.01)
@@ -222,15 +236,15 @@ extension NotchModel {
 
     private func revealTools(reduced: Bool, buds: Bool = false) {
         withAnimation(reduced ? nil : ToolMotion.open) {
-            state = .open
-            activityFolded = false
-            pressed = false
-            bubblePressed = false
-            hoverPlace = nil
-            bubbleHoverPlace = nil
-            pop = false
-            bubbleMerged = !openedFromBubble || (buds && bubbleRests)
-            bubbleReach = 0
+            change(\.state, to: .open)
+            change(\.activityFolded, to: false)
+            change(\.pressed, to: false)
+            change(\.bubblePressed, to: false)
+            change(\.hoverPlace, to: nil)
+            change(\.bubbleHoverPlace, to: nil)
+            change(\.pop, to: false)
+            change(\.bubbleMerged, to: !openedFromBubble || (buds && bubbleRests))
+            change(\.bubbleReach, to: 0)
         }
     }
 
@@ -246,16 +260,15 @@ extension NotchModel {
         let pace = max(NotchMotion.pace, 0.01)
         let started = clock.now
         withAnimation(reduced ? nil : folds ? NotchMotion.fold : ToolMotion.close) {
-            cancelActivityTransition()
-            toolPresentation = true
-            state = .closed
-            stretch = 0
-            lean = 0
-            pageStretch = 0
-            bubbleReach = 0
-            activityFolded = folds
-            openedFromBubble = false
-            bubbleMerged = !reduced && second != nil
+            cancelActivityTransition(forTools: true)
+            change(\.state, to: .closed)
+            change(\.stretch, to: 0)
+            change(\.lean, to: 0)
+            change(\.pageStretch, to: 0)
+            change(\.bubbleReach, to: 0)
+            change(\.activityFolded, to: folds)
+            change(\.openedFromBubble, to: false)
+            change(\.bubbleMerged, to: !reduced && second != nil)
         }
         guard !reduced else { return }
         if !folds { settleArrival(from: openHeight, at: started) }
@@ -282,14 +295,14 @@ extension NotchModel {
     }
 
     /// Teardown invalidates the delayed opening as well as cancelling its sleep.
-    func cancelActivityTransition() {
+    func cancelActivityTransition(forTools tools: Bool = false) {
         activityTransitionTask?.cancel()
         activityTransitionTask = nil
         advanceActivityTransition()
-        toolPresentation = false
-        activityFolded = false
-        activityOpening = false
-        activityReturnsInline = false
+        change(\.toolPresentation, to: tools)
+        change(\.activityFolded, to: false)
+        change(\.activityOpening, to: false)
+        change(\.activityReturnsInline, to: false)
         restoreActivityDestination()
     }
 

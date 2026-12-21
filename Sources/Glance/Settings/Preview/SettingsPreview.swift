@@ -50,7 +50,7 @@ final class SettingsPreview: ObservableObject {
         model.lyricsWidth = 170
         model.openBubble = { [weak self] in self?.open(fromBubble: true) }
         model.openNotch = { [weak self] in self?.open(fromBubble: false) }
-        motionWatch = model.$activityFolded.combineLatest(model.$activityOpening).dropFirst().sink { [weak self] _ in
+        motionWatch = model.placeChanges.sink { [weak self] _ in
             // Published sends before its value changes. Reuse the real pointer's last position
             // after the phase commits, without treating the shrinking shape as a pointer exit.
             DispatchQueue.main.async {

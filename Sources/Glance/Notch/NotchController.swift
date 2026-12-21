@@ -573,7 +573,7 @@ final class NotchController {
             }
         }
         menuWatches = [
-            model.$activityFolded.combineLatest(model.$activityOpening).dropFirst().sink { [weak self] _ in
+            model.placeChanges.sink { [weak self] _ in
                 // Published sends before its value changes; hit regions follow the committed phase.
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { self?.pointerMoved(to: NSEvent.mouseLocation) }
@@ -1898,24 +1898,24 @@ final class NotchController {
         still.disablesAnimations = true
         withTransaction(still) {
             // What an announcement folded away for shows in the open notch.
-            if model.alert == nil { model.switching = false }
+            if model.alert == nil { model.change(\.switching, to: false) }
             if model.chosenLayout != PlayerLayout.current {
                 relayoutTask?.cancel()
                 model.use(PlayerLayout.current)
             }
-            model.alertExtended = false
+            model.change(\.alertExtended, to: false)
             // A new song announced ahead of its place opens its player as the bubble it goes back to
             // would, through the housing, the notch's own activity budding off beside it.
-            model.openedFromBubble = (model.bubbleHovered && model.detached != nil) || (page == .player && expansion == nil && model.songAnnouncedAhead)
+            model.change(\.openedFromBubble, to: (model.bubbleHovered && model.detached != nil) || (page == .player && expansion == nil && model.songAnnouncedAhead))
             // Keep the resting footprint until the shared collapse begins.
-            model.bubbleReach = 0
-            model.bubbleHovered = false
-            model.expanded = page == .player && !forDrop && !holds.contains(.keyboard) ? expansion : nil
-            model.page = page
-            model.pageStretch = 0
+            model.change(\.bubbleReach, to: 0)
+            model.change(\.bubbleHovered, to: false)
+            model.change(\.expanded, to: page == .player && !forDrop && !holds.contains(.keyboard) ? expansion : nil)
+            model.change(\.page, to: page)
+            model.change(\.pageStretch, to: 0)
             if !forDrop {
-                model.dropping = false
-                model.dropTarget = nil
+                model.change(\.dropping, to: false)
+                model.change(\.dropTarget, to: nil)
             }
         }
         // Opened with a click, the player and the tray stay open until a click outside them, as the

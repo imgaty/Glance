@@ -49,6 +49,28 @@ struct PointerRedrawTests {
         #expect(SystemActivityView.digitsWidth(text, 15, .semibold) > width)
     }
 
+    @Test("Opening and closing the player set only what changes, and each has the pointer looked at again")
+    func openingSetsOnlyChanges() {
+        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
+        model.activityReducesMotion = false
+        model.activity = true
+        var sets = 0, looks = 0
+        let watches = [model.objectWillChange.sink { sets += 1 }, model.placeChanges.sink { looks += 1 }]
+        defer { watches.forEach { $0.cancel() } }
+        for _ in 0..<2 {
+            (sets, looks) = (0, 0)
+            model.open()
+            #expect(model.state == .open)
+            #expect(sets <= 3, "\(sets) values set to open")
+            #expect(looks > 0)
+            (sets, looks) = (0, 0)
+            model.close()
+            #expect(model.state == .closed)
+            #expect(sets <= 3, "\(sets) values set to close")
+            #expect(looks > 0)
+        }
+    }
+
     @Test("The activities' order, kept between changes, follows each one starting, ending and swiped away")
     func keptOrder() {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
