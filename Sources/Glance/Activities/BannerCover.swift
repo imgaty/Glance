@@ -62,7 +62,7 @@ final class BannerCover {
 
     private var started = false
     private var wanted = false
-    private var process: Process?
+    private var reader: LogFeed.Reader?
     private var restart: Task<Void, Never>?
     /// What ScreenCaptureKit knows of the screen, fetched ahead, as it takes a while.
     private var content: SCShareableContent?
@@ -143,17 +143,9 @@ final class BannerCover {
     }
 
     private func launch() {
-        guard wanted, process == nil else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = ["stream", "--style", "ndjson", "--predicate", Self.predicate]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
+        guard wanted, reader == nil else { return }
         let buffer = LogLines()
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
+        let reader = LogFeed.shared.read(.banners) { chunk in
             let messages = buffer.lines(adding: chunk).compactMap(Self.message)
             let up = messages.compactMap(Self.up).last
             defer { if let up { DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.shows(up.banner, up.name) } } } }
@@ -166,33 +158,23 @@ final class BannerCover {
                     if renewed { BannerCover.shared.renew() }
                 }
             }
+        } ended: {
+            BannerCover.shared.ended()
         }
-        process.terminationHandler = { _ in
-            pipe.fileHandleForReading.readabilityHandler = nil
-            DispatchQueue.main.async { MainActor.assumeIsolated { BannerCover.shared.ended() } }
-        }
-        do {
-            try process.run()
-        } catch {
-            pipe.fileHandleForReading.readabilityHandler = nil
-            scheduleRestart()
-            return
-        }
-        self.process = process
+        guard let reader else { return scheduleRestart() }
+        self.reader = reader
         Self.log.notice("Following audioaccessoryd's banners")
     }
 
     private func end() {
         restart?.cancel()
-        let process = self.process
-        self.process = nil
-        process?.terminate()
+        reader?.stop()
+        reader = nil
     }
 
     /// log stopped on its own: it's started again, as banners would go uncovered meanwhile.
     private func ended() {
-        guard process?.isRunning != true else { return }
-        process = nil
+        reader = nil
         scheduleRestart()
     }
 

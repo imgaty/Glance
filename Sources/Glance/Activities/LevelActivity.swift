@@ -141,7 +141,7 @@ final class LevelWatch {
     nonisolated static let predicate =
         #"process == "ControlCenter" AND (\#(presented) OR "# + LevelKind.allCases.map { #"eventMessage BEGINSWITH "Did activate assertion for \#($0.banner)(""# }.joined(separator: " OR ") + ")"
 
-    private var stream: Process?
+    private var reader: LogFeed.Reader?
     private var retry: Task<Void, Never>?
     private var settle: Task<Void, Never>?
     private var started = false
@@ -170,47 +170,28 @@ final class LevelWatch {
     }
 
     private func launch() {
-        guard stream == nil else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = ["stream", "--style", "ndjson", "--predicate", Self.predicate]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
+        guard reader == nil else { return }
         let lines = LogLines()
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            guard !data.isEmpty else {
-                handle.readabilityHandler = nil
-                return
-            }
+        reader = LogFeed.shared.read(.levels) { data in
             let said = lines.take(data).compactMap(Self.said)
             guard !said.isEmpty else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { for line in said { LevelWatch.shared.took(line) } } }
+        } ended: {
+            LevelWatch.shared.ended()
         }
-        process.terminationHandler = { _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { LevelWatch.shared.ended(process) } }
-        }
-        do {
-            try process.run()
-            stream = process
-            Self.log.notice("Following Control Center's level banners")
-        } catch {
-            scheduleRetry()
-        }
+        guard reader != nil else { return scheduleRetry() }
+        Self.log.notice("Following Control Center's level banners")
     }
 
     private func end() {
         retry?.cancel()
-        let process = stream
-        stream = nil
-        process?.terminate()
+        reader?.stop()
+        reader = nil
     }
 
     /// log stopped by itself: started again in a moment, while it's wanted.
-    private func ended(_ process: Process) {
-        guard stream === process else { return }
-        stream = nil
+    private func ended() {
+        reader = nil
         scheduleRetry()
     }
 

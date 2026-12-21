@@ -137,6 +137,7 @@ struct FocusStateLine: Equatable, Sendable {
     let previous: Mode?
 
     static let prefix = "Delivering state update:"
+    static let predicate = #"process == "donotdisturbd" AND eventMessage BEGINSWITH "\#(prefix)""#
 
     static func read(_ message: String) -> FocusStateLine? {
         guard message.hasPrefix(prefix) else { return nil }
@@ -210,11 +211,10 @@ final class FocusWatch: @unchecked Sendable {
     private var onChange: (@MainActor @Sendable (FocusChange) -> Void)?
     private var generation: UInt64 = 0
     @MainActor private var following: Task<Void, Never>?
-    /// `log stream`, following the service's state lines, and when to try it again after it ended
+    /// The log, read for the service's state lines, and when to try it again after it ended
     /// soon after starting, as it does for an account that isn't an administrator.
-    @MainActor private var stream: Process?
+    @MainActor private var reader: LogFeed.Reader?
     @MainActor private var streamRetry = Date.distantPast
-    @MainActor private var quitting: NSObjectProtocol?
     @MainActor private var follower = FocusModeFollower()
     /// The last change told, so the banner and the log don't both tell it.
     @MainActor private var told: (change: FocusChange, at: Date)?
@@ -269,51 +269,21 @@ final class FocusWatch: @unchecked Sendable {
     /// Follows the service's state lines in the system log, from now on, if it isn't already.
     @MainActor
     private func followLog() {
-        guard lock.withLock({ onChange != nil }), stream == nil, Date.now >= streamRetry else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = [
-            "stream", "--style", "ndjson",
-            "--predicate", "process == \"donotdisturbd\" AND eventMessage BEGINSWITH \"\(FocusStateLine.prefix)\"",
-        ]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
+        guard lock.withLock({ onChange != nil }), reader == nil, Date.now >= streamRetry else { return }
         let lines = LogLines()
-        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty else {
-                handle.readabilityHandler = nil
-                return
-            }
+        let started = Date.now
+        reader = LogFeed.shared.read(.focus) { [weak self] data in
             for message in lines.take(data) {
                 guard let line = FocusStateLine.read(message) else { continue }
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.took(line) } }
             }
+        } ended: { [weak self] in
+            guard let self else { return }
+            self.reader = nil
+            // Ended right away: not allowed, or not there. Try again in a while.
+            if Date.now.timeIntervalSince(started) < 5 { self.streamRetry = .now + 60 }
         }
-        let started = Date.now
-        process.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.stream = nil
-                    // Ended right away: not allowed, or not there. Try again in a while.
-                    if Date.now.timeIntervalSince(started) < 5 { self.streamRetry = .now + 60 }
-                }
-            }
-        }
-        do {
-            try process.run()
-            stream = process
-        } catch {
-            streamRetry = .now + 60
-        }
-        // Not left running past Glance.
-        if quitting == nil {
-            quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.stream?.terminate() }
-            }
-        }
+        if reader == nil { streamRetry = .now + 60 }
     }
 
     @MainActor
@@ -336,8 +306,8 @@ final class FocusWatch: @unchecked Sendable {
     func stop() {
         following?.cancel()
         following = nil
-        stream?.terminate()
-        stream = nil
+        reader?.stop()
+        reader = nil
         lock.withLock {
             onChange = nil
             generation &+= 1

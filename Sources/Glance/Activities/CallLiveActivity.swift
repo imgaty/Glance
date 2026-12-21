@@ -56,7 +56,7 @@ final class CallLiveActivity {
     }
 
     /// The system log's lines on calls, followed while the notch shows calls.
-    private var stream: Process?
+    private var reader: LogFeed.Reader?
     private var following = false
     /// Whether the notch shows calls. One under way as they're left to the menu bar is still followed,
     /// to its end.
@@ -123,8 +123,8 @@ final class CallLiveActivity {
 
     private func stopFollowing() {
         following = false
-        stream?.terminate()
-        stream = nil
+        reader?.stop()
+        reader = nil
         partial = ""
         heardStatus = nil
         dialled = nil
@@ -285,37 +285,19 @@ final class CallLiveActivity {
     }
 
     private func followStatus() {
-        guard stream == nil, following else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = ["stream", "--style", "ndjson", "--predicate", Self.predicate]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
+        guard reader == nil, following else { return }
+        reader = LogFeed.shared.read(.calls) { data in
+            guard let text = String(data: data, encoding: .utf8) else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { CallLiveActivity.shared.heard(text) } }
-        }
-        // Should it stop, as when the log's own service starts again, it's started again.
-        process.terminationHandler = { stopped in
+        } ended: {
+            // Should it stop, as when the log's own service starts again, it's started again.
+            CallLiveActivity.shared.reader = nil
+            CallLiveActivity.shared.partial = ""
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                MainActor.assumeIsolated { CallLiveActivity.shared.restart(after: stopped) }
+                MainActor.assumeIsolated { CallLiveActivity.shared.followStatus() }
             }
         }
-        do {
-            try process.run()
-            stream = process
-        } catch {
-            Self.log.error("Call status can't be followed: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    private func restart(after stopped: Process) {
-        guard stream === stopped else { return }
-        stream = nil
-        partial = ""
-        followStatus()
+        if reader == nil { Self.log.error("Call status can't be followed") }
     }
 
     /// The log's lines, as they come.

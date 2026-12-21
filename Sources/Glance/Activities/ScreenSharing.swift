@@ -143,7 +143,7 @@ final class ScreenSharingWatch: ObservableObject {
     private var started = false
     private var wanted = false
     private var benching = false
-    private var process: Process?
+    private var reader: LogFeed.Reader?
     private var restart: Task<Void, Never>?
     private var clock: Timer?
     /// Lines heard live since the stream started, after which what the history says is old.
@@ -184,9 +184,8 @@ final class ScreenSharingWatch: ObservableObject {
     private func stop() {
         wanted = false
         restart?.cancel()
-        let process = self.process
-        self.process = nil
-        process?.terminate()
+        reader?.stop()
+        reader = nil
         clock?.invalidate()
         clock = nil
         tracker = SharingTracker()
@@ -194,21 +193,13 @@ final class ScreenSharingWatch: ObservableObject {
     }
 
     private func launch() {
-        guard wanted, process == nil else { return }
+        guard wanted, reader == nil else { return }
         generation += 1
         let generation = self.generation
         heardLive = false
         tracker = SharingTracker()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = ["stream", "--style", "ndjson", "--predicate", Self.predicate]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
         let lines = LogLines()
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
+        let reader = LogFeed.shared.read(.capture) { chunk in
             let messages = lines.lines(adding: chunk).compactMap(Self.message)
             guard !messages.isEmpty else { return }
             DispatchQueue.main.async {
@@ -216,19 +207,11 @@ final class ScreenSharingWatch: ObservableObject {
                     for message in messages { ScreenSharingWatch.shared.heard(message.text, at: .now, generation: generation, live: true) }
                 }
             }
+        } ended: {
+            ScreenSharingWatch.shared.ended(generation)
         }
-        process.terminationHandler = { _ in
-            pipe.fileHandleForReading.readabilityHandler = nil
-            DispatchQueue.main.async { MainActor.assumeIsolated { ScreenSharingWatch.shared.ended(generation) } }
-        }
-        do {
-            try process.run()
-        } catch {
-            pipe.fileHandleForReading.readabilityHandler = nil
-            scheduleRestart()
-            return
-        }
-        self.process = process
+        guard let reader else { return scheduleRestart() }
+        self.reader = reader
         Self.log.notice("Following Control Center's list of what captures the screen")
         readHistory(generation)
     }
@@ -260,8 +243,8 @@ final class ScreenSharingWatch: ObservableObject {
     }
 
     private func ended(_ generation: Int) {
-        guard generation == self.generation, process?.isRunning != true else { return }
-        process = nil
+        guard generation == self.generation else { return }
+        reader = nil
         scheduleRestart()
     }
 

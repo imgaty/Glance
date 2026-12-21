@@ -76,7 +76,7 @@ final class SharingPillCover {
     /// Control Center's list followed, while the microphone's pill is covered (see `coversMicrophone`).
     private var started = false
     private var following = false
-    private var process: Process?
+    private var reader: LogFeed.Reader?
     private var restart: Task<Void, Never>?
     private var generation = 0
     private var capture = Capture()
@@ -287,48 +287,31 @@ final class SharingPillCover {
     private func unfollow() {
         following = false
         restart?.cancel()
-        let process = self.process
-        self.process = nil
-        process?.terminate()
+        reader?.stop()
+        reader = nil
         capture = Capture()
     }
 
     private func follow() {
-        guard following, process == nil else { return }
+        guard following, reader == nil else { return }
         generation += 1
         let generation = self.generation
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = ["stream", "--style", "ndjson", "--predicate", ScreenSharingWatch.predicate]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
         let lines = LogLines()
         let own = Self.own
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
+        let reader = LogFeed.shared.read(.capture) { chunk in
             let captures = lines.lines(adding: chunk).compactMap(ScreenSharingWatch.message).compactMap { Self.capture(in: $0.text, own: own) }
             guard let last = captures.last else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { SharingPillCover.shared.heard(last, generation: generation) } }
+        } ended: {
+            SharingPillCover.shared.ended(generation)
         }
-        process.terminationHandler = { _ in
-            pipe.fileHandleForReading.readabilityHandler = nil
-            DispatchQueue.main.async { MainActor.assumeIsolated { SharingPillCover.shared.ended(generation) } }
-        }
-        do {
-            try process.run()
-        } catch {
-            pipe.fileHandleForReading.readabilityHandler = nil
-            scheduleRestart()
-            return
-        }
-        self.process = process
+        guard let reader else { return scheduleRestart() }
+        self.reader = reader
     }
 
     private func ended(_ generation: Int) {
-        guard generation == self.generation, process?.isRunning != true else { return }
-        process = nil
+        guard generation == self.generation else { return }
+        reader = nil
         scheduleRestart()
     }
 

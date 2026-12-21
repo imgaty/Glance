@@ -29,7 +29,7 @@ final class AirDropRequests {
     var asking: Bool { requestLog.asking(at: .now) }
 
     private var requestLog = RequestLog()
-    private var process: Process?
+    private var reader: LogFeed.Reader?
     private var wanted = false
     private var attaching: Task<Void, Never>?
     private var restart: Task<Void, Never>?
@@ -47,43 +47,27 @@ final class AirDropRequests {
     }
 
     private func launch() {
-        guard wanted, process == nil else { return }
+        guard wanted, reader == nil else { return }
         if Self.sharingdLogs == nil { Self.sharingdLogs = Self.sharingdHasWords() }
         guard Self.sharingdLogs == true else {
             Self.log.notice("sharingd no longer logs its AirDrop requests: AirDrop's Live Activity stays")
             return
         }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-        process.arguments = ["stream", "--style", "ndjson", "--predicate", Self.predicate]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
         let buffer = LogLines()
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
+        let reader = LogFeed.shared.read(.airDrop) { chunk in
             let entries = buffer.lines(adding: chunk).compactMap(Self.entry)
             guard !entries.isEmpty else { return }
             // In order: a request's end must never be read before its start.
             DispatchQueue.main.async { MainActor.assumeIsolated { AirDropRequests.shared.read(entries) } }
+        } ended: {
+            AirDropRequests.shared.ended()
         }
-        process.terminationHandler = { _ in
-            pipe.fileHandleForReading.readabilityHandler = nil
-            DispatchQueue.main.async { MainActor.assumeIsolated { AirDropRequests.shared.ended() } }
-        }
-        do {
-            try process.run()
-        } catch {
-            pipe.fileHandleForReading.readabilityHandler = nil
-            scheduleRestart()
-            return
-        }
-        self.process = process
+        guard let reader else { return scheduleRestart() }
+        self.reader = reader
         // A moment for log to attach before a request would count as seen.
         attaching = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            guard let self, !Task.isCancelled, self.process === process, process.isRunning else { return }
+            guard let self, !Task.isCancelled, self.reader === reader, reader.isReading else { return }
             self.set(ready: true)
         }
     }
@@ -92,17 +76,15 @@ final class AirDropRequests {
         attaching?.cancel()
         restart?.cancel()
         recheck?.cancel()
-        let process = self.process
-        self.process = nil
-        process?.terminate()
+        reader?.stop()
+        reader = nil
         requestLog = RequestLog()
         set(ready: false)
     }
 
     /// log stopped on its own: nothing is followed until it's back.
     private func ended() {
-        guard process?.isRunning != true else { return }
-        process = nil
+        reader = nil
         set(ready: false)
         scheduleRestart()
     }
