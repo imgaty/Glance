@@ -58,6 +58,14 @@ later. This builds `build/Glance.app` and opens it with the welcome tour:
 ./build.sh --run
 ```
 
+To open it as if it had never been on this Mac, as `Rebuild` in the menu bar
+does, add `--reset`. It erases Glance's settings, caches and permissions, and
+moves the tray to the Trash:
+
+```sh
+./build.sh --reset --run
+```
+
 `Package.swift` also opens in Xcode.
 
 ### Trying a live activity

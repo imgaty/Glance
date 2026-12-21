@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 20 December 2026`
+`Created: 11 October 2026` | `Last updated: 21 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -1141,7 +1141,7 @@ Glance's icon in the menu bar opens a menu:
 | --- | --- |
 | `Glance` switch | Turns the notch off on every display, until it's turned back on |
 | `Check for Updates…` | Opens **Settings > General > Software Update** and looks for a new version; reads `Update…`, with a dot, while a new version waits |
-| `Rebuild` | Brings in what's new on Glance's branch on GitHub, then builds Glance again from its source and relaunches it (builds made from source only) |
+| `Rebuild` | Brings in what's new on Glance's branch on GitHub, then builds Glance again from its source and opens it as if it were new: its settings, caches and permissions are erased, and the tray goes to the Trash (builds made from source only) |
 | `Try a Live Activity` | Opens a list of made-up activities beside it, to try one, or two side by side (builds made from source only; see [From source](#from-source)) |
 | `Glance Settings…` | Opens Settings |
 | `Quit Glance` | Closes the notch away, then quits Glance, as any other way of quitting it does but `Force Quit` |

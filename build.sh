@@ -2,16 +2,19 @@
 # Builds Glance.app into ./build.
 #   --pull     first brings in what's new on this branch on GitHub (Rebuild uses it)
 #   --run      relaunches it afterwards, with the welcome tour
+#   --reset    with --run, erases all Glance keeps first: settings, tray, caches and permissions, so
+#              it opens as if it had never been on this Mac (Rebuild uses it)
 #   --release  builds what ships, optimized as one whole module, and leaves out where it was built
 #              from (so no Rebuild menu item), for release.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
-PULL=false RUN=false RELEASE=false
+PULL=false RUN=false RESET=false RELEASE=false
 for arg in "$@"; do
     case "$arg" in
         --pull) PULL=true ;;
         --run) RUN=true ;;
+        --reset) RESET=true ;;
         --release) RELEASE=true ;;
         *) echo "Unknown option: $arg" >&2; exit 64 ;;
     esac
@@ -143,16 +146,35 @@ sign --identifier dev.vibe.Glance.PowerControl "$APP/Contents/Library/HelperTool
 sign "$APP"
 echo "Built $APP"
 
+# Erases all Glance keeps on this Mac, once it has quit and the new build is there to replace it. A
+# part that can't be erased is left, so Glance still opens.
+reset_glance() {
+    local library="${HOME:?}/Library" id=dev.vibe.Glance
+    # Its login item and power control helper, which only Glance itself can take back.
+    "$APP/Contents/MacOS/Glance" --unregister >/dev/null 2>&1 || true
+    # To the Trash, as words and pictures in the tray may be nowhere else.
+    if [[ -d "$library/Application Support/$id" ]]; then
+        trash "$library/Application Support/$id" || true
+    fi
+    rm -rf "$library/Caches/$id" "$library/HTTPStorages/$id" "$library/HTTPStorages/$id.binarycookies" \
+        "$library/WebKit/$id" "$library/Saved Application State/$id.savedState" || true
+    # Through macOS's own tool, as settings are kept in memory too.
+    defaults delete "$id" >/dev/null 2>&1 || true
+    # Every permission, so macOS asks for each again.
+    tccutil reset All "$id" || true
+}
+
 if $RUN; then
     # Tells the old copy it's quitting to be opened again, so what it hides in the menu bar stays
     # hidden for the new one (see Relaunch.swift).
-    touch "$(getconf DARWIN_USER_TEMP_DIR)dev.vibe.Glance.relaunch"
+    # Not when all it keeps is erased: which ones it hid goes too, so the old copy shows them again.
+    $RESET || touch "$(getconf DARWIN_USER_TEMP_DIR)dev.vibe.Glance.relaunch"
     # -a: also match ancestors, since Rebuild runs this script as a child of Glance itself.
     pkill -a -x Glance 2>/dev/null || true
     # Wait for the old copy to exit, or `open` just re-activates it.
     while pgrep -a -x Glance >/dev/null; do sleep 0.1; done
+    if $RESET; then reset_glance; fi
     # Launch Services can still be letting go of the old copy; try once more after a moment.
-    # --onboarding: the welcome tour opens with each new build, as on a first launch. Settings and
-    # permissions stay as they are.
+    # --onboarding: the welcome tour opens with each new build, as on a first launch.
     open "$APP" --args --onboarding || { sleep 1; open "$APP" --args --onboarding; }
 fi

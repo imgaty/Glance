@@ -17,6 +17,11 @@ enum GlanceApp {
             Permissions.printStatus()
             exit(0)
         }
+        // A copy started only to take back what Glance registered with macOS; see Reset.
+        if CommandLine.arguments.contains(Reset.argument) {
+            Reset.unregister()
+            exit(0)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 20 December 2026`
+`Created: 11 October 2026` | `Last updated: 21 December 2026`
 
 <br>
 
@@ -1006,6 +1006,9 @@
   simply move forward to it.
 - Changed `Rebuild` in the menu bar to take seconds after a small change, not a
   minute and a half, by building again only what changed.
+- Changed `Rebuild` in the menu bar to start Glance over, with the welcome tour.
+  Its settings, caches and permissions are erased, and the tray goes to the
+  Trash.
 - Changed the Live Activities page's icon in the sidebar to macOS's own Live
   Activities icon, a clock on blue.
 - Added Glance's icon in the menu bar turning your accent color while a new
