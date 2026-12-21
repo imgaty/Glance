@@ -56,6 +56,18 @@ enum SmallCover {
     }
 }
 
+/// The playing app's icon on the open cover, as one picture at the size it has there. macOS draws an
+/// app's icon again for each size it's asked for, looking the Mac's languages up each time, so the
+/// icon, growing with the cover, was drawn again on every frame of the player opening (2026-12-21).
+enum AppBadge {
+    static func image(_ icon: NSImage, side: CGFloat, scale: CGFloat) -> NSImage? {
+        guard side > 0 else { return nil }
+        var rect = CGRect(x: 0, y: 0, width: side, height: side)
+        let hints: [NSImageRep.HintKey: Any] = [.ctm: AffineTransform(scale: max(scale, 1))]
+        return icon.cgImage(forProposedRect: &rect, context: nil, hints: hints).map { NSImage(cgImage: $0, size: rect.size) }
+    }
+}
+
 struct HeroArtwork: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
     @ObservedObject private var motion = MotionArtworkStore.shared
@@ -79,6 +91,8 @@ struct HeroArtwork: View {
     /// The last cover shown, which the closed notch keeps as it folds once the music has gone,
     /// rather than a disc.
     @State private var lastArtwork: NSImage?
+    /// The playing app's icon, drawn once at its size on the open cover (see `AppBadge`).
+    @State private var badge: NSImage?
     /// A new song's cover turns in as the last one turns over (see `CoverTurn`): how far it has
     /// turned, and the face showing, counted in half turns.
     @State private var turn = 0.0
@@ -121,6 +135,14 @@ struct HeroArtwork: View {
     /// far past the cover's corner its corner is, as a share of the tile.
     static let badgeShare: CGFloat = 0.24
     static let badgePast: CGFloat = 0.12
+    /// The whole icon's side on a cover this large: its tile is four fifths of it.
+    static func badgeMark(on side: CGFloat) -> CGFloat { side * badgeShare / 0.8 }
+
+    private func drawBadge(_ icon: NSImage) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { badge = AppBadge.image(icon, side: Self.badgeMark(on: layout.artwork), scale: displayScale) }
+    }
 
     var body: some View {
         // Under the pointer, it lights and rises, with a soft shadow that spreads as it lifts and
@@ -179,11 +201,11 @@ struct HeroArtwork: View {
                 if let icon = nowPlaying.appIcon {
                     GeometryReader { proxy in
                         let tile = min(proxy.size.width, proxy.size.height) * Self.badgeShare, past = tile * Self.badgePast
-                        let mark = tile / 0.8
+                        let mark = Self.badgeMark(on: min(proxy.size.width, proxy.size.height))
                         Button {
                             nowPlaying.openSource()
                         } label: {
-                            Image(nsImage: icon)
+                            Image(nsImage: badge ?? icon)
                                 .resizable()
                                 .frame(width: mark, height: mark)
                                 .shadow(color: .black.opacity(0.4), radius: 2.5, y: 1)
@@ -198,6 +220,11 @@ struct HeroArtwork: View {
                     // where it is and how large come with the cover's own motion.
                     .islandFade(isOpen && showsBadge)
                     .allowsHitTesting(showsBadge && isOpen)
+                    // Drawn again each time the player opens, as the Mac's icons can change their look.
+                    .onChange(of: [isOpen ? layout.artwork : 0, displayScale], initial: true) {
+                        if isOpen { drawBadge(icon) }
+                    }
+                    .onChange(of: ObjectIdentifier(icon)) { drawBadge(icon) }
                 }
             }
             .scaleEffect(isOpen && nowPlaying.hasMedia && !nowPlaying.isPlaying ? 0.85 : 1)

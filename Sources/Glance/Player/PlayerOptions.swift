@@ -143,6 +143,19 @@ extension CGRect {
     func holds(_ pointer: CGPoint?) -> Bool { pointer.map(contains) ?? false }
 }
 
+extension View {
+    /// Says when the tour's pointer comes onto this and when it leaves. Where it is, is read only while
+    /// there is such a pointer: every button kept its own place, and so was made again, with the
+    /// notch laid out a second time, on every frame of the player opening (2026-12-21).
+    func onDemoHover(_ pointer: CGPoint?, action: @escaping (Bool) -> Void) -> some View {
+        onGeometryChange(for: Bool.self) { proxy in
+            pointer != nil && proxy.frame(in: .named(NotchView.bodySpace)).holds(pointer)
+        } action: {
+            action($0)
+        }
+    }
+}
+
 /// The artwork's colors behind the open player: tinting the glass as it's set, as a spotlight
 /// around the cover, or not at all. The raw values keep earlier choices; "spotlight" was
 /// Fullscreen, which is gone, and goes back to the first of these. `Tint` was first called Replace

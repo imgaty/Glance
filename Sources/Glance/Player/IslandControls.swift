@@ -229,20 +229,16 @@ private struct IslandPressBody<Label: View>: View {
     let held: Bool
     let transport: Bool
     @State private var hovered = false
-    @State private var frame = CGRect.zero
+    @State private var pointed = false
     @Environment(\.demoPointer) private var demoPointer
 
     var body: some View {
         IslandPressFeedback(
-            label: label, pressed: pressed, hovered: hovered || frame.holds(demoPointer), highlight: highlight, contactSize: contactSize, held: held,
+            label: label, pressed: pressed, hovered: hovered || pointed, highlight: highlight, contactSize: contactSize, held: held,
             transport: transport
         )
         .onHover { hovered = $0 }
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named(NotchView.bodySpace))
-        } action: {
-            frame = $0
-        }
+        .onDemoHover(demoPointer) { pointed = $0 }
     }
 }
 

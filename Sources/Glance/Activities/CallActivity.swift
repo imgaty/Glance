@@ -2520,17 +2520,13 @@ private struct CallSourcePressBody<Label: View>: View {
     let label: Label
     let pressed: Bool
     @State private var hovered = false
-    @State private var frame = CGRect.zero
+    @State private var pointed = false
     @Environment(\.demoPointer) private var demoPointer
 
     var body: some View {
-        CallSourceFeedback(label: label, pressed: pressed, hovered: hovered || frame.holds(demoPointer))
+        CallSourceFeedback(label: label, pressed: pressed, hovered: hovered || pointed)
             .onHover { hovered = $0 }
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .named(NotchView.bodySpace))
-            } action: {
-                frame = $0
-            }
+            .onDemoHover(demoPointer) { pointed = $0 }
     }
 }
 

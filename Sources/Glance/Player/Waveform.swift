@@ -28,15 +28,14 @@ struct HeroWaveform: View {
         // Exactly the size of its place. The button around it is like every other: the same
         // contact area centered on it, the same press.
         GeometryReader { proxy in
-            let place = proxy.frame(in: .named(NotchView.bodySpace))
-            let hitbox = NowPlayingView.hitbox
-            let contact = CGRect(x: place.midX - hitbox / 2, y: place.midY - hitbox / 2, width: hitbox, height: hitbox)
+            // Read only for the tour's pointer (see `onDemoHover`).
+            let pointed = demoPointer != nil && Self.contact(proxy).holds(demoPointer)
             Button(action: toggleLyrics) {
                 WaveformGlyph(
                     color: nowPlaying.accent(from: accentSource),
                     flow: nowPlaying.flow(from: accentSource),
                     isPlaying: nowPlaying.isPlaying && !paused,
-                    folded: button && (hovering || contact.holds(demoPointer)), filled: lyricsShown, demo: nowPlaying.isDemo
+                    folded: button && (hovering || pointed), filled: lyricsShown, demo: nowPlaying.isDemo
                 )
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
@@ -52,6 +51,12 @@ struct HeroWaveform: View {
             .notchControl(enabled: button)
             .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
         }
+    }
+
+    /// Where the button answers the pointer, in the notch's own points.
+    private static func contact(_ proxy: GeometryProxy) -> CGRect {
+        let place = proxy.frame(in: .named(NotchView.bodySpace)), hitbox = NowPlayingView.hitbox
+        return CGRect(x: place.midX - hitbox / 2, y: place.midY - hitbox / 2, width: hitbox, height: hitbox)
     }
 }
 

@@ -3250,6 +3250,10 @@ final class NotchPanel: NSPanel {
         hidesOnDeactivate = false
         animationBehavior = .none
         ignoresMouseEvents = true
+        // Worked out by AppKit when Tab is pressed. Off, as a panel has it, SwiftUI works the whole
+        // order out again on every frame of the notch opening, a sixth of what each one took, and
+        // left out every button under the title (2026-12-21).
+        autorecalculatesKeyViewLoop = true
     }
 
     /// Every scroll on the notch, handed to the notch's own handling before AppKit's dispatch: that
