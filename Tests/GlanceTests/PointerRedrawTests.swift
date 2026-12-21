@@ -49,6 +49,34 @@ struct PointerRedrawTests {
         #expect(SystemActivityView.digitsWidth(text, 15, .semibold) > width)
     }
 
+    @Test("The activities' order, kept between changes, follows each one starting, ending and swiped away")
+    func keptOrder() {
+        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
+        #expect(model.activities.isEmpty)
+        model.activity = true
+        model.call = CallShown(name: "Alex", over: "Discord", phase: .connected(since: .now))
+        #expect(model.activities == [.music, .call])
+        // Changed but still going, it keeps its place.
+        model.call = CallShown(name: "Sam", over: "Discord", phase: .connected(since: .now))
+        model.screenSharing = ScreenSharing(apps: [.init(name: "Discord", bundle: "com.hnc.Discord")])
+        #expect(model.activities == [.music, .call, .screenSharing])
+        model.activity = false
+        #expect(model.activities == [.call, .screenSharing])
+        // Back, it goes to the end of the line.
+        model.activity = true
+        #expect(model.activities == [.call, .screenSharing, .music])
+        model.dismissed = [.call]
+        #expect(model.activities == [.screenSharing, .music])
+        model.dismissed = []
+        model.call = nil
+        #expect(model.activities == [.screenSharing, .music])
+        // A new song announced comes first for its moment, and goes back after.
+        model.pop = true
+        #expect(model.activities == [.music, .screenSharing])
+        model.pop = false
+        #expect(model.activities == [.screenSharing, .music])
+    }
+
     @Test("Words under the camera are measured once, font by font, as they'd be measured afresh")
     func keptMeasures() {
         let small = NSFont.systemFont(ofSize: 13, weight: .semibold), large = NSFont.systemFont(ofSize: 20, weight: .bold)

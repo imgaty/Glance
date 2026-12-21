@@ -443,7 +443,9 @@ final class NotchModel: ObservableObject {
 
     /// When each one going on started, in turn: as on the iPhone, they take the notch first come,
     /// first served, whatever they are. One that ends and starts again goes to the back.
-    private var arrivals: [Activity: Int] = [:]
+    private var arrivals: [Activity: Int] = [:] {
+        didSet { keptOrder = nil }
+    }
     private var arrivalCount = 0
 
     /// Distinguishes an activity that ended and returned while a menu was tracking.
@@ -507,7 +509,9 @@ final class NotchModel: ObservableObject {
 
     /// Swiped away, each until it changes: Clock's timer or stopwatch, AirDrop. Music's
     /// goes with `activity`.
-    @Published var dismissed: Set<Activity> = []
+    @Published var dismissed: Set<Activity> = [] {
+        didSet { keptOrder = nil }
+    }
 
     /// Those showing now, in the order they started: every one going on, whatever else is. The first
     /// has the notch, the second is detached beside it, and the rest wait their turn.
@@ -517,8 +521,20 @@ final class NotchModel: ObservableObject {
     /// song goes back to, the notch's own activity beside it, as opened from the bubble.
     var songAnnouncedAhead: Bool { pop && activities.first == .music && startedOrder.first != .music }
 
-    /// In the order they started, as they come back once a new song's moment is over.
+    /// In the order they started, as they come back once a new song's moment is over. Kept, as it's
+    /// asked for dozens of times at every step of the notch's animation and every move of the
+    /// pointer, and worked out again only as one starts or ends (each of them says so to
+    /// `arrived`, which changes `arrivals`) or is swiped away: sorted afresh each time, it was most
+    /// of what opening the notch cost Glance itself (2026-12-21).
     private var startedOrder: [Activity] {
+        if let keptOrder { return keptOrder }
+        let order = workedOutOrder
+        keptOrder = order
+        return order
+    }
+    private var keptOrder: [Activity]?
+
+    private var workedOutOrder: [Activity] {
         var shown: [Activity] = []
         if call != nil { shown.append(.call) }
         if screenRecording != nil { shown.append(.screenRecording) }
