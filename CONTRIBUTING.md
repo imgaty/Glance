@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 14 December 2026`
+`Created: 11 October 2026` | `Last updated: 21 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -52,7 +52,7 @@ from macOS.
 ## Running Glance
 
 Building needs Xcode 26 or later, on an Apple silicon Mac with macOS 26 or
-later. This builds `build/Glance.app` and opens it with the welcome tour:
+later. This builds `build/Glance.app` and opens it:
 
 ```sh
 ./build.sh --run

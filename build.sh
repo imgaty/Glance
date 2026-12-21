@@ -152,6 +152,7 @@ if $RUN; then
     # Wait for the old copy to exit, or `open` just re-activates it.
     while pgrep -a -x Glance >/dev/null; do sleep 0.1; done
     # Launch Services can still be letting go of the old copy; try once more after a moment.
-    # --onboarding: the welcome tour opens with each new build.
-    open "$APP" --args --onboarding || { sleep 1; open "$APP" --args --onboarding; }
+    # Without the welcome tour: a new build is opened as Glance is, not as on its first launch
+    # (the user, 2026-12-20). `open build/Glance.app --args --onboarding` still shows it.
+    open "$APP" || { sleep 1; open "$APP"; }
 fi
