@@ -144,7 +144,9 @@ final class ArtworkBackdrop: @unchecked Sendable {
     private let blurred: MTLTexture
     private let output: MTLTexture
     private var blur: MPSImageGaussianBlur?
-    private var textures: [ObjectIdentifier: MTLTexture] = [:]
+    /// Each with its cover, a small one, kept so that no other cover is given its address meanwhile:
+    /// a new song showed an earlier one's colors (2026-12-21).
+    private var textures: [ObjectIdentifier: (cover: CGImage, texture: MTLTexture)] = [:]
     let width: Int
     let height: Int
     /// Wider than tall, which takes Apple's wide mesh and look.
@@ -196,11 +198,11 @@ final class ArtworkBackdrop: @unchecked Sendable {
 
     private func texture(for image: CGImage) -> MTLTexture? {
         let key = ObjectIdentifier(image)
-        if let existing = textures[key] { return existing }
+        if let existing = textures[key] { return existing.texture }
         let loaded = try? MTKTextureLoader(device: pipelines.device).newTexture(
             cgImage: image, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue])
         if textures.count > 4 { textures.removeAll() }
-        textures[key] = loaded
+        textures[key] = loaded.map { (image, $0) }
         return loaded
     }
 

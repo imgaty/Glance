@@ -5,6 +5,7 @@
 //  Created by Gaty on 10/11/2026.
 //
 
+import AppKit
 import Testing
 import simd
 
@@ -46,6 +47,29 @@ struct BackdropTests {
         #expect(image.width == 200)
         #expect(image.height == 80)
         #expect(try #require(ArtworkBackdrop(variant: 0, aspect: 0.8)).wide == false)
+    }
+
+    @MainActor
+    @Test("Each song has its own cover's colors, however many came and went before it")
+    func ownColors() throws {
+        let renderer = try #require(ArtworkBackdrop(variant: 0, aspect: 2.5))
+        let uniforms = BackdropMotion().uniforms(aspect: 2.5, exciting: true, size: (renderer.width, renderer.height))
+        func middle(_ renderer: ArtworkBackdrop, _ cover: CGImage) throws -> [Double] {
+            let frame = try #require(renderer.frame(cover: cover, previous: nil, uniforms: uniforms, blurSigma: 4))
+            let color = try #require(NSBitmapImageRep(cgImage: frame).colorAt(x: frame.width / 2, y: frame.height / 2))
+            return [color.redComponent, color.greenComponent, color.blueComponent]
+        }
+        var wrong = 0
+        for song in 0..<30 {
+            try autoreleasepool {
+                let hue = Double(song) / 30
+                let cover = ArtworkFlowTests.solid(hue, 0.2, 1 - hue)
+                // As one that has drawn no other cover shows it.
+                let expected = try middle(#require(ArtworkBackdrop(variant: 0, aspect: 2.5)), cover)
+                if zip(try middle(renderer, cover), expected).contains(where: { abs($0 - $1) > 0.01 }) { wrong += 1 }
+            }
+        }
+        #expect(wrong == 0, "\(wrong) of 30 songs had another's colors")
     }
 
     @Test("The uniforms are laid out byte for byte as Apple's")

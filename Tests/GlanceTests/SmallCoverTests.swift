@@ -26,4 +26,30 @@ struct SmallCoverTests {
         // One no bigger already is drawn as it is.
         #expect(SmallCover.shrink(picture(width: 40, height: 40), to: 50) == nil)
     }
+
+    /// A new cover is often given the address of one that has gone, which the small covers were once
+    /// told apart by.
+    @MainActor
+    @Test("Each song has its own small cover, however many came and went before it")
+    func ownCover() throws {
+        func color(_ image: NSImage) throws -> Double {
+            let picture = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            return try #require(NSBitmapImageRep(cgImage: picture).colorAt(x: 5, y: 5)).redComponent
+        }
+        var kept: [NSImage] = [], wrong = 0
+        for song in 0..<100 {
+            try autoreleasepool {
+                let gray = Double(song % 25) / 25
+                let picture = NSBitmapImageRep(cgImage: ArtworkFlowTests.solid(gray, gray, gray)).representation(using: .png, properties: [:])
+                let cover = try #require(picture.flatMap(NSImage.init(data:)))
+                let small = SmallCover.image(cover, side: 10, scale: 2)
+                #expect(small !== cover)
+                #expect(SmallCover.image(cover, side: 10, scale: 2) === small)
+                if abs(try color(small) - color(cover)) > 0.01 { wrong += 1 }
+                // The notch keeps the last cover as the next comes.
+                kept = kept.suffix(1) + [cover]
+            }
+        }
+        #expect(wrong == 0, "\(wrong) of 100 songs had another's cover")
+    }
 }

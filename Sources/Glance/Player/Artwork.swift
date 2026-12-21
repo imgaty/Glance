@@ -20,15 +20,23 @@ enum SmallCover {
     /// A little more than it fills, for the notch stretching under a press.
     static let room: CGFloat = 1.25
 
-    @MainActor private static var made: [ObjectIdentifier: (pixels: Int, image: NSImage)] = [:]
+    /// A small cover, and the one it was made from, checked as well as its address: a new cover is
+    /// often given the address of one that has gone, and showed as that one (2026-12-21).
+    private struct Made {
+        weak var artwork: NSImage?
+        let pixels: Int
+        let image: NSImage
+    }
+
+    @MainActor private static var made: [ObjectIdentifier: Made] = [:]
 
     @MainActor static func image(_ artwork: NSImage, side: CGFloat, scale: CGFloat) -> NSImage {
         let pixels = pixels(side: side, scale: scale)
         let key = ObjectIdentifier(artwork)
-        if let made = made[key], made.pixels == pixels { return made.image }
+        if let made = made[key], made.artwork === artwork, made.pixels == pixels { return made.image }
         let image = shrink(artwork, to: pixels) ?? artwork
         if made.count > 8 { made.removeAll() }
-        made[key] = (pixels, image)
+        made[key] = Made(artwork: artwork, pixels: pixels, image: image)
         return image
     }
 
