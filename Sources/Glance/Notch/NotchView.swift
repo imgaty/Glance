@@ -196,34 +196,67 @@ struct NotchMetrics {
     var totalWidth: CGFloat { bodyWidth + flare * 2 }
 }
 
+/// Where the pointer is on the closed notch, and what else moves only its outline. Kept apart from
+/// the rest of the notch, so following the pointer has only the outline drawn again.
+@MainActor
+final class NotchPointer: ObservableObject {
+    @NotchValue var hoverPlace: CGPoint?
+    @NotchValue var bubbleHoverPlace: CGPoint?
+    @NotchValue var pressed = false
+    @NotchValue var bubblePressed = false
+    /// See `NotchModel.arrival`.
+    @NotchValue var arrival: CGFloat = 0
+
+    /// See `NotchModel.outline`.
+    func outline(swells: Bool, height: CGFloat) -> IslandSwell {
+        var swell = IslandSwell.zero
+        if swells, let hoverPlace {
+            swell = IslandSwell.island(toward: hoverPlace, height: height)
+            if pressed { swell = swell.pressed }
+        }
+        swell.bottom += arrival
+        return swell
+    }
+}
+
 @MainActor
 final class NotchModel: ObservableObject {
-    @Published private(set) var closedSize: CGSize
+    @NotchValue private(set) var closedSize: CGSize
     /// The display has a camera housing at the top, which nothing should be drawn under.
-    @Published private(set) var hasCamera: Bool
+    @NotchValue private(set) var hasCamera: Bool
     /// The player's layout and its open size. They change together, animated, when the layout
     /// changes in Settings, and as the lyrics open and close: while they're open, the cover is on
     /// top, whatever Settings says.
-    @Published var layout: PlayerLayout
-    @Published var openSize: CGSize
+    @NotchValue var layout: PlayerLayout
+    @NotchValue var openSize: CGSize
     /// The layout chosen, which the player takes while the lyrics aren't open.
-    private(set) var chosenLayout: PlayerLayout
+    @NotchValue private(set) var chosenLayout: PlayerLayout
     var corners: NotchCorners { NotchCorners(restingHeight: closedSize.height, radius: TimerLayout.tallHeight(closedSize.height) / 2) }
     /// Added to the open notch's width while the lyrics show beside the player.
-    var lyricsWidth: CGFloat = 250
+    @NotchValue var lyricsWidth: CGFloat = 250
     /// The widest a wing gets while a new song is announced; longer titles scroll.
     static let maxPopWing: CGFloat = 150
 
-    @Published var state: NotchState = .closed
+    /// Closed with the pointer on it, it looks as it does closed, so only opening and closing have it
+    /// drawn again.
+    var state: NotchState {
+        get { opened ? .open : peeking ? .peek : .closed }
+        set {
+            peeking = newValue == .peek
+            opened = newValue == .open
+        }
+    }
+    @NotchValue var opened = false
+    private var peeking = false
     /// Opened by a click on the detached bubble, so it opens out of the bubble, and closes back into it.
-    @Published var openedFromBubble = false
+    @NotchValue var openedFromBubble = false
     /// The bubble ran back into the notch's end as the notch opened from the notch, as the iPhone's
     /// does, and buds off again once it has closed.
-    @Published var bubbleMerged = false
+    @NotchValue var bubbleMerged = false
     /// How far past its trailing end the notch reaches toward the bubble: as far as the bubble's far
     /// side as it opens out of it, or closes back into it, and nothing otherwise. One outline grows
     /// from there, so the notch and the bubble are one shape, not two.
-    @Published var bubbleReach: CGFloat = 0
+    @NotchValue var bubbleReach: CGFloat = 0
     /// From the notch's trailing end to the bubble's far side.
     var bubbleSpan: CGFloat { closedSize.height * IslandBubble.gap + bubbleWidth }
     /// The detached activity's bubble: a circle as wide as the notch is tall, or a pill as wide as
@@ -239,14 +272,14 @@ final class NotchModel: ObservableObject {
         return h
     }
     /// A presentation change passes through the hardware housing before its new content opens.
-    @Published var activityFolded = false
+    @NotchValue var activityFolded = false
     /// Geometry has begun opening, but its controls are still fading into view.
-    @Published var activityOpening = false
+    @NotchValue var activityOpening = false
     /// Only an expanded activity returning to compact uses the quieter settling spring.
-    @Published var activityReturnsInline = false
+    @NotchValue var activityReturnsInline = false
     var activityControlsHidden: Bool { activityFolded || activityOpening }
     /// The last destination was a tool; its detached-bubble return keeps the original curves.
-    @Published var toolPresentation = false
+    @NotchValue var toolPresentation = false
     /// Closed hover and gestures follow the destination that the pointer would open.
     var interactingWithTools: Bool {
         state == .open ? expanded == nil : alert == nil && expansion(fromBubble: bubbleHovered) == nil
@@ -259,124 +292,138 @@ final class NotchModel: ObservableObject {
     func advanceActivityTransition() { activityTransitionID &+= 1 }
     /// Where the pointer rests on the closed notch, by its middle (see `IslandSwell.place`), or nil
     /// off it; and on the bubble.
-    @Published var hoverPlace: CGPoint?
-    @Published var bubbleHoverPlace: CGPoint?
+    var hoverPlace: CGPoint? {
+        get { pointer.hoverPlace }
+        set { pointer.hoverPlace = newValue }
+    }
+    var bubbleHoverPlace: CGPoint? {
+        get { pointer.bubbleHoverPlace }
+        set { pointer.bubbleHoverPlace = newValue }
+    }
+    /// All that only moves the outline (see `NotchPointer`).
+    let pointer = NotchPointer()
     /// Just closed, the compact arrives a little taller and relaxes back, as the Mac's island does:
     /// how much taller, at the bottom.
-    @Published var arrival: CGFloat = 0
+    var arrival: CGFloat {
+        get { pointer.arrival }
+        set { pointer.arrival = newValue }
+    }
     var arrivalTask: Task<Void, Never>?
     /// Rubber-band offset from scroll gestures, in points. Negative squashes the open notch.
-    @Published var stretch: CGFloat = 0
+    @NotchValue var stretch: CGFloat = 0
     /// How far a drag across has stretched the notch sideways, either way, as it stretches down: a
     /// drag at a slant stretches it both ways at once.
-    @Published var lean: CGFloat = 0
+    @NotchValue var lean: CGFloat = 0
     /// What's in the notch stretches this much of what the notch does.
     static let contentGive: CGFloat = 0.5
-    @Published var pressed = false
+    var pressed: Bool {
+        get { pointer.pressed }
+        set { pointer.pressed = newValue }
+    }
     /// Music is playing: the closed notch grows wings for the artwork and the waveform.
-    @Published var activity = false {
+    @NotchValue var activity = false {
         didSet { arrived(.music, activity) }
     }
     /// A new song started: the wings widen for a moment to show its title and artist.
-    @Published var pop = false
+    @NotchValue var pop = false
     /// Each wing's width while a new song is announced: just enough for its title and artist.
-    @Published var popWing: CGFloat = NotchModel.maxPopWing
+    @NotchValue var popWing: CGFloat = NotchModel.maxPopWing
     /// What the Mac announces (see Activities), and each wing's width for it: for a few seconds the
     /// wings show it, over whatever else they show.
-    @Published var alert: NotchAlert? {
+    @NotchValue var alert: NotchAlert? {
         didSet { if alert?.id != oldValue?.id { pressedAlertButton = nil } }
     }
-    @Published var alertWing: CGFloat = 0
+    @NotchValue var alertWing: CGFloat = 0
     /// With the pointer on a device being announced, it extends, as the iPhone's AirPods do.
-    @Published var alertExtended = false
-    var alertExtendedWing: CGFloat = 0
+    @NotchValue var alertExtended = false
+    @NotchValue var alertExtendedWing: CGFloat = 0
     /// Between what the wings show and what's announced, the notch folds to rest first and opens
     /// again from there, as the Dynamic Island switches between activities.
-    @Published var switching = false
+    @NotchValue var switching = false
     /// A full-screen app covers this display: the notch keeps to the camera housing, with nothing
     /// beside it, and opens from there as usual. Also while the screen is locked.
-    @Published var collapsed = false
+    @NotchValue var collapsed = false
     /// The screen is locked: kept to the housing, the notch still swells under the pointer (see
     /// `NotchController.locked`).
-    @Published var locked = false
+    @NotchValue var locked = false
     /// Nothing shows beside the camera for now.
     var folded: Bool { activityFolded || switching || collapsed || entering }
     /// Holds every activity while an external display's housing slides into place.
-    @Published var entering = false
+    @NotchValue var entering = false
     @Published var soundMenuShown = false
     /// Clock's timer counting down beside the camera, and its stopwatch counting up (see
     /// `ClockActivity`); and each wing's width for the one in the notch.
-    @Published var timer: NotchTimer.State? {
+    @NotchValue var timer: NotchTimer.State? {
         didSet { arrived(.timer, timer != nil) }
     }
-    @Published var stopwatch: Stopwatch? {
+    @NotchValue var stopwatch: Stopwatch? {
         didSet { arrived(.stopwatch, stopwatch != nil) }
     }
-    @Published var timerWing: CGFloat = 0
+    @NotchValue var timerWing: CGFloat = 0
     /// The timer's label, as named in Clock.
-    @Published var timerName: String?
+    @NotchValue var timerName: String?
     /// A call, ringing or going on.
-    @Published var call: CallShown? {
+    @NotchValue var call: CallShown? {
         didSet { arrived(.call, call != nil) }
     }
     /// The screen being recorded, and a voice memo being recorded (see `ScreenRecordingWatch` and
     /// `VoiceMemoWatch`).
-    @Published var screenRecording: ScreenRecording? {
+    @NotchValue var screenRecording: ScreenRecording? {
         didSet { arrived(.screenRecording, screenRecording != nil) }
     }
-    @Published var voiceMemo: VoiceMemo? {
+    @NotchValue var voiceMemo: VoiceMemo? {
         didSet { arrived(.voiceMemo, voiceMemo != nil) }
     }
     /// The screen shared by another app (see `ScreenSharingWatch`).
-    @Published var screenSharing: ScreenSharing? {
+    @NotchValue var screenSharing: ScreenSharing? {
         didSet { arrived(.screenSharing, screenSharing != nil) }
     }
     /// A file coming in over AirDrop (see `AirDropWatch`).
-    @Published var airdrop: AirDropShown? {
+    @NotchValue var airdrop: AirDropShown? {
         didSet { arrived(.airdrop, airdrop != nil) }
     }
     /// Clock’s exact firing alert, including temporarily unavailable controls.
-    @Published var alarm: AlarmShown? {
+    @NotchValue var alarm: AlarmShown? {
         didSet { arrived(.alarm, alarm != nil) }
     }
     /// The shared user-started recognition request, including its result until Done.
-    @Published var recognition: MusicRecognitionActivity.State? {
+    @NotchValue var recognition: MusicRecognitionActivity.State? {
         didSet { arrived(.recognition, recognition != nil) }
     }
     var recognitionIdentity: UUID?
     /// The selected run, started outside Glance, identified separately from its shortcut.
-    @Published var shortcut: ShortcutShown? {
+    @NotchValue var shortcut: ShortcutShown? {
         didSet { arrived(.shortcut, shortcut != nil) }
     }
     /// The lyrics are wanted: the open notch widens to show them beside the player, while a song plays.
-    @Published var lyrics = false {
+    @NotchValue var lyrics = false {
         didSet { if lyrics != oldValue { use(chosenLayout) } }
     }
     /// What's playing is a song, which can have lyrics.
-    @Published var songPlaying = false {
+    @NotchValue var songPlaying = false {
         didSet { if songPlaying != oldValue { use(chosenLayout) } }
     }
     /// The welcome tour's pointer, showing how, in the notch's own points (see `demoPointer`).
-    @Published var demoPointer: CGPoint?
+    @NotchValue var demoPointer: CGPoint?
     /// Which page the open notch shows: the player, or the tray.
-    @Published var page: NotchPage = .player
+    @NotchValue var page: NotchPage = .player
     /// Where the keyboard is in the open player.
     let keys = PlayerKeys()
     /// The lyrics scrolled through by hand.
     let lyricsScroll = LyricsScroll()
     /// Something is being dragged over the notch, to be dropped in the tray.
-    @Published var dropping = false
+    @NotchValue var dropping = false
     /// How far the tray's row is scrolled.
-    @Published var trayScroll: CGFloat = 0
+    @NotchValue var trayScroll: CGFloat = 0
     /// How far a swipe to the other page has stretched the notch's width, and what's in it with it,
     /// before it goes.
-    @Published var pageStretch: CGFloat = 0
+    @NotchValue var pageStretch: CGFloat = 0
     /// How many items the tray holds, which its width follows.
-    @Published var trayItems = 0
+    @NotchValue var trayItems = 0
     /// Some item's name in the tray takes two lines, which its height follows.
-    @Published var trayNamesWrap = true
+    @NotchValue var trayNamesWrap = true
     /// The widest the tray grows: room for six items and half the next, or less on a narrow display.
-    var trayMaxWidth = Shelf.peekWidth
+    @NotchValue var trayMaxWidth = Shelf.peekWidth
     /// The tray on the player's grid: the padding either side of its first and last icons, as of the
     /// cover and the buttons, and under its row. As wide as its items, from three items' width,
     /// fewer sitting in the middle of it, up to `trayMaxWidth`, past which its row scrolls; and
@@ -415,24 +462,24 @@ final class NotchModel: ObservableObject {
     /// Where Keep in Tray is, for lighting it under a drag.
     var keepFrame: CGRect?
     /// The place to drop a drag is over, lit while it's there and only then.
-    @Published var dropTarget: DropTarget?
+    @NotchValue var dropTarget: DropTarget?
 
     /// The lyrics show only for a song, on the player; for a video, a podcast or nothing at all
     /// they fold away, and come back with the next song.
     var showsLyrics: Bool { lyrics && songPlaying && page == .player }
     /// How far a sideways swipe has pushed the artwork, before it skips.
-    @Published var nudge: CGFloat = 0
+    @NotchValue var nudge: CGFloat = 0
     /// Where the player's buttons sit, so the window can hand clicks there to them.
     var controlFrames: [CGRect] = []
     /// Where a timer that's done has its buttons, which work in the closed notch, and which one the
     /// pointer is on.
     var alertButtons: [AlertButton: CGRect] = [:]
-    @Published var hoveredButton: AlertButton?
-    @Published var pressedAlertButton: AlertButton?
+    @NotchValue var hoveredButton: AlertButton?
+    @NotchValue var pressedAlertButton: AlertButton?
 
     /// Opened to an activity's own view, as the Dynamic Island expands one, rather than to the
     /// player: AirDrop, the timer, the stopwatch, or an alarm.
-    @Published var expanded: Activity?
+    @NotchValue var expanded: Activity?
 
     /// What can show at once: a call, the screen being recorded, the screen shared, a voice memo being
     /// recorded, music, a file coming in over AirDrop, Clock's timer, its stopwatch, an alarm, Music
@@ -509,7 +556,7 @@ final class NotchModel: ObservableObject {
 
     /// Swiped away, each until it changes: Clock's timer or stopwatch, AirDrop. Music's
     /// goes with `activity`.
-    @Published var dismissed: Set<Activity> = [] {
+    @NotchValue var dismissed: Set<Activity> = [] {
         didSet { keptOrder = nil }
     }
 
@@ -707,17 +754,20 @@ final class NotchModel: ObservableObject {
     var camera: CGFloat { closedSize.width }
 
     /// The pointer highlights the detached activity; pressing it squeezes it.
-    @Published var bubbleHovered = false
-    @Published var bubblePressed = false
+    @NotchValue var bubbleHovered = false
+    var bubblePressed: Bool {
+        get { pointer.bubblePressed }
+        set { pointer.bubblePressed = newValue }
+    }
     /// Opens the detached activity, or the notch's own, as a click on it does, for VoiceOver (set by
     /// the notch's controller).
     var openBubble: () -> Void = {}
     var openNotch: () -> Void = {}
     /// Music recognition, opened, handing what it showed on to what it found.
-    @Published var recognitionSwapping = false
+    @NotchValue var recognitionSwapping = false
 
     /// Turning the notch off and on, 0 to 1: translation above the display edge.
-    @Published var vanish: CGFloat = 0
+    @NotchValue var vanish: CGFloat = 0
     /// Where the notch is drawn as it animates, frame by frame (see `DrawnPlace`).
     let drawn = DrawnPlace.Report()
 
@@ -890,15 +940,7 @@ final class NotchModel: ObservableObject {
 
     /// How far the notch's outline reaches past its shape: leaning toward the pointer resting on it,
     /// its width given back while pressed, and a little taller just after it closed.
-    var outline: IslandSwell {
-        var swell = IslandSwell.zero
-        if swells, let hoverPlace {
-            swell = IslandSwell.island(toward: hoverPlace, height: closedSize.height)
-            if pressed { swell = swell.pressed }
-        }
-        swell.bottom += arrival
-        return swell
-    }
+    var outline: IslandSwell { pointer.outline(swells: swells, height: closedSize.height) }
 
     /// The bubble's, as the notch's but about half as much, back to its resting size while pressed.
     var bubbleOutline: IslandSwell {
@@ -1090,7 +1132,7 @@ extension NotchModel {
     }
 
     func peek() {
-        withAnimation(NotchMotion.feedback) { state = .peek }
+        state = .peek
     }
 
     /// Closed → a device or a Focus extended, growing straight out of what the notch shows, as any
@@ -1107,7 +1149,7 @@ extension NotchModel {
     /// `NotchController.lingers`).
     func settle() {
         hover(at: nil)
-        withAnimation(NotchMotion.feedback) { state = .closed }
+        state = .closed
     }
 
     /// Extended → closed: a device or a Focus goes straight back to what it showed beside the camera,
@@ -1387,8 +1429,9 @@ struct NotchView: View {
         // Hidden closed so no glass rim glints around the hardware notch or its swell; closed, it's
         // black.
         let visible: Double = !model.activityFolded && (model.state == .open || tall) ? 1 : 0
-        // The pointer's swell, and the taller arrival after closing: the outline alone.
-        let outline = model.outline
+        // The pointer's swell, and the taller arrival after closing: the outline alone, which follows
+        // them by itself.
+        let outline = FollowsPointer(pointer: model.pointer, swells: model.swells, height: closed.height)
         // With Increase Contrast on, the colors stay, darker (see `contrastDim`).
         let lit = playerShown && nowPlaying.lightArtwork != nil && background != .none
         let tintsGlass = lit && background == .tint
@@ -1584,14 +1627,14 @@ struct NotchView: View {
         // Settings' pictures, it goes as Spotlight's look comes in.
         .background(alignment: .top) {
             shade.opacity(1 - visible * (thumbnail ? gradient : shadeGone))
-                .modifier(SteppedOutline(swell: outline))
+                .modifier(outline)
         }
         .environment(\.demoPointer, model.demoPointer)
         // Stretched sideways, what's in it stretches with it, staying where it is.
         // Pulled down, too, what's in it stretches with it.
         // Less than the notch does, so it gives a little rather than stretching as far.
         .scaleEffect(contentStretch(m), anchor: .top)
-        .clipShape(SwollenShape(shape: shape, swell: outline))
+        .modifier(ClippedToOutline(shape: shape, outline: outline))
         // The second activity, detached off the notch's trailing end. Behind the notch, so in its
         // end, all of it is hidden there, under what the notch shows.
         .background(alignment: .top) { bubble(m).offset(x: -reach / 2) }
@@ -1624,12 +1667,12 @@ struct NotchView: View {
                 shape.fill(.black.opacity(tintsGlass && !tinted ? visible : 0))
                     .animation(Self.fade(in: tintsGlass), value: tintsGlass)
             }
-            .modifier(SteppedOutline(swell: outline))
+            .modifier(outline)
         }
         // Open, it casts a soft shadow, as the Mac's island's open views do; closed, none.
         .background {
             OpenShadow(shape: shape, height: m.height, restingHeight: closed.height, shown: isOpen, blurs: !thumbnail && !accessibility.opaque)
-                .modifier(SteppedOutline(swell: outline))
+                .modifier(outline)
         }
         // Pushed up, the open notch shrinks a little as a whole, so nothing in it is cut off.
         .scaleEffect(model.activityFolded ? 1 : 1 + min(model.stretch, 0) * 0.005, anchor: .top)
@@ -1715,24 +1758,27 @@ struct NotchView: View {
         let beside = model.state == .open && model.openedFromBubble
         let activity = model.detached ?? (model.state == .open ? (beside ? model.activities.first : model.second) : nil)
         let restingEnd = model.closedSize.width / 2
-        return IslandBubble(
-            shown: activity != nil && !model.bubbleMerged && !model.activityFolded, clock: activity.flatMap(model.clock(of:)),
-            airdrop: activity == .airdrop ? model.airdrop : nil,
-            alarm: activity == .alarm ? model.alarm : nil,
-            recognition: activity == .recognition ? model.recognition : nil,
-            shortcut: activity == .shortcut ? model.shortcut : nil,
-            recording: activity.flatMap(model.recording(of:)),
-            call: activity == .call ? model.call : nil,
-            music: activity == .music, artwork: activity == .music ? nowPlaying.artwork : nil,
-            paused: activity == .music && nowPlaying.hasMedia && !nowPlaying.isPlaying,
-            name: activity.map(model.name(of:)) ?? String(localized: "Timer"), open: { model.openBubble() },
-            restingHeight: model.closedSize.height, width: model.bubbleWidth(for: activity),
-            // Beside an open view, it comes out of the view's body, under the flare its top corner
-            // reaches out to the screen's edge with, and rests past that flare.
-            notchEnd: model.state != .open ? m.bodyWidth / 2 - m.fold : beside ? m.bodyWidth / 2 : restingEnd,
-            travel: beside ? IslandBubble.clearance(flare: m.flare, height: model.closedSize.height) - model.closedSize.height * IslandBubble.gap : 0,
-            hidden: (model.state == .open && !beside) || model.activityFolded,
-            swell: model.bubbleOutline, push: model.bubblePush, toolMotion: model.toolPresentation)
+        // Swollen and pushed along by the pointer, it alone is drawn again.
+        return UnderPointer(pointer: model.pointer) {
+            IslandBubble(
+                shown: activity != nil && !model.bubbleMerged && !model.activityFolded, clock: activity.flatMap(model.clock(of:)),
+                airdrop: activity == .airdrop ? model.airdrop : nil,
+                alarm: activity == .alarm ? model.alarm : nil,
+                recognition: activity == .recognition ? model.recognition : nil,
+                shortcut: activity == .shortcut ? model.shortcut : nil,
+                recording: activity.flatMap(model.recording(of:)),
+                call: activity == .call ? model.call : nil,
+                music: activity == .music, artwork: activity == .music ? nowPlaying.artwork : nil,
+                paused: activity == .music && nowPlaying.hasMedia && !nowPlaying.isPlaying,
+                name: activity.map(model.name(of:)) ?? String(localized: "Timer"), open: { model.openBubble() },
+                restingHeight: model.closedSize.height, width: model.bubbleWidth(for: activity),
+                // Beside an open view, it comes out of the view's body, under the flare its top corner
+                // reaches out to the screen's edge with, and rests past that flare.
+                notchEnd: model.state != .open ? m.bodyWidth / 2 - m.fold : beside ? m.bodyWidth / 2 : restingEnd,
+                travel: beside ? IslandBubble.clearance(flare: m.flare, height: model.closedSize.height) - model.closedSize.height * IslandBubble.gap : 0,
+                hidden: (model.state == .open && !beside) || model.activityFolded,
+                swell: model.bubbleOutline, push: model.bubblePush, toolMotion: model.toolPresentation)
+        }
     }
 
     /// Keep each activity's closed pose mounted, so the notch's own transaction moves it.
@@ -2256,7 +2302,11 @@ private struct NotchControl: ViewModifier {
 struct SoundMenuAction: Equatable {
     weak var owner: NotchModel?
 
-    @MainActor func callAsFunction(_ shown: Bool) { owner?.soundMenuShown = shown }
+    @MainActor func callAsFunction(_ shown: Bool) {
+        // As the player goes, it says so whether the menu was open or not.
+        guard let owner, owner.soundMenuShown != shown else { return }
+        owner.soundMenuShown = shown
+    }
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.owner === rhs.owner }
 }
 
@@ -2393,6 +2443,46 @@ private struct SteppedOutline: ViewModifier, Animatable {
             .padding(.trailing, -max(swell.trailing, 0))
             .padding(.bottom, -max(swell.bottom, 0))
     }
+}
+
+/// Something behind the notch, reaching out as its outline swells under the pointer. It watches the
+/// pointer's own values, so as the pointer moves, this is drawn again and the rest of the notch isn't:
+/// it all was, on every move, and lagged behind (2026-12-21).
+private struct FollowsPointer: ViewModifier {
+    @ObservedObject var pointer: NotchPointer
+    var swells: Bool
+    var height: CGFloat
+
+    var swell: IslandSwell { pointer.outline(swells: swells, height: height) }
+
+    func body(content: Content) -> some View {
+        content.modifier(SteppedOutline(swell: swell))
+    }
+}
+
+/// The notch cut off at its outline, swollen under the pointer (see `FollowsPointer`).
+private struct ClippedToOutline: ViewModifier {
+    var shape: NotchShape
+    @ObservedObject private var pointer: NotchPointer
+    private var outline: FollowsPointer
+
+    init(shape: NotchShape, outline: FollowsPointer) {
+        self.shape = shape
+        self.outline = outline
+        pointer = outline.pointer
+    }
+
+    func body(content: Content) -> some View {
+        content.clipShape(SwollenShape(shape: shape, swell: pointer.outline(swells: outline.swells, height: outline.height)))
+    }
+}
+
+/// Drawn again as the pointer's values change, without the rest of the notch.
+private struct UnderPointer<Content: View>: View {
+    @ObservedObject var pointer: NotchPointer
+    @ViewBuilder var content: () -> Content
+
+    var body: some View { content() }
 }
 
 /// The notch's shape reaching past the frame it's given by the outline's swell, to cut off what's in

@@ -165,7 +165,7 @@ extension NotchModel {
     /// Where the notch takes the pointer may have changed: it opened or closed, or folded or grew on
     /// the way. Said before the value changes, as published values are.
     var placeChanges: AnyPublisher<Void, Never> {
-        Publishers.CombineLatest3($activityFolded, $activityOpening, $state.map { $0 == .open }.removeDuplicates())
+        Publishers.CombineLatest3($activityFolded, $activityOpening, $opened)
             .dropFirst().map { _ in }.eraseToAnyPublisher()
     }
 

@@ -12,22 +12,22 @@ import os
 /// Whatever the system is playing, from any app, read through NowPlayingHelper running inside perl.
 @MainActor
 final class NowPlaying: ObservableObject {
-    @Published private(set) var title = ""
-    @Published private(set) var artist = ""
-    @Published private(set) var album = ""
+    @NotchValue private(set) var title = ""
+    @NotchValue private(set) var artist = ""
+    @NotchValue private(set) var album = ""
     /// The album's id in Apple's catalog, when the playing app knows it (Music does).
-    @Published private(set) var albumID: Int?
+    @NotchValue private(set) var albumID: Int?
     /// The song's id in Apple's catalog, when the playing app knows it (Music does), by which
     /// Music's own lyrics for it are found.
     private(set) var songID: Int?
     /// The song is marked explicit, which Music reports.
-    @Published private(set) var explicit = false
+    @NotchValue private(set) var explicit = false
     /// Who wrote the song, which Music reports.
-    @Published private(set) var composer = ""
+    @NotchValue private(set) var composer = ""
     /// The lyrics the user's library in Music has for the song, as the user wrote them.
     private(set) var savedLyrics = ""
     /// The cover is the user's own, not the one Apple has for the song.
-    @Published private(set) var hasOwnCover = false
+    @NotchValue private(set) var hasOwnCover = false
     /// The song as macOS names it, where the user's library names it otherwise (see `LibrarySong`).
     private var reported: CatalogSong?
     /// The song by the names Apple's catalog knows it by, which is looked up by them: not by those the
@@ -38,24 +38,24 @@ final class NowPlaying: ObservableObject {
     }
     /// Something is loaded and it's a song, not a video, a podcast or an audiobook, so it can have
     /// lyrics.
-    @Published private(set) var isSong = false
-    @Published private(set) var duration: Double = 0
-    @Published private(set) var isPlaying = false
-    @Published private(set) var artwork: NSImage? { didSet { if artwork !== oldValue { light(by: artwork) } } }
+    @NotchValue private(set) var isSong = false
+    @NotchValue private(set) var duration: Double = 0
+    @NotchValue private(set) var isPlaying = false
+    @NotchValue private(set) var artwork: NSImage? { didSet { if artwork !== oldValue { light(by: artwork) } } }
     /// The cover whose colors light the open player (see `light(by:)`).
-    @Published private(set) var lightArtwork: NSImage?
+    @NotchValue private(set) var lightArtwork: NSImage?
     /// The wait for a new song's cover, which the last one's light stays on for.
     private var lightDue: Task<Void, Never>?
-    @Published private(set) var appIcon: NSImage?
+    @NotchValue private(set) var appIcon: NSImage?
     /// The artwork's colors mixed into one, for the glow and the progress bar.
-    @Published private(set) var accent = Color.white
+    @NotchValue private(set) var accent = Color.white
     /// Shuffle, repeat and favorite, where the playing app lets other apps change them.
-    @Published private(set) var options = PlaybackOptions()
+    @NotchValue private(set) var options = PlaybackOptions()
     /// Counts the songs switched to while the player shows that are favorites, once Music says so:
     /// the star plays its save effect for each, as saving one does.
-    @Published private(set) var favoritesSwitchedTo = 0
+    @NotchValue private(set) var favoritesSwitchedTo = 0
     /// The playing app, when it's one the user chose to show.
-    @Published private(set) var appBundleID: String?
+    @NotchValue private(set) var appBundleID: String?
     /// The latest report and artwork, kept so they can be shown again when the chosen sources change.
     private var latest: [String: Any] = [:]
     private var latestArtwork: String?
@@ -87,7 +87,10 @@ final class NowPlaying: ObservableObject {
     nonisolated static let djLog = Logger(subsystem: "dev.vibe.Glance", category: "dj")
 
     // The position as last reported, which the clock advances while playing.
-    private var elapsed: Double = 0
+    private var elapsed: Double = 0 {
+        // Playing, what shows it follows a clock of its own; paused, it only moves when it's moved.
+        didSet { if !isPlaying, elapsed != oldValue { objectWillChange.send() } }
+    }
     private var reportedAt = Date()
     private var rate: Double = 1
     /// After a play/pause click, the state it set, held until the helper agrees or briefly
