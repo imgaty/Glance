@@ -52,7 +52,7 @@ from macOS.
 ## Running Glance
 
 Building needs Xcode 26 or later, on an Apple silicon Mac with macOS 26 or
-later. This builds `build/Glance.app` and opens it:
+later. This builds `build/Glance.app` and opens it with the welcome tour:
 
 ```sh
 ./build.sh --run

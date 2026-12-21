@@ -70,8 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Shortcuts.shared.register()
         self.statusBar = statusBar
         watchSettings()
-        // The welcome tour, on first launch, until its window has been closed once, or when asked for
-        // with --onboarding. A new build from ./build.sh --run (and Rebuild) opens without it.
+        // The welcome tour, on first launch, until its window has been closed once.
+        // ./build.sh --run (and Rebuild) asks for it with --onboarding, so each new build shows it.
         if !UserDefaults.standard.bool(forKey: Preferences.onboardingDone) || CommandLine.arguments.contains("--onboarding") {
             onboarding.show()
         }
