@@ -73,7 +73,9 @@ extension NotchModel {
             changes()
             guard before != activityPresentation else { return }
             feedbackAtCommit = true
-            toolPresentation = false
+            // Each only if it changes: every value set redraws the whole notch on the spot, as one
+            // transaction's, so ten in a row made opening lag (2026-12-20).
+            if toolPresentation { toolPresentation = false }
             guard hadActivity || !activities.isEmpty || alert != nil || expanded != nil else { return }
 
             activityTransitionTask?.cancel()
@@ -96,14 +98,15 @@ extension NotchModel {
 
             request = activityTransitionID
             feedbackAtCommit = !folds
-            activityFolded = folds
-            activityOpening = !folds
+            if activityFolded != folds { activityFolded = folds }
+            if activityOpening == folds { activityOpening = !folds }
             // Into the notch with the fold, or taken in by the notch opening around it; one that
             // belongs beside the new shape stays in until the growth carrying it is under way.
-            bubbleMerged = folds || (state == .open && !openedFromBubble) || bubbleRests
-            bubbleReach = 0
-            hoveredButton = nil
-            pressedAlertButton = nil
+            let merged = folds || (state == .open && !openedFromBubble) || bubbleRests
+            if bubbleMerged != merged { bubbleMerged = merged }
+            if bubbleReach != 0 { bubbleReach = 0 }
+            if hoveredButton != nil { hoveredButton = nil }
+            if pressedAlertButton != nil { pressedAlertButton = nil }
         }
         // Feedback runs only after state and phase have committed, and may itself cancel the request.
         if feedbackAtCommit { onCollapse?() }

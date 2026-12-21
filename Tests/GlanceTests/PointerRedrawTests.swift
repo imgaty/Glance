@@ -48,4 +48,18 @@ struct PointerRedrawTests {
         #expect(SystemActivityView.digitsWidth(text, 13, .semibold) == width)
         #expect(SystemActivityView.digitsWidth(text, 15, .semibold) > width)
     }
+
+    @Test("Words under the camera are measured once, font by font, as they'd be measured afresh")
+    func keptMeasures() {
+        let small = NSFont.systemFont(ofSize: 13, weight: .semibold), large = NSFont.systemFont(ofSize: 20, weight: .bold)
+        let first = UnderCamera.reach(["Alex", "Ölaf"], font: small)
+        #expect(UnderCamera.reach(["Alex", "Ölaf"], font: small) == first)
+        // The accent on the Ö stands higher than a capital.
+        #expect(first > UnderCamera.reach([], font: small))
+        #expect(UnderCamera.reach(["Alex", "Ölaf"], font: large) > first)
+        #expect(UnderCamera.depth("gp", font: small) > 0)
+        #expect(UnderCamera.depth("gp", font: small) == UnderCamera.depth("gp", font: small))
+        #expect(UnderCamera.depth("HELL", font: small) == 0)
+        #expect(UnderCamera.depth("gp", font: large) > UnderCamera.depth("gp", font: small))
+    }
 }

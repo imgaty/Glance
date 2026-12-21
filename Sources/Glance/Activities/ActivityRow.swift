@@ -7,6 +7,7 @@
 
 import AppKit
 import SwiftUI
+import os
 
 /// An activity opened in one row, as iOS 27 opens Shortcuts and Music Recognition: a picture at
 /// the left end, round buttons at the right end, each where the iPhone puts it, and its words as
@@ -204,19 +205,33 @@ enum UnderCamera {
 
     private static func top(_ text: String, _ font: NSFont) -> CGFloat {
         guard !text.isEmpty else { return 0 }
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
-        let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-        return bounds.isNull ? 0 : bounds.maxY
+        return bounds(text, font).map(\.maxY) ?? 0
     }
 
     /// How far below its baseline this line reaches, set in this font: not at all, or as low as its
     /// own letters go, as a g's or a p's tail does.
     static func depth(_ text: String, font: NSFont) -> CGFloat {
         guard !text.isEmpty else { return 0 }
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
-        let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-        return bounds.isNull ? 0 : max(-bounds.minY, 0)
+        return bounds(text, font).map { max(-$0.minY, 0) } ?? 0
     }
+
+    /// The letters' own outline, set on one line in this font, or nil with none. Each is set once and
+    /// kept: the notch's size is worked out from them on every frame as it opens and closes, and on
+    /// every move of the pointer, and setting them each time made opening lag (2026-12-20).
+    private static func bounds(_ text: String, _ font: NSFont) -> CGRect? {
+        let key = "\(font.fontName) \(font.pointSize) \(text)"
+        if let kept = measured.withLock({ $0[key] }) { return kept }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        let outline = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let found: CGRect? = outline.isNull ? nil : outline
+        measured.withLock {
+            if $0.count > 2000 { $0.removeAll(keepingCapacity: true) }
+            $0[key] = found
+        }
+        return found
+    }
+
+    private static let measured = OSAllocatedUnfairLock<[String: CGRect?]>(initialState: [:])
 
     /// Where the first line's baseline falls, down from the notch's top, for these words to stand
     /// just under a camera `h` tall.

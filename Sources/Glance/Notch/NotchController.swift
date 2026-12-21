@@ -3098,10 +3098,10 @@ final class NotchController {
     /// Where the pointer counts as "on" the notch, or the bubbles beside it. Reaches slightly past
     /// the top edge.
     private var interactiveZone: CGRect {
-        // Up to the top edge, so pushing the pointer to the top finds it.
-        var resting = CGRect(
-            x: restingRect.minX - 4, y: restingRect.minY - 4,
-            width: restingRect.width + 8, height: restingRect.height + 6)
+        // Up to the top edge, so pushing the pointer to the top finds it. Worked out once: it's
+        // asked for on every move of the pointer.
+        let rest = restingRect
+        var resting = CGRect(x: rest.minX - 4, y: rest.minY - 4, width: rest.width + 8, height: rest.height + 6)
         if let bubbleZone { resting = resting.union(bubbleZone) }
         switch model.state {
         case .closed: return resting
