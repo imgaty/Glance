@@ -38,6 +38,42 @@ struct PointerRedrawTests {
         #expect(changes == 0)
     }
 
+    @Test("A move that comes again by another route is followed once, and the next one is followed")
+    func followedOnce() async throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: .demo(.tour, looksUpSong: false)))
+        defer { controller.tearDown() }
+        try await Task.sleep(for: .seconds(1))
+        let model = controller.model, resting = NotchController.resting(on: screen)
+        let on = CGPoint(x: resting.centerX, y: screen.frame.maxY - 6), off = CGPoint(x: resting.centerX, y: screen.frame.maxY - 300)
+        controller.pointerMoved(to: on, move: 1)
+        #expect(model.hoverPlace != nil && model.state == .peek)
+        controller.pointerMoved(to: off, move: 1)
+        #expect(model.hoverPlace != nil && model.state == .peek)
+        controller.pointerMoved(to: off, move: 2)
+        #expect(model.hoverPlace == nil && model.state == .closed)
+        // With no move behind it, as while it's open or as the pointer leaves, it always looks again.
+        controller.pointerMoved(to: on)
+        #expect(model.hoverPlace != nil)
+        controller.pointerMoved(to: off)
+        #expect(model.hoverPlace == nil)
+    }
+
+    @Test("The notch's view says when a move was made, and nothing of when the pointer leaves")
+    func moveTimes() throws {
+        let view = NotchEventView(frame: CGRect(x: 0, y: 0, width: 100, height: 40))
+        var times: [TimeInterval?] = []
+        view.onMouseMoved = { times.append($0) }
+        let move = try #require(
+            NSEvent.mouseEvent(
+                with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 12.5, windowNumber: 0, context: nil, eventNumber: 0,
+                clickCount: 0, pressure: 0))
+        view.mouseMoved(with: move)
+        view.mouseExited(with: move)
+        #expect(times == [12.5, nil])
+    }
+
     @Test("A call's time and its width are written and measured once, then kept")
     func keptText() {
         let text = ClockText.of(3725)

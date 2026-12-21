@@ -619,11 +619,11 @@ final class NotchManager {
 
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
         monitors = [
-            NSEvent.addGlobalMonitorForEvents(matching: moves) { [weak self] _ in
-                MainActor.assumeIsolated { self?.pointerMoved() }
+            NSEvent.addGlobalMonitorForEvents(matching: moves) { [weak self] event in
+                MainActor.assumeIsolated { self?.pointerMoved(event.timestamp) }
             },
             NSEvent.addLocalMonitorForEvents(matching: moves) { [weak self] event in
-                MainActor.assumeIsolated { self?.pointerMoved() }
+                MainActor.assumeIsolated { self?.pointerMoved(event.timestamp) }
                 return event
             },
             // Global monitors only see clicks meant for other apps, i.e. clicks off the notch.
@@ -803,7 +803,7 @@ final class NotchManager {
         .map(\.frame)
     }
 
-    private func pointerMoved() {
+    private func pointerMoved(_ move: TimeInterval? = nil) {
         let location = NSEvent.mouseLocation
         // However the drag ended, it has once the button is up.
         if dragging, NSEvent.pressedMouseButtons & 1 == 0 { dragging = false }
@@ -816,7 +816,7 @@ final class NotchManager {
             }
         }
         for controller in controllers {
-            controller.pointerMoved(to: location)
+            controller.pointerMoved(to: location, move: move)
             controller.dragMoved(to: location, carrying: dragging)
         }
     }

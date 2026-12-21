@@ -275,6 +275,9 @@ final class NotchController {
         }
     }
 
+    /// When the last move of the pointer followed was made (see `pointerMoved`).
+    private var followedMove: TimeInterval?
+
     /// Where the pointer came to rest, with two activities showing (see `openOnRest`).
     private var restPoint: CGPoint?
     /// How long it stays there before either opens, on top of the hover delay; and how far it can
@@ -378,7 +381,7 @@ final class NotchController {
             view.onMouseDown = { [weak self] p in self?.press(at: p) }
             view.onMouseUp = { [weak self] p in self?.release(at: p) }
             view.onScroll = { [weak self] event in self?.scrolled(event) }
-            view.onMouseMoved = { [weak self] in self?.pointerMoved(to: NSEvent.mouseLocation) }
+            view.onMouseMoved = { [weak self] move in self?.pointerMoved(to: NSEvent.mouseLocation, move: move) }
             view.onTap = { [weak self] p in self?.tapped(at: p) }
             view.onPan = { [weak self] pan in self?.panned(pan) }
         }
@@ -1389,9 +1392,16 @@ final class NotchController {
 
     // MARK: Pointer
 
-    func pointerMoved(to p: CGPoint) {
+    /// The time of the move that brought it, when one did. A move over the notch comes up to three
+    /// times: from the app's watch, then twice from the notch's own view (see `NotchEventView`). It's
+    /// followed once; the shrunk arrow is put back each time, as macOS may have set its own between.
+    func pointerMoved(to p: CGPoint, move: TimeInterval? = nil) {
         guard !tornDown else { return }
         defer { pointerShrink.moved(to: p) }
+        if let move {
+            guard move != followedMove else { return }
+            followedMove = move
+        }
         // Keep one geometry target through both legs. Re-evaluate the pointer once it settles.
         if model.activityControlsHidden {
             closeTask?.cancel()
@@ -3295,7 +3305,9 @@ final class NotchEventView: NSView {
     var onMouseDown: (@MainActor (CGPoint) -> Void)?
     var onMouseUp: (@MainActor (CGPoint) -> Void)?
     var onScroll: (@MainActor (NSEvent) -> Void)?
-    var onMouseMoved: (@MainActor () -> Void)?
+    /// With the move's time, or none for the pointer leaving. A move comes twice: from this view's own
+    /// tracking area, and passed up by SwiftUI's view in it.
+    var onMouseMoved: (@MainActor (TimeInterval?) -> Void)?
     var onTap: (@MainActor (CGPoint) -> Void)?
     /// A finger, or two, dragged on the notch.
     var onPan: (@MainActor (NSPanGestureRecognizer) -> Void)?
@@ -3356,8 +3368,8 @@ final class NotchEventView: NSView {
     override func mouseDown(with event: NSEvent) { onMouseDown?(screenPoint(event.locationInWindow)) }
     override func mouseUp(with event: NSEvent) { onMouseUp?(screenPoint(event.locationInWindow)) }
     override func scrollWheel(with event: NSEvent) { onScroll?(event) }
-    override func mouseMoved(with event: NSEvent) { onMouseMoved?() }
-    override func mouseExited(with event: NSEvent) { onMouseMoved?() }
+    override func mouseMoved(with event: NSEvent) { onMouseMoved?(event.timestamp) }
+    override func mouseExited(with event: NSEvent) { onMouseMoved?(nil) }
 
     private func screenPoint(_ inWindow: CGPoint) -> CGPoint {
         window?.convertPoint(toScreen: inWindow) ?? inWindow
