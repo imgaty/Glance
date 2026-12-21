@@ -10,6 +10,10 @@
 
 ### Live Activities
 
+- Changed the notch to show only the latest thing: something new ends what was
+  showing for a moment, such as a new song's name when you change the volume,
+  and it no longer comes back afterward. A call coming in, an alarm and a timer
+  that's done still stay until you answer or stop them.
 - Changed AirPods, Beats or their case running low to show beside the camera,
   as they do connecting, and to extend with their name only when clicked or
   pointed at.
@@ -77,9 +81,9 @@
 
 - Added the volume, the display's brightness and the keyboard's to the notch on
   macOS 27.3 as you press their keys, as macOS's own banners show them: a symbol
-  and a slider in 16 steps. They come in place of whatever the notch shows,
-  which comes back a second after the last press. Turn them off with `Volume and
-  Brightness` in **Settings > Live Activities**.
+  and a slider in 16 steps. They come in place of whatever the notch shows, and
+  go a second after the last press. Turn them off with `Volume and Brightness`
+  in **Settings > Live Activities**.
 - Added the sound's output to the volume in the notch: AirPods, Beats, a HomePod,
   a TV or a display shows as itself in place of the speaker while the sound
   plays there, as in macOS's own banner.

@@ -22,21 +22,71 @@ struct ActivitiesTests {
         NotchAlert(kind: kind, content: .status(symbol: "airplay.audio", tint: .blue, text: title), spoken: title)
     }
 
-    @Test("Announcements show one at a time, in turn; the same kind again takes its place in line")
+    /// The user, 2026-12-21: "if something plays while other was playing the previous one ends it
+    /// doesnt run in the background".
+    @Test("A new announcement ends the one showing, which doesn't come back", arguments: [NotchAlert.Kind.charging, .focus, .device, .deviceBattery, .caseBattery, .lowBattery, .level])
+    func newestOnly(_ kind: NotchAlert.Kind) async throws {
+        let activities = Activities(place: { nil })
+        activities.post(alert(kind, "First"))
+        for next in [NotchAlert.Kind.charging, .focus, .device, .caseBattery] where next != kind {
+            var new = alert(next, "Next")
+            new.seconds = 0.05
+            activities.post(new)
+            #expect(activities.alert?.id == new.id && activities.waiting.isEmpty)
+        }
+        try await settle { activities.alert == nil }
+        // Longer than the rest between two.
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(activities.alert == nil)
+    }
+
+    @Test("One still to be answered keeps its place: what comes meanwhile waits, the same kind again taking its place in line")
     func queue() {
-        let activities = Activities()
-        activities.post(alert(.charging))
-        #expect(activities.alert?.kind == .charging)
+        let activities = Activities(place: { nil })
+        var call = alert(.incomingCall, "Call")
+        call.stays = true
+        activities.post(call)
         activities.post(alert(.device, "AirPods"))
-        activities.post(alert(.timerDone))
+        activities.post(alert(.charging))
         activities.post(alert(.device, "Magic Mouse"))
-        #expect(activities.alert?.kind == .charging)
+        #expect(activities.alert?.id == call.id)
         #expect(activities.waiting.map(\.spoken) == ["Magic Mouse", "Title"])
         // A short line: the oldest of too many goes.
         activities.post(alert(.lowBattery))
         activities.post(alert(.focus))
+        #expect(activities.waiting.map(\.kind) == [.charging, .lowBattery, .focus])
+        // A level comes over the call, which is next however much comes meanwhile.
+        activities.level(alert(.level))
+        #expect(activities.alert?.kind == .level && activities.waiting.first?.id == call.id)
+        activities.post(alert(.device))
+        #expect(activities.alert?.kind == .level && activities.waiting.first?.id == call.id)
         #expect(activities.waiting.count == 3)
-        #expect(activities.waiting.first?.kind == .timerDone)
+        #expect(!activities.giveWay())
+    }
+
+    @Test("One still to be answered ends a brief one at once")
+    func answeredFirst() {
+        let activities = Activities(place: { nil })
+        activities.post(alert(.focus))
+        var alarm = alert(.alarm)
+        alarm.stays = true
+        activities.post(alarm)
+        #expect(activities.alert?.id == alarm.id && activities.waiting.isEmpty)
+        #expect(!activities.giveWay())
+        activities.dismiss(.alarm)
+        #expect(activities.alert == nil && activities.giveWay())
+    }
+
+    @Test("Low Battery keeps its place while its button is being reached")
+    func reached() {
+        let activities = Activities(place: { nil })
+        activities.holding = { true }
+        let low = alert(.lowBattery)
+        activities.post(low)
+        activities.post(alert(.focus))
+        #expect(activities.alert?.id == low.id && activities.waiting.count == 1)
+        activities.level(alert(.level))
+        #expect(activities.alert?.kind == .level && activities.waiting.first?.id == low.id)
     }
 
     @Test("Told again while it shows, the same thing changes in place: a Focus turned off just as it came on, a device by its name")
@@ -60,17 +110,19 @@ struct ActivitiesTests {
             kind: .focus, content: .status(symbol: "person.lanyardcard.fill", tint: .teal, text: "On"), spoken: "Work, On", name: "Work")
         activities.post(work)
         #expect(activities.alert?.id == on.id && activities.alert?.name == "Work")
-        // A device by its name; another device waits its turn.
+        // A device by its name; another device ends it.
         let devices = Activities(place: { nil })
         let airPods = NotchAlert(kind: .device, content: .status(symbol: "airpods", tint: .white, text: ""), spoken: "AirPods", name: "AirPods")
         devices.post(airPods)
         devices.post(NotchAlert(kind: .device, content: .status(symbol: "airpods", tint: .white, text: "80%"), spoken: "AirPods, 80%", name: "AirPods"))
         #expect(devices.alert?.id == airPods.id && devices.alert?.spoken == "AirPods, 80%")
         devices.post(NotchAlert(kind: .device, content: .status(symbol: "magicmouse", tint: .white, text: ""), spoken: "Magic Mouse", name: "Magic Mouse"))
-        #expect(devices.alert?.id == airPods.id && devices.waiting.map(\.spoken) == ["Magic Mouse"])
+        #expect(devices.alert?.spoken == "Magic Mouse" && devices.waiting.isEmpty)
         // What's separate never is: a second timer done waits.
         let timers = Activities(place: { nil })
-        timers.post(alert(.timerDone, "Tea"))
+        var tea = alert(.timerDone, "Tea")
+        tea.stays = true
+        timers.post(tea)
         timers.post(alert(.timerDone, "Eggs"))
         #expect(timers.alert?.spoken == "Tea" && timers.waiting.map(\.spoken) == ["Eggs"])
     }

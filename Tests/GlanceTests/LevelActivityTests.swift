@@ -113,21 +113,22 @@ struct LevelActivityTests {
         #expect(!LevelWatch.shows(defaults: defaults, atBench: false))
     }
 
-    @Test("A level shows at once in place of what shows, which comes back after it")
+    @Test("A level shows at once in place of what shows, which ends")
     @MainActor
     func jumpsAhead() {
         let activities = Activities()
         let focus = NotchAlert(kind: .focus, content: .status(symbol: "moon.fill", tint: .indigo, text: "On"), spoken: "Do Not Disturb, On")
         let charging = NotchAlert(kind: .charging, content: .status(symbol: "bolt.fill", tint: .green, text: "Charging"), spoken: "Charging")
         activities.post(focus)
-        activities.post(charging)
         let level = NotchAlert(kind: .level, content: .level, spoken: "Sound, 50%", seconds: LevelActivity.seconds)
         activities.level(level)
         #expect(activities.alert?.id == level.id)
-        #expect(activities.waiting.map(\.id) == [focus.id, charging.id])
+        #expect(activities.waiting.isEmpty)
         // Pressed again, the same one stays.
         activities.level(NotchAlert(kind: .level, content: .level, spoken: "Sound, 56%", seconds: LevelActivity.seconds))
         #expect(activities.alert?.id == level.id)
-        #expect(activities.waiting.count == 2)
+        // What comes next ends it too.
+        activities.post(charging)
+        #expect(activities.alert?.id == charging.id && activities.waiting.isEmpty)
     }
 }

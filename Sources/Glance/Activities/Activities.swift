@@ -121,9 +121,11 @@ enum BatteryColor {
     static let yellow = Color.p3(0xF5, 0xC8, 0x51)
 }
 
-/// What's announced shows one thing at a time, in turn: each waits for the one before it. It shows in
-/// the notch of the display in focus, or, a timer or an alarm going off, in every one. The same kind
-/// announced again while it waits takes its place in line rather than showing twice.
+/// What's announced shows one thing at a time, the latest: it ends the one before it, which doesn't
+/// come back (the user, 2026-12-21: "if something plays while other was playing the previous one ends").
+/// Only what's still going on until it's answered, as a call coming in, keeps its place: what's
+/// announced meanwhile waits, the same kind again taking its place in line. It shows in the notch of
+/// the display in focus, or, a timer or an alarm going off, in every one.
 @MainActor
 final class Activities: ObservableObject {
     static let shared = Activities()
@@ -231,27 +233,47 @@ final class Activities: ObservableObject {
             alert.display = shown.display
             return show(alert)
         }
-        guard self.alert != nil || resting else { return show(alert) }
+        if self.alert.map(givesWay) ?? !resting { return show(alert) }
         if let index = waiting.firstIndex(where: { $0.kind == alert.kind }) {
             waiting[index] = alert
         } else {
             waiting.append(alert)
         }
-        // A short line: older news goes first.
-        if waiting.count > 3 { waiting.removeFirst() }
+        // A short line: older news goes first, never what's still going on.
+        while waiting.count > 3, let oldest = waiting.firstIndex(where: { !$0.stays }) { waiting.remove(at: oldest) }
+    }
+
+    /// Whether what shows ends as something else comes: not while it stays until it's answered, its
+    /// button is being reached, or it's over one that stays, which is next.
+    private func givesWay(_ shown: NotchAlert) -> Bool {
+        !keepsPlace(shown) && !waiting.contains(where: \.stays)
+    }
+
+    private func keepsPlace(_ shown: NotchAlert) -> Bool {
+        shown.stays || (shown.waitsToBeReached && (Self.assisted || holding?() == true))
+    }
+
+    /// Something else takes the notch, as a new song's name does: what's announced ends for it.
+    /// Whether the notch is free: not with one that keeps its place, or others in line.
+    func giveWay() -> Bool {
+        guard let alert else { return !resting }
+        guard givesWay(alert), waiting.isEmpty else { return false }
+        next()
+        return true
     }
 
     /// A level the keys changed (see `LevelActivity`): shown at once, as macOS's banner takes the
-    /// island over, in place of what shows, which goes back to the front of the line to show again
-    /// after it. Changed again while it shows, it stays a while longer, on the display in focus now.
+    /// island over, in place of what shows, which ends, or, still going on as a call coming in is,
+    /// goes back to the front of the line to show again after it. Changed again while it shows, it stays a while longer, on the display in focus now.
     func level(_ alert: NotchAlert) {
         if self.alert?.kind == .level {
             moveLevel()
             return keep(.level, for: alert.seconds, holds: false)
         }
         waiting.removeAll { $0.kind == .level }
-        let shown = self.alert ?? interrupted?.alert
-        if let showing = self.alert { waiting.insert(showing, at: 0) }
+        let kept = self.alert.flatMap { keepsPlace($0) ? $0 : nil }
+        let shown = kept ?? (self.alert == nil ? interrupted?.alert : nil)
+        if let kept { waiting.insert(kept, at: 0) }
         resting = false
         var alert = alert
         alert.display = place()

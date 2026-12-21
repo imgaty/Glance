@@ -871,6 +871,7 @@ final class NotchController {
             }
             return
         }
+        if alert != nil { endBrief() }
         if let alert, model.state == .open, !alert.stays, holds.isEmpty, !model.dropping {
             reopening = model.page
             close(holdUntilExit: true)
@@ -880,6 +881,7 @@ final class NotchController {
         if straight, alert != nil { model.coverBubble() }
         model.changeActivityPresentation(opensDirectly: straight) {
             model.switching = false
+            if alert != nil { model.pop = false }
             model.alert = alert
             // Locked, the volume and the brightness come out of the housing as their keys are
             // pressed over the lock screen, and fold back into it as they go; nothing else does.
@@ -908,6 +910,15 @@ final class NotchController {
         if model.state == .peek, opening.onHover, NSEvent.pressedMouseButtons & 1 == 0 {
             scheduleOpen(after: max(opening.hoverDelay, NotchModel.activityFoldDuration))
         }
+    }
+
+    /// Something new takes the notch: what only showed for a moment ends rather than going on behind it
+    /// and showing again, a new song's name and what says how something went, unless it was opened to be
+    /// read (the user, 2026-12-21: "the previous one ends it doesnt run in the background").
+    private func endBrief() {
+        popTask?.cancel()
+        guard model.state != .open || holds.contains(.presented) else { return }
+        for activity in model.activities where Self.isOver(activity, in: model) { end(activity) }
     }
 
     /// What an announcement goes on from, in the notch: a timer done from its timer, a ringing alarm
@@ -1164,7 +1175,13 @@ final class NotchController {
             guard holds.contains(.presented) else { return }
             model.changeActivityPresentation(animation: NotchMotion.expand) { model.expanded = activity }
         } else {
-            guard !tucked, !locked, model.alert == nil, model.activities.contains(activity) else { return }
+            guard !tucked, !locked, model.activities.contains(activity) else { return }
+            // It takes the notch from what's announced, unless that's still to be answered.
+            if model.alert != nil {
+                reopening = nil
+                guard Activities.shared.giveWay(), model.alert == nil, model.state != .open else { return }
+            }
+            popTask?.cancel()
             openTask?.cancel()
             closeTask?.cancel()
             closeTask = nil
@@ -1275,7 +1292,13 @@ final class NotchController {
             // comes out with its name, rather than changing in place first. A report that isn't
             // playing yet is given a moment more.
             if self?.announces == false { try? await Task.sleep(for: .milliseconds(250)) }
-            guard let model = self?.model, let nowPlaying = self?.nowPlaying, !Task.isCancelled, self?.announces == true else { return }
+            guard let self, !Task.isCancelled, self.announces else { return }
+            // Newer than what's announced, it ends it; one still to be answered, as a call, keeps the notch.
+            if self.model.alert != nil {
+                guard Activities.shared.giveWay(), self.model.alert == nil, self.announces else { return }
+            }
+            for activity in self.model.activities where Self.isOver(activity, in: self.model) { self.end(activity) }
+            let model = self.model, nowPlaying = self.nowPlaying
             model.changeActivityPresentation {
                 model.popWing = LiveActivityView.popWing(
                     title: nowPlaying.title, artist: nowPlaying.artist,

@@ -186,4 +186,86 @@ struct SongAnnouncementTests {
         #expect(model.musicShown && model.detached == nil)
         #expect(model.wing == LiveActivityView.popWing(title: "Second Song", artist: "Artist", restingHeight: model.closedSize.height))
     }
+
+    /// The user, 2026-12-21: "when a song changes it widens to show the title, but if i increase the
+    /// audio, it collapses and shows the volume, but when the volume collapses it reshows what was once
+    /// showing … if something plays while other was playing the previous one ends".
+    @Test("The volume ends a new song's name, a new song ends the volume, and a recording's result goes the same way; a call coming in stays")
+    func newestTakesTheNotch() async throws {
+        _ = NSApplication.shared
+        let defaults = UserDefaults.standard
+        let keys = [Preferences.liveActivity, Preferences.musicTrackPop, Preferences.liveActivityPlace, NotchModel.orderKey]
+        let saved = keys.map { ($0, defaults.object(forKey: $0)) }
+        defer {
+            for (key, value) in saved {
+                if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+            }
+        }
+        defaults.set(true, forKey: Preferences.liveActivity)
+        defaults.set(true, forKey: Preferences.musicTrackPop)
+        defaults.set(LiveActivityPlace.notch.rawValue, forKey: Preferences.liveActivityPlace)
+        defaults.removeObject(forKey: NotchModel.orderKey)
+
+        func report(_ title: String) -> [String: Any] {
+            ["title": title, "artist": "Artist", "album": "Album", "duration": 200.0, "elapsed": 10.0, "playing": true, "mediaType": "music"]
+        }
+        let player = NowPlaying(followsPlayers: false)
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
+        // Behind the wallpaper, never over the desktop.
+        let panel = NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0 is NotchPanel }
+        panel?.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        let activities = Activities.shared
+        defer {
+            activities.dismiss(.focus)
+            activities.dismiss(.incomingCall)
+            controller.tearDown()
+        }
+        let model = controller.model
+        model.activityReducesMotion = false
+        player.apply(report("First Song"))
+        try await Task.sleep(for: .seconds(2.1))
+        func notice(_ kind: NotchAlert.Kind, for seconds: Double, stays: Bool = false) -> NotchAlert {
+            var alert = NotchAlert(
+                kind: kind, content: .status(symbol: "moon.fill", tint: .indigo, text: "On"), spoken: "On", seconds: seconds, stays: stays)
+            alert.display = screen.notchID
+            return alert
+        }
+
+        // The song's name, then a notice: the name is over, though its time isn't.
+        player.apply(report("Second Song"))
+        try await settle { model.pop }
+        activities.post(notice(.focus, for: 0.3))
+        #expect(model.alert?.kind == .focus && !model.pop)
+        try await settle { model.alert == nil }
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(!model.pop && model.alert == nil)
+
+        // A notice, then a song: the notice is over, though its time isn't.
+        activities.post(notice(.focus, for: 30))
+        #expect(model.alert?.kind == .focus)
+        player.apply(report("Third Song"))
+        try await settle { model.pop }
+        #expect(model.alert == nil && activities.alert == nil)
+
+        // A recording saved opens the notch over the name; the next notice ends it.
+        ScreenRecordingWatch.shared.bench(.recording(since: .now))
+        ScreenRecordingWatch.shared.bench(.notSaved(length: 5))
+        defer { ScreenRecordingWatch.shared.bench(nil) }
+        try await settle { model.screenRecording?.hasEnded == true }
+        #expect(!model.pop)
+        activities.post(notice(.focus, for: 0.3))
+        try await settle { model.screenRecording == nil }
+        try await settle { model.alert == nil }
+
+        // A call coming in keeps the notch from a song, whose name isn't said late either.
+        activities.post(notice(.incomingCall, for: 1, stays: true))
+        player.apply(report("Fourth Song"))
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(model.alert?.kind == .incomingCall && !model.pop)
+        activities.dismiss(.incomingCall)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(!model.pop)
+    }
 }
