@@ -633,7 +633,7 @@ final class PillCover {
         let scale = screen?.backingScaleFactor ?? 2
         picture = PillPicture(display: display, bounds: bounds, scale: scale, area: area)
         window = NSPanel(contentRect: BannerCover.flipped(area), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
+        window.level = NSWindow.Level(rawValue: CoverLevel.value)
         // Clicks over the pill stop here (see `ClickStop`).
         window.ignoresMouseEvents = false
         window.isOpaque = false
@@ -769,10 +769,13 @@ final class PillPicture: @unchecked Sendable {
             }
         }
         guard let content, let screen = content.displays.first(where: { $0.displayID == display }) else { return fail("no display \(display)") }
+        var known = content
         let menuBars = SharingPillCover.menuBarWindows(in: content, on: bounds)
         // Without the menu bar's windows to leave out, the picture would show the pill itself.
         guard !menuBars.isEmpty else { return fail("the menu bar's window unknown") }
-        let filter = SCContentFilter(display: screen, excludingWindows: menuBars)
+        // Nor what's over the cover, which comes and goes: known afresh as something new is.
+        var filter = SCContentFilter(display: screen, excludingWindows: menuBars)
+        var leftOut: Set<CGWindowID> = []
         // A screenshot's own configuration, as `BannerCover`'s: the screen to the pixel.
         let configuration = SCScreenshotConfiguration()
         configuration.showsCursor = false
@@ -784,6 +787,12 @@ final class PillPicture: @unchecked Sendable {
             let began = ContinuousClock.now
             var pause = Self.every
             lock.withLock { awake = false }
+            let over = Set(BannerCover.over(area, among: BannerCover.shownWindows()).map(\.id))
+            if over != leftOut {
+                if !over.isSubset(of: known.windows.map(\.windowID)), let fresh = try? await BannerCover.askContent() { known = fresh }
+                filter = SCContentFilter(display: screen, excludingWindows: menuBars + known.windows.filter { over.contains($0.windowID) })
+                leftOut = over
+            }
             configuration.sourceRect = area.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
             configuration.width = Int((area.width * scale).rounded())
             configuration.height = Int((area.height * scale).rounded())

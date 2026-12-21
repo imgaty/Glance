@@ -16,6 +16,8 @@
   that's done still stay until you answer or stop them.
 - Fixed the notch's end jumping in and out beside the camera as it closed with
   two live activities showing.
+- Fixed a black square in the menu bar over the hidden microphone while part of
+  the screen was being recorded.
 - Changed AirPods, Beats or their case running low to show beside the camera,
   as they do connecting, and to extend with their name only when clicked or
   pointed at.

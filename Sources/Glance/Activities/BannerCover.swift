@@ -425,6 +425,40 @@ final class BannerCover {
         try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
     }
 
+    /// A window on the screen: the window server's number for it, its app, its level and its place.
+    struct Shown: Equatable {
+        var id: CGWindowID
+        var app: pid_t
+        var level: Int
+        var frame: CGRect
+    }
+
+    /// The windows on the screen now.
+    nonisolated static func shownWindows() -> [Shown] {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.compactMap { info in
+            guard let id = (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value, let app = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                let level = (info[kCGWindowLayer as String] as? NSNumber)?.intValue, let bounds = info[kCGWindowBounds as String],
+                let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary)
+            else { return nil }
+            return Shown(id: id, app: app, level: level, frame: frame)
+        }
+    }
+
+    /// Those drawn over a cover here, to be left out of its picture: they show over it as they are
+    /// already. Recording part of the screen, macOS dims the rest from above everything; pictured too,
+    /// the dimming fell on the cover twice, and it stood out as a black square over the microphone's
+    /// pill (the user, 2026-12-21).
+    nonisolated static func over(_ area: CGRect, among windows: [Shown], own: pid_t = getpid()) -> [Shown] {
+        windows.filter { $0.level > CoverLevel.value && $0.app != own && $0.frame.intersects(area) }
+    }
+
+    /// The apps with windows over a cover here and none under it, which are left out whole.
+    nonisolated static func appsOver(_ area: CGRect, among windows: [Shown], own: pid_t = getpid()) -> Set<pid_t> {
+        let over = Set(over(area, among: windows, own: own).map(\.app))
+        return over.subtracting(windows.filter { $0.level <= CoverLevel.value }.map(\.app))
+    }
+
     /// The strip under the menu bar of the main display pictured for a while as a banner's cover
     /// pictures it, with no cover shown: how many pictures came. For the test that no capture pill
     /// comes with them.
@@ -866,7 +900,7 @@ final class Covering {
 /// above it, as it may be opening in the same place (see `NotchPanel.overCovers`).
 @MainActor
 final class Cover {
-    static let level = Int(CGWindowLevelForKey(.screenSaverWindow))
+    static let level = CoverLevel.value
     /// How many are up.
     private static var up = 0 {
         didSet { if (up > 0) != (oldValue > 0) { NotchPanel.overCovers(up > 0) } }
@@ -994,7 +1028,10 @@ final class Mirror: @unchecked Sendable {
         }
         // One of Glance's own windows opened since isn't known, and would be left out with the notch.
         func knowsOwn(_ content: SCShareableContent?) -> Bool { Set(keeping).isSubset(of: content?.windows.map(\.windowID) ?? []) }
-        var content = knowsOwn(known) ? known : nil
+        // Drawn over the cover already (see `BannerCover.over`).
+        let over = BannerCover.appsOver(strip, among: BannerCover.shownWindows())
+        func knowsOver(_ content: SCShareableContent?) -> Bool { over.isSubset(of: content?.applications.map(\.processID) ?? []) }
+        var content = knowsOwn(known) && knowsOver(known) ? known : nil
         var problem = "no display at \(frame)"
         // What was known can be from before the displays changed or slept, as on 2026-12-09 when the
         // banner came as the display woke, or from before the menu bar's app started again: asked
@@ -1014,7 +1051,7 @@ final class Mirror: @unchecked Sendable {
             return
         }
         let filter = SCContentFilter(
-            display: display, excludingApplications: [menuBar] + content.applications.filter { $0.processID == getpid() },
+            display: display, excludingApplications: [menuBar] + content.applications.filter { $0.processID == getpid() || over.contains($0.processID) },
             exceptingWindows: content.windows.filter { keeping.contains($0.windowID) })
         // A screenshot's own configuration, not a stream's: with that one, a picture of a display has no
         // window's shadow, nor the light line around each window that macOS draws with it, whatever it's
@@ -1069,4 +1106,9 @@ final class Mirror: @unchecked Sendable {
             still = nil
         }
     }
+}
+
+/// The level every cover is at, above the menu bar, its banners and the notch.
+enum CoverLevel {
+    static let value = Int(CGWindowLevelForKey(.screenSaverWindow))
 }
