@@ -1118,11 +1118,11 @@ final class CallVoices: ObservableObject {
     }
 
     /// `pid` makes the call's sound, and `bundle` is the call's app, whose microphone is listened to.
-    func start(listeningTo pid: pid_t?, callIn bundle: String?, microphone: Bool) {
+    func start(callIn bundle: String?, microphone: Bool) {
         guard clock == nil else { return }
         callBundle = bundle
         listensToCall = !madeUp && microphone
-        if listensToCall, let pid { tap(pid) }
+        if listensToCall { findTheirs() }
         if !madeUp, microphone { startMicrophone(callIn: bundle) }
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -1130,6 +1130,17 @@ final class CallVoices: ObservableObject {
         RunLoop.main.add(timer, forMode: .common)
         clock = timer
         tick()
+    }
+
+    /// Which process makes the call's sound, asked away from the notch's thread: Core Audio is asked
+    /// about every process there is, each question waiting on macOS's sound service, which held the
+    /// notch still for 65 ms at a time as it opened during a call (2026-12-21).
+    private func findTheirs() {
+        let bundle = callBundle
+        CallAudio.asking.async {
+            let pid = CallAudio.pid(ofCallIn: bundle)
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let pid, self.listensToCall, self.callBundle == bundle { self.tap(pid) } } }
+        }
     }
 
     /// The other person's voice, from the process of the call's app making its sound. An app such
@@ -1193,14 +1204,7 @@ final class CallVoices: ObservableObject {
         }
         if listensToCall {
             peaks = (max(peaks.theirs, theirs), max(peaks.yours, yours), peaks.ticks + 1)
-            if peaks.ticks % 60 == 0 {
-                // Which process makes the call's sound is asked again, away from the notch's thread.
-                let bundle = callBundle
-                CallAudio.asking.async {
-                    let pid = CallAudio.pid(ofCallIn: bundle)
-                    DispatchQueue.main.async { MainActor.assumeIsolated { if let pid, self.listensToCall { self.tap(pid) } } }
-                }
-            }
+            if peaks.ticks % 60 == 0 { findTheirs() }
             if peaks.ticks >= 300 {
                 CallVoiceLevel.log.notice("Loudest in ten seconds: theirs \(Double(self.peaks.theirs), format: .fixed(precision: 2), privacy: .public), yours \(Double(self.peaks.yours), format: .fixed(precision: 2), privacy: .public)")
                 peaks = (0, 0, 0)
@@ -1571,8 +1575,7 @@ final class CallWatch: ObservableObject {
         if next?.isConnected == true {
             // The popup's waveform has both voices; without one, they're listened to.
             let listens = popup?.readable != true
-            CallVoices.shared.start(
-                listeningTo: listens ? CallAudio.pid(ofCallIn: microphone?.bundle) : nil, callIn: microphone?.bundle, microphone: listens)
+            CallVoices.shared.start(callIn: microphone?.bundle, microphone: listens)
             if minuteTimer == nil {
                 let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.minutes += 1 }
