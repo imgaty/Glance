@@ -403,9 +403,12 @@ struct BubbleBlend: View, Animatable {
     /// Far enough out that the neck has parted, and the bubble is a circle.
     static let apart: CGFloat = 0.9
 
-    var animatableData: CGFloat {
-        get { out }
-        set { out = newValue }
+    /// Its widths too, on the motion everything around it moves on: the bubble of one activity becoming
+    /// another's in the notch's end, a round one a call's pill, drew it as wide as the pill at once,
+    /// 30 points past the end, which then sank back in (2026-12-21).
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(out, AnimatablePair(span, width)) }
+        set { (out, span, width) = (newValue.first, newValue.second.first, newValue.second.second) }
     }
 
     var body: some View {

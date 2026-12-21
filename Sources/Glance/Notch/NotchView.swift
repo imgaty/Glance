@@ -1419,7 +1419,7 @@ struct NotchView: View {
         // Open on an activity's own view, which shows instead of the player or the tray.
         let expandedShown = model.expandedShown
         let tall = isOpen ? model.expanded != nil : model.restingTall
-        let shape = NotchShape(corners: model.corners, wingEnds: model.wing > 0 ? 1 : 0, fold: m.fold)
+        let shape = NotchShape(corners: model.corners, wingEnds: model.wing > 0 ? 1 : 0, fold: m.fold, housing: model.collapsed ? 0 : model.closedSize.width)
         let onTray = model.page == .tray
         // Open on the player, rather than on the tray.
         let heroOpen = isOpen && !expandedShown
@@ -2328,6 +2328,11 @@ struct NotchShape: Shape {
     /// How much of the trailing wing is folded away, back to the camera, with another activity
     /// detached (see `NotchModel.detached`). What's left is laid out as it always is, only cut short.
     var fold: CGFloat = 0
+    /// As wide as the camera housing, whose end the trailing one never folds past. Closing beside a
+    /// bubble, the notch is still held to the housing's width by its own (see `SteppedFrame`) as the
+    /// fold starts for the wing about to come out, and the end cut into the housing and came back out
+    /// within three frames (the user, 2026-12-21: "when collapsing they jitter").
+    var housing: CGFloat = 0
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(wingEnds, fold) }
@@ -2351,6 +2356,8 @@ struct NotchShape: Shape {
     /// One outline, the same curve at all four corners, so nothing shows where they meet the sides or
     /// each other at any height. A bottom corner gives up reach as the flare above it takes the side.
     func path(in full: CGRect) -> Path {
+        let trailing = max((full.width - flare(in: full) * 2 - housing) / 2, 0)
+        let fold = housing > 0 ? min(fold, trailing) : fold
         let rect = CGRect(x: full.minX, y: full.minY, width: max(full.width - fold, 0), height: full.height)
         let flare = flare(in: rect)
         let body = rect.insetBy(dx: flare, dy: 0)

@@ -14,6 +14,8 @@
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer
   that's done still stay until you answer or stop them.
+- Fixed the notch's end jumping in and out beside the camera as it closed with
+  two live activities showing.
 - Changed AirPods, Beats or their case running low to show beside the camera,
   as they do connecting, and to extend with their name only when clicked or
   pointed at.

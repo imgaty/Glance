@@ -742,6 +742,22 @@ struct ActivitiesTests {
         #expect(isClose(folded.maxX, whole.maxX - 32))
     }
 
+    @Test("However far the fold runs ahead of the notch's width, the trailing end never cuts into the camera")
+    func foldStopsAtHousing() {
+        let corners = NotchCorners(restingHeight: 32, radius: 29)
+        let flare = NotchShape(corners: corners, wingEnds: 1).flare(in: CGRect(x: 0, y: 0, width: 300, height: 32))
+        for body in stride(from: CGFloat(185), through: 249, by: 8) {
+            let rect = CGRect(x: 0, y: 0, width: body + flare * 2, height: 32)
+            for fold in stride(from: CGFloat(0), through: 32, by: 4) {
+                let shape = NotchShape(corners: corners, wingEnds: 1, fold: fold, housing: 185).path(in: rect).boundingRect
+                // The camera's end, in a notch centered on it.
+                #expect(shape.maxX - flare >= rect.midX + 185 / 2 - 0.01)
+                #expect(isClose(shape.maxX, rect.maxX - min(fold, (body - 185) / 2)))
+                #expect(isClose(shape.minX, 0))
+            }
+        }
+    }
+
     @Test("Low Battery is as tall as the Alarm, its capsule against the camera, its level and offer just under it")
     func lowBattery() {
         let alert = BatteryWatch.lowBattery(.init(percent: 10, onPower: false, charging: false))
