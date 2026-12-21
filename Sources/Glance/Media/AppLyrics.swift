@@ -628,10 +628,8 @@ enum SpotifyLyrics {
     /// The track playing, if it's the one titled so: just as a song changes, Spotify's scripting may
     /// still name the one before, whose lyrics these aren't.
     nonisolated static func playingTrack(titled title: String) async -> Track? {
-        let script = #"""
-            tell application "Spotify" to return (id of current track) & linefeed & (artwork url of current track) & linefeed & (name of current track)
-            """#
-        guard let reply = await PlayerScripting.run(script, for: PlayerScripting.spotify) else { return nil }
+        let asked = PlayerRequest.track([PlayerEvents.Code.id, PlayerEvents.Code.artworkAddress, PlayerScripting.trackName])
+        guard let reply = await PlayerScripting.ask(asked, of: PlayerScripting.spotify) else { return nil }
         return track(fromReply: reply, titled: title)
     }
 

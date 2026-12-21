@@ -168,43 +168,6 @@ enum PlayerScripting {
 
     private static let queue = DispatchQueue(label: "Glance.PlayerScripting")
 
-    /// Finds the song whose favorite counts, as `t`. A song streamed from Apple Music and its copy
-    /// in the library are separate tracks: the library's is the real favorite, and a change to the
-    /// streamed one can't take it away.
-    private static let favoriteTrack = """
-        set t to current track
-            if class of t is URL track then
-                set {songName, songArtist, songAlbum} to {name of t, artist of t, album of t}
-                set libraryCopies to (every track of library playlist 1 whose name is songName and artist is songArtist and album is songAlbum)
-                if libraryCopies is not {} then set t to item 1 of libraryCopies
-            end if
-        """
-
-    static func readScript(for app: String) -> String? {
-        switch app {
-        case music:
-            """
-            tell application "Music"
-                \(favoriteTrack)
-                return (shuffle enabled as text) & "|" & (song repeat as text) & "|" & (favorited of t as text)
-            end tell
-            """
-        case spotify:
-            // Shuffle and repeat aren't offered while the DJ chooses the music, its own words included
-            // (a spotify:media: address); that's how the DJ is told apart from a playlist.
-            #"""
-            tell application "Spotify"
-                set trackAddress to ""
-                try
-                    set trackAddress to spotify url of current track
-                end try
-                return (shuffling as text) & "|" & (repeating as text) & "|" & (shuffling enabled as text) & "|" & trackAddress
-            end tell
-            """#
-        default: nil
-        }
-    }
-
     /// `dj` is whether the DJ chooses the music, where that's known some other way: Spotify 1.3.8
     /// says shuffle isn't offered on an album too, since its scripting gives `shuffling enabled`
     /// the same code as `repeating enabled`, so that alone can't tell the DJ from an album.
@@ -225,57 +188,13 @@ enum PlayerScripting {
             favorite: parts.count > 2 ? parts[2] == "true" : nil)
     }
 
-    static func setShuffle(_ on: Bool, app: String) -> String? {
-        switch app {
-        case music: "tell application \"Music\" to set shuffle enabled to \(on)"
-        case spotify: "tell application \"Spotify\" to set shuffling to \(on)"
-        default: nil
-        }
-    }
-
-    static func setRepeat(_ mode: RepeatMode, app: String) -> String? {
-        switch app {
-        case music: "tell application \"Music\" to set song repeat to \(mode.rawValue)"
-        case spotify: "tell application \"Spotify\" to set repeating to \(mode != .off)"
-        default: nil
-        }
-    }
-
-    static func setFavorite(_ on: Bool, app: String) -> String? {
-        guard app == music else { return nil }
-        return """
-            tell application "Music"
-                \(favoriteTrack)
-                set favorited of t to \(on)
-            end tell
-            """
-    }
-
+    /// Between the fields of a player's status (see `PlayerRequest.status`).
     static let separator = "|~|"
-
-    static func tell(_ app: String, _ command: String) -> String {
-        "tell application \"\(app == spotify ? "Spotify" : "Music")\" to \(command)"
-    }
-
-    /// State, title, artist, album, length and position (in whole milliseconds, so no locale's
-    /// decimal comma gets in), and for Spotify the artwork's address.
-    static func statusScript(for app: String) -> String {
-        let name = app == spotify ? "Spotify" : "Music"
-        let length = app == spotify ? "(duration of t)" : "((duration of t) * 1000) as integer"
-        let extra = app == spotify ? " & \"\(separator)\" & (artwork url of t)" : ""
-        return """
-            tell application "\(name)"
-                if player state is stopped then return "stopped"
-                set t to current track
-                return (player state as text) & "\(separator)" & (name of t) & "\(separator)" & (artist of t) & "\(separator)" & (album of t) & "\(separator)" & (\(length)) & "\(separator)" & ((player position * 1000) as integer)\(extra)
-            end tell
-            """
-    }
 
     /// Whether the song playing in Spotify is explicit. Its scripting doesn't say, but Spotify's
     /// public page for the song, the one it embeds in other sites, does.
     static func spotifyExplicit() async -> Bool? {
-        guard let uri = await run(#"tell application "Spotify" to return id of current track"#, for: spotify),
+        guard let uri = await ask(.track([PlayerEvents.Code.id]), of: spotify),
             let id = spotifyTrackID(uri.trimmingCharacters(in: .whitespacesAndNewlines)),
             let url = URL(string: "https://open.spotify.com/embed/track/" + id)
         else { return nil }
@@ -306,15 +225,34 @@ enum PlayerScripting {
         return await withCheckedContinuation { continuation in
             queue.async {
                 guard isRunning(music) else { return continuation.resume(returning: nil) }
-                var error: NSDictionary?
-                let reply = compiled(whileRunning(#"tell application "Music" to get raw data of artwork 1 of current track"#, app: music))?
-                    .executeAndReturnError(&error)
-                continuation.resume(returning: error == nil ? reply?.data : nil)
+                continuation.resume(returning: answer(to: event(kAEGetData, rawData, of: first(trackCover, of: playingTrack), for: music))?.data)
             }
         }
     }
 
-    /// Runs off the main thread, only while the target is already running. Checking on the queue
+    /// Asks Music or Spotify, off the main thread and one request at a time, only while it's running:
+    /// sent to its process, an event never opens it. The answer, or nil if it couldn't do it (see
+    /// `PlayerEvents`).
+    static func ask(_ request: PlayerRequest, of app: String) async -> String? {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                guard isRunning(app) else { return continuation.resume(returning: nil) }
+                continuation.resume(returning: PlayerEvents(app: app, send: answer).answer(to: request))
+            }
+        }
+    }
+
+    /// Sends an event and waits for its answer, as long as a script does: Music takes seconds to look
+    /// through a big library or to save a song. What it answers, or null when that's nothing; nil if it
+    /// couldn't do it.
+    private static func answer(to event: NSAppleEventDescriptor) -> NSAppleEventDescriptor? {
+        guard let reply = try? event.sendEvent(options: [.waitForReply, .canInteract], timeout: 120),
+            (reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value ?? 0) == 0
+        else { return nil }
+        return reply.paramDescriptor(forKeyword: keyDirectObject) ?? .null()
+    }
+
+    /// Runs a script for an app that isn't Music or Spotify, a browser, off the main thread, only while the target is already running. Checking on the queue
     /// matters: the player may quit while another script waits for its permission prompt.
     static func run(_ source: String, for app: String) async -> String? {
         await withCheckedContinuation { continuation in
@@ -423,14 +361,19 @@ enum PlayerScripting {
 
     /// `get` or `set`, about one of the app's own properties, or of one of its objects'.
     static func event(_ verb: OSType, _ code: OSType, of object: NSAppleEventDescriptor = .null(), for app: String) -> NSAppleEventDescriptor {
-        let event = NSAppleEventDescriptor(
-            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(verb), targetDescriptor: target(app),
-            returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        let event = empty(AEEventClass(kAECoreSuite), AEEventID(verb), for: app)
         event.setParam(specifier(DescType(typeProperty), DescType(formPropertyID), .init(typeCode: code), of: object), forKeyword: AEKeyword(keyDirectObject))
         return event
     }
 
-    /// Music's `current track`.
+    /// An event with nothing in it yet.
+    static func empty(_ suite: AEEventClass, _ id: AEEventID, for app: String) -> NSAppleEventDescriptor {
+        NSAppleEventDescriptor(
+            eventClass: suite, eventID: id, targetDescriptor: target(app),
+            returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+    }
+
+    /// `current track`, in both.
     static var playingTrack: NSAppleEventDescriptor { specifier(DescType(typeProperty), DescType(formPropertyID), .init(typeCode: currentTrack), of: .null()) }
 
     /// The first of an object's elements, as `artwork 1 of current track`.
@@ -438,7 +381,7 @@ enum PlayerScripting {
         specifier(element, DescType(formAbsolutePosition), .init(int32: 1), of: object)
     }
 
-    private static func specifier(_ want: OSType, _ form: OSType, _ data: NSAppleEventDescriptor, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+    static func specifier(_ want: OSType, _ form: OSType, _ data: NSAppleEventDescriptor, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
         let specifier = NSAppleEventDescriptor.record().coerce(toDescriptorType: DescType(typeObjectSpecifier)) ?? .record()
         specifier.setDescriptor(NSAppleEventDescriptor(typeCode: want), forKeyword: AEKeyword(keyAEDesiredClass))
         specifier.setDescriptor(NSAppleEventDescriptor(enumCode: form), forKeyword: AEKeyword(keyAEKeyForm))
@@ -487,8 +430,7 @@ enum PlayerScripting {
     }
 
     /// Scripts compiled once and kept, only ever touched on the queue: compiling is most of what a
-    /// script costs, and the same few are run every second while Music or Spotify is followed.
-    /// Those that set a value differ each time, so there's a limit on how many are kept.
+    /// script costs. Those that look for a tab differ with its title, so there's a limit on how many are kept.
     nonisolated(unsafe) private static var scripts: [String: NSAppleScript] = [:]
 
     private static func compiled(_ source: String) -> NSAppleScript? {

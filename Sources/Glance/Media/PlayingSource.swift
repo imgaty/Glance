@@ -26,17 +26,11 @@ enum PlayingSource {
         switch app {
         case PlayerScripting.music:
             // The song Music plays belongs to the playlist it plays from, which it's shown in.
-            return await PlayerScripting.run(
-                """
-                tell application "Music"
-                    reveal current track
-                    activate
-                end tell
-                """, for: app) != nil
+            return await PlayerScripting.ask(.reveal, of: app) != nil
         case PlayerScripting.spotify:
             return await revealSpotify(
                 navigate: spotifyNowPlaying,
-                track: { await PlayerScripting.run(#"tell application "Spotify" to return spotify url of current track"#, for: app) },
+                track: { await PlayerScripting.ask(.track([PlayerEvents.Code.address]), of: app) },
                 context: spotifyContext, open: { NSWorkspace.shared.open($0) }
             )
         default:

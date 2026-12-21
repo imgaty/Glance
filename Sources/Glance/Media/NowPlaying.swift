@@ -193,7 +193,7 @@ final class NowPlaying: ObservableObject {
     }
 
     func togglePlayPause() {
-        if !recordDemo(.playPause) { command("toggle", script: "playpause") }
+        if !recordDemo(.playPause) { command("toggle", .playPause) }
         // Answer the click at once; the helper's report confirms it a moment later.
         elapsed = position(at: .now)
         reportedAt = .now
@@ -249,13 +249,13 @@ final class NowPlaying: ObservableObject {
     func next() {
         wentBackAt = nil
         guard !recordDemo(.next) else { return }
-        command("next", script: "next track")
+        command("next", .next)
     }
 
     func previous() {
         wentBackAt = .now
         guard !recordDemo(.previous) else { return }
-        command("previous", script: "previous track")
+        command("previous", .previous)
     }
 
     /// When previous was last pressed here: a new cover in the next few seconds is a song brought
@@ -271,10 +271,10 @@ final class NowPlaying: ObservableObject {
 
     /// To the player shown: through the system's remote, or straight to Music or Spotify while
     /// they're followed directly (the system's remote would reach the app it reports instead).
-    private func command(_ remote: String, script: String) {
+    private func command(_ remote: String, _ request: PlayerRequest) {
         guard !isDemo else { return }
         guard let app = directApp else { return send(remote) }
-        Task { _ = await PlayerScripting.run(PlayerScripting.tell(app, script), for: app) }
+        Task { _ = await PlayerScripting.ask(request, of: app) }
     }
 
     // MARK: Shuffle, repeat and favorite
@@ -285,13 +285,13 @@ final class NowPlaying: ObservableObject {
         guard !isDemo else { return }
         // The user may have changed the song's info in Music since it started.
         if !songChanged, let libraryAsked { readSong(libraryAsked) }
-        guard let app = appBundleID, let script = PlayerScripting.readScript(for: app) else {
+        guard let app = appBundleID, PlayerRequest.options.suits(app) else {
             options = PlaybackOptions()
             return
         }
         let asked = track
         Task {
-            let reply = await PlayerScripting.run(script, for: app)
+            let reply = await PlayerScripting.ask(.options, of: app)
             guard app == appBundleID else { return }
             // Spotify's own bar says whether the DJ chooses the music, where Spotify shows it; where it
             // doesn't (a Spotify started without its accessibility switch), what Spotify was last
@@ -340,11 +340,10 @@ final class NowPlaying: ObservableObject {
     func syncFavorite() async {
         guard !isDemo, let app = appBundleID, app == PlayerScripting.music,
             // Asking an app that isn't open would open it.
-            !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty,
-            let script = PlayerScripting.readScript(for: app)
+            !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty
         else { return }
         let track = track
-        guard let reply = await PlayerScripting.run(script, for: app), app == appBundleID, track == self.track else { return }
+        guard let reply = await PlayerScripting.ask(.options, of: app), app == appBundleID, track == self.track else { return }
         let favorite = favorite(reading: PlayerScripting.options(from: reply, app: app).favorite)
         if favorite != options.favorite { options.favorite = favorite }
     }
@@ -379,7 +378,7 @@ final class NowPlaying: ObservableObject {
         guard let shuffle = options.shuffle, let app = appBundleID else { return }
         options.shuffle = !shuffle
         guard !recordDemo(.shuffle(!shuffle)) else { return }
-        readBack(after: PlayerScripting.setShuffle(!shuffle, app: app))
+        readBack(after: .shuffle(!shuffle))
         send("shuffle \(shuffle ? 1 : 3)")
     }
 
@@ -394,7 +393,7 @@ final class NowPlaying: ObservableObject {
         if app == PlayerScripting.spotify { return repeatSpotify(next) }
         options.repeatMode = next
         requestedRepeat = next
-        readBack(after: PlayerScripting.setRepeat(next, app: app))
+        readBack(after: .repeatMode(next))
         send("repeat \(next == .off ? 1 : next == .one ? 2 : 3)")
     }
 
@@ -417,7 +416,7 @@ final class NowPlaying: ObservableObject {
             // Where Spotify's bar can't be read (Spotify opened without its accessibility switch):
             // its script for all and off, its menu, when it isn't greyed out, for one.
             let wanted = requestedRepeat ?? mode
-            guard wanted == .one else { return readBack(after: PlayerScripting.setRepeat(wanted, app: PlayerScripting.spotify)) }
+            guard wanted == .one else { return readBack(after: .repeatMode(wanted)) }
             if !SpotifyMenu.pressRepeat() { SpotifyMenu.askForPermission() }
             readBack()
         }
@@ -465,31 +464,31 @@ final class NowPlaying: ObservableObject {
         let pressed = Date.now
         favoritePressedAt = pressed
         Self.favoriteLog.notice("Star pressed, to \(favorite ? "not favorite" : "favorite", privacy: .public)")
-        readBack(after: PlayerScripting.setFavorite(!favorite, app: app)) { answered in
+        readBack(after: .favorite(!favorite)) { answered in
             let milliseconds = Int(Date.now.timeIntervalSince(pressed) * 1000)
             Self.favoriteLog.notice("Music answered the star in \(milliseconds, privacy: .public) ms\(answered ? "" : ", with an error", privacy: .public)")
         }
     }
 
     /// Sends the change, then tells `answered`, if anyone listens, whether the app took it. Written
-    /// as `answered?(await run(script) != nil)`, a call skipped when no one listened left out its
+    /// as `answered?(await run(request) != nil)`, a call skipped when no one listened left out its
     /// own argument too, so shuffle and repeat were never sent, only the system's command, which
     /// Spotify doesn't take: each press of either went back off (the user, 2026-12-14).
-    static func change(_ script: String?, through run: (String) async -> String?, answered: ((Bool) -> Void)?) async {
-        guard let script else { return }
-        let reply = await run(script)
+    static func change(_ request: PlayerRequest?, through run: (PlayerRequest) async -> String?, answered: ((Bool) -> Void)?) async {
+        guard let request else { return }
+        let reply = await run(request)
         answered?(reply != nil)
     }
 
     /// Changes a setting, then reads it back so the buttons show what the app really did. Spotify
     /// reports the old value for a moment after a change, so the read waits for it to settle, and
     /// quick clicks (off, all, one) read back once, after the last of them.
-    private func readBack(after script: String? = nil, answered: ((Bool) -> Void)? = nil) {
+    private func readBack(after request: PlayerRequest? = nil, answered: ((Bool) -> Void)? = nil) {
         guard let app = appBundleID, !isDemo else { return }
         changedAt = .now
         settle?.cancel()
         settle = Task {
-            await Self.change(script, through: { await PlayerScripting.run($0, for: app) }, answered: answered)
+            await Self.change(request, through: { await PlayerScripting.ask($0, of: app) }, answered: answered)
             try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled else { return }
             refreshOptions()
@@ -520,7 +519,7 @@ final class NowPlaying: ObservableObject {
     private var soughtAt = Date.distantPast
 
     func seek(to seconds: Double) {
-        if !recordDemo(.seek(seconds)) { command("seek \(seconds)", script: "set player position to \(seconds)") }
+        if !recordDemo(.seek(seconds)) { command("seek \(seconds)", .seek(seconds)) }
         elapsed = seconds
         reportedAt = .now
         soughtAt = .now
@@ -950,8 +949,7 @@ final class NowPlaying: ObservableObject {
         guard spotifyArtworkAsked != track else { return }
         spotifyArtworkAsked = track
         Task {
-            let script = #"tell application "Spotify" to return artwork url of current track"#
-            guard let reply = await PlayerScripting.run(script, for: PlayerScripting.spotify),
+            guard let reply = await PlayerScripting.ask(.track([PlayerEvents.Code.artworkAddress]), of: PlayerScripting.spotify),
                 let data = await PlayerScripting.artwork(of: PlayerScripting.spotify, url: reply.trimmingCharacters(in: .whitespacesAndNewlines)),
                 let image = NSImage(data: data),
                 self.track == track, artwork == nil
@@ -1011,7 +1009,7 @@ final class NowPlaying: ObservableObject {
         }
         var chosen: (app: String, parts: [String])?
         for app in candidates {
-            guard let reply = await PlayerScripting.run(PlayerScripting.statusScript(for: app), for: app) else { continue }
+            guard let reply = await PlayerScripting.ask(.status, of: app) else { continue }
             let parts = reply.components(separatedBy: PlayerScripting.separator)
             guard parts.count >= 6 else { continue }
             if parts[0] == "playing" {

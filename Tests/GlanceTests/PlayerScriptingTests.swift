@@ -11,7 +11,7 @@ import Testing
 
 @testable import Glance
 
-/// The AppleScript Glance sends Music and Spotify, and how it reads their replies.
+/// What Glance asks Music and Spotify, and how it reads their replies.
 @Suite("Player scripting")
 struct PlayerScriptingTests {
     private let music = PlayerScripting.music
@@ -138,46 +138,105 @@ struct PlayerScriptingTests {
         #expect(PlayerScripting.options(from: "yes|off", app: music).shuffle == false)
     }
 
-    // MARK: - Scripts
+    // MARK: - Requests
 
-    @Test("Only Music and Spotify have a script to read their options")
-    func readScripts() throws {
-        let musicScript = try #require(PlayerScripting.readScript(for: music))
-        #expect(musicScript.contains(#"tell application "Music""#))
-        #expect(musicScript.contains("shuffle enabled"))
-        #expect(musicScript.contains("song repeat"))
-        #expect(musicScript.contains("favorited"))
+    /// What a request sends, in words, and what it answers, the app answering as told: each of its own
+    /// codes with a value, nil for what it can't do.
+    private func asked(_ request: PlayerRequest, of app: String, _ answers: [String: NSAppleEventDescriptor?] = [:]) -> (sent: [String], answer: String?) {
+        var sent: [String] = []
+        let answer = PlayerEvents(app: app) { event in
+            let said = EventWords.of(event)
+            sent.append(said)
+            for (question, value) in answers where said.contains(question) { return value }
+            return .null()
+        }.answer(to: request)
+        return (sent, answer)
+    }
 
-        let spotifyScript = try #require(PlayerScripting.readScript(for: spotify))
-        #expect(spotifyScript.contains(#"tell application "Spotify""#))
-        #expect(spotifyScript.contains("shuffling"))
-        #expect(spotifyScript.contains("repeating"))
-        #expect(spotifyScript.contains("shuffling enabled"))
-        #expect(spotifyScript.contains("spotify url"))
-        #expect(!spotifyScript.contains("favorited"))
+    /// Music, playing a song from its library.
+    private var musicAnswers: [String: NSAppleEventDescriptor?] {
+        [
+            "get pTrk of app": .init(string: "the song"), "get pcls": .init(typeCode: .init(ascii: "cFlT")),
+            "get pShE": .init(boolean: true), "get pRpt": .init(enumCode: .init(ascii: "kRp1")), "get pLov": .init(boolean: false),
+            "get pPlS": .init(enumCode: .init(ascii: "kPSP")), "get pnam": .init(string: "Name"), "get pArt": .init(string: "Artist"),
+            "get pAlb": .init(string: "Album"), "get pDur": .init(double: 201.4996), "get pPos": .init(double: 12.3456),
+        ]
+    }
 
-        #expect(PlayerScripting.readScript(for: other) == nil)
+    /// Spotify, playing a song.
+    private var spotifyAnswers: [String: NSAppleEventDescriptor?] {
+        [
+            "get pTrk of app": .init(string: "the song"), "get spur": .init(string: "spotify:track:abc"),
+            "get pShu": .init(boolean: true), "get pRep": .init(boolean: false), "get pReE": .init(boolean: true),
+            "get pPlS": .init(enumCode: .init(ascii: "kPSp")), "get pnam": .init(string: "Name"), "get pArt": .init(string: "Artist"),
+            "get pAlb": .init(string: "Album"), "get pDur": .init(int32: 201_499), "get pPos": .init(double: 12.3456),
+            "get aUrl": .init(string: "https://example.com/cover"), "get ID  ": .init(string: "spotify:track:abc"),
+        ]
+    }
+
+    /// The words are those of the events AppleScript sends for the same (`get shuffle enabled`, …), caught
+    /// on their way on macOS 27.3 (2026-12-21).
+    @Test("Music is asked for shuffle, repeat and favorite, one event each")
+    func musicOptionsAsked() {
+        let (sent, answer) = asked(.options, of: music, musicAnswers)
+        #expect(sent == ["get pTrk of app", "get pcls of 'the song'", "get pShE of app", "get pRpt of app", "get pLov of 'the song'"])
+        #expect(answer == "true|one|false")
+        #expect(PlayerScripting.options(from: answer ?? "", app: music) == PlaybackOptions(shuffle: true, repeatMode: .one, favorite: false))
+    }
+
+    @Test("Spotify is asked for shuffle, repeat, whether they're offered, and the song's address")
+    func spotifyOptionsAsked() {
+        let (sent, answer) = asked(.options, of: spotify, spotifyAnswers)
+        #expect(sent == ["get spur of pTrk of app", "get pShu of app", "get pRep of app", "get pReE of app"])
+        #expect(answer == "true|false|true|spotify:track:abc")
+        // With nothing playing it has no address, which isn't a failure.
+        #expect(asked(.options, of: spotify, spotifyAnswers.merging(["get spur": nil]) { $1 }).answer == "true|false|true|")
+        // Anything else it can't say is one.
+        #expect(asked(.options, of: spotify, spotifyAnswers.merging(["get pRep": nil]) { $1 }).answer == nil)
+    }
+
+    @Test("Only Music and Spotify are asked anything")
+    func othersAskedNothing() {
+        for request: PlayerRequest in [.options, .status, .state, .shuffle(true), .repeatMode(.all), .favorite(true), .playPause, .seek(3), .reveal, .playTrack("x")] {
+            #expect(asked(request, of: other).sent.isEmpty && asked(request, of: other).answer == nil)
+        }
+        #expect(!PlayerRequest.options.suits(other) && PlayerRequest.options.suits(music) && PlayerRequest.options.suits(spotify))
     }
 
     @Test("Turning shuffle on and off")
-    func shuffleScripts() {
-        #expect(PlayerScripting.setShuffle(true, app: music) == #"tell application "Music" to set shuffle enabled to true"#)
-        #expect(PlayerScripting.setShuffle(false, app: music) == #"tell application "Music" to set shuffle enabled to false"#)
-        #expect(PlayerScripting.setShuffle(true, app: spotify) == #"tell application "Spotify" to set shuffling to true"#)
-        #expect(PlayerScripting.setShuffle(false, app: spotify) == #"tell application "Spotify" to set shuffling to false"#)
-        #expect(PlayerScripting.setShuffle(true, app: other) == nil)
+    func shuffleRequests() {
+        #expect(asked(.shuffle(true), of: music).sent == ["set pShE of app to true"])
+        #expect(asked(.shuffle(false), of: music).sent == ["set pShE of app to false"])
+        #expect(asked(.shuffle(true), of: spotify).sent == ["set pShu of app to true"])
+        #expect(asked(.shuffle(false), of: spotify).sent == ["set pShu of app to false"])
+        #expect(asked(.shuffle(true), of: music).answer == "")
+        #expect(asked(.shuffle(true), of: music, ["set pShE": nil]).answer == nil)
+    }
+
+    @Test("Playing, skipping and moving within the song")
+    func transportRequests() {
+        #expect(asked(.playPause, of: music).sent == ["hook/PlPs"] && asked(.playPause, of: spotify).sent == ["spfy/PlPs"])
+        #expect(asked(.next, of: music).sent == ["hook/Next"] && asked(.next, of: spotify).sent == ["spfy/Next"])
+        #expect(asked(.previous, of: music).sent == ["hook/Prev"] && asked(.previous, of: spotify).sent == ["spfy/Prev"])
+        #expect(asked(.play, of: spotify).sent == ["spfy/Play"])
+        #expect(asked(.seek(12.5), of: music).sent == ["set pPos of app to 12.5"] && asked(.seek(12.5), of: spotify).sent == ["set pPos of app to 12.5"])
+        #expect(asked(.playTrack("spotify:x"), of: spotify).sent == ["spfy/PCtx 'spotify:x'"])
+        #expect(asked(.playTrack("spotify:x"), of: music).sent.isEmpty)
+        #expect(asked(.reveal, of: music).sent == ["hook/Revl pTrk of app", "misc/actv"])
+        #expect(asked(.reveal, of: music, ["Revl": nil]).answer == nil)
+        #expect(asked(.reveal, of: spotify).sent.isEmpty)
     }
 
     /// Shuffle and repeat went back off at every press in Spotify: nothing waited for their
     /// answer, and the change itself went unsent with it (the user, 2026-12-14).
     @Test("A change is sent whether or not anyone waits for its answer")
     @MainActor func changeSent() async {
-        var sent: [String] = []
-        await NowPlaying.change(#"tell application "Spotify" to set shuffling to true"#, through: { sent.append($0); return "" }, answered: nil)
-        #expect(sent == [#"tell application "Spotify" to set shuffling to true"#])
+        var sent: [PlayerRequest] = []
+        await NowPlaying.change(.shuffle(true), through: { sent.append($0); return "" }, answered: nil)
+        #expect(sent == [.shuffle(true)])
         var answers: [Bool] = []
-        await NowPlaying.change("set", through: { _ in "" }, answered: { answers.append($0) })
-        await NowPlaying.change("set", through: { _ in nil }, answered: { answers.append($0) })
+        await NowPlaying.change(.shuffle(true), through: { _ in "" }, answered: { answers.append($0) })
+        await NowPlaying.change(.shuffle(true), through: { _ in nil }, answered: { answers.append($0) })
         #expect(answers == [true, false])
         await NowPlaying.change(nil, through: { sent.append($0); return "" }, answered: { answers.append($0) })
         #expect(sent.count == 1 && answers.count == 2)
@@ -240,40 +299,42 @@ struct PlayerScriptingTests {
     }
 
     @Test("Setting repeat in Music, by its own words")
-    func musicRepeatScripts() {
-        #expect(PlayerScripting.setRepeat(.off, app: music) == #"tell application "Music" to set song repeat to off"#)
-        #expect(PlayerScripting.setRepeat(.all, app: music) == #"tell application "Music" to set song repeat to all"#)
-        #expect(PlayerScripting.setRepeat(.one, app: music) == #"tell application "Music" to set song repeat to one"#)
+    func musicRepeatRequests() {
+        #expect(asked(.repeatMode(.off), of: music).sent == ["set pRpt of app to kRpO"])
+        #expect(asked(.repeatMode(.all), of: music).sent == ["set pRpt of app to kAll"])
+        #expect(asked(.repeatMode(.one), of: music).sent == ["set pRpt of app to kRp1"])
     }
 
     @Test("Setting repeat in Spotify, on for all and one")
-    func spotifyRepeatScripts() {
-        #expect(PlayerScripting.setRepeat(.off, app: spotify) == #"tell application "Spotify" to set repeating to false"#)
-        #expect(PlayerScripting.setRepeat(.all, app: spotify) == #"tell application "Spotify" to set repeating to true"#)
-        #expect(PlayerScripting.setRepeat(.one, app: spotify) == #"tell application "Spotify" to set repeating to true"#)
-        #expect(PlayerScripting.setRepeat(.all, app: other) == nil)
+    func spotifyRepeatRequests() {
+        #expect(asked(.repeatMode(.off), of: spotify).sent == ["set pRep of app to false"])
+        #expect(asked(.repeatMode(.all), of: spotify).sent == ["set pRep of app to true"])
+        #expect(asked(.repeatMode(.one), of: spotify).sent == ["set pRep of app to true"])
     }
 
     @Test("Only Music can mark a favorite")
-    func favoriteScripts() throws {
-        let save = try #require(PlayerScripting.setFavorite(true, app: music))
-        #expect(save.contains(#"tell application "Music""#))
-        #expect(save.contains("set favorited of t to true"))
-        #expect(try #require(PlayerScripting.setFavorite(false, app: music)).contains("set favorited of t to false"))
-        #expect(PlayerScripting.setFavorite(true, app: spotify) == nil)
-        #expect(PlayerScripting.setFavorite(true, app: other) == nil)
+    func favoriteRequests() {
+        #expect(asked(.favorite(true), of: music, musicAnswers).sent.last == "set pLov of 'the song' to true")
+        #expect(asked(.favorite(false), of: music, musicAnswers).sent.last == "set pLov of 'the song' to false")
+        #expect(asked(.favorite(true), of: spotify, spotifyAnswers).sent.isEmpty)
+        #expect(asked(.favorite(true), of: music, musicAnswers.merging(["set pLov": nil]) { $1 }).answer == nil)
     }
 
     @Test("A streamed song's favorite is read from and set on its copy in the library")
-    func favoriteOfLibraryCopy() throws {
-        let scripts = try [#require(PlayerScripting.readScript(for: music)), #require(PlayerScripting.setFavorite(false, app: music))]
-        for script in scripts {
-            #expect(script.contains("if class of t is URL track then"))
-            #expect(script.contains("every track of library playlist 1 whose name is songName and artist is songArtist and album is songAlbum"))
-            #expect(script.contains("if libraryCopies is not {} then set t to item 1 of libraryCopies"))
-            // A word Music's own dictionary uses, which fails as a variable.
-            #expect(!script.contains("copies to"))
-        }
+    func favoriteOfLibraryCopy() {
+        let copies = NSAppleEventDescriptor.list()
+        copies.insert(.init(string: "the copy"), at: 1)
+        copies.insert(.init(string: "another"), at: 2)
+        let streamed = musicAnswers.merging(["get pcls": .init(typeCode: .init(ascii: "cURT")), "get every": copies]) { $1 }
+        let search = "get every cTrk of cLiP 1 of app whose ((pnam of it = 'Name' AND pArt of it = 'Artist') AND pAlb of it = 'Album'), ignoring case"
+        let read = asked(.options, of: music, streamed)
+        #expect(read.sent.contains(search) && read.sent.last == "get pLov of 'the copy'")
+        #expect(asked(.favorite(false), of: music, streamed).sent.last == "set pLov of 'the copy' to false")
+        // With no copy, its own.
+        let none = streamed.merging(["get every": .list()]) { $1 }
+        #expect(asked(.options, of: music, none).sent.last == "get pLov of 'the song'")
+        // One from the library isn't looked for.
+        #expect(!asked(.options, of: music, musicAnswers).sent.contains { $0.contains("every") })
     }
 
     @Test(
@@ -332,39 +393,36 @@ struct PlayerScriptingTests {
         #expect(NowPlaying.takes(answer, over: shown, sinceSeek: sinceSeek) == takes)
     }
 
-    @Test("Telling an app a command")
-    func tell() {
-        #expect(PlayerScripting.tell(spotify, "play") == #"tell application "Spotify" to play"#)
-        #expect(PlayerScripting.tell(music, "pause") == #"tell application "Music" to pause"#)
+    @Test("Music's status gives the length in milliseconds and has no artwork address")
+    func musicStatus() {
+        #expect(asked(.status, of: music, musicAnswers).answer == "playing|~|Name|~|Artist|~|Album|~|201500|~|12346")
+        #expect(asked(.status, of: music, musicAnswers.merging(["get pPlS": .init(enumCode: .init(ascii: "kPSS"))]) { $1 }).sent == ["get pPlS of app"])
+        #expect(asked(.status, of: music, musicAnswers.merging(["get pPlS": .init(enumCode: .init(ascii: "kPSS"))]) { $1 }).answer == "stopped")
+        // A radio station has no length: a type's name comes instead of a number.
+        #expect(asked(.status, of: music, musicAnswers.merging(["get pDur": .init(typeCode: .init(ascii: "msng"))]) { $1 }).answer == nil)
     }
 
-    @Test("Music's status script reads the length in milliseconds and has no artwork address")
-    func musicStatusScript() {
-        let script = PlayerScripting.statusScript(for: music)
-        #expect(script.contains(#"tell application "Music""#))
-        #expect(script.contains("((duration of t) * 1000) as integer"))
-        #expect(script.contains(#"if player state is stopped then return "stopped""#))
-        #expect(!script.contains("artwork url"))
-        #expect(script.contains("end tell"))
+    @Test("Spotify's status gives its length as is and its artwork address")
+    func spotifyStatus() {
+        #expect(asked(.status, of: spotify, spotifyAnswers).answer == "paused|~|Name|~|Artist|~|Album|~|201499|~|12346|~|https://example.com/cover")
     }
 
-    @Test("Spotify's status script reads its length as is and its artwork address")
-    func spotifyStatusScript() {
-        let script = PlayerScripting.statusScript(for: spotify)
-        #expect(script.contains(#"tell application "Spotify""#))
-        #expect(script.contains("(duration of t)"))
-        #expect(!script.contains("((duration of t) * 1000)"))
-        #expect(script.contains("artwork url of t"))
+    @Test("What's asked of the song playing comes a line each")
+    func trackRequest() {
+        let reply = asked(.track([PlayerEvents.Code.id, PlayerEvents.Code.artworkAddress, PlayerScripting.trackName]), of: spotify, spotifyAnswers)
+        #expect(reply.sent == ["get ID   of pTrk of app", "get aUrl of pTrk of app", "get pnam of pTrk of app"])
+        #expect(SpotifyLyrics.track(fromReply: reply.answer ?? "", titled: "Name") == SpotifyLyrics.Track(id: "abc", artwork: "https://example.com/cover"))
+        #expect(asked(.state, of: spotify, spotifyAnswers).answer == "paused")
     }
 
     @Test("Status fields are split by a separator unlikely in a song's name")
     func statusSeparator() {
         #expect(PlayerScripting.separator == "|~|")
-        // State, title, artist, album, length, position: five separators; Spotify adds its artwork.
-        let musicSeparators = PlayerScripting.statusScript(for: music).components(separatedBy: PlayerScripting.separator).count - 1
-        let spotifySeparators = PlayerScripting.statusScript(for: spotify).components(separatedBy: PlayerScripting.separator).count - 1
-        #expect(musicSeparators == 5)
-        #expect(spotifySeparators == 6)
+    }
+
+    @Test("A queued request for a closed app is never sent")
+    func closedPlayerAsked() async {
+        #expect(await PlayerScripting.ask(.options, of: "dev.vibe.Glance.tests.absent." + UUID().uuidString) == nil)
     }
 
     // MARK: - Spotify track IDs
@@ -627,4 +685,43 @@ struct PlayerScriptingTests {
 
 private extension UInt32 {
     init(ascii code: String) { self = code.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
+}
+
+/// An event in words close to a script's: `get pShE of app`, `set pRpt of app to kRp1`, `hook/PlPs`.
+private enum EventWords {
+    static func of(_ event: NSAppleEventDescriptor) -> String {
+        let object = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)).map(words)
+        let ignores = event.attributeDescriptor(forKeyword: .init(ascii: "cons"))?.atIndex(1)?.enumCodeValue == .init(ascii: "case")
+        let ending = ignores ? ", ignoring case" : ""
+        guard event.eventClass == .init(ascii: "core") else {
+            return "\(code(event.eventClass))/\(code(event.eventID))" + (object.map { " " + $0 } ?? "") + ending
+        }
+        let value = event.paramDescriptor(forKeyword: .init(ascii: "data")).map { " to " + words($0) } ?? ""
+        return (event.eventID == .init(ascii: "getd") ? "get " : "set ") + (object ?? "") + value + ending
+    }
+
+    static func words(_ item: NSAppleEventDescriptor) -> String {
+        func part(_ key: String) -> NSAppleEventDescriptor { item.forKeyword(.init(ascii: key)) ?? .null() }
+        switch code(item.descriptorType) {
+        case "null": return "app"
+        case "exmn": return "it"
+        case "obj ":
+            let from = words(part("from")), kind = code(part("want").typeCodeValue)
+            return switch code(part("form").enumCodeValue) {
+            case "prop": "\(code(part("seld").typeCodeValue)) of \(from)"
+            case "indx": "\(kind) \(part("seld").int32Value) of \(from)"
+            default: "every \(kind) of \(from) whose \(words(part("seld")))"
+            }
+        case "logi": return "(\(words(part("term").atIndex(1) ?? .null())) \(code(part("logc").enumCodeValue).trimmingCharacters(in: .whitespaces)) \(words(part("term").atIndex(2) ?? .null())))"
+        case "cmpd": return "\(words(part("obj1"))) \(code(part("relo").enumCodeValue).trimmingCharacters(in: .whitespaces)) \(words(part("obj2")))"
+        case "enum": return code(item.enumCodeValue)
+        case "true", "fals", "bool": return "\(item.booleanValue)"
+        case "doub": return "\(item.doubleValue)"
+        default: return "'\(item.stringValue ?? "?")'"
+        }
+    }
+
+    private static func code(_ code: OSType) -> String {
+        String(decoding: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: code >> $0) }, as: UTF8.self)
+    }
 }

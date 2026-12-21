@@ -240,7 +240,7 @@ enum SpotifyDJ {
         var played = false
         for _ in 0..<40 {
             try? await Task.sleep(for: .milliseconds(250))
-            if await PlayerScripting.run(PlayerScripting.tell(PlayerScripting.spotify, "play track \"\(PlayerScripting.djAddress)\""), for: PlayerScripting.spotify) != nil {
+            if await PlayerScripting.ask(.playTrack(PlayerScripting.djAddress), of: PlayerScripting.spotify) != nil {
                 played = true
                 break
             }
@@ -289,8 +289,8 @@ enum SpotifyDJ {
     /// Spotify shows its button only while the DJ plays: paused, it's played, and the button pressed
     /// once it shows. Whether it was.
     static func playAndPress() async -> Bool {
-        guard await PlayerScripting.run(PlayerScripting.tell(PlayerScripting.spotify, "return player state as text"), for: PlayerScripting.spotify) != "playing" else { return false }
-        guard await PlayerScripting.run(PlayerScripting.tell(PlayerScripting.spotify, "play"), for: PlayerScripting.spotify) != nil else { return false }
+        guard await PlayerScripting.ask(.state, of: PlayerScripting.spotify) != "playing" else { return false }
+        guard await PlayerScripting.ask(.play, of: PlayerScripting.spotify) != nil else { return false }
         for _ in 0..<12 {
             try? await Task.sleep(for: .milliseconds(250))
             if await press() { return true }
