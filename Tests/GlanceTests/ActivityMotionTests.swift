@@ -340,16 +340,24 @@ struct ActivityMotionTests {
         #expect(model.activityTransitionTask == nil)
     }
 
-    @Test("The pages go in one row: each live activity's own view in the order they started, the player, then the tray")
+    /// The user, 2026-12-21: a slide from a live activity "does not cycle all others, it goes straight
+    /// to the player/tray".
+    @Test("The pages go in one row: the live activity opened, the player, then the tray, and none of the others")
     func pageRow() {
-        let row = NotchModel.pageRow(activities: [.music, .call, .timer], player: true, tray: true, current: .player)
-        #expect(row == [.activity(.call), .activity(.timer), .player, .tray])
+        let row = NotchModel.pageRow(opened: nil, player: true, tray: true, current: .activity(.call))
+        #expect(row == [.activity(.call), .player, .tray])
+        // On from there, back comes to it again, and to no other.
+        #expect(NotchModel.pageRow(opened: .call, player: true, tray: true, current: .player) == row)
+        #expect(NotchModel.pageRow(opened: .call, player: true, tray: true, current: .tray) == row)
+        // Opened to the player, there's none before it.
+        #expect(NotchModel.pageRow(opened: nil, player: true, tray: true, current: .player) == [.player, .tray])
+        #expect(NotchModel.pageRow(opened: .music, player: true, tray: true, current: .player) == [.player, .tray])
+        // Come to by the arrow keys, another one takes its place.
+        #expect(NotchModel.pageRow(opened: .call, player: true, tray: true, current: .activity(.timer)) == [.activity(.timer), .player, .tray])
         // No song: the call, then the tray. The tray off: the call, then the player.
-        #expect(NotchModel.pageRow(activities: [.call], player: false, tray: true, current: .activity(.call)) == [.activity(.call), .tray])
-        #expect(NotchModel.pageRow(activities: [.call], player: true, tray: false, current: .activity(.call)) == [.activity(.call), .player])
-        // What shows is always in the row, even once it's gone.
-        #expect(NotchModel.pageRow(activities: [], player: true, tray: true, current: .activity(.timer)) == [.activity(.timer), .player, .tray])
-        #expect(NotchModel.pageRow(activities: [], player: false, tray: false, current: .tray) == [.tray])
+        #expect(NotchModel.pageRow(opened: nil, player: false, tray: true, current: .activity(.call)) == [.activity(.call), .tray])
+        #expect(NotchModel.pageRow(opened: nil, player: true, tray: false, current: .activity(.call)) == [.activity(.call), .player])
+        #expect(NotchModel.pageRow(opened: nil, player: false, tray: false, current: .tray) == [.tray])
     }
 
     @Test("Opened on a call, onward reaches the player before the tray, and back goes the same way; nothing past the ends")

@@ -1873,6 +1873,7 @@ final class NotchController {
     /// already pulling the notch down, which a wait would leave stretching it.
     private func open(on asked: NotchPage = .player, forDrop: Bool = false, byClick: Bool = false, byHover: Bool = false) {
         guard model.state != .open else { return }
+        cameFrom = nil
         // On the lock screen, nothing opens, a click included (see `locked`).
         guard !locked else {
             if byClick { Self.clicks.notice("Click on the lock screen: nothing opens") }
@@ -2303,6 +2304,7 @@ final class NotchController {
 
     private func close(holdUntilExit hold: Bool, intoHousing: Bool = false) {
         pageTurnZone = nil
+        cameFrom = nil
         giveBackKeys()
         // A menu's hold lasts until the menu is gone (see `menuClosed`).
         holds.subtract([.keyboard, .touch, .drag, .clicked])
@@ -3005,10 +3007,14 @@ final class NotchController {
         (natural ? flick : !flick) != rightToLeft ? 1 : -1
     }
 
+    /// The live activity's view a page was turned from since the notch opened, which turning back
+    /// comes to again.
+    private var cameFrom: NotchModel.Activity?
+
     /// The open notch's pages, in order: see `NotchModel.pageRow`.
     private var pageRow: [NotchSpot] {
         NotchModel.pageRow(
-            activities: model.openableActivities, player: nowPlaying.hasMedia || model.activities.contains(.music), tray: Tray.isOn,
+            opened: cameFrom.flatMap { model.openableActivities.contains($0) ? $0 : nil }, player: nowPlaying.hasMedia || model.activities.contains(.music), tray: Tray.isOn,
             current: model.spot)
     }
 
@@ -3016,6 +3022,7 @@ final class NotchController {
     @discardableResult
     private func turnPage(by step: Int) -> Bool {
         guard let next = NotchModel.spot(after: model.spot, by: step, in: pageRow) else { return false }
+        if case .activity(let shown) = model.spot { cameFrom = shown }
         go(to: next)
         return true
     }

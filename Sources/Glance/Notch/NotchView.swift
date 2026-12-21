@@ -1092,11 +1092,15 @@ extension NotchModel {
         return expanded.map { $0 == .music ? .player : .activity($0) } ?? .player
     }
 
-    /// The open notch's pages, in the order they read: each live activity's own view, in the order
-    /// they started, then the player, then the tray (the user, 2026-12-09). The player is only there
-    /// with something to play, and the tray only while it's on; what shows now is always there.
-    nonisolated static func pageRow(activities: [Activity], player: Bool, tray: Bool, current: NotchSpot) -> [NotchSpot] {
-        var row = activities.filter { $0 != .music }.map(NotchSpot.activity)
+    /// The open notch's pages, in the order they read: the live activity it was opened to, if any, then
+    /// the player, then the tray. The others aren't in the way: they open from the notch or its bubble
+    /// (the user, 2026-12-21, of a row with every one: "its like 6 swipes just to change my song"). The
+    /// player is only there with something to play, and the tray only while it's on; what shows now is
+    /// always there.
+    nonisolated static func pageRow(opened: Activity?, player: Bool, tray: Bool, current: NotchSpot) -> [NotchSpot] {
+        var row = [opened].compactMap { $0 }.filter { $0 != .music }.map(NotchSpot.activity)
+        // Come to by the arrow keys, another one takes its place.
+        if case .activity = current { row = [current] }
         if player || current == .player { row.append(.player) }
         if tray || current == .tray { row.append(.tray) }
         if !row.contains(current) { row.insert(current, at: 0) }

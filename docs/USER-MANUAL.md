@@ -194,12 +194,14 @@ rests as, and stays in sight. Unlocked, it comes back as it was.
 | ⌥⇧1, from any app | Opens the notch with the player; again, closes it |
 | ⌥⇧2, from any app | Opens the notch with the tray; again, closes it |
 
-The open notch's pages are in one row: each live activity's own view, in the
-order they started, then the player, then the tray. The player is there while
-something plays, and the tray while it's on. Swipe toward the tray with three
-fingers on the open notch, or hold Shift and scroll, to go one page on, and the
-other way to go back. Opened on a call, for example, the player is the next
-page and the tray the one after. Swiping sideways never puts anything away:
+The open notch's pages are in one row: the live activity you opened, if any,
+then the player, then the tray. The player is there while something plays, and
+the tray while it's on. Swipe toward the tray with three fingers on the open
+notch, or hold Shift and scroll, to go one page on, and the other way to go
+back. Opened on a call, for example, the player is the next page and the tray
+the one after, whatever else is going on. To see another live activity, click it
+beside the camera or in its bubble, or press the up or down arrow on the open
+notch. Swiping sideways never puts anything away:
 swipe up to close the notch. Three fingers anywhere else still move between
 desktops. Switching these pages in Settings, or turning the Tray off while it
 shows, uses the same slide.
