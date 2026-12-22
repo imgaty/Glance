@@ -31,8 +31,10 @@ struct HoverHapticTests {
         defaults.set(OpenTrigger.click.rawValue, forKey: Preferences.openTrigger)
         var taps = 0
         let perform = Opening.perform
+        let held = Opening.buttonHeld
         Opening.perform = { _ in taps += 1 }
-        defer { Opening.perform = perform }
+        Opening.buttonHeld = { false }
+        defer { (Opening.perform, Opening.buttonHeld) = (perform, held) }
 
         let player = NowPlaying.demo(.tour, looksUpSong: false)
         let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
@@ -75,8 +77,10 @@ struct HoverHapticTests {
         defaults.set(false, forKey: Preferences.tray)
         var taps = 0
         let perform = Opening.perform
+        let held = Opening.buttonHeld
         Opening.perform = { _ in taps += 1 }
-        defer { Opening.perform = perform }
+        Opening.buttonHeld = { false }
+        defer { (Opening.perform, Opening.buttonHeld) = (perform, held) }
 
         let empty = NowPlaying(followsPlayers: false)
         let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)

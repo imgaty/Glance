@@ -54,6 +54,9 @@ struct Opening {
         perform(.generic)
     }
 
+    /// Whether the mouse's button is held, or what a test says of it, whoever's at the Mac.
+    nonisolated(unsafe) static var buttonHeld: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
+
     /// Where a tap goes: the trackpad, or a test's count.
     nonisolated(unsafe) static var perform: (NSHapticFeedbackManager.FeedbackPattern) -> Void = {
         NSHapticFeedbackManager.defaultPerformer.perform($0, performanceTime: .now)
@@ -1755,7 +1758,7 @@ final class NotchController {
         lingerTask?.cancel()
         if model.alertExtended, let announcement { Activities.shared.keep(announcement.kind, for: announcement.seconds) }
         let outcome = Self.hoverOutcome(
-            onHover: opening.onHover, buttonHeld: NSEvent.pressedMouseButtons & 1 != 0, announcement: announcement != nil,
+            onHover: opening.onHover, buttonHeld: Opening.buttonHeld(), announcement: announcement != nil,
             extendable: announcement.map { Self.extendedWing(for: $0, closed: model.closedSize) != nil } ?? false,
             twoActivities: model.detached != nil)
         // Opening extends an announcement that has an extended view (see `open`). With nothing to
@@ -1768,7 +1771,7 @@ final class NotchController {
     /// window or a file being dragged past. AppKit hands it to the window server with no check of
     /// which app is in front; the trackpad drops it only without a finger on it.
     private static func arrivalTap() {
-        guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
+        guard !Opening.buttonHeld() else { return }
         Opening.tap()
     }
 
