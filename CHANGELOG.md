@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 21 December 2026`
+`Created: 11 October 2026` | `Last updated: 22 December 2026`
 
 <br>
 
@@ -721,8 +721,7 @@
 - Changed the lyrics of songs playing in `Music` or `Spotify` to the app's own:
   the same lines, timed the same, with pauses in the singing where the app
   shows them, read from what the app keeps on your Mac, so nothing is sent for
-  them. A song the app has no lyrics for, such as one played offline whose
-  lyrics it never fetched, shows `No Lyrics Available`.
+  them. For a song the app has no lyrics for, LRCLIB's show in their place.
 - Added word-by-word lyrics for songs in `Music` that time each word: the words
   light as they're sung, sweeping across each word, and lift a little. Lines
   change when `Music` changes them, the next coming a moment before it's sung
@@ -755,9 +754,11 @@
 - Fixed lyrics you write yourself in `Music` not showing for a song from Apple
   Music. They now come first, as they do in `Music`, whether the song is
   downloaded or in iCloud.
+- Fixed songs in `Spotify` showing no lyrics until Glance was allowed to control
+  it. They now show without that permission.
 - Fixed songs in `Spotify` without lyrics taking six seconds to show that none
-  are available. It now shows in about a second and a half, once `Spotify`
-  knows the song has none.
+  are available. LRCLIB is now asked after about a second and a half, once
+  `Spotify` knows the song has none.
 - Fixed lyrics that `Music` or `Spotify` fetched late never showing once the
   notch had shown that none were available. They now show as soon as the app
   has them, until the song changes.

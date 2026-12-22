@@ -610,9 +610,10 @@ struct AppLyricsTests {
     }
 
     /// A Chromium disk cache entry, laid out as Spotify's are.
-    static func entry(key: String, status: Int, body: Data, keyHash: Bool = false) -> Data {
+    static func entry(key: String, status: Int, body: Data, keyHash: Bool = false, padding: Int = 0) -> Data {
         func le<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
-        let headers = Data("HTTP/1.1 \(status)\0content-type:application/json\0content-encoding:gzip\0\0".utf8)
+        let extra = padding > 0 ? "x-padding:\(String(repeating: "x", count: padding))\0" : ""
+        let headers = Data("HTTP/1.1 \(status)\0content-type:application/json\0content-encoding:gzip\0\(extra)\0".utf8)
         var data = le(SpotifyLyrics.CacheEntry.headerMagic) + le(UInt32(5)) + le(UInt32(key.utf8.count)) + le(UInt32(0)) + le(UInt32(0))
         data += Data(key.utf8) + body
         data += le(SpotifyLyrics.CacheEntry.endMagic) + le(UInt32(1)) + le(UInt32(0)) + le(UInt32(0)) + le(UInt32(0))
@@ -734,7 +735,7 @@ struct AppLyricsTests {
             searchLate: { _, _, title, _, _ in
                 try? await Task.sleep(for: .milliseconds(300))
                 return Task.isCancelled ? nil : .plain(["\(title), fetched later"])
-            })
+            }, searchWeb: { _, _, _, _ in .unavailable })
         func play(_ title: String) {
             store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: PlayerScripting.spotify)
         }
@@ -767,6 +768,74 @@ struct AppLyricsTests {
         play("Unknown")
         try await settle { store.content == .unavailable }
         try await settle { store.content == .plain(["Unknown, Music's"]) }
+    }
+
+    @Test("A song the app says it has none for shows LRCLIB's, and keeps them when the app says so late", arguments: [PlayerScripting.music, PlayerScripting.spotify])
+    @MainActor func standInForNone(app: String) async throws {
+        let store = LyricsStore(
+            searchApp: { _, _, title, _, _ in title == "Said Later" ? nil : .unavailable },
+            searchLate: { _, _, _, _, _ in
+                try? await Task.sleep(for: .milliseconds(100))
+                return .unavailable
+            },
+            searchWeb: { title, _, _, _ in title == "Nobody Has It" ? .unavailable : .plain(["\(title), LRCLIB's"]) })
+        func play(_ title: String) {
+            store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: app)
+        }
+        play("One")
+        try await settle { store.content == .plain(["One, LRCLIB's"]) }
+        play("Nobody Has It")
+        try await settle { store.content == .unavailable }
+        play("Said Later")
+        try await settle { store.content == .plain(["Said Later, LRCLIB's"]) }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(store.content == .plain(["Said Later, LRCLIB's"]))
+        // Known from then on, with nothing asked again.
+        play("One")
+        #expect(store.content == .plain(["One, LRCLIB's"]))
+    }
+
+    @Test("Spotify's announcement names the track without asking it anything, but not an episode, an ad or a song of the user's own")
+    func spotifyAnnouncement() {
+        func song(_ address: String) -> SpotifyAnnouncements.Song? {
+            SpotifyAnnouncements.song(in: ["Track ID": address, "Name": "Hangover Chasing", "Player State": "Playing", "Duration": 201_000])
+        }
+        let announced = song("spotify:track:0QPdjsMOUhwouq1NS3HwfQ")
+        #expect(announced == .init(id: "0QPdjsMOUhwouq1NS3HwfQ", title: "Hangover Chasing"))
+        #expect(SpotifyLyrics.track(announced: announced, titled: "Hangover Chasing") == .init(id: "0QPdjsMOUhwouq1NS3HwfQ", artwork: ""))
+        #expect(SpotifyLyrics.track(announced: announced, titled: "Another Song") == nil)
+        #expect(SpotifyLyrics.track(announced: nil, titled: "Hangover Chasing") == nil)
+        #expect(song("spotify:episode:0QPdjsMOUhwouq1NS3HwfQ") == nil)
+        #expect(song("spotify:ad:000000012c4db0b1") == nil)
+        #expect(song("spotify:local:a:b:c:1") == nil)
+        #expect(SpotifyAnnouncements.song(in: nil) == nil)
+    }
+
+    @Test("Without its cover, a track's replies are found by the track alone, whatever their names, as they come and go")
+    func spotifyByTrack() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let replies = SpotifyReplies(folder: folder)
+        let track = SpotifyLyrics.Track(id: "0QPdjsMOUhwouq1NS3HwfQ", artwork: "")
+        func lyrics() -> LyricsStore.Content? { SpotifyLyrics.lyrics(of: track, duration: 60, in: folder, replies: replies) }
+        // Headers as long as Spotify's servers send, which make up most of a reply.
+        func write(_ key: String, status: Int, body: Data, named name: String) throws {
+            try Self.entry(key: key, status: status, body: body, padding: 4_000).write(to: folder.appending(path: name))
+        }
+        #expect(lyrics() == nil)
+        // Another track's, a request about something else, one too big to be lyrics, and one still being written.
+        try write(Self.spotifyKey.replacingOccurrences(of: track.id, with: "4yzozDNjvW7acuGonXwfvA"), status: 200, body: Self.gzip(Self.spotifyReply), named: "0000000000000001_0")
+        try write("1/0/_dk_https://spotify.com https://spotify.com https://i.scdn.co/image/abc", status: 200, body: Data(), named: "0000000000000002_0")
+        try Data(count: 30_000).write(to: folder.appending(path: "0000000000000003_0"))
+        try Data().write(to: folder.appending(path: "0000000000000004_0"))
+        #expect(lyrics() == nil)
+        // Not found under one form of its cover's name, then there under the other.
+        try write(Self.spotifyKey, status: 404, body: Data(), named: "0000000000000004_0")
+        #expect(lyrics() == .unavailable)
+        try write(Self.spotifyKey.replacingOccurrences(of: "market=from_token", with: "market=PT"), status: 200, body: Self.gzip(Self.spotifyReply), named: "0000000000000005_0")
+        _ = try timed(lyrics())
+        for name in ["0000000000000004_0", "0000000000000005_0"] { try FileManager.default.removeItem(at: folder.appending(path: name)) }
+        #expect(lyrics() == nil)
     }
 
     @Test("Spotify's scripting names the track only once it's the song shown")

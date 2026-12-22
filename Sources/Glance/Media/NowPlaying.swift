@@ -687,6 +687,7 @@ final class NowPlaying: ObservableObject {
                 }
             }
         }
+        SpotifyAnnouncements.shared.start()
         guard helper == nil, let library = Self.helperLibrary else { return }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")

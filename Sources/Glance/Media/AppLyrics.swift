@@ -8,13 +8,14 @@
 import CryptoKit
 import Foundation
 import SQLite3
+import os
 
 /// The lyrics Music and Spotify fetch for the song they play, read from where each app keeps them
 /// on the Mac, so the notch shows the same lines, timed the same, as the app. Both apps ask their
 /// own servers for a song's lyrics as it starts, whether or not their lyrics are open, and keep the
-/// reply in a cache of their own. Nothing is sent anywhere: only those files are read, and a song
-/// the app has no lyrics for, as one it couldn't fetch them for while offline, has none here
-/// either. Read on macOS 27.3, with Music 1.7.3 and Spotify 1.3.12.
+/// reply in a cache of their own. Nothing is sent anywhere: only those files are read. For a song the
+/// app has no lyrics for, as one it couldn't fetch them for while offline, LRCLIB's stand in (see
+/// `LyricsStore.load`). Read on macOS 27.3, with Music 1.7.3 and Spotify 1.3.14.
 enum AppLyrics {
     /// Whether the app's own lyrics are the ones shown for what it plays.
     static func reads(_ app: String?) -> Bool { app == PlayerScripting.music || app == PlayerScripting.spotify }
@@ -52,6 +53,9 @@ enum AppLyrics {
                     {
                         break
                     }
+                } else if Date.now.timeIntervalSince(start) >= spotifyQuiet {
+                    // Glance may not ask Spotify, which hasn't said what it plays since Glance opened.
+                    break
                 }
             }
             guard Date.now.timeIntervalSince(start) < patience else { break }
@@ -621,16 +625,25 @@ enum SpotifyLyrics {
     struct Track: Equatable {
         /// "spotify:track:ID"'s ID.
         let id: String
-        /// The cover's address, which names the request too.
+        /// The cover's address, which names the request too. Empty where only the track is known.
         let artwork: String
     }
 
     /// The track playing, if it's the one titled so: just as a song changes, Spotify's scripting may
-    /// still name the one before, whose lyrics these aren't.
+    /// still name the one before, whose lyrics these aren't. Where Glance isn't allowed to ask, the
+    /// one Spotify last announced (see `SpotifyAnnouncements`).
     nonisolated static func playingTrack(titled title: String) async -> Track? {
         let asked = PlayerRequest.track([PlayerEvents.Code.id, PlayerEvents.Code.artworkAddress, PlayerScripting.trackName])
-        guard let reply = await PlayerScripting.ask(asked, of: PlayerScripting.spotify) else { return nil }
+        guard let reply = await PlayerScripting.ask(asked, of: PlayerScripting.spotify) else {
+            return track(announced: SpotifyAnnouncements.shared.last, titled: title)
+        }
         return track(fromReply: reply, titled: title)
+    }
+
+    /// The announced track, without its cover, if it's the one titled so.
+    nonisolated static func track(announced: SpotifyAnnouncements.Song?, titled title: String) -> Track? {
+        guard let announced, LyricsMatch.normalized(announced.title) == LyricsMatch.normalized(title) else { return nil }
+        return Track(id: announced.id, artwork: "")
     }
 
     /// The scripting's reply, the track's id, cover and name, a line each.
@@ -643,9 +656,16 @@ enum SpotifyLyrics {
     }
 
     /// The track's lyrics as Spotify fetched them: `.unavailable` if Spotify was told it has none;
-    /// nil if there's no reply for it. With `scanningSince`, files written since then are looked
+    /// nil if there's no reply for it. Without its cover, half of a request's name, they're looked for
+    /// by the track alone, in `replies`. With `scanningSince`, files written since then are looked
     /// through too, for a request named some other way.
-    nonisolated static func lyrics(of track: Track, duration: Double, in folder: URL = cache, scanningSince: Date? = nil) -> LyricsStore.Content? {
+    nonisolated static func lyrics(
+        of track: Track, duration: Double, in folder: URL = cache, replies: SpotifyReplies = .shared, scanningSince: Date? = nil
+    ) -> LyricsStore.Content? {
+        if track.artwork.isEmpty {
+            let found = replies.files(about: track.id).compactMap { content(ofFile: $0, track: track.id, duration: duration) }
+            return found.first { $0 != .unavailable } ?? found.first
+        }
         for key in keys(of: track) {
             if let found = content(ofFile: folder.appending(path: fileName(of: key)), track: track.id, duration: duration) { return found }
         }
@@ -813,4 +833,129 @@ enum SpotifyLyrics {
             return try? (Data(bytes[offset..<(bytes.count - 8)]) as NSData).decompressed(using: .zlib) as Data
         }
     }
+}
+
+/// What Spotify tells every app as a track starts, pauses or goes on: which track, by its address and
+/// its name. Hearing it takes no permission, so a song's lyrics are found even where Glance isn't
+/// allowed to ask Spotify what it plays.
+final class SpotifyAnnouncements: NSObject, Sendable {
+    static let shared = SpotifyAnnouncements()
+    nonisolated static let name = Notification.Name("com.spotify.client.PlaybackStateChanged")
+
+    struct Song: Equatable {
+        let id: String
+        let title: String
+    }
+
+    private let state = OSAllocatedUnfairLock<(listening: Bool, song: Song?)>(initialState: (false, nil))
+
+    /// The track Spotify last named; nil before the first since Glance opened, and for an episode, an
+    /// ad or a song of the user's own.
+    var last: Song? { state.withLock { $0.song } }
+
+    /// Listens from now on. Delivered at once: Glance is hardly ever the app in front, and AppKit holds
+    /// other notifications from other apps back until it is.
+    func start() {
+        let isFirst = state.withLock { state in
+            defer { state.listening = true }
+            return !state.listening
+        }
+        guard isFirst else { return }
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(heard(_:)), name: Self.name, object: nil, suspensionBehavior: .deliverImmediately)
+    }
+
+    @objc private func heard(_ note: Notification) {
+        let song = Self.song(in: note.userInfo)
+        state.withLock { $0.song = song }
+    }
+
+    /// "Track ID" is the track's address, "spotify:track:ID".
+    static func song(in info: [AnyHashable: Any]?) -> Song? {
+        guard let title = info?["Name"] as? String, let id = (info?["Track ID"] as? String).flatMap(PlayerScripting.spotifyTrackID) else { return nil }
+        return Song(id: id, title: title)
+    }
+}
+
+/// The replies about lyrics Spotify keeps, by track. A file is named by a number made from its whole
+/// request, the cover included, so without the cover the request at each file's start has to be read:
+/// once a file, the newest first, and only those as big as such a reply.
+final class SpotifyReplies: Sendable {
+    static let shared = SpotifyReplies(folder: SpotifyLyrics.cache)
+
+    /// In bytes. The 3,369 in a cache read on 2026-12-22 were 4,762 to 10,167, most of it headers, where
+    /// half of all it keeps is bigger, pictures above all.
+    static let sizes = 3_000..<20_000
+    /// How much of a file is read, in bytes: past the request's track, which is about 170 in.
+    private static let start = 400
+
+    private struct State {
+        /// Files read already, by the number they're named.
+        var read: Set<UInt64> = []
+        var files: [String: [UInt64]] = [:]
+        /// When a file was last added to the folder or taken away, once all of it has been read.
+        var change: timespec?
+    }
+
+    private let folder: String
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    init(folder: URL) { self.folder = folder.path }
+
+    /// The files holding replies about the track's lyrics, the newest first. Looking stops at the first
+    /// one found, or when the task is cancelled, and goes on from there the next time.
+    func files(about track: String) -> [URL] {
+        state.withLock { state in
+            let change = Self.about(folder)?.st_mtimespec
+            if change == nil || state.change?.tv_sec != change?.tv_sec || state.change?.tv_nsec != change?.tv_nsec {
+                if look(for: track, in: &state) { state.change = change }
+            }
+            let found = (state.files[track] ?? []).map { folder + "/" + Self.name($0) }.map { (path: $0, written: Self.about($0)?.st_mtimespec.tv_sec ?? 0) }
+            return found.sorted { $0.written > $1.written }.map { URL(filePath: $0.path) }
+        }
+    }
+
+    /// Reads the files not read yet; whether it got through them all.
+    private func look(for track: String, in state: inout State) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        let justNow = Int(Date.now.timeIntervalSince1970) - 10
+        var isWhole = true
+        let new = names.compactMap { name -> (number: UInt64, written: timespec)? in
+            guard name.count == 18, name.hasSuffix("_0"), let number = UInt64(name.dropLast(2), radix: 16), !state.read.contains(number),
+                let file = Self.about(folder + "/" + name)
+            else { return nil }
+            // Perhaps a reply only begun, whose growing doesn't change the folder.
+            if file.st_size < Self.sizes.lowerBound, file.st_mtimespec.tv_sec > justNow { isWhole = false }
+            return Self.sizes.contains(Int(file.st_size)) ? (number, file.st_mtimespec) : nil
+        }
+        for file in new.sorted(by: { ($0.written.tv_sec, $0.written.tv_nsec) > ($1.written.tv_sec, $1.written.tv_nsec) }) {
+            guard !Task.isCancelled else { return false }
+            guard let found = Self.track(ofFile: folder + "/" + Self.name(file.number)) else { continue }
+            state.read.insert(file.number)
+            guard !found.isEmpty else { continue }
+            state.files[found, default: []].append(file.number)
+            if found == track { return false }
+        }
+        return isWhole
+    }
+
+    /// The track a file's lyrics request is about, "" for any other request; nil if it can't be read.
+    private static func track(ofFile path: String) -> String? {
+        let file = open(path, O_RDONLY)
+        guard file >= 0 else { return nil }
+        defer { close(file) }
+        var bytes = [UInt8](repeating: 0, count: start)
+        let count = read(file, &bytes, start)
+        guard count > SpotifyLyrics.CacheEntry.recordSize else { return nil }
+        let request = Data(bytes[SpotifyLyrics.CacheEntry.recordSize..<count])
+        guard let asked = request.range(of: Data("/color-lyrics/v2/track/".utf8)) else { return "" }
+        return String(decoding: request[asked.upperBound...].prefix { $0 != UInt8(ascii: "/") }, as: UTF8.self)
+    }
+
+    private static func about(_ path: String) -> stat? {
+        var about = stat()
+        return stat(path, &about) == 0 ? about : nil
+    }
+
+    private static func name(_ number: UInt64) -> String { String(format: "%016llx_0", number) }
 }
