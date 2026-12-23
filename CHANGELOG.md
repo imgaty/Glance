@@ -651,10 +651,9 @@
   `Spotify`. Each press now changes them in Spotify itself.
 - Fixed Repeat in the player leaving `Spotify` on one song when turned off. It
   now steps through off, all and one as Spotify's own Repeat button does.
-- Fixed `Spotify DJ`'s button in the player, with Spotify's window closed,
-  turning the cover into a music note and bringing Spotify's window back before
-  the new picks. Spotify now starts again out of sight and its window closes
-  again, while the song stays in the player.
+- Fixed `Spotify DJ`'s button in the player closing Spotify and opening it
+  again. It now goes on to what the DJ says next and the songs that come with
+  it, and Spotify stays as it is.
 - Fixed next doing nothing while Spotify's DJ talks. By the button, a swipe or
   the keyboard, it now skips the DJ's words and goes on to the song.
 - Fixed clicking the cover opening a stale source. It goes to the current

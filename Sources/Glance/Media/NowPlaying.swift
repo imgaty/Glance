@@ -201,49 +201,27 @@ final class NowPlaying: ObservableObject {
         heldPlaying = (isPlaying, .now + 1.5)
     }
 
-    /// Pressing Spotify's own button, until it's done.
+    /// Asking Spotify's DJ for different picks, until it's done.
     private var pickingDJ = false
-    /// While Spotify is started again for its DJ, gone for a moment, the song it played stays.
-    private(set) var holdsSongUntil = Date.distantPast
 
-    /// Different picks from Spotify's DJ, with Spotify's own button, pressed through Accessibility
-    /// (see `SpotifyDJ`). In a Spotify started without its accessibility switch, or with its window
-    /// closed, Spotify is started again with it, hidden. Without Accessibility, Spotify, where its
-    /// button is.
+    /// Different picks from Spotify's DJ (see `SpotifyDJ`), Spotify left where it is.
     func differentDJPicks() {
         guard !recordDemo(.differentDJPicks) else { return }
         guard !pickingDJ else { return Self.djLog.notice("Pressed while the last press is still going") }
-        Self.djLog.notice("Pressed, Accessibility \(AXIsProcessTrusted() ? "allowed" : "not allowed", privacy: .public)")
-        guard AXIsProcessTrusted() else {
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PlayerScripting.spotify) {
-                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-            }
-            return
-        }
         pickingDJ = true
         // Spotify takes its button away while the DJ finds new picks: it's still the DJ.
         djReading.heldUntil = .now + DJReading.afterPress
         Task {
-            defer { pickingDJ = false }
-            if await SpotifyDJ.press() { return Self.djLog.notice("Spotify's button pressed") }
-            let lacksSwitch = SpotifyDJ.lacksSwitch
-            let hasWindow = await SpotifyDJ.hasWindow()
-            Self.djLog.notice(
-                "Spotify's button not found; Spotify \(lacksSwitch ? "without" : "with", privacy: .public) its accessibility switch, its window \(hasWindow ? "open" : "closed", privacy: .public)"
-            )
-            let restarts = lacksSwitch || !hasWindow
-            if restarts { holdSong(for: 20) }
-            let done = restarts ? await SpotifyDJ.restartAndPress() : await SpotifyDJ.playAndPress()
-            if restarts { holdSong(for: 0) }
-            Self.djLog.notice("\(restarts ? "Restarting Spotify" : "Playing", privacy: .public) and pressing: \(done ? "pressed" : "not pressed", privacy: .public)")
+            if await SpotifyDJ.press() {
+                Self.djLog.notice("Pressed Spotify's button")
+            } else {
+                let went = await SpotifyDJ.goToNextTalk()
+                Self.djLog.notice("Went on to the DJ's next talk: \(went ? "done" : "Spotify didn't take it", privacy: .public)")
+            }
+            // A second click a moment later, meant as part of the first, would skip those picks too.
+            try? await Task.sleep(for: .seconds(1))
+            pickingDJ = false
         }
-    }
-
-    /// Keeps the song shown through reports of nothing playing, for a while; for none, shows what
-    /// was last reported, if that's nothing.
-    func holdSong(for seconds: TimeInterval) {
-        holdsSongUntil = seconds > 0 ? .now + seconds : .distantPast
-        if seconds <= 0, (latest["title"] as? String ?? "").isEmpty, hasMedia { apply(latest) }
     }
 
     func next() {
@@ -298,9 +276,9 @@ final class NowPlaying: ObservableObject {
         Task {
             let reply = await PlayerScripting.ask(.options, of: app)
             guard app == appBundleID else { return }
-            // Spotify's own bar says whether the DJ chooses the music, where Spotify shows it; where it
-            // doesn't (a Spotify started without its accessibility switch), what Spotify was last
-            // asked to play, which also holds from the moment Glance opens, the DJ silent or not.
+            // Spotify's own bar says whether the DJ chooses the music, where Spotify shows it to other
+            // apps; elsewhere, what Spotify was last asked to play does, which also holds from the
+            // moment Glance opens, the DJ silent or not.
             var dj: Bool?
             if app == PlayerScripting.spotify {
                 var inBar = await SpotifyDJ.djInBar()
@@ -418,11 +396,11 @@ final class NowPlaying: ObservableObject {
                 to: { self.requestedRepeat }, shown: { await SpotifyDJ.repeatShown(searching: true) }, press: { await SpotifyDJ.pressRepeat() })
             steppingRepeat = false
             if done { return readBack() }
-            // Where Spotify's bar can't be read (Spotify opened without its accessibility switch):
-            // its script for all and off, its menu, when it isn't greyed out, for one.
+            // Where Spotify's bar can't be read, as in most: its script for all and off, and for one its
+            // command line tool, or in a Spotify without it its menu, when it isn't greyed out.
             let wanted = requestedRepeat ?? mode
             guard wanted == .one else { return readBack(after: .repeatMode(wanted)) }
-            if !SpotifyMenu.pressRepeat() { SpotifyMenu.askForPermission() }
+            if await !SpotifyDJ.repeatOne(), !SpotifyMenu.pressRepeat() { SpotifyMenu.askForPermission() }
             readBack()
         }
     }
@@ -825,8 +803,6 @@ final class NowPlaying: ObservableObject {
     }
 
     func apply(_ report: [String: Any]) {
-        // Spotify, started again for its DJ, is gone for a moment: its song stays meanwhile.
-        if Date.now < holdsSongUntil, (report["title"] as? String ?? "").isEmpty { return }
         if followsPlayers {
             // Every app that plays something is listed in Settings, to turn on or off.
             if let app = report["app"] as? String, report["direct"] == nil { MusicApps.remember(app) }

@@ -197,7 +197,7 @@ struct PlayerScriptingTests {
 
     @Test("Only Music and Spotify are asked anything")
     func othersAskedNothing() {
-        for request: PlayerRequest in [.options, .status, .state, .shuffle(true), .repeatMode(.all), .favorite(true), .playPause, .seek(3), .reveal, .playTrack("x")] {
+        for request: PlayerRequest in [.options, .status, .state, .shuffle(true), .repeatMode(.all), .favorite(true), .playPause, .seek(3), .reveal] {
             #expect(asked(request, of: other).sent.isEmpty && asked(request, of: other).answer == nil)
         }
         #expect(!PlayerRequest.options.suits(other) && PlayerRequest.options.suits(music) && PlayerRequest.options.suits(spotify))
@@ -220,8 +220,6 @@ struct PlayerScriptingTests {
         #expect(asked(.previous, of: music).sent == ["hook/Prev"] && asked(.previous, of: spotify).sent == ["spfy/Prev"])
         #expect(asked(.play, of: spotify).sent == ["spfy/Play"])
         #expect(asked(.seek(12.5), of: music).sent == ["set pPos of app to 12.5"] && asked(.seek(12.5), of: spotify).sent == ["set pPos of app to 12.5"])
-        #expect(asked(.playTrack("spotify:x"), of: spotify).sent == ["spfy/PCtx 'spotify:x'"])
-        #expect(asked(.playTrack("spotify:x"), of: music).sent.isEmpty)
         #expect(asked(.reveal, of: music).sent == ["hook/Revl pTrk of app", "misc/actv"])
         #expect(asked(.reveal, of: music, ["Revl": nil]).answer == nil)
         #expect(asked(.reveal, of: spotify).sent.isEmpty)
@@ -451,7 +449,6 @@ struct PlayerScriptingTests {
         let list = Data(#"{"web-player.your-dj.jumpbutton.tooltip.hover": "Get some different DJ picks", "other": "x"}"#.utf8)
         #expect(SpotifyDJ.name(in: list) == "Get some different DJ picks")
         #expect(SpotifyDJ.name(in: Data("{}".utf8)) == nil)
-        #expect(SpotifyDJ.accessibilitySwitch == "--force-renderer-accessibility")
     }
 
     @Test("Leaving the DJ for a playlist is read again every half second, so Shuffle comes back within the patience")
@@ -659,27 +656,22 @@ struct PlayerScriptingTests {
         #expect(event.attributeDescriptor(forKeyword: AEKeyword(keyAddressAttr))?.descriptorType == DescType(typeKernelProcessID))
     }
 
-    /// The DJ's button with Spotify's window closed turned the cover into the music note, as Spotify
-    /// was started again to press it (the user, 2026-12-17).
-    @Test("While Spotify starts again for its DJ, its song stays, and goes if nothing plays after")
-    @MainActor func songHeldThroughRestart() {
-        let player = NowPlaying(followsPlayers: false)
-        let song: [String: Any] = ["app": spotify, "title": "Song", "artist": "Artist", "album": "Album", "duration": 200.0, "playing": true]
-        player.take(song)
-        player.holdSong(for: 20)
-        // Spotify quits: nothing plays for a moment.
-        player.take([:])
-        #expect(player.title == "Song" && player.isPlaying)
-        // Back, it plays the DJ's next pick, shown at once.
-        var next = song
-        next["title"] = "Next"
-        player.take(next)
-        #expect(player.title == "Next")
-        // Gone again and never back: once the restart is over, nothing shows.
-        player.take([:])
-        #expect(player.title == "Next")
-        player.holdSong(for: 0)
-        #expect(!player.hasMedia)
+    /// A click on the DJ's button quit Spotify and opened it again, and the DJ never came back (the
+    /// user, 2026-12-23). Its queue, as its own tool told it that evening, says where the DJ talks next.
+    @Test("The DJ's next talk is found in Spotify's queue, by how many presses of Next it is away")
+    func nextTalk() {
+        func queue(_ next: [String]) -> Data {
+            let entries = next.map { #"{"uri":"spotify:\#($0)","uid":"d3","name":"Up next","artist":"DJ X","provider":"context"}"# }
+            return Data(#"{"currently_playing":{"uri":"spotify:track:A","provider":"context"},"next_tracks":[\#(entries.joined(separator: ","))],"revision":11}"#.utf8)
+        }
+        // The last song of its picks: the talk is next, then the song it's about.
+        #expect(SpotifyDJ.pressesToNextTalk(in: queue(["media:B", "track:B", "track:C", "media:C"])) == 1)
+        // Two songs before it.
+        #expect(SpotifyDJ.pressesToNextTalk(in: queue(["track:B", "track:C", "media:D", "track:D"])) == 3)
+        // None in sight, nothing queued, or not what the tool says today.
+        #expect(SpotifyDJ.pressesToNextTalk(in: queue(["track:B", "track:C"])) == nil)
+        #expect(SpotifyDJ.pressesToNextTalk(in: queue([])) == nil)
+        #expect(SpotifyDJ.pressesToNextTalk(in: Data("Spotify desktop client is not running".utf8)) == nil)
     }
 }
 

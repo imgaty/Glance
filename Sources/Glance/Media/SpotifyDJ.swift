@@ -8,15 +8,14 @@
 import AppKit
 import ApplicationServices
 
-/// Spotify's own "Get some different DJ picks" button, pressed through Accessibility, as a person's
-/// click does: the DJ jumps to other picks, as only that button can make it. Spotify shows its
-/// controls to Accessibility only when started with Chromium's accessibility switch, and only in an
-/// open window, so where it wasn't or its window is closed, Spotify is started again with it,
-/// hidden, the DJ goes on, and the button is pressed then. Spotify is then left as it was.
+/// Different picks from Spotify's DJ. Its own "Get some different DJ picks" button is pressed through
+/// Accessibility, as a person's click does, where Spotify shows its controls to other apps: rarely,
+/// as it does only with an open window, started with Chromium's accessibility switch or with
+/// VoiceOver on. Everywhere else the music goes on to the DJ's next talk, which is where its next
+/// picks start. Spotify is never quit, opened or brought forward for it: started again with that
+/// switch, it left the music stopped and its button never came (the user, 2026-12-23).
 @MainActor
 enum SpotifyDJ {
-    /// The switch that shows Spotify's controls to Accessibility.
-    nonisolated static let accessibilitySwitch = "--force-renderer-accessibility"
     /// The button's name in Spotify's own words, under this key, in each of its languages.
     nonisolated static let nameKey = "web-player.your-dj.jumpbutton.tooltip.hover"
     /// Its Previous button's, which finds the player bar in any language.
@@ -45,13 +44,11 @@ enum SpotifyDJ {
     /// Between one search for the bar and the next, when the way to it is lost: Spotify draws its
     /// bar anew as another playlist starts, and a search takes a moment of its own.
     static let searchPause: TimeInterval = 1
-    /// Whether the running Spotify, by its process, was started with the switch.
-    private static var switchChecked: (pid: pid_t, has: Bool)?
 
     /// Whether Spotify's own bar shows its DJ button, as it does only while the DJ chooses the music;
     /// nil where Spotify doesn't show its controls to Accessibility. Spotify's scripting can't say.
     static func djInBar() async -> Bool? {
-        guard AXIsProcessTrusted(), let spotify = running, !lacksSwitch, let mark = await loadMark() else { return nil }
+        guard AXIsProcessTrusted(), let spotify = running, let mark = await loadMark() else { return nil }
         if previousNames == nil { previousNames = await Task.detached { Self.readNames(key: previousKey) }.value }
         guard let previousNames, !previousNames.isEmpty else { return nil }
         let pid = spotify.processIdentifier
@@ -112,16 +109,7 @@ enum SpotifyDJ {
     }
 
     nonisolated private static func readStyle() -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
-        process.arguments = ["-p", bundle, "xpui-snapshot.css"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return style(in: String(decoding: data, as: UTF8.self))
+        output(of: unzip, ["-p", bundle, "xpui-snapshot.css"]).flatMap { style(in: String(decoding: $0, as: UTF8.self)) }
     }
 
     /// Whether the bar holds the DJ's button; nil if it can't be read. A bar Spotify has since drawn
@@ -180,122 +168,43 @@ enum SpotifyDJ {
         guard AXIsProcessTrusted(), let spotify = running, let mark = await loadMark() else { return false }
         let pid = spotify.processIdentifier
         let way = way
-        // In the bar, where it is, found afresh; or wherever Spotify shows it.
+        // In the bar, where it is, found afresh; or, the way to the bar lost, wherever Spotify shows it.
         return await Task.detached {
             let app = Self.app(pid)
-            let inBar = way.flatMap { Self.follow($0, in: app) }.flatMap { Self.jump(in: $0, mark) } ?? nil
+            let inBar = way.flatMap { Self.follow($0, in: app) }.flatMap { Self.jump(in: $0, mark) }
             guard let button = inBar ?? Self.find(in: app, mark: mark) else { return false }
             return AXUIElementPerformAction(button, kAXPressAction as CFString) == .success
         }.value
     }
 
-    /// Spotify was started without the switch, so it shows no controls to Accessibility.
-    static var lacksSwitch: Bool {
-        guard let spotify = running else { return false }
-        let pid = spotify.processIdentifier
-        if let switchChecked, switchChecked.pid == pid { return !switchChecked.has }
-        let has = arguments(of: pid).contains(accessibilitySwitch)
-        switchChecked = (pid, has)
-        return !has
+    // MARK: The DJ's next talk
+
+    /// Goes on to what the DJ says next, and to the picks it starts with that. Whether Spotify took it.
+    static func goToNextTalk() async -> Bool {
+        let presses = await pressesToNextTalk()
+        NowPlaying.djLog.notice("The DJ's next talk is \(presses.map { "\($0) away" } ?? "not known: on to its next song", privacy: .public)")
+        for _ in 0..<(presses ?? 1) {
+            guard await PlayerScripting.ask(.next, of: PlayerScripting.spotify) != nil else { return false }
+        }
+        guard await PlayerScripting.ask(.state, of: PlayerScripting.spotify) != "playing" else { return true }
+        return await PlayerScripting.ask(.play, of: PlayerScripting.spotify) != nil
     }
 
-    /// Whether Spotify has a window open. Closed, Spotify shows none of its controls, switch or not.
-    static func hasWindow() async -> Bool {
-        guard let spotify = running else { return false }
-        let pid = spotify.processIdentifier
-        return await Task.detached { !Self.windows(of: Self.app(pid)).isEmpty }.value
+    /// How many presses of Next away it is, by the queue Spotify's own command line tool tells (in
+    /// Spotify 1.3.14 and later, in about 0.2 s, with nothing to allow); nil where it can't be told.
+    private static func pressesToNextTalk() async -> Int? {
+        guard let tool else { return nil }
+        return await Task.detached { Self.output(of: tool, ["queue", "list", "--format", "json"]).flatMap(Self.pressesToNextTalk) }.value
     }
 
-    nonisolated private static func windows(of app: AXUIElement) -> [AXUIElement] {
-        (SystemNotices.value(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter {
-            SystemNotices.value($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole as String
+    /// The queue holds what the DJ says among its songs, each at an address of its own kind.
+    nonisolated static func pressesToNextTalk(in queue: Data) -> Int? {
+        struct Queue: Decodable {
+            struct Entry: Decodable { let uri: String }
+            let next_tracks: [Entry]
         }
-    }
-
-    /// Starts Spotify again with the switch and hidden, goes on with the DJ, and presses its button
-    /// once it shows; then leaves Spotify as it was. Whether it pressed.
-    static func restartAndPress() async -> Bool {
-        let log = NowPlaying.djLog
-        guard let spotify = running, let url = spotify.bundleURL else { return false }
-        let hadWindow = await hasWindow()
-        let wasHidden = spotify.isHidden
-        let asked = spotify.terminate()
-        for _ in 0..<50 where !spotify.isTerminated { try? await Task.sleep(for: .milliseconds(100)) }
-        log.notice("Asked Spotify to quit: \(asked ? "taken" : "refused", privacy: .public), \(spotify.isTerminated ? "quit" : "still open after 5 s", privacy: .public)")
-        guard spotify.isTerminated else { return false }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.arguments = [accessibilitySwitch]
-        configuration.activates = false
-        // Its window opens as it starts, out of sight, and the button is pressed there.
-        configuration.hides = true
-        let opened: NSRunningApplication
-        do {
-            opened = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
-        } catch {
-            log.error("Spotify didn't open again: \(error.localizedDescription, privacy: .public)")
-            return false
-        }
-        way = nil
-        // Once it answers, on with the DJ, which goes on with its session.
-        var played = false
-        for _ in 0..<40 {
-            try? await Task.sleep(for: .milliseconds(250))
-            if await PlayerScripting.ask(.playTrack(PlayerScripting.djAddress), of: PlayerScripting.spotify) != nil {
-                played = true
-                break
-            }
-        }
-        log.notice("Spotify opened with the switch; the DJ \(played ? "asked to play" : "not asked: Spotify never answered", privacy: .public)")
-        // Its button shows once the DJ plays.
-        var pressed = false
-        for attempt in 0..<20 {
-            try? await Task.sleep(for: .milliseconds(500))
-            if await press() {
-                log.notice("Pressed after \(Double(attempt + 1) / 2, privacy: .public) s")
-                pressed = true
-                break
-            }
-        }
-        if !pressed { log.notice("Spotify's button never showed in 10 s") }
-        await leave(opened, window: hadWindow, hidden: wasHidden)
-        return pressed
-    }
-
-    /// Leaves Spotify, started again hidden, as it was: its window closed again if it was closed, or
-    /// shown again unless Spotify was hidden.
-    private static func leave(_ spotify: NSRunningApplication, window: Bool, hidden: Bool) async {
-        let log = NowPlaying.djLog
-        guard !window else {
-            if !hidden { spotify.unhide() }
-            return log.notice("Spotify left with its window open, \(hidden ? "hidden" : "shown", privacy: .public)")
-        }
-        // A moment for the press to reach Spotify's page before the window holding it goes.
-        try? await Task.sleep(for: .seconds(1))
-        let pid = spotify.processIdentifier
-        let closed = await Task.detached { Self.closeWindows(of: Self.app(pid)) }.value
-        // With no window, nothing shows as it's shown again; one left open stays out of sight.
-        if !hidden, closed > 0 { spotify.unhide() }
-        log.notice("Spotify's window closed again: \(closed, privacy: .public) closed")
-    }
-
-    /// Closes each of Spotify's windows with its own close button. How many it closed.
-    nonisolated private static func closeWindows(of app: AXUIElement) -> Int {
-        windows(of: app).count { window in
-            guard let button = SystemNotices.value(window, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID() else { return false }
-            return AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success
-        }
-    }
-
-    /// Spotify shows its button only while the DJ plays: paused, it's played, and the button pressed
-    /// once it shows. Whether it was.
-    static func playAndPress() async -> Bool {
-        guard await PlayerScripting.ask(.state, of: PlayerScripting.spotify) != "playing" else { return false }
-        guard await PlayerScripting.ask(.play, of: PlayerScripting.spotify) != nil else { return false }
-        for _ in 0..<12 {
-            try? await Task.sleep(for: .milliseconds(250))
-            if await press() { return true }
-        }
-        return false
+        guard let queue = try? JSONDecoder().decode(Queue.self, from: queue) else { return nil }
+        return queue.next_tracks.firstIndex { $0.uri.hasPrefix("spotify:media:") }.map { $0 + 1 }
     }
 
     // MARK: Repeat
@@ -315,6 +224,12 @@ enum SpotifyDJ {
         await inBar(searching: true) { bar, previous in
             Self.repeatButton(in: bar, previous: previous).map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success }
         } ?? false
+    }
+
+    /// Has Spotify repeat the song through its own command line tool, where it has one. Whether it did.
+    static func repeatOne() async -> Bool {
+        guard let tool else { return false }
+        return await Task.detached { Self.output(of: tool, ["repeat", "track"]) != nil }.value
     }
 
     /// The button's three states, as its checkbox's value: 2 is the mixed state it shows for one.
@@ -345,7 +260,7 @@ enum SpotifyDJ {
     /// Reads Spotify's now playing bar off the main thread, by the way to it, or found afresh if it's
     /// lost: on a press at once, otherwise not more often than the DJ's own search.
     private static func inBar<T: Sendable>(searching: Bool, _ read: @escaping @Sendable (AXUIElement, Set<String>) -> T?) async -> T? {
-        guard AXIsProcessTrusted(), let spotify = running, !lacksSwitch else { return nil }
+        guard AXIsProcessTrusted(), let spotify = running else { return nil }
         if previousNames == nil { previousNames = await Task.detached { Self.readNames(key: previousKey) }.value }
         guard let previousNames, !previousNames.isEmpty else { return nil }
         let pid = spotify.processIdentifier
@@ -365,6 +280,11 @@ enum SpotifyDJ {
 
     private static var running: NSRunningApplication? {
         NSRunningApplication.runningApplications(withBundleIdentifier: PlayerScripting.spotify).first
+    }
+
+    /// Spotify's own command line tool, only while Spotify runs.
+    private static var tool: URL? {
+        running?.bundleURL.map { $0.appending(path: "Contents/MacOS/spotify_cli") }
     }
 
     /// The button, among everything Spotify shows.
@@ -394,15 +314,7 @@ enum SpotifyDJ {
         languages.append("en")
         var found: Set<String> = []
         for language in Set(languages) {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
-            process.arguments = ["-p", bundle, "i18n/\(language).json"]
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
-            guard (try? process.run()) != nil else { continue }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
+            guard let data = output(of: unzip, ["-p", bundle, "i18n/\(language).json"]) else { continue }
             if let words = name(in: data, key: key) { found.insert(words) }
         }
         return found
@@ -414,17 +326,21 @@ enum SpotifyDJ {
         return list[key] as? String
     }
 
-    /// A process's arguments, as `ps` shows them.
-    nonisolated private static func arguments(of pid: pid_t) -> String {
+    nonisolated private static let unzip = URL(fileURLWithPath: "/usr/bin/unzip")
+
+    /// What a tool prints; nil if it isn't there, fails, or hasn't finished in 2 seconds.
+    nonisolated private static func output(of tool: URL, _ arguments: [String]) -> Data? {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-o", "args=", "-p", "\(pid)"]
+        process.executableURL = tool
+        process.arguments = arguments
         let pipe = Pipe()
         process.standardOutput = pipe
-        guard (try? process.run()) != nil else { return "" }
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { if process.isRunning { process.terminate() } }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        return String(data: data, encoding: .utf8) ?? ""
+        return process.terminationStatus == 0 ? data : nil
     }
 }
 

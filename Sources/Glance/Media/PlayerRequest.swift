@@ -24,16 +24,13 @@ enum PlayerRequest: Equatable {
     case playPause, next, previous, play
     /// To so many seconds into the song.
     case seek(Double)
-    /// Spotify plays what's at an address.
-    case playTrack(String)
     /// Music shows the song playing in its window, and comes to the front.
     case reveal
 
-    /// Whether the app has it: only Music has favorites, and shows its song; only Spotify plays an address.
+    /// Whether the app has it: only Music has favorites, and shows its song.
     func suits(_ app: String) -> Bool {
         switch self {
         case .favorite, .reveal: app == PlayerScripting.music
-        case .playTrack: app == PlayerScripting.spotify
         default: [PlayerScripting.music, PlayerScripting.spotify].contains(app)
         }
     }
@@ -74,7 +71,6 @@ struct PlayerEvents {
         case .previous: return command(Code.previous)
         case .play: return command(Code.play)
         case .seek(let seconds): return set(PlayerScripting.playerPosition, to: .init(double: seconds))
-        case .playTrack(let address): return command(Code.playTrack, .init(string: address))
         case .reveal:
             guard command(Code.reveal, PlayerScripting.playingTrack) != nil else { return nil }
             return command(OSType(kAEActivate), suite: OSType(kAEMiscStandards))
@@ -217,7 +213,6 @@ struct PlayerEvents {
         static let next: OSType = 0x4E65_7874  // 'Next'
         static let previous: OSType = 0x5072_6576  // 'Prev'
         static let play: OSType = 0x506C_6179  // 'Play'
-        static let playTrack: OSType = 0x5043_7478  // 'PCtx'
         static let reveal: OSType = 0x5265_766C  // 'Revl'
 
         static let playerState: OSType = 0x7050_6C53  // 'pPlS'

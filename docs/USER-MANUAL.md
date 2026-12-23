@@ -375,19 +375,15 @@ button.
 
 While Spotify's DJ chooses the music, its symbol takes the left button's place,
 as it takes shuffle's in Spotify. It stays still while the music plays, and
-moves with the DJ's voice while the DJ talks. Click it for different picks:
-Glance presses Spotify's own button for them, through `Accessibility`. Spotify
-shows its buttons to other apps only in an open window, and only when it's
-started with a switch for it, so a click with Spotify's window closed, or in a
-Spotify opened without the switch, starts Spotify again with it, out of sight.
-That stops the music for a few seconds, while the song stays in the player.
-Glance then presses the button, and closes Spotify's window again if it was
-closed. Spotify shows that button only while the DJ plays, so with the DJ
-paused, it's played first. Glance tells the DJ from other music by that same
-button, round and blue beside `Lyrics` in Spotify's bar; before Spotify has been
-started with the switch, by what Spotify was last asked to play. Shuffle and
-repeat show dimmed with the DJ or a podcast, because Spotify doesn't offer them
-then.
+moves with the DJ's voice while the DJ talks. Click it for different picks: the
+music goes on to what the DJ says next, and to the songs that come with it, and
+plays if it was paused. Spotify stays as it is, whether it's in front, behind
+other windows or hidden. While Spotify shows its own button for this to other
+apps, which it rarely does, Glance presses that one instead, through
+`Accessibility`. Glance tells the DJ from other music by that same button, round
+and blue beside `Lyrics` in Spotify's bar, or, where it can't be seen, by what
+Spotify was last asked to play. Shuffle and repeat show dimmed with the DJ or a
+podcast, because Spotify doesn't offer them then.
 
 While the DJ talks, the cover becomes its green ring on blue, following the same
 sound as the waveform, the colors behind the player turn blue, and the times
@@ -1388,7 +1384,7 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
-| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; changing the brightness of the monitor in focus with the keys; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
+| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; changing the brightness of the monitor in focus with the keys; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
 | `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and its pill in the menu bar while another app shares the screen or uses the microphone, and Clock's while the notch shows its timer or stopwatch. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |
@@ -1435,7 +1431,8 @@ and a value it can't read goes back to its default.
    control that app: turn it on under
    **System Settings > Privacy & Security > Automation > Glance**.
 
-4. **Repeat one doesn't work in Spotify.** Turn on Glance under
+4. **Repeat one doesn't work in Spotify.** Update Spotify or, to keep an older
+   one, turn on Glance under
    **System Settings > Privacy & Security > Accessibility**.
 
 5. **A song has no lyrics.** LRCLIB has no timed lyrics that match it, and
