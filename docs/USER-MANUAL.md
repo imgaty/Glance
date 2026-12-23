@@ -83,11 +83,12 @@ open Glance again. The same words macOS uses, such as those for its own settings
 are taken from macOS. Names like AirDrop and Spotify stay as they are, and so does
 what a song or a file calls itself.
 
-In Arabic and Hebrew, Glance reads right to left: the notch, Settings, the welcome
-tour and the tray's row mirror, and so do the arrows, swipes and scrolling that move
-through them. Playback doesn't: the progress bar still fills from the left, previous
-stays on the left and next on the right, and fingers going left still bring the next
-song. Times and percentages use the digits of your language and region.
+In Arabic and Hebrew, Glance reads right to left: the notch, Settings, the
+welcome tour and the tray's row mirror, and so do the arrows, swipes and
+scrolling that move through them. Playback doesn't: the progress bar still fills
+from the left, previous stays on the left and next on the right, and the same
+swipe still brings the next song. Times and percentages use the digits of your
+language and region.
 
 ## Opening and closing
 
@@ -196,21 +197,21 @@ rests as, and stays in sight. Unlocked, it comes back as it was.
 
 The open notch's pages are in one row: the live activity you opened, if any,
 then the player, then the tray. The player is there while something plays, and
-the tray while it's on. Swipe toward the tray with three fingers on the open
-notch, or hold Shift and scroll, to go one page on, and the other way to go
-back. Opened on a call, for example, the player is the next page and the tray
-the one after, whatever else is going on. To see another live activity, click it
-beside the camera or in its bubble, or press the up or down arrow on the open
-notch. Swiping sideways never puts anything away: only the swipe that closes the
-notch does. Three fingers anywhere else still move between desktops. Switching
-these pages in Settings, or turning the Tray off while it shows, uses the same
-slide.
+the tray while it's on. Swipe left or right with three fingers on the open
+notch, or hold Shift and scroll, to go one page on or back. Opened on a call,
+for example, the player is the next page and the tray the one after, whatever
+else is going on. To see another live activity, click it beside the camera or in
+its bubble, or press the up or down arrow on the open notch. Swiping sideways
+never puts anything away: only the swipe that closes the notch does. Three
+fingers anywhere else still move between desktops. Switching these pages in
+Settings, or turning the Tray off while it shows, uses the same slide.
 
 Swipes and scrolling go along these pages, change songs and close the notch the
 way your Mac scrolls, natural or not, with a trackpad or a mouse. With
-`Natural scrolling` on, as macOS has it at first, swiping down closes the notch;
-with it off, swiping up does. Three fingers go the way `Natural scrolling` is
-set in **System Settings > Trackpad**.
+`Natural scrolling` on, as macOS has it at first, swiping down with two fingers
+closes the notch, swiping right with two brings the next song, and swiping left
+with three goes on toward the tray. With it off, each goes the other way. Three
+fingers go the way `Natural scrolling` is set in **System Settings > Trackpad**.
 
 Swiped sideways with two fingers, or the way that closes it while it's open, the
 notch stretches, and what's in it half as much, then settles back as you let go.
