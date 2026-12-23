@@ -46,4 +46,12 @@ struct PermissionsTests {
         permissions.set(.notDetermined, for: PlayerScripting.spotify)
         #expect(Permissions(defaults: defaults).spotifyControl == .notDetermined)
     }
+
+    /// Spotify, open on another display, came forward with macOS's question (the user, 2026-12-23).
+    @Test("An app that's open is asked as it is; one that isn't is opened first, out of sight and behind")
+    func openedToAsk() throws {
+        #expect(Permissions.opening(isRunning: true) == nil)
+        let opening = try #require(Permissions.opening(isRunning: false))
+        #expect(!opening.activates && opening.hides)
+    }
 }

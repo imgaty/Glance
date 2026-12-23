@@ -142,20 +142,48 @@ final class Permissions: ObservableObject {
         SpotifyMenu.askForPermission()
     }
 
-    /// Asks to control an app. macOS can only ask while the app runs, so it opens it in the
-    /// background first; just opened, it answers once it's ready.
+    /// Asks to control an app. macOS can only ask while the app runs, so one that doesn't is opened first,
+    /// out of sight; just opened, it answers once it's ready.
     func requestControl(of app: String, then answered: (() -> Void)? = nil) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = false
-        configuration.hides = true
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, _ in
+        let ask: @Sendable () -> Void = {
             let state = Self.automation(app, ask: true)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self.automationReads[app, default: 0] += 1
                     self.set(state, for: app)
                     answered?()
+                }
+            }
+        }
+        guard let opening = Self.opening(isRunning: PlayerScripting.isRunning(app)) else { return DispatchQueue.global().async(execute: ask) }
+        NSWorkspace.shared.openApplication(at: url, configuration: opening) { opened, _ in
+            if let opened { Self.keepHidden(opened) }
+            ask()
+        }
+    }
+
+    /// How an app is opened to be asked about; nil for one that runs, which is asked as it is. Opened again,
+    /// it came forward, and macOS's question with it, on whatever display its window was (the user,
+    /// 2026-12-23).
+    nonisolated static func opening(isRunning: Bool) -> NSWorkspace.OpenConfiguration? {
+        guard !isRunning else { return nil }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.hides = true
+        return configuration
+    }
+
+    /// Spotify opened hidden still shows its window once it's ready, over whatever is there, macOS's next
+    /// question included (2026-12-23): it's hidden again, once, if that comes within a few seconds.
+    nonisolated private static func keepHidden(_ app: NSRunningApplication) {
+        Task { @MainActor in
+            for _ in 0..<240 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !app.isTerminated else { return }
+                if app.isFinishedLaunching, !app.isHidden {
+                    app.hide()
+                    return
                 }
             }
         }

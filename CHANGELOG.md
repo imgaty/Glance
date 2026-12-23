@@ -1045,6 +1045,9 @@
 - Fixed `Control Spotify` staying off in **Settings > General > Permissions**
   and in the welcome tour while Spotify was open, even when it was allowed, and
   turning it on or choosing **Request…** doing nothing.
+- Fixed Spotify coming forward as macOS asks whether Glance may control it, and
+  the question showing on Spotify's display. Spotify now stays where it is, and
+  is opened out of sight if it wasn't open.
 - Fixed the pictures for `Cover on the side` and for each `Background` in
   **Settings > Player** showing a dark bar down their left side while the
   cover was on the side.
