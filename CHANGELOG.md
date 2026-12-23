@@ -35,7 +35,7 @@
 - Changed what needs you to open the notch by itself: `No song found.`,
   microphone access off or restricted, music recognition offline or failing, and
   a shortcut that couldn't finish.
-- Changed swiping up on the notch to end what only says how something went,
+- Changed swiping the notch away to end what only says how something went,
   such as `No song found.` or a recording saved, while a call, an AirDrop
   request or anything else still going on is only put away.
 - Changed the screen recording's countdown to go down to 0 as its ring
@@ -537,8 +537,8 @@
   those waiting behind the first two, without changing their order.
   An announcement waiting behind an open page no longer blocks that menu or
   keyboard navigation between activities.
-- Added swiping up to dismiss an activity until it changes, and **Hide** in
-  the notch's menu. Calls and recordings stay when swiped away.
+- Added swiping an activity away until it changes, and **Hide** in the notch's
+  menu. Calls and recordings stay when swiped away.
 - Added **Settings > Live Activities** to choose what appears, including
   `Hide native Live Activities` and the option to hide Clock's timer in the
   menu bar.
@@ -806,9 +806,9 @@
   screen. Pressed while the screen is locked, they now come out of the notch at
   rest as they do unlocked, and it folds back as they go.
 
-- Changed the notch to no longer open as two fingers swipe down on it, or a
-  finger drags it down, nor stretch down after them. Swiping up still closes
-  it, or swipes its live activity away.
+- Changed the notch to no longer open with a swipe of two fingers, or as a
+  finger drags it down, nor stretch down after them. Swiping the other way still
+  closes it, or swipes its live activity away.
 
 - Fixed `Haptic feedback` giving no tap as the pointer came onto the notch. It
   now taps once as the notch or its bubble swells under the pointer, whether
@@ -844,9 +844,10 @@
 
 - Changed a new install to open the notch with a click. Opened with a click,
   the notch stays open with the pointer away, until you click outside it, press
-  Escape (with `Accessibility` allowed) or swipe up; opened by hovering, it
-  closes as the pointer leaves. Hover is still a choice in **Settings > Behavior
-  > Open with**, and an install that never changed it keeps `Hover or click`.
+  Escape (with `Accessibility` allowed) or swipe it closed; opened by hovering,
+  it closes as the pointer leaves. Hover is still a choice in **Settings >
+  Behavior > Open with**, and an install that never changed it keeps `Hover or
+  click`.
 - Changed the closed notch and its bubble to swell a little under the pointer
   and lean toward it, the nearer end reaching out. Pressing gives back the
   width before it opens. Nothing happens any more as the pointer only comes

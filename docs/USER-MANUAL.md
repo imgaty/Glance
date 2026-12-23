@@ -95,17 +95,17 @@ Click the notch to open it, or hover over it, depending on
 **Settings > Behavior > Open with**: `Click` at first, `Hover`, or
 `Hover or click`. Opened with a click, the player and the tray stay open with
 the pointer away, until you click outside the notch, press Escape (with
-`Accessibility` allowed) or swipe up. Opened by hovering, the notch closes as
-the pointer leaves it, whatever it shows. A live activity opened with a click
-goes back beside the camera by itself three seconds after the pointer leaves it;
-point at it again and the three seconds start over. The choice of `Open with`
-holds for every live activity: with `Click`, the pointer only swells the notch,
-and a device or a Focus extends only when clicked. What needs you opens by
-itself (see [Live Activities](#live-activities)). With no song, playing or
-paused, and no live activity, there's no player to open: the notch opens to the
-tray, and with the tray off it stays closed, though it still swells under the
-pointer and gives under a click. The player's shortcut then does nothing, and
-swiping stays on the tray. A paused song leaves the notch after a moment;
+`Accessibility` allowed) or swipe it closed. Opened by hovering, the notch
+closes as the pointer leaves it, whatever it shows. A live activity opened with
+a click goes back beside the camera by itself three seconds after the pointer
+leaves it; point at it again and the three seconds start over. The choice of
+`Open with` holds for every live activity: with `Click`, the pointer only swells
+the notch, and a device or a Focus extends only when clicked. What needs you
+opens by itself (see [Live Activities](#live-activities)). With no song, playing
+or paused, and no live activity, there's no player to open: the notch opens to
+the tray, and with the tray off it stays closed, though it still swells under
+the pointer and gives under a click. The player's shortcut then does nothing,
+and swiping stays on the tray. A paused song leaves the notch after a moment;
 clicking or hovering then opens the tray, with the player a swipe away, or the
 player with the tray off. The player's shortcut still opens the player. Swipes
 follow your fingers and settle on their own spring; changing tools keeps the
@@ -185,7 +185,7 @@ rests as, and stays in sight. Unlocked, it comes back as it was.
 | --- | --- |
 | Hover | Swells the notch toward the pointer, and with `Click` does nothing more, whatever live activity shows; with `Hover` or `Hover or click`, opens it after the hover delay, or extends a device or a Focus showing, or with two activities showing, opens the notch or the bubble once the pointer stops on it |
 | Click | Opens the notch, and the player and the tray then stay open until you click anywhere outside the notch, right up to its edge; or extends a device or a Focus showing; click and hold, if a hold time is set |
-| Swipe up with two fingers | Closes the notch, and ends what only says how something went, such as `No song found.`; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
+| Swipe down with two fingers, or up with `Natural scrolling` off | Closes the notch, and ends what only says how something went, such as `No song found.`; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it; on a live activity's own view, does nothing |
 | Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches (with `Accessibility` allowed) |
 | Hold Shift and scroll sideways | Goes one page along the notch's pages; a mouse's wheel scrolls a tray with more than fits instead, and, scrolled on past the row's end, goes back a page |
@@ -201,19 +201,21 @@ notch, or hold Shift and scroll, to go one page on, and the other way to go
 back. Opened on a call, for example, the player is the next page and the tray
 the one after, whatever else is going on. To see another live activity, click it
 beside the camera or in its bubble, or press the up or down arrow on the open
-notch. Swiping sideways never puts anything away:
-swipe up to close the notch. Three fingers anywhere else still move between
-desktops. Switching these pages in Settings, or turning the Tray off while it
-shows, uses the same slide.
+notch. Swiping sideways never puts anything away: only the swipe that closes the
+notch does. Three fingers anywhere else still move between desktops. Switching
+these pages in Settings, or turning the Tray off while it shows, uses the same
+slide.
 
-Swipes and scrolling go along these pages, and change songs, the way your Mac
-scrolls, natural or not, with a trackpad or a mouse. Three fingers go the way
-`Natural scrolling` is set in **System Settings > Trackpad**.
+Swipes and scrolling go along these pages, change songs and close the notch the
+way your Mac scrolls, natural or not, with a trackpad or a mouse. With
+`Natural scrolling` on, as macOS has it at first, swiping down closes the notch;
+with it off, swiping up does. Three fingers go the way `Natural scrolling` is
+set in **System Settings > Trackpad**.
 
-Swiped sideways with two fingers, or up while it's open, the notch stretches
-after them, and what's in it half as much, then settles back as you let go.
-Swiping down doesn't open it or stretch it. The player, the tray and the lyrics
-stay where they are.
+Swiped sideways with two fingers, or the way that closes it while it's open, the
+notch stretches, and what's in it half as much, then settles back as you let go.
+Swiping the other way doesn't open it or stretch it. The player, the tray and
+the lyrics stay where they are.
 
 Opened with a shortcut, the notch stays open until you press it again, click
 elsewhere, or move the pointer onto the notch and away. It takes the keyboard
@@ -620,19 +622,19 @@ low, `No song found.`, microphone access that's off or restricted, recognition
 that's offline or failing, a shortcut that couldn't finish, and a recording
 saved or not saved.
 
-Swipe up with two fingers on the notch to swipe away what it shows, as on the
-iPhone. What only tells you how something went ends: an announcement folds away,
-a timer that's ringing stops, and a result, such as `No song found.`, a song
-found, a shortcut that's done or couldn't finish, or a recording saved or not
-saved, goes for good. What's still going on is only put away: a call coming in
-or an alarm ringing stays beside the camera, and the open notch closes back to
-what shows there, an AirDrop request included. On the closed notch, a live
-activity steps away for two seconds, then comes back while it's still going. It
-comes back sooner when it changes: music with the next song or when it plays
-again, a timer or the stopwatch when it's started, paused or ended, and AirDrop
-with the next file. A call or a recording is something you're doing rather than
-news, so it isn't swiped away: it stays beside the camera for as long as it
-lasts.
+Swipe the notch with two fingers, the way that closes it, to swipe away what it
+shows, as on the iPhone. What only tells you how something went ends: an
+announcement folds away, a timer that's ringing stops, and a result, such as
+`No song found.`, a song found, a shortcut that's done or couldn't finish, or a
+recording saved or not saved, goes for good. What's still going on is only put
+away: a call coming in or an alarm ringing stays beside the camera, and the open
+notch closes back to what shows there, an AirDrop request included. On the
+closed notch, a live activity steps away for two seconds, then comes back while
+it's still going. It comes back sooner when it changes: music with the next song
+or when it plays again, a timer or the stopwatch when it's started, paused or
+ended, and AirDrop with the next file. A call or a recording is something you're
+doing rather than news, so it isn't swiped away: it stays beside the camera for
+as long as it lasts.
 
 Turn both off with `Now Playing` in **Settings > Live Activities**.
 
@@ -667,7 +669,7 @@ sliding under the notch as it folds:
 | A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside, for as long as the Mac's low battery shows. Extended, it says `Low Battery` with its name |
 | The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It extends as the earbuds do. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
 | Pressing the keys for the volume, the display's brightness or the keyboard's | From macOS 27.3, the notch grows taller, with the speaker, the sun or the keyboard's light at the left end and a slider in 16 steps, as macOS's own banner shows it. While the sound plays through AirPods, Beats, a HomePod, a TV or a display, that shows in place of the speaker. Each press changes it in place, and it goes a second after the last one. It comes at once, in place of whatever the notch shows |
-| A call coming in | The notch grows as tall as the Alarm: the caller and what the call is over, with a red button to decline and a green one to accept, in place of macOS's popup, or from macOS 27.3, of the call's banner and pill in the menu bar, which stay out of sight while the notch's buttons press them. FaceTime and phone callers show their initial in a purple to teal circle; other apps' show no picture. Swiped up, a gray handset stays beside the camera while it rings, with the caller's initial for FaceTime and phone calls |
+| A call coming in | The notch grows as tall as the Alarm: the caller and what the call is over, with a red button to decline and a green one to accept, in place of macOS's popup, or from macOS 27.3, of the call's banner and pill in the menu bar, which stay out of sight while the notch's buttons press them. FaceTime and phone callers show their initial in a purple to teal circle; other apps' show no picture. Swiped away, a gray handset stays beside the camera while it rings, with the caller's initial for FaceTime and phone calls |
 | A phone call you place from your Mac | From macOS 27.3, from the moment you place it: a green phone beside the camera, with no time until they answer, in place of the call's pill in the menu bar, which stays out of sight, as does macOS's banner saying the call ended. Click it and the notch opens to who you're calling, or `Phone` when macOS doesn't say, with a red button to end the call. Once they answer, it's as on a call |
 | On a call | A green phone and the call's time beside the camera, and on the other side a waveform of both voices, the other person's green from the left and yours orange from the right, each crossing the whole waveform and fading as it goes, yellow where they overlap, so quiet bars are yellow dots. With Reduce Motion on, each bar follows the voices without flickering on its own. Click it and the notch opens. What's beside the camera goes at once, and the open call comes in out of a blur. For FaceTime and phone calls it's laid out as the player: the caller's photo from Contacts in the top corner, or their initial in a circle when they have none, and beside it their name, with the call's time on the circle's bottom edge; under them, buttons for the sound output, video, which is off, muting your microphone, going to the call, and a red one to end it. For calls in other apps it's one row, as tall as the Alarm: the caller's name, a button for the sound output and, where Glance can press the app's own, a red one to end it. Click the caller to go to the call. If you mute your microphone from the notch, it's unmuted when the call ends. With music or anything else going on, whichever started first keeps its side by the camera as it is, and the other takes the notch's right side's place in a bubble off its end: the call as a pill as wide as its green phone and time need, the time as large as beside the camera, or a circle with its phone while it rings or goes out, music by its cover, dimmed while paused |
 
@@ -757,7 +759,7 @@ are taken away as it shows, since the notch says so. On macOS 27.3 the banner is
 covered instead, as AirPods' is, which needs `Screen & System Audio Recording`.
 Low Battery stays while the
 pointer is on it, and with VoiceOver or Switch Control on, it stays until you
-press its button or swipe it up.
+press its button or swipe it away.
 On macOS 27.3, macOS's own banners for the volume and the brightness are covered
 the same way while the notch shows them. Glance reads macOS's log to know when
 you press the keys, which needs an administrator account. macOS shows the
@@ -916,7 +918,7 @@ pending, its button dims and the time gives way to `Snoozing…` or
 `Stopping…`; a failed one shows `Not confirmed`, with the details under the
 pointer, so you can retry or use Clock.
 
-Swipe up to put the alert away.
+Swipe the notch closed to put the alert away.
 The alarm keeps ringing and stays beside the camera, its clock and name in
 orange. Opening the notch shows the alert again, with the keys reaching the
 clock, which opens Clock, and the buttons.
@@ -1324,7 +1326,7 @@ Activities**, and turns back on what earlier versions turned off there.
 | `Hover delay` | How long the pointer rests on the notch before it opens |
 | `Click and hold` | How long a click is held before it opens |
 | `Haptic feedback` | A light tap as the pointer comes onto the notch or its bubble, as the player starts opening, or when another activity reaches the housing before expanding (at first, as **Force Click and haptic feedback** in **System Settings > Trackpad**); with Reduce Motion, the tap is immediate |
-| `Gestures` | Two-finger swipes up to close, and left and right to change songs; three-finger swipes on the open notch and scrolling sideways with Shift held to go between tools; and the same drags on a display with Touch, two fingers sideways for the tools. Scrolling goes the way your Mac scrolls. Under it, each gesture, with what it does and how it's made |
+| `Gestures` | Two-finger swipes down to close, or up with `Natural scrolling` off, and left and right to change songs; three-finger swipes on the open notch and scrolling sideways with Shift held to go between tools; and the same drags on a display with Touch, two fingers sideways for the tools. Scrolling goes the way your Mac scrolls. Under it, each gesture, with what it does and how it's made |
 | `Open the player` | The keyboard shortcut, ⌥⇧1 at first; click it and type another, or Control-click it to restore ⌥⇧1 |
 | `Open the tray` | The tray's shortcut, ⌥⇧2 at first, changed the same way |
 
