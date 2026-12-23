@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 22 December 2026`
+`Created: 11 October 2026` | `Last updated: 23 December 2026`
 
 <br>
 
@@ -652,6 +652,8 @@
   turning the cover into a music note and bringing Spotify's window back before
   the new picks. Spotify now starts again out of sight and its window closes
   again, while the song stays in the player.
+- Fixed next doing nothing while Spotify's DJ talks. By the button, a swipe or
+  the keyboard, it now skips the DJ's words and goes on to the song.
 - Fixed clicking the cover opening a stale source. It goes to the current
   browser tab, Spotify source or Music song where supported, with a visible
   hover and press response.

@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 22 December 2026`
+`Created: 11 October 2026` | `Last updated: 23 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -388,7 +388,7 @@ then.
 
 While the DJ talks, the cover becomes its green ring on blue, following the same
 sound as the waveform, the colors behind the player turn blue, and the times
-show `--:--`.
+show `--:--`. Next skips the DJ's words and goes on to the song.
 
 To keep the left button as it is while the DJ plays, turn off `Spotify DJ` in
 Customize Controls.

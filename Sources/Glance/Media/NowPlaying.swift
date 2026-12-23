@@ -249,7 +249,12 @@ final class NowPlaying: ObservableObject {
     func next() {
         wentBackAt = nil
         guard !recordDemo(.next) else { return }
-        command("next", .next)
+        guard djPlaying else { return command("next", .next) }
+        // While its DJ talks, and for a moment after, Spotify tells macOS there's nothing to skip to, and
+        // macOS then keeps the press from it. Asked itself, it goes on to the next song all the same.
+        Task {
+            if await PlayerScripting.ask(.next, of: PlayerScripting.spotify) == nil { send("next") }
+        }
     }
 
     func previous() {
