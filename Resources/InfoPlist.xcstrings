@@ -630,205 +630,205 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يستمع Glance إلى الميكروفون أثناء المكالمات فقط، لعرض جانبك من الموجة الصوتية. لا يُسجَّل شيء ولا يغادر جهاز Mac."
+            "value": "يستخدم Glance الميكروفون لعرض الموجة الصوتية في المكالمات، وللتعرف على الأغاني عند اختيار «التعرف على الموسيقى». للتعرف على الموسيقى، يرسل ShazamKit بصمة صوتية إلى Shazam."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance escolta el micròfon només durant les trucades, per mostrar la teva part de la forma d’ona. No es grava res ni surt del Mac."
+            "value": "El Glance fa servir el micròfon per a la forma d’ona de les trucades i, quan tries Reconèixer la música, per identificar cançons. Per reconèixer la música, ShazamKit envia una signatura d’àudio a Shazam."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance poslouchá mikrofon jen během hovoru, aby ukázal vaši část průběhu zvuku. Nic se nenahrává ani neopouští váš Mac."
+            "value": "Glance používá mikrofon pro zvukovou vlnu při hovorech a k rozpoznání skladeb, když zvolíte Rozpoznat hudbu. Při rozpoznávání hudby odesílá ShazamKit do Shazamu zvukový podpis."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance lytter kun til mikrofonen under opkald for at vise din del af lydbølgen. Intet optages eller forlader din Mac."
+            "value": "Glance bruger din mikrofon til bølgeformen under opkald og til at identificere sange, når du vælger Genkend musik. Ved musikgenkendelse sender ShazamKit en lydsignatur til Shazam."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance hört das Mikrofon nur während Anrufen ab, um deinen Teil der Wellenform zu zeigen. Nichts wird aufgezeichnet oder verlässt deinen Mac."
+            "value": "Glance verwendet dein Mikrofon für die Wellenform bei Anrufen und, wenn du „Musik erkennen“ auswählst, um Songs zu erkennen. Für die Musikerkennung sendet ShazamKit eine Audiosignatur an Shazam."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Το Glance ακούει το μικρόφωνο μόνο στις κλήσεις, για να δείχνει το δικό σας μέρος της κυματομορφής. Τίποτα δεν καταγράφεται ούτε φεύγει από το Mac σας."
+            "value": "Το Glance χρησιμοποιεί το μικρόφωνό σας για την κυματομορφή των κλήσεων και, όταν επιλέγετε «Αναγνώριση μουσικής», για την αναγνώριση τραγουδιών. Για την αναγνώριση μουσικής, το ShazamKit στέλνει μια ηχητική υπογραφή στο Shazam."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance escucha el micrófono solo durante las llamadas, para mostrar tu parte de la forma de onda. No se graba nada ni sale de tu Mac."
+            "value": "Glance usa el micrófono para la forma de onda de las llamadas y, cuando eliges Reconocer música, para identificar canciones. Para reconocer la música, ShazamKit envía una firma de audio a Shazam."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance kuuntelee mikrofonia vain puheluiden aikana näyttääkseen sinun osuutesi aaltomuodosta. Mitään ei tallenneta eikä mikään poistu Macista."
+            "value": "Glance käyttää mikrofonia puheluiden aaltomuotoon ja kappaleiden tunnistamiseen, kun valitset Tunnista musiikki. Musiikin tunnistusta varten ShazamKit lähettää äänitunnisteen Shazamille."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance écoute le micro uniquement pendant les appels, pour afficher votre part de la forme d’onde. Rien n’est enregistré ni ne quitte votre Mac."
+            "value": "Glance utilise votre micro pour la forme d’onde des appels et, lorsque vous choisissez Reconnaître la musique, pour identifier des morceaux. Pour la reconnaissance musicale, ShazamKit envoie une signature audio à Shazam."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance מאזין למיקרופון רק במהלך שיחות, כדי להציג את הצד שלך בצורת הגל. שום דבר לא מוקלט או יוצא מה-Mac."
+            "value": "Glance משתמש במיקרופון עבור צורת הגל בשיחות, וכן לזיהוי שירים בעת בחירה ב«זיהוי מוזיקה». לצורך זיהוי המוזיקה, ShazamKit שולח חתימת שמע ל-Shazam."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance केवल कॉल के दौरान माइक्रोफ़ोन सुनता है, ताकि वेवफ़ॉर्म में आपकी ओर की आवाज़ दिखा सके। कुछ भी रिकॉर्ड नहीं होता और न आपके Mac से बाहर जाता है।"
+            "value": "Glance कॉल के वेवफ़ॉर्म के लिए और आपके “संगीत पहचानें” चुनने पर गाने पहचानने के लिए आपके माइक्रोफ़ोन का उपयोग करता है। संगीत पहचानने के लिए ShazamKit, Shazam को एक ऑडियो सिग्नेचर भेजता है।"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance sluša mikrofon samo tijekom poziva, kako bi prikazao vaš dio valnog oblika. Ništa se ne snima niti napušta vaš Mac."
+            "value": "Glance koristi mikrofon za valni oblik poziva i, kad odaberete Prepoznaj glazbu, za prepoznavanje pjesama. Za prepoznavanje glazbe ShazamKit šalje zvučni potpis Shazamu."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Glance csak hívás közben figyeli a mikrofont, hogy megjelenítse a hullámformán az Ön részét. Semmit nem rögzít, és semmi sem hagyja el a Macet."
+            "value": "A Glance a hívások hullámformájához használja a mikrofont, valamint a dalok felismeréséhez, amikor a Zene felismerése lehetőséget választja. A zenefelismeréshez a ShazamKit egy hangazonosítót küld a Shazamnek."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mendengarkan mikrofon hanya selama panggilan, untuk menampilkan bagian Anda pada bentuk gelombang. Tidak ada yang direkam atau keluar dari Mac Anda."
+            "value": "Glance menggunakan mikrofon Anda untuk bentuk gelombang panggilan dan, saat Anda memilih Kenali Musik, untuk mengidentifikasi lagu. Untuk pengenalan musik, ShazamKit mengirim tanda tangan audio ke Shazam."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance ascolta il microfono solo durante le chiamate, per mostrare la tua parte della forma d’onda. Non viene registrato nulla e nulla lascia il Mac."
+            "value": "Glance usa il microfono per la forma d’onda delle chiamate e, quando scegli Riconosci musica, per identificare i brani. Per il riconoscimento musicale, ShazamKit invia una firma audio a Shazam."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glanceは通話中のみマイクを使い、波形にあなたの声を表示します。何も録音されず、Macの外にも送られません。"
+            "value": "Glanceは通話の波形を表示するため、また「ミュージックを認識」を選択したときに曲を識別するためにマイクを使用します。ミュージックの認識では、ShazamKitがオーディオシグネチャをShazamに送信します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance는 통화 중에만 마이크를 사용하여 파형에 사용자의 목소리를 표시합니다. 아무것도 녹음되거나 Mac 밖으로 나가지 않습니다."
+            "value": "Glance는 통화 파형을 표시하고, 사용자가 ‘음악 인식’을 선택하면 노래를 식별하기 위해 마이크를 사용합니다. 음악 인식을 위해 ShazamKit이 오디오 시그니처를 Shazam으로 전송합니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mendengar mikrofon semasa panggilan sahaja, untuk menunjukkan bahagian anda pada bentuk gelombang. Tiada apa dirakam atau meninggalkan Mac anda."
+            "value": "Glance menggunakan mikrofon anda untuk bentuk gelombang panggilan dan, apabila anda memilih Kenal Pasti Muzik, untuk mengenal pasti lagu. Untuk pengecaman muzik, ShazamKit menghantar tandatangan audio kepada Shazam."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance lytter til mikrofonen bare under samtaler, for å vise din del av bølgeformen. Ingenting tas opp eller forlater Macen."
+            "value": "Glance bruker mikrofonen til bølgeformen i samtaler og til å identifisere sanger når du velger Gjenkjenn musikk. For musikkgjenkjenning sender ShazamKit en lydsignatur til Shazam."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance luistert alleen tijdens gesprekken naar de microfoon, om jouw deel van de golfvorm te tonen. Er wordt niets opgenomen en niets verlaat je Mac."
+            "value": "Glance gebruikt je microfoon voor de golfvorm van gesprekken en, als je Herken muziek kiest, om nummers te herkennen. Voor muziekherkenning stuurt ShazamKit een audiohandtekening naar Shazam."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance słucha mikrofonu tylko podczas połączeń, aby pokazać Twoją część fali dźwiękowej. Nic nie jest nagrywane ani nie opuszcza Maca."
+            "value": "Glance używa mikrofonu do wyświetlania fali dźwiękowej połączeń, a gdy wybierzesz Rozpoznaj muzykę, także do rozpoznawania utworów. Aby rozpoznać muzykę, ShazamKit wysyła sygnaturę dźwięku do Shazam."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Glance escuta o microfone só durante as chamadas, para mostrar o seu lado da forma de onda. Nada é gravado nem sai do seu Mac."
+            "value": "O Glance usa o microfone para a forma de onda das chamadas e, quando você escolhe Reconhecer Música, para identificar músicas. Para o reconhecimento de música, o ShazamKit envia uma assinatura de áudio ao Shazam."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Glance escuta o microfone só durante as chamadas, para mostrar o seu lado da forma de onda. Nada é gravado nem sai do seu Mac."
+            "value": "O Glance usa o microfone para a forma de onda das chamadas e, quando escolhe Reconhecer música, para identificar músicas. Para o reconhecimento de música, o ShazamKit envia uma assinatura de áudio ao Shazam."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance ascultă microfonul doar în timpul apelurilor, pentru a arăta partea ta din forma de undă. Nimic nu este înregistrat și nu părăsește Mac-ul."
+            "value": "Glance folosește microfonul pentru forma de undă a apelurilor și, când alegeți Recunoaște muzica, pentru a identifica melodii. Pentru recunoașterea muzicii, ShazamKit trimite o semnătură audio către Shazam."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance слушает микрофон только во время звонка, чтобы показать вашу часть волны. Ничего не записывается и не покидает ваш Mac."
+            "value": "Glance использует микрофон для волны во время звонков, а когда вы выбираете «Распознать музыку» — для определения песен. Для распознавания музыки ShazamKit отправляет аудиоподпись в Shazam."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance počúva mikrofón len počas hovoru, aby ukázal vašu časť priebehu zvuku. Nič sa nenahráva ani neopúšťa váš Mac."
+            "value": "Glance používa mikrofón pre zvukovú vlnu pri hovoroch a na rozpoznanie skladieb, keď zvolíte Rozpoznať hudbu. Pri rozpoznávaní hudby odosiela ShazamKit do Shazamu zvukový podpis."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance posluša mikrofon samo med klici, da prikaže vaš del valovne oblike. Nič se ne snema in nič ne zapusti vašega Maca."
+            "value": "Glance uporablja mikrofon za valovno obliko klicev in za prepoznavanje skladb, ko izberete Prepoznaj glasbo. Za prepoznavanje glasbe ShazamKit pošlje zvočni podpis v Shazam."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance lyssnar på mikrofonen bara under samtal, för att visa din del av vågformen. Inget spelas in eller lämnar din Mac."
+            "value": "Glance använder mikrofonen för vågformen i samtal och för att identifiera låtar när du väljer Känn igen musik. För musikigenkänning skickar ShazamKit en ljudsignatur till Shazam."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance ฟังไมโครโฟนเฉพาะระหว่างการโทร เพื่อแสดงเสียงฝั่งคุณในรูปคลื่น ไม่มีการบันทึกและไม่มีข้อมูลออกจาก Mac ของคุณ"
+            "value": "Glance ใช้ไมโครโฟนของคุณสำหรับรูปคลื่นของการโทร และเพื่อระบุเพลงเมื่อคุณเลือก “จดจำเพลง” ในการจดจำเพลง ShazamKit จะส่งลายเซ็นเสียงไปยัง Shazam"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mikrofonu yalnızca aramalar sırasında dinler ve dalga biçiminde sizin tarafınızı gösterir. Hiçbir şey kaydedilmez ve Mac’inizden çıkmaz."
+            "value": "Glance, mikrofonunuzu aramaların dalga biçimi için ve Müziği Tanı’yı seçtiğinizde şarkıları tanımak için kullanır. Müzik tanıma için ShazamKit, Shazam’e bir ses imzası gönderir."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance слухає мікрофон лише під час дзвінка, щоб показати вашу частину хвилі. Нічого не записується й не залишає ваш Mac."
+            "value": "Glance використовує мікрофон для хвилі під час дзвінків, а коли ви вибираєте «Розпізнати музику» — для визначення пісень. Для розпізнавання музики ShazamKit надсилає аудіопідпис до Shazam."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance chỉ nghe micrô trong cuộc gọi để hiển thị phần của bạn trên dạng sóng. Không có gì được ghi lại hay rời khỏi máy Mac của bạn."
+            "value": "Glance sử dụng micrô của bạn cho dạng sóng của cuộc gọi và để nhận dạng bài hát khi bạn chọn Nhận dạng nhạc. Để nhận dạng nhạc, ShazamKit gửi một chữ ký âm thanh đến Shazam."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance 仅在通话时聆听麦克风，以在波形中显示你这一方的声音。不会录制任何内容，也不会离开你的 Mac。"
+            "value": "Glance 使用麦克风显示通话波形，并在你选择“识别音乐”时识别歌曲。识别音乐时，ShazamKit 会向 Shazam 发送音频签名。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance 僅在通話時聆聽麥克風，以在波形中顯示你這一方的聲音。不會錄製任何內容，也不會離開你的 Mac。"
+            "value": "Glance 使用麥克風顯示通話波形，並在你選擇「辨識音樂」時辨識歌曲。辨識音樂時，ShazamKit 會向 Shazam 傳送音訊簽章。"
           }
         }
       }
