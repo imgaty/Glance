@@ -90,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MusicRecognitionActivity.shared.dismiss()
         AlarmActivity.shared.stop()
         guard !closingAway else { return .terminateNow }
+        if let settings = Relaunch.reopener(of: NSAppleEventManager.shared().currentAppleEvent) { Relaunch.reopen(from: settings) }
         let hider = MenuBarLiveActivities.shared
         let restoring = hider.unfinished
         hider.stop()

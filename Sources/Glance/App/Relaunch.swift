@@ -5,7 +5,7 @@
 //  Created by Gaty on 14/12/2026.
 //
 
-import Foundation
+import AppKit
 
 /// Glance quit only to be opened again straight away, as `build.sh --run`, and so Rebuild, does it,
 /// and as an update does once it's installed. What it hides in the menu bar is left hidden for the
@@ -51,4 +51,51 @@ enum Relaunch {
         let age = now.timeIntervalSince(date)
         return age >= -fresh && age <= fresh
     }
+
+    // MARK: Quit & Reopen
+
+    /// System Settings' Privacy & Security, whose own process quits an app on "Quit & Reopen".
+    nonisolated static let privacySettings = "com.apple.settings.PrivacySecurity.extension"
+
+    /// The process quitting Glance to open it again, when "Quit & Reopen" was clicked as something was
+    /// allowed; nil for any other quit.
+    static func reopener(
+        of event: NSAppleEventDescriptor?,
+        sender: (NSAppleEventDescriptor) -> pid_t? = { $0.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value },
+        named name: (pid_t) -> String? = { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+    ) -> pid_t? {
+        guard let event, event.eventClass == kCoreEventClass, event.eventID == kAEQuitApplication, let process = sender(event), name(process) == privacySettings else { return nil }
+        return process
+    }
+
+    /// Has Glance opened again once it's quit by "Quit & Reopen". System Settings opens it, but only 3
+    /// seconds after quitting it, and never once it's been closed itself: closed 2.7 seconds after, it
+    /// left Glance shut (2026-12-23). So Glance leaves a script behind, which opens it as soon as System
+    /// Settings has gone, or once System Settings had its time, and leaves alone a copy already open.
+    static func reopen(from settings: pid_t) {
+        let script = Process()
+        script.executableURL = URL(fileURLWithPath: "/bin/sh")
+        script.arguments = ["-c", reopening, "sh", "\(getpid())", "\(settings)", ProcessInfo.processInfo.processName, "40", "/usr/bin/open", "-g", Bundle.main.bundlePath]
+        script.standardInput = FileHandle.nullDevice
+        script.standardOutput = FileHandle.nullDevice
+        script.standardError = FileHandle.nullDevice
+        try? script.run()
+    }
+
+    /// Takes the copy quitting, System Settings' process, the app's name, how many tenths of a second
+    /// System Settings has to open it, then the command that does otherwise. A copy that hasn't quit
+    /// after 10 seconds isn't about to, and there's nothing to open.
+    nonisolated static let reopening = """
+        quitting=$1 settings=$2 name=$3 left=$4 tries=100; shift 4
+        running() { pgrep -qx -U "$(id -u)" "$name"; }
+        while kill -0 "$quitting" 2>/dev/null; do
+            [ $((tries -= 1)) -gt 0 ] || exit
+            sleep 0.1
+        done
+        while [ $((left -= 1)) -ge 0 ] && kill -0 "$settings" 2>/dev/null; do
+            running && exit
+            sleep 0.1
+        done
+        running || exec "$@"
+        """
 }

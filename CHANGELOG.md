@@ -1050,6 +1050,9 @@
 - Fixed Spotify coming forward as macOS asks whether Glance may control it, and
   the question showing on Spotify's display. Spotify now stays where it is, and
   is opened out of sight if it wasn't open.
+- Fixed Glance staying closed after **Quit & Reopen**, which macOS offers as
+  `Screen Recording` is allowed, when System Settings was closed straight after.
+  Glance now opens again by itself.
 - Fixed the pictures for `Cover on the side` and for each `Background` in
   **Settings > Player** showing a dark bar down their left side while the
   cover was on the side.
