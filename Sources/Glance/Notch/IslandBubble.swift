@@ -116,143 +116,41 @@ struct IslandBubble: View {
         let w = max(width ?? h, h)
         // With Reduce Motion on, it stays where it rests, and only fades.
         let out: CGFloat = shown || reduceMotion ? 1 : 0
+        let (shows, says) = (contents(h), spoken)
         // From inside the notch's end, all of it, to its gap off the end.
-        let span = w + h * Self.gap + travel
-        ZStack(alignment: .leading) {
-            if !reduceMotion {
-                BubbleBlend(out: out, span: span / h, width: w / h)
-                    .animation(motion, value: out)
-                    .offset(x: push)
-                    .animation(NotchMotion.hover, value: push)
-            }
-            ZStack {
+        SteppedBubble(out: out, span: w + h * Self.gap + travel, width: w) { out, span, w in
+            ZStack(alignment: .leading) {
+                if !reduceMotion {
+                    BubbleBlend(out: out, span: span / h, width: w / h)
+                        .offset(x: push)
+                        .animation(NotchMotion.hover, value: push)
+                }
                 Capsule().fill(.black)
                     // Its outline swollen and leaning toward the pointer; its top, the screen's edge,
                     // stays put.
                     .background(alignment: .top) {
-                        Group {
-                            if w > h { Capsule().fill(.black) } else { Ellipse().fill(.black) }
-                        }
-                        .frame(width: w + swell.across, height: h + swell.bottom)
-                        .offset(x: (swell.trailing - swell.leading) / 2)
-                        .animation(NotchMotion.hover, value: swell)
+                        BubbleShape(pill: w > h).fill(.black)
+                            .frame(width: w + swell.across, height: h + swell.bottom)
+                            .offset(x: (swell.trailing - swell.leading) / 2)
+                            .animation(NotchMotion.hover, value: swell)
                     }
                     // And pushed along by the notch's. What it shows holds still, as on the notch.
                     .offset(x: push)
                     .animation(NotchMotion.hover, value: push)
-                ZStack {
-                    switch kept {
-                    case .timer(let timer): TimerRing(state: timer, height: h)
-                    case .stopwatch(let watch): StopwatchMark(watch: watch, height: h)
-                    case nil:
-                        if keptMusic {
-                            // As the cover beside the camera: its size, its corners, dimmed while paused.
-                            let side = LiveActivityView.coverSide(h)
-                            // A new song's cover comes in as the last one goes, as beside the camera,
-                            // rather than taking its place in one frame.
-                            ZStack {
-                                if let keptArtwork {
-                                    Image(nsImage: SmallCover.image(keptArtwork, side: side, scale: displayScale))
-                                        .resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
-                                        .id(ObjectIdentifier(keptArtwork))
-                                        .transition(IslandMotion.fade)
-                                } else {
-                                    Image(systemName: "music.note")
-                                        .font(.system(size: side * 0.5, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.7))
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                        .background(.white.opacity(0.12))
-                                        .transition(IslandMotion.fade)
-                                }
-                            }
-                            .animation(IslandMotion.open, value: keptArtwork.map(ObjectIdentifier.init))
-                            .frame(width: side, height: side)
-                            .overlay(Color.black.opacity(paused ? 1 - PausedLook.kept : 0))
-                            .animation(.easeInOut(duration: 0.3), value: paused)
-                            .clipShape(RoundedRectangle(cornerRadius: side * ArtworkShape.restingRadius, style: .continuous))
-                        } else if let keptCall {
-                            CallBubbleMark(call: keptCall, restingHeight: h)
-                        } else if let keptRecording {
-                            RecordingBubbleGlyph(recording: keptRecording, restingHeight: h)
-                        } else if let keptAirDrop {
-                            AirDropRing(fraction: keptAirDrop.fraction, diameter: h * AirDropLayout.ring, line: h * AirDropLayout.ringLine)
-                        } else if let keptAlarm {
-                            AlarmCompactView(shown: keptAlarm, minimal: true, restingHeight: h)
-                        } else if let keptShortcut {
-                            ShortcutRunGlyph(run: keptShortcut.run, look: keptShortcut.shownLook, restingHeight: h)
-                        } else if let keptRecognition {
-                            MusicRecognitionCompactView(state: keptRecognition, minimal: true, restingHeight: h)
-                        }
-                    }
-                }
-                .modifier(BubbleGlyph(out: reduceMotion ? 1 : out))
-                .animation(motion, value: out)
-                .animation(Animation.easeOut(duration: 0.1).paced) { $0.opacity(hidden ? 0 : 1) }
+                    // Over it rather than beside it, so what it shows, kept as it runs back, never makes it wider.
+                    .overlay { shows }
+                    .frame(width: w, height: h)
+                    .overlay { says }
+                    .animation(.easeInOut(duration: 0.25)) { $0.opacity(reduceMotion && !shown ? 0 : 1) }
+                    .offset(x: span * out)
             }
-            .frame(width: w, height: h)
-            // What it shows, in words, and a click's opening.
-            .overlay {
-                if shown, !hidden, let clock {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Color.clear
-                            .accessibilityElement()
-                            .accessibilityLabel(SystemActivityView.spoken(clock, name: name, at: context.date))
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction(.default, open)
-                    }
-                } else if shown, !hidden, let recording {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Color.clear
-                            .accessibilityElement()
-                            .accessibilityLabel(recording.spoken(at: context.date))
-                            .modifier(RecordingOpenAction(recording: recording, open: open))
-                    }
-                } else if shown, !hidden, let call {
-                    Color.clear
-                        .accessibilityElement()
-                        .accessibilityLabel(call.rings ? String(localized: "\(call.name), incoming call") : String(localized: "\(call.name), on a call"))
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction(.default, open)
-                } else if shown, !hidden, let airdrop {
-                    Color.clear
-                        .accessibilityElement()
-                        .accessibilityLabel(ExpandedAirDropView.spoken(airdrop))
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction(.default, open)
-                } else if shown, !hidden, let alarm {
-                    Color.clear
-                        .accessibilityElement()
-                        .accessibilityLabel(alarm.spoken)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction(.default, open)
-                } else if shown, !hidden, let shortcut {
-                    Color.clear
-                        .accessibilityElement()
-                        .accessibilityLabel(shortcut.spoken)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction(.default, open)
-                } else if shown, !hidden, let recognition {
-                    Color.clear
-                        .accessibilityElement()
-                        .accessibilityLabel(String(localized: "Music recognition, \(recognition.title)"))
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction(.default, open)
-                } else if shown, !hidden, music {
-                    Color.clear
-                        .accessibilityElement()
-                        .accessibilityLabel(name)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction(.default, open)
-                }
-            }
-            .animation(.easeInOut(duration: 0.25)) { $0.opacity(reduceMotion && !shown ? 0 : 1) }
-            .offset(x: span * out)
-            .animation(motion, value: out)
+            // From inside the notch's end, where it comes out of, to where it rests.
+            .frame(width: w + span, height: h, alignment: .leading)
+            .offset(x: (span - w) / 2)
         }
-        // From inside the notch's end, where it comes out of, to where it rests.
-        .frame(width: w + span, height: h, alignment: .leading)
+        .animation(motion, value: out)
         // Stepped as the notch's own frame is, so the two keep one clock even when a frame comes late.
-        .modifier(SteppedOffset(x: notchEnd - w + (w + span) / 2))
+        .modifier(SteppedOffset(x: notchEnd))
         // Solid until the opening notch has covered it, or it's run all the way into the notch's end,
         // and back before the closing notch uncovers it, as anything fading here would show as a pale
         // circle beside the notch.
@@ -352,6 +250,113 @@ struct IslandBubble: View {
             }
         }
     }
+
+    /// What it shows, only once it's all but out.
+    private func contents(_ h: CGFloat) -> some View {
+        ZStack {
+            switch kept {
+            case .timer(let timer): TimerRing(state: timer, height: h)
+            case .stopwatch(let watch): StopwatchMark(watch: watch, height: h)
+            case nil:
+                if keptMusic {
+                    // As the cover beside the camera: its size, its corners, dimmed while paused.
+                    let side = LiveActivityView.coverSide(h)
+                    // A new song's cover comes in as the last one goes, as beside the camera,
+                    // rather than taking its place in one frame.
+                    ZStack {
+                        if let keptArtwork {
+                            Image(nsImage: SmallCover.image(keptArtwork, side: side, scale: displayScale))
+                                .resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fill)
+                                .id(ObjectIdentifier(keptArtwork))
+                                .transition(IslandMotion.fade)
+                        } else {
+                            Image(systemName: "music.note")
+                                .font(.system(size: side * 0.5, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(.white.opacity(0.12))
+                                .transition(IslandMotion.fade)
+                        }
+                    }
+                    .animation(IslandMotion.open, value: keptArtwork.map(ObjectIdentifier.init))
+                    .frame(width: side, height: side)
+                    .overlay(Color.black.opacity(paused ? 1 - PausedLook.kept : 0))
+                    .animation(.easeInOut(duration: 0.3), value: paused)
+                    .clipShape(RoundedRectangle(cornerRadius: side * ArtworkShape.restingRadius, style: .continuous))
+                } else if let keptCall {
+                    CallBubbleMark(call: keptCall, restingHeight: h)
+                } else if let keptRecording {
+                    RecordingBubbleGlyph(recording: keptRecording, restingHeight: h)
+                } else if let keptAirDrop {
+                    AirDropRing(fraction: keptAirDrop.fraction, diameter: h * AirDropLayout.ring, line: h * AirDropLayout.ringLine)
+                } else if let keptAlarm {
+                    AlarmCompactView(shown: keptAlarm, minimal: true, restingHeight: h)
+                } else if let keptShortcut {
+                    ShortcutRunGlyph(run: keptShortcut.run, look: keptShortcut.shownLook, restingHeight: h)
+                } else if let keptRecognition {
+                    MusicRecognitionCompactView(state: keptRecognition, minimal: true, restingHeight: h)
+                }
+            }
+        }
+        .modifier(BubbleGlyph(out: shown || reduceMotion ? 1 : 0))
+        .animation(Animation.easeOut(duration: 0.1).paced) { $0.opacity(hidden ? 0 : 1) }
+    }
+
+    /// The same in words, and a click's opening.
+    @ViewBuilder private var spoken: some View {
+        if shown, !hidden, let clock {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(SystemActivityView.spoken(clock, name: name, at: context.date))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, open)
+            }
+        } else if shown, !hidden, let recording {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(recording.spoken(at: context.date))
+                    .modifier(RecordingOpenAction(recording: recording, open: open))
+            }
+        } else if shown, !hidden, let call {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(call.rings ? String(localized: "\(call.name), incoming call") : String(localized: "\(call.name), on a call"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, open)
+        } else if shown, !hidden, let airdrop {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(ExpandedAirDropView.spoken(airdrop))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, open)
+        } else if shown, !hidden, let alarm {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(alarm.spoken)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, open)
+        } else if shown, !hidden, let shortcut {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(shortcut.spoken)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, open)
+        } else if shown, !hidden, let recognition {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(String(localized: "Music recognition, \(recognition.title)"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, open)
+        } else if shown, !hidden, music {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(name)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, open)
+        }
+    }
 }
 
 /// What the bubble shows, once it's all but out: no sooner, as anything in it would show as a tint on
@@ -367,6 +372,36 @@ private struct BubbleGlyph: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         content.opacity(min(max((out - 0.8) / 0.2, 0), 1))
     }
+}
+
+/// The bubble's outline: a pill, or an ellipse, a circle swollen. One shape for both, as two crossed
+/// over as the notch closed, and the one going faded out 60 points further along (the user, 2026-12-23:
+/// "the trailing fades outward").
+private struct BubbleShape: Shape {
+    let pill: Bool
+
+    func path(in rect: CGRect) -> Path {
+        pill ? Capsule().path(in: rect) : Ellipse().path(in: rect)
+    }
+}
+
+/// How far out the bubble is, how far out it rests and how wide it is, all of it laid out afresh at
+/// every step of the way: its neck, its outline and what it shows are then always in one place. Each
+/// moving there by itself, the pill was still 13 points past the notch's end as it closed beside the
+/// player, and gone in the next frame; as it opened, the neck showed 5 points past the notch's side and
+/// the phone left of its pill (2026-12-23).
+private struct SteppedBubble<Content: View>: View, Animatable {
+    var out: CGFloat
+    var span: CGFloat
+    var width: CGFloat
+    @ViewBuilder let content: (_ out: CGFloat, _ span: CGFloat, _ width: CGFloat) -> Content
+
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(out, AnimatablePair(span, width)) }
+        set { (out, span, width) = (newValue.first, newValue.second.first, newValue.second.second) }
+    }
+
+    var body: some View { content(out, span, width) }
 }
 
 /// Moved by an offset laid out afresh at every step as it animates, as the notch's frame is, rather
@@ -388,7 +423,7 @@ private struct SteppedOffset: ViewModifier, Animatable {
 /// The notch's end and the bubble running together as two drops do: two circles, one in the notch's
 /// end, blurred and cut back to a hard edge, so that where they're near, their blurs add up past the
 /// cut into a neck that thins and parts, as nothing drawn by hand does.
-struct BubbleBlend: View, Animatable {
+struct BubbleBlend: View {
     /// 0 with the bubble in the notch's end, 1 where it rests.
     var out: CGFloat
     /// How far it rests from the circle in the notch's end, by the height.
@@ -402,14 +437,6 @@ struct BubbleBlend: View, Animatable {
     private static let margin: CGFloat = 12
     /// Far enough out that the neck has parted, and the bubble is a circle.
     static let apart: CGFloat = 0.9
-
-    /// Its widths too, on the motion everything around it moves on: the bubble of one activity becoming
-    /// another's in the notch's end, a round one a call's pill, drew it as wide as the pill at once,
-    /// 30 points past the end, which then sank back in (2026-12-21).
-    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(out, AnimatablePair(span, width)) }
-        set { (out, span, width) = (newValue.first, newValue.second.first, newValue.second.second) }
-    }
 
     var body: some View {
         Canvas { context, size in

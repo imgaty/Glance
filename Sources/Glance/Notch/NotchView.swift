@@ -2484,7 +2484,25 @@ private struct ClippedToOutline: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.clipShape(SwollenShape(shape: shape, swell: pointer.outline(swells: outline.swells, height: outline.height)))
+        content.modifier(SteppedClip(shape: shape, swell: pointer.outline(swells: outline.swells, height: outline.height)))
+    }
+}
+
+/// The swell on its own motion, as behind the notch (see `SteppedOutline`), and the shape inside it on the
+/// notch's. Animated as one value, the swell that starts as the notch closes took the fold of its
+/// trailing end along on its quicker curve: the black there was cut off ahead of the glass, which showed
+/// past it as it faded (2026-12-23).
+private struct SteppedClip: ViewModifier, Animatable {
+    var shape: NotchShape
+    var swell: IslandSwell
+
+    var animatableData: IslandSwell.Steps {
+        get { swell.steps }
+        set { swell = IslandSwell(steps: newValue) }
+    }
+
+    func body(content: Content) -> some View {
+        content.clipShape(SwollenShape(shape: shape, swell: swell))
     }
 }
 
@@ -2500,14 +2518,11 @@ private struct UnderPointer<Content: View>: View {
 /// it, which keeps that frame (see `SteppedOutline`).
 private struct SwollenShape: Shape {
     var shape: NotchShape
-    var swell: IslandSwell
+    let swell: IslandSwell
 
-    var animatableData: AnimatablePair<NotchShape.AnimatableData, IslandSwell.Steps> {
-        get { AnimatablePair(shape.animatableData, swell.steps) }
-        set {
-            shape.animatableData = newValue.first
-            swell = IslandSwell(steps: newValue.second)
-        }
+    var animatableData: NotchShape.AnimatableData {
+        get { shape.animatableData }
+        set { shape.animatableData = newValue }
     }
 
     func path(in rect: CGRect) -> Path {

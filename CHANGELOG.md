@@ -14,6 +14,9 @@
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer
   that's done still stay until you answer or stop them.
+- Fixed the open notch's right side fading outward as it closed with a second
+  live activity beside it. The one beside it now runs all the way back in, and
+  comes out in one piece as you open the notch from it.
 - Fixed the notch's end jumping in and out beside the camera as it closed with
   two live activities showing.
 - Fixed a black square in the menu bar over the hidden microphone while part of
