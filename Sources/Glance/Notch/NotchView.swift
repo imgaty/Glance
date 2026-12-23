@@ -1661,7 +1661,7 @@ struct NotchView: View {
                     // Liquid Glass can't be drawn this small: its rim and refraction stay their full
                     // size and smear. So it's drawn as it looks from afar, a veil with a bright rim.
                     shape.fill(.white.opacity(0.06 * (1 - GlassLook.black(darkness)) * visible))
-                    shape.fill(.black.opacity(GlassLook.black(darkness) * visible))
+                    black(in: shape, visible: visible)
                     shape.stroke(.white.opacity(0.3 * (1 - GlassLook.black(darkness)) * visible), lineWidth: 3)
                         .mask { WithoutFlares(flare: m.flare) }
                 } else {
@@ -1733,9 +1733,17 @@ struct NotchView: View {
                 .opacity(top)
                 .mask { shape }
         }
-        // The clear glass's black, as dark as set, easing away as Spotlight's glass, with
-        // its own black, comes in, and back as it goes.
-        shape.fill(.black.opacity(visible * GlassLook.black(darkness) * (1 - gradient)))
+        // The clear glass's black eases away as Spotlight's glass, with its own black, comes in,
+        // and back as it goes.
+        black(in: shape, visible: visible, gradient: gradient)
+    }
+
+    /// The black over the clear glass, as dark as set. A notch set all black shows all of it from the
+    /// start: coming in with the glass, it let what's behind the notch through as it grew and shrank.
+    private func black(in shape: NotchShape, visible: Double, gradient: Double = 0) -> some View {
+        GlassShown(shown: visible, whole: darkness == 1) {
+            shape.fill(.black.opacity(GlassLook.black(darkness) * (1 - gradient)))
+        }
     }
 
     /// How much what's in the notch stretches with it, sideways and down: part of the notch's own.

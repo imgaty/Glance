@@ -904,6 +904,8 @@
   left, the player next and the tray on the right.
 - Fixed three fingers still moving between desktops after `Accessibility` was
   allowed with the notch open, until it was closed and opened again.
+- Fixed the notch letting what's behind it through as it opened and closed, with
+  `Liquid Glass` all the way to black. It's now black from the start.
 
 ### Tray
 
