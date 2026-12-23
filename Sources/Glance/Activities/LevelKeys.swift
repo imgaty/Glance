@@ -29,14 +29,22 @@ final class LevelKeys: @unchecked Sendable {
     private let lock = NSLock()
     private var thread: Thread?
     private var tap: CFMachPort?
+    private var loop: CFRunLoop?
     /// The brightness's keys, up or down, taken from macOS as they were pressed, so that letting go of
     /// one doesn't reach it either. On the tap's thread alone.
     private var taken: Set<Bool> = []
 
-    /// Taps once Accessibility is allowed; asked again as the settings change.
+    /// Taps once Accessibility is allowed; asked again as soon as it is (see `AccessibilityAccess`), and as
+    /// the settings change. Taken away and allowed again, the old tap stays off: a new one takes its place.
     @MainActor func start() {
+        guard AXIsProcessTrusted() else { return }
         lock.withLock {
-            guard thread == nil, AXIsProcessTrusted() else { return }
+            if let tap, !CGEvent.tapIsEnabled(tap: tap) {
+                CFMachPortInvalidate(tap)
+                if let loop { CFRunLoopStop(loop) }
+                (self.tap, loop, thread) = (nil, nil, nil)
+            }
+            guard thread == nil else { return }
             let thread = Thread { [self] in run() }
             thread.name = "Glance level keys"
             thread.qualityOfService = .userInteractive
@@ -57,9 +65,10 @@ final class LevelKeys: @unchecked Sendable {
             lock.withLock { thread = nil }
             return
         }
-        lock.withLock { self.tap = tap }
         CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
+        // Kept once it's on, so `start` never takes a new one for one turned off.
+        lock.withLock { (self.tap, loop) = (tap, CFRunLoopGetCurrent()) }
         CFRunLoopRun()
     }
 

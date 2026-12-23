@@ -902,6 +902,8 @@
   open notch's pages, so that on a call the tray seemed to come first from the
   left. They now go the way the tray's own row scrolls: the call's view on the
   left, the player next and the tray on the right.
+- Fixed three fingers still moving between desktops after `Accessibility` was
+  allowed with the notch open, until it was closed and opened again.
 
 ### Tray
 

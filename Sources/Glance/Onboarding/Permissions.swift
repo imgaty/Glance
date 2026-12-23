@@ -89,6 +89,8 @@ final class Permissions: ObservableObject {
         }
         // Allowed is read live; turned off in Settings only through TCC.
         let accessibility: State = SpotifyMenu.allowed ? .granted : codes.accessibility == 1 ? .denied : .notDetermined
+        // Before anyone's told it's allowed, so what needs it works by then.
+        if accessibility == .granted { AccessibilityAccess.shared.look() }
         return (audio, accessibility)
     }
 

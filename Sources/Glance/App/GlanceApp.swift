@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Activities.shared.start()
         ActivityBench.shared.start()
         NotchSwipes.shared.onSwipe = { [notches] motion in notches.swipe(motion) }
-        NotchSwipes.shared.start()
+        AccessibilityAccess.shared.watch()
         NotchSpace.staysThroughSwitches()
         Shortcuts.shared.onAction = { [notches] action in notches.perform(action) }
         Shortcuts.shared.register()
