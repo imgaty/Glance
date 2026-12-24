@@ -186,7 +186,7 @@ private struct ShiftKey: View {
 }
 
 /// A moment of the pointer going up to the notch and clicking it.
-private struct TourClickScene {
+struct TourClickScene {
     var seen = 0.0
     /// How far from where it's going the pointer is, of all the way there.
     var away = 1.0
@@ -198,7 +198,7 @@ private struct TourClickScene {
 
 /// The pointer going up to the notch at the top of a display and clicking it, or only coming onto it: how it
 /// comes, and how what it opens does, are the same whatever that is.
-private struct TourClick<Notch: View>: View {
+struct TourClick<Notch: View>: View {
     var clicks = true
     /// Where its tip ends up, in Trackpad settings' own points.
     var tip = CGPoint(x: 57, y: 6)

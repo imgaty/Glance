@@ -132,6 +132,8 @@ struct TourCard: View {
     @ObservedObject var place: TourCardPlace
     let lessons: TourLessons
     @AppStorage(Preferences.liveActivityPlace) private var activities = LiveActivityPlace.notch
+    /// Which of a step's ways the picture shows, one after the other.
+    @State private var turn = 0
 
     /// The room around what's on it, the same on all four sides, to what's drawn rather than to its frames,
     /// and as much between a picture and its words (the user, 2026-12-23).
@@ -203,14 +205,22 @@ struct TourCard: View {
         // card to the next, however long the words.
         HStack(alignment: .top, spacing: Self.room) {
             ZStack {
-                if progress.done { TourCheck().transition(Self.turn) } else { picture.transition(Self.turn) }
+                if progress.done {
+                    TourCheck().transition(Self.turn)
+                } else if words.ways.isEmpty {
+                    picture.transition(Self.turn)
+                } else {
+                    let shown = min(turn, words.ways.count - 1)
+                    TourWayPicture(way: words.ways[shown]).id(shown).transition(Self.turn)
+                }
             }
             .animation(.easeInOut(duration: 0.25), value: progress.done)
+            .animation(.easeInOut(duration: 0.25), value: turn)
             .frame(width: TourPicture.size.width, height: TourPicture.size.height)
             VStack(alignment: .leading, spacing: 0) {
                 // In place of its own words, a moment, and no lower than them.
                 ZStack(alignment: .topLeading) {
-                    TourText(words: words).opacity(progress.missed ? 0 : 1)
+                    TourText(words: words, way: turn).opacity(progress.missed ? 0 : 1)
                     if progress.missed { TourText(words: TourWords(missed: words), bright: true).transition(.opacity) }
                 }
                 .animation(.easeInOut(duration: 0.2), value: progress.missed)
@@ -225,14 +235,21 @@ struct TourCard: View {
             .frame(width: Self.column, height: TourPicture.size.height, alignment: .top)
         }
         .padding(Self.room)
+        .task(id: words.ways) {
+            turn = 0
+            while words.ways.count > 1 {
+                try? await Task.sleep(for: .seconds(words.ways[turn].lasts))
+                guard !Task.isCancelled else { return }
+                turn = (turn + 1) % words.ways.count
+            }
+        }
     }
 
     @ViewBuilder private var picture: some View {
         switch progress.step {
-        case .open: TourOpening(clicks: Opening.current.onClick)
-        case .songs: TourTrackpad(gesture: .songs)
-        case .close: TourTrackpad(gesture: .close)
-        case .pages: TourTrackpad(gesture: .tools, held: !allowed && !progress.asking)
+        // Theirs are of each way, but for while Accessibility is asked for.
+        case .open, .songs, .close: EmptyView()
+        case .pages: TourTrackpad(gesture: .tools)
         case .sound: TourBars(allowed: !lessons.song.isUnheard, song: lessons.song)
         case .lyrics: TourLyrics(song: lessons.song)
         case .players: TourPlayers()
@@ -293,6 +310,8 @@ struct TourCard: View {
 struct TourText: View {
     let words: TourWords
     var bright = false
+    /// The one of its ways that's shown, lit.
+    var way = 0
 
     /// How far under the top of its line the title's letters start: left out, so they're level with what's
     /// beside them.
@@ -306,9 +325,20 @@ struct TourText: View {
                 .contentTransition(.opacity)
                 // Clear of the button beside it.
                 .padding(.trailing, words.closes ? 22 : 0)
-            Text(words.text)
-                .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(bright ? 1 : 0.62))
+            if words.ways.isEmpty {
+                Text(words.text)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(bright ? 1 : 0.62))
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(words.ways.indices, id: \.self) { index in
+                        Text(words.ways[index].says)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(index == way ? 1 : 0.62))
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: way)
+            }
         }
         .padding(.top, -Self.overTitle)
         .fixedSize(horizontal: false, vertical: true)

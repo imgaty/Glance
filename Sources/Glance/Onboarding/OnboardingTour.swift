@@ -108,6 +108,8 @@ extension TourStep.Room {
 struct TourWords: Hashable {
     let title: String
     let text: String
+    /// Said one under the other in place of that, each with a picture of its own.
+    let ways: [TourWay]
     /// Beside the title, the button out of the tour altogether: but for while macOS has something to ask, as
     /// only its answer leads on.
     let closes: Bool
@@ -117,22 +119,17 @@ struct TourWords: Hashable {
     @MainActor
     init(_ step: TourStep, asking: Bool = false, asked: Bool = false, allowed: Bool = true, inMenuBar: Bool = false) {
         closes = step.hasLesson && !asking && step != .ready
+        ways = asking ? [] : TourWay.all(for: step, allowed: allowed)
         switch step {
         case .open:
-            title = Opening.current.onClick ? String(localized: "Click the notch") : String(localized: "Point at the notch")
-            text = String(localized: "It opens to what's playing.")
+            title = String(localized: "Open the player")
+            text = Self.said(ways)
         case .songs:
-            title = String(localized: "Swipe for the next song")
-            text =
-                NotchGesture.towardNextSong > 0
-                ? String(localized: "Point at the notch and swipe right with two fingers.")
-                : String(localized: "Point at the notch and swipe left with two fingers.")
+            title = String(localized: "Change songs")
+            text = Self.said(ways)
         case .close:
-            title = String(localized: "Swipe to close it")
-            text =
-                NotchGesture.towardClosed > 0
-                ? String(localized: "Point at the notch and swipe down with two fingers.")
-                : String(localized: "Point at the notch and swipe up with two fingers.")
+            title = String(localized: "Close the notch")
+            text = Self.said(ways)
         case .sound:
             title = String(localized: "Bring the bars to life")
             text = String(localized: "To move them with your music, Glance listens to the app that's playing. Nothing is recorded.")
@@ -158,14 +155,7 @@ struct TourWords: Hashable {
                 : String(localized: "Three fingers normally switch desktops. Accessibility lets Glance use them when you point at the notch.")
         case .pages:
             title = String(localized: "Find the photo")
-            let right = NotchGesture.towardTray > 0
-            text =
-                switch (allowed, right) {
-                case (true, true): String(localized: "Point at the notch and swipe right with three fingers.")
-                case (true, false): String(localized: "Point at the notch and swipe left with three fingers.")
-                case (false, true): String(localized: "Point at the notch, hold Shift and swipe right with two fingers.")
-                case (false, false): String(localized: "Point at the notch, hold Shift and swipe left with two fingers.")
-                }
+            text = Self.said(ways)
         case .activities:
             title = inMenuBar ? String(localized: "In the menu bar") : String(localized: "In the notch")
             text = String(localized: "Calls, timers, recordings and more show up here.")
@@ -175,9 +165,12 @@ struct TourWords: Hashable {
         }
     }
 
+    /// For VoiceOver, which has them all at once.
+    private static func said(_ ways: [TourWay]) -> String { ways.map(\.says).formatted(.list(type: .or)) }
+
     /// The same step, with its swipe made somewhere else.
     init(missed words: TourWords) {
-        closes = words.closes
+        (closes, ways) = (words.closes, [])
         title = words.title
         text = String(localized: "Move the pointer onto the notch first.")
     }

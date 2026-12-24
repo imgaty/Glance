@@ -96,7 +96,7 @@ struct OnboardingTourTests {
         tour.arrive(at: .pages, permissions)
         #expect(!tour.asking && answers.asked.isEmpty)
         #expect(TourAccess(read: { _, _ in .notDetermined }, ask: { _, _ in }).asksForAccessibility)
-        #expect(TourWords(.pages, allowed: false).text.contains("hold Shift"))
+        #expect(TourWords(.pages, allowed: false).text.contains("Hold Shift"))
     }
 
     @Test("Accessibility's dialog closed is an answer, and turning it on goes on by itself")
@@ -264,12 +264,19 @@ struct OnboardingTourTests {
         let natural = NotchController.scrollsNaturally, mirrored = NotchController.readsRightToLeft
         let right: CGFloat = natural == mirrored ? 60 : -60
         let next = NotchController.bringsNextSong(right, rightToLeft: mirrored) ? "right" : "left"
-        #expect(TourWords(.songs).text == "Point at the notch and swipe \(next) with two fingers.")
+        #expect((NotchGesture.towardNextSong > 0) == (next == "right"))
+        #expect(TourWords(.songs).ways.map(\.says) == ["Swipe left or right with two fingers", "Click the player's buttons"])
         let tray = NotchController.pageStep(right) == 1 ? "right" : "left"
-        #expect(TourWords(.pages).text == "Point at the notch and swipe \(tray) with three fingers.")
-        #expect(TourWords(.pages, allowed: false).text == "Point at the notch, hold Shift and swipe \(tray) with two fingers.")
+        // Three fingers are only said where they're the notch's, and every other way always is.
+        #expect(TourWords(.pages).ways.map(\.says).prefix(2) == ["Swipe \(tray) with three fingers", "Hold Shift and swipe with two fingers"])
+        #expect(TourWords(.pages, allowed: false).ways == Array(TourWords(.pages).ways.dropFirst()))
         // Pushed up, it closes: against the scroll too.
-        #expect(TourWords(.close).text == "Point at the notch and swipe \(natural ? "down" : "up") with two fingers.")
+        #expect(TourWords(.close).ways.map(\.says).prefix(2) == ["Swipe \(natural ? "down" : "up") with two fingers", "Click outside it"])
+        // With the shortcuts there are, which those that open the player also close it with.
+        for (step, action) in [(TourStep.open, Shortcuts.Action.music), (.close, .music), (.pages, .tray)] where !Shortcuts.shared.taken.contains(action) {
+            let combo = Shortcuts.shared.combos[action] ?? action.standard
+            #expect(TourWords(step).ways.last?.shows == .keys(combo.keys) && TourWords(step).ways.last?.says.contains(combo.symbols) == true)
+        }
     }
 
     @Test("Nothing is taught that this Mac doesn't have, or that's off")

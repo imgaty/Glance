@@ -20042,6 +20042,214 @@
         }
       }
     },
+    "Click outside it": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقر خارجه"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fes clic a fora"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klikněte mimo něj"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik uden for den"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Außerhalb davon klicken"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Κάντε κλικ έξω από αυτό"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic fuera"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Osoita sen ulkopuolelle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez à l’extérieur"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש ללחוץ מחוץ לו"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसके बाहर क्लिक करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknite izvan njega"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kattintson mellé"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik di luarnya"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai clic all’esterno"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外側をクリック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바깥쪽 클릭하기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik di luarnya"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klikk utenfor den"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik erbuiten"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknij poza nim"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique fora dele"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique fora dele"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faceți clic în afara lui"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите вне его"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknite mimo neho"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknite zunaj njega"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klicka utanför den"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คลิกด้านนอก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dışını tıklayın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисніть поза ним"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bấm ra ngoài"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按刘海外部"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按一下瀏海外面"
+          }
+        }
+      }
+    },
     "Click the bars for lyrics": {
       "localizations": {
         "ar": {
@@ -20454,6 +20662,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "按一下瀏海"
+          }
+        }
+      }
+    },
+    "Click the player's buttons": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقر على أزرار المشغّل"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fes clic als botons del reproductor"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klikněte na tlačítka přehrávače"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik på afspillerens knapper"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf die Tasten des Players klicken"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Κάντε κλικ στα κουμπιά του player"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic en los botones del reproductor"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Osoita soittimen painikkeita"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur les boutons du lecteur"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש ללחוץ על כפתורי הנגן"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्लेयर के बटन पर क्लिक करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknite na tipke playera"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kattintson a lejátszó gombjaira"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik tombol pemutar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai clic sui pulsanti del lettore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーのボタンをクリック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플레이어의 버튼 클릭하기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik butang pemain"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klikk på knappene i spilleren"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik op de knoppen van de speler"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknij przyciski odtwarzacza"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique nos botões do player"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique nos botões do leitor"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faceți clic pe butoanele playerului"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите кнопки плеера"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknite na tlačidlá prehrávača"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kliknite gumbe predvajalnika"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klicka på spelarens knappar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คลิกปุ่มของเครื่องเล่น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oynatıcının düğmelerini tıklayın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисніть кнопки програвача"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bấm các nút của trình phát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按播放器的按钮"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按一下播放器的按鈕"
           }
         }
       }
@@ -39410,6 +39826,214 @@
         }
       }
     },
+    "Hold Shift and swipe with two fingers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على Shift وحرّك بإصبعين"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén premuda Majúscules i llisca amb dos dits"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podržte Shift a přejeďte dvěma prsty"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold Skift nede, og skub med to fingre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umschalttaste halten und mit zwei Fingern streichen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Κρατήστε το Shift και σαρώστε με δύο δάχτυλα"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsada Mayús y desliza con dos dedos"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pidä Vaihto painettuna ja pyyhkäise kahdella sormella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez Maj et balayez avec deux doigts"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש ללחוץ על Shift ולהחליק בשתי אצבעות"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift दबाए रखें और दो उँगलियों से स्वाइप करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Držite Shift i povucite s dva prsta"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tartsa lenyomva a Shiftet, és legyintsen két ujjal"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahan Shift dan gesek dengan dua jari"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuto Maiusc e scorri con due dita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shiftを押しながら2本指でスワイプ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift를 누른 채 두 손가락으로 쓸기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahan Shift dan leret dengan dua jari"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold Skift nede og sveip med to fingre"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houd Shift ingedrukt en veeg met twee vingers"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przytrzymaj Shift i przesuń dwoma palcami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure Shift e deslize com dois dedos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantenha Shift premida e deslize com dois dedos"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Țineți apăsat Shift și glisați cu două degete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удерживайте Shift и смахните двумя пальцами"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podržte Shift a potiahnite dvoma prstami"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Držite Shift in podrsajte z dvema prstoma"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Håll ned Skift och svep med två fingrar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กด Shift ค้างไว้แล้วปัดด้วยสองนิ้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift’i basılı tutup iki parmakla kaydırın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримуйте Shift і змахніть двома пальцями"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giữ Shift rồi vuốt bằng hai ngón"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住 Shift 键并用两根手指轻扫"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住 Shift 鍵並用兩指滑動"
+          }
+        }
+      }
+    },
     "Hover": {
       "localizations": {
         "ar": {
@@ -42110,214 +42734,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "它就在螢幕頂端的瀏海中。"
-          }
-        }
-      }
-    },
-    "It opens to what's playing.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يفتح على ما يتم تشغيله."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "S’obre amb el que està sonant."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otevře se s tím, co hraje."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den åbner med det, der spiller."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sie öffnet sich mit dem, was gerade läuft."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ανοίγει με ό,τι παίζει."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se abre con lo que está sonando."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se avautuu siihen, mikä soi."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elle s’ouvre sur ce qui est en lecture."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "היא נפתחת עם מה שמתנגן."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "यह चल रहे ऑडियो के साथ खुलता है।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otvara se s onim što svira."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Azzal nyílik meg, ami éppen szól."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terbuka dengan yang sedang diputar."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Si apre su ciò che è in riproduzione."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再生中のものが開きます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "재생 중인 항목이 열립니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ia dibuka dengan apa yang sedang dimainkan."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den åpnes med det som spilles."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die opent met wat er speelt."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otwiera się z tym, co właśnie gra."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ele abre com o que está tocando."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre com o que está a tocar."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se deschide cu ce se redă."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Он откроется с тем, что играет."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otvorí sa s tým, čo hrá."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odpre se s tem, kar se predvaja."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den öppnas med det som spelas."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "จะเปิดขึ้นพร้อมสิ่งที่กำลังเล่นอยู่"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Çalan ne varsa onunla açılır."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Він відкриється з тим, що грає."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phần khuyết mở ra nội dung đang phát."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它会打开正在播放的内容。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它會打開正在播放的內容。"
           }
         }
       }
@@ -62316,1670 +62732,6 @@
         }
       }
     },
-    "Point at the notch and swipe down with two fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق وحرّك لأسفل بإصبعين."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch i llisca cap avall amb dos dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez a přejeďte dvěma prsty dolů."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, og skub ned med to fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch und streiche mit zwei Fingern nach unten."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή και σαρώστε κάτω με δύο δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch y desliza hacia abajo con dos dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea ja pyyhkäise alas kahdella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche et balayez vers le bas avec deux doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת ולהחליק למטה בשתי אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें और दो उँगलियों से नीचे स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez i povucite prema dolje s dva prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, és legyintsen lefelé két ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik dan gesek ke bawah dengan dua jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch e scorri in basso con due dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、2本指で下にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 두 손가락으로 쓸어내리십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk dan leret ke bawah dengan dua jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen og sveip ned med to fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan en veeg met twee vingers omlaag."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch i przesuń dwoma palcami w dół."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para baixo com dois dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para baixo com dois dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul și glisați în jos cu două degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез и смахните вниз двумя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez a potiahnite dvoma prstami nadol."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez in podrsajte navzdol z dvema prstoma."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen och svep nedåt med två fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบากแล้วปัดลงด้วยสองนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürüp iki parmakla aşağı kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз і змахніть униз двома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết rồi vuốt xuống bằng hai ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，然后用两根手指向下轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，然後用兩指向下滑動。"
-          }
-        }
-      }
-    },
-    "Point at the notch and swipe left with three fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق وحرّك لليسار بثلاثة أصابع."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch i llisca a l’esquerra amb tres dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez a přejeďte třemi prsty doleva."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, og skub til venstre med tre fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch und streiche mit drei Fingern nach links."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή και σαρώστε αριστερά με τρία δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch y desliza a la izquierda con tres dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea ja pyyhkäise vasemmalle kolmella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche et balayez vers la gauche avec trois doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת ולהחליק שמאלה בשלוש אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें और तीन उँगलियों से बाएँ स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez i povucite ulijevo s tri prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, és legyintsen balra három ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik dan gesek ke kiri dengan tiga jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch e scorri a sinistra con tre dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、3本指で左にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 세 손가락으로 왼쪽으로 쓸어넘기십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk dan leret ke kiri dengan tiga jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen og sveip mot venstre med tre fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan en veeg met drie vingers naar links."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch i przesuń trzema palcami w lewo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a esquerda com três dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a esquerda com três dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul și glisați la stânga cu trei degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез и смахните влево тремя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez a potiahnite troma prstami doľava."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez in podrsajte levo s tremi prsti."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen och svep åt vänster med tre fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบากแล้วปัดไปทางซ้ายด้วยสามนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürüp üç parmakla sola kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз і змахніть ліворуч трьома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết rồi vuốt sang trái bằng ba ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，然后用三根手指向左轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，然後用三指向左滑動。"
-          }
-        }
-      }
-    },
-    "Point at the notch and swipe left with two fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق وحرّك لليسار بإصبعين."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch i llisca a l’esquerra amb dos dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez a přejeďte dvěma prsty doleva."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, og skub til venstre med to fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch und streiche mit zwei Fingern nach links."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή και σαρώστε αριστερά με δύο δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch y desliza a la izquierda con dos dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea ja pyyhkäise vasemmalle kahdella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche et balayez vers la gauche avec deux doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת ולהחליק שמאלה בשתי אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें और दो उँगलियों से बाएँ स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez i povucite ulijevo s dva prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, és legyintsen balra két ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik dan gesek ke kiri dengan dua jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch e scorri a sinistra con due dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、2本指で左にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 두 손가락으로 왼쪽으로 쓸어넘기십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk dan leret ke kiri dengan dua jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen og sveip mot venstre med to fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan en veeg met twee vingers naar links."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch i przesuń dwoma palcami w lewo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a esquerda com dois dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a esquerda com dois dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul și glisați la stânga cu două degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез и смахните влево двумя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez a potiahnite dvoma prstami doľava."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez in podrsajte levo z dvema prstoma."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen och svep åt vänster med två fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบากแล้วปัดไปทางซ้ายด้วยสองนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürüp iki parmakla sola kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз і змахніть ліворуч двома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết rồi vuốt sang trái bằng hai ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，然后用两根手指向左轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，然後用兩指向左滑動。"
-          }
-        }
-      }
-    },
-    "Point at the notch and swipe right with three fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق وحرّك لليمين بثلاثة أصابع."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch i llisca a la dreta amb tres dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez a přejeďte třemi prsty doprava."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, og skub til højre med tre fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch und streiche mit drei Fingern nach rechts."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή και σαρώστε δεξιά με τρία δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch y desliza a la derecha con tres dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea ja pyyhkäise oikealle kolmella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche et balayez vers la droite avec trois doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת ולהחליק ימינה בשלוש אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें और तीन उँगलियों से दाएँ स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez i povucite udesno s tri prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, és legyintsen jobbra három ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik dan gesek ke kanan dengan tiga jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch e scorri a destra con tre dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、3本指で右にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 세 손가락으로 오른쪽으로 쓸어넘기십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk dan leret ke kanan dengan tiga jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen og sveip mot høyre med tre fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan en veeg met drie vingers naar rechts."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch i przesuń trzema palcami w prawo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a direita com três dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a direita com três dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul și glisați la dreapta cu trei degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез и смахните вправо тремя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez a potiahnite troma prstami doprava."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez in podrsajte desno s tremi prsti."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen och svep åt höger med tre fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบากแล้วปัดไปทางขวาด้วยสามนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürüp üç parmakla sağa kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз і змахніть праворуч трьома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết rồi vuốt sang phải bằng ba ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，然后用三根手指向右轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，然後用三指向右滑動。"
-          }
-        }
-      }
-    },
-    "Point at the notch and swipe right with two fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق وحرّك لليمين بإصبعين."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch i llisca a la dreta amb dos dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez a přejeďte dvěma prsty doprava."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, og skub til højre med to fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch und streiche mit zwei Fingern nach rechts."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή και σαρώστε δεξιά με δύο δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch y desliza a la derecha con dos dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea ja pyyhkäise oikealle kahdella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche et balayez vers la droite avec deux doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת ולהחליק ימינה בשתי אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें और दो उँगलियों से दाएँ स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez i povucite udesno s dva prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, és legyintsen jobbra két ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik dan gesek ke kanan dengan dua jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch e scorri a destra con due dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、2本指で右にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 두 손가락으로 오른쪽으로 쓸어넘기십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk dan leret ke kanan dengan dua jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen og sveip mot høyre med to fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan en veeg met twee vingers naar rechts."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch i przesuń dwoma palcami w prawo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a direita com dois dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para a direita com dois dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul și glisați la dreapta cu două degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез и смахните вправо двумя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez a potiahnite dvoma prstami doprava."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez in podrsajte desno z dvema prstoma."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen och svep åt höger med två fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบากแล้วปัดไปทางขวาด้วยสองนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürüp iki parmakla sağa kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз і змахніть праворуч двома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết rồi vuốt sang phải bằng hai ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，然后用两根手指向右轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，然後用兩指向右滑動。"
-          }
-        }
-      }
-    },
-    "Point at the notch and swipe up with two fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق وحرّك لأعلى بإصبعين."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch i llisca cap amunt amb dos dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez a přejeďte dvěma prsty nahoru."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, og skub op med to fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch und streiche mit zwei Fingern nach oben."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή και σαρώστε πάνω με δύο δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch y desliza hacia arriba con dos dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea ja pyyhkäise ylös kahdella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche et balayez vers le haut avec deux doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת ולהחליק למעלה בשתי אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें और दो उँगलियों से ऊपर स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez i povucite prema gore s dva prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, és legyintsen felfelé két ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik dan gesek ke atas dengan dua jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch e scorri in alto con due dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、2本指で上にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 두 손가락으로 쓸어올리십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk dan leret ke atas dengan dua jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen og sveip opp med to fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan en veeg met twee vingers omhoog."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch i przesuń dwoma palcami w górę."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para cima com dois dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch e deslize para cima com dois dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul și glisați în sus cu două degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез и смахните вверх двумя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez a potiahnite dvoma prstami nahor."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez in podrsajte navzgor z dvema prstoma."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen och svep uppåt med två fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบากแล้วปัดขึ้นด้วยสองนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürüp iki parmakla yukarı kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз і змахніть угору двома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết rồi vuốt lên bằng hai ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，然后用两根手指向上轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，然後用兩指向上滑動。"
-          }
-        }
-      }
-    },
-    "Point at the notch, hold Shift and swipe left with two fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق واضغط على Shift وحرّك لليسار بإصبعين."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch, mantén premuda Majúscules i llisca a l’esquerra amb dos dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez, podržte Shift a přejeďte dvěma prsty doleva."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, hold Skift nede, og skub til venstre med to fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch, halte die Umschalttaste gedrückt und streiche mit zwei Fingern nach links."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή, κρατήστε το Shift και σαρώστε αριστερά με δύο δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch, mantén pulsada Mayús y desliza a la izquierda con dos dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea, pidä Vaihto painettuna ja pyyhkäise vasemmalle kahdella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche, maintenez Maj et balayez vers la gauche avec deux doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת, ללחוץ על Shift ולהחליק שמאלה בשתי אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें, Shift दबाए रखें और दो उँगलियों से बाएँ स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez, držite Shift i povucite ulijevo s dva prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, tartsa lenyomva a Shiftet, és legyintsen balra két ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik, tahan Shift, dan gesek ke kiri dengan dua jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch, tieni premuto Maiusc e scorri a sinistra con due dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、Shiftを押しながら2本指で左にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 Shift를 누른 채 두 손가락으로 왼쪽으로 쓸어넘기십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk, tahan Shift dan leret ke kiri dengan dua jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen, hold Skift nede og sveip mot venstre med to fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan, houd Shift ingedrukt en veeg met twee vingers naar links."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch, przytrzymaj Shift i przesuń dwoma palcami w lewo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch, segure Shift e deslize para a esquerda com dois dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch, mantenha Shift premida e deslize para a esquerda com dois dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul, țineți apăsat Shift și glisați la stânga cu două degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез, удерживайте Shift и смахните влево двумя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez, podržte Shift a potiahnite dvoma prstami doľava."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez, držite Shift in podrsajte levo z dvema prstoma."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen, håll ned Skift och svep åt vänster med två fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบาก กด Shift ค้างไว้ แล้วปัดไปทางซ้ายด้วยสองนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürün, Shift’i basılı tutun ve iki parmakla sola kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз, утримуйте Shift і змахніть ліворуч двома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết, giữ Shift rồi vuốt sang trái bằng hai ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，按住 Shift 键，然后用两根手指向左轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，按住 Shift 鍵，然後用兩指向左滑動。"
-          }
-        }
-      }
-    },
-    "Point at the notch, hold Shift and swipe right with two fingers.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أشِر إلى الشق واضغط على Shift وحرّك لليمين بإصبعين."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch, mantén premuda Majúscules i llisca a la dreta amb dos dits."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najeďte na výřez, podržte Shift a přejeďte dvěma prsty doprava."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peg på notchen, hold Skift nede, og skub til højre med to fingre."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeige auf die Notch, halte die Umschalttaste gedrückt und streiche mit zwei Fingern nach rechts."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Πηγαίνετε στην εγκοπή, κρατήστε το Shift και σαρώστε δεξιά με δύο δάχτυλα."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta al notch, mantén pulsada Mayús y desliza a la derecha con dos dedos."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osoita lovea, pidä Vaihto painettuna ja pyyhkäise oikealle kahdella sormella."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pointez l’encoche, maintenez Maj et balayez vers la droite avec deux doigts."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "יש להצביע על המגרעת, ללחוץ על Shift ולהחליק ימינה בשתי אצבעות."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच पर पॉइंट करें, Shift दबाए रखें और दो उँगलियों से दाएँ स्वाइप करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na zarez, držite Shift i povucite udesno s dva prsta."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mutasson a notchra, tartsa lenyomva a Shiftet, és legyintsen jobbra két ujjal."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arahkan ke takik, tahan Shift, dan gesek ke kanan dengan dua jari."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Punta il notch, tieni premuto Maiusc e scorri a destra con due dita."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチにポインタを合わせ、Shiftを押しながら2本指で右にスワイプします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치를 가리키고 Shift를 누른 채 두 손가락으로 오른쪽으로 쓸어넘기십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuding pada takuk, tahan Shift dan leret ke kanan dengan dua jari."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pek på notchen, hold Skift nede og sveip mot høyre med to fingre."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijs de notch aan, houd Shift ingedrukt en veeg met twee vingers naar rechts."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wskaż notch, przytrzymaj Shift i przesuń dwoma palcami w prawo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch, segure Shift e deslize para a direita com dois dedos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aponte para o notch, mantenha Shift premida e deslize para a direita com dois dedos."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indicați notch-ul, țineți apăsat Shift și glisați la dreapta cu două degete."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведите указатель на вырез, удерживайте Shift и смахните вправо двумя пальцами."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukážte na výrez, podržte Shift a potiahnite dvoma prstami doprava."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokažite na izrez, držite Shift in podrsajte desno z dvema prstoma."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peka på notchen, håll ned Skift och svep åt höger med två fingrar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ชี้ไปที่รอยบาก กด Shift ค้างไว้ แล้วปัดไปทางขวาด้วยสองนิ้ว"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İmleci çentiğe götürün, Shift’i basılı tutun ve iki parmakla sağa kaydırın."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наведіть вказівник на виріз, утримуйте Shift і змахніть праворуч двома пальцями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trỏ vào phần khuyết, giữ Shift rồi vuốt sang phải bằng hai ngón."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向刘海，按住 Shift 键，然后用两根手指向右轻扫。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指向瀏海，按住 Shift 鍵，然後用兩指向右滑動。"
-          }
-        }
-      }
-    },
     "Power control": {
       "localizations": {
         "ar": {
@@ -64190,6 +62942,428 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "電源控制"
+          }
+        }
+      }
+    },
+    "Press %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على %@"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prem %@"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stiskněte %@"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk på %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ drücken"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Πατήστε %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa %@"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paina %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyez sur %@"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש ללחוץ על %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ दबाएँ"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pritisnite %@"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nyomja meg: %@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekan %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premi %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を押す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 누르기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekan %@"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk på %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Druk op %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naciśnij %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressione %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima %@"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apăsați %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите %@"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stlačte %@"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pritisnite %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryck på %@"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กด %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tuşlarına basın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисніть %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhấn %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 %@"
+          }
+        }
+      }
+    },
+    "Press %@, and %@ to go back": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على %1$@، وعلى %2$@ للرجوع"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prem %1$@, i %2$@ per tornar"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stiskněte %1$@, zpět %2$@"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryk på %1$@, og på %2$@ for at gå tilbage"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ drücken, zurück mit %2$@"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Πατήστε %1$@ και %2$@ για επιστροφή"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa %1$@, y %2$@ para volver"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paina %1$@ ja palaa painamalla %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyez sur %1$@, puis sur %2$@ pour revenir"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש ללחוץ על %1$@, ועל %2$@ כדי לחזור"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ दबाएँ और वापस जाने के लिए %2$@"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pritisnite %1$@, a %2$@ za povratak"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nyomja meg: %1$@, vissza: %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekan %1$@, dan %2$@ untuk kembali"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premi %1$@, e %2$@ per tornare indietro"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@を押す（戻るには%2$@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 누르기, 돌아가려면 %2$@"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekan %1$@, dan %2$@ untuk kembali"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trykk på %1$@, og %2$@ for å gå tilbake"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Druk op %1$@, en op %2$@ om terug te gaan"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naciśnij %1$@, a %2$@, aby wrócić"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressione %1$@, e %2$@ para voltar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima %1$@, e %2$@ para voltar"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apăsați %1$@, și %2$@ pentru a reveni"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите %1$@, а чтобы вернуться, %2$@"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stlačte %1$@, späť %2$@"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pritisnite %1$@, za nazaj pa %2$@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryck på %1$@, och %2$@ för att gå tillbaka"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กด %1$@ และ %2$@ เพื่อกลับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ tuşlarına, geri dönmek için %2$@ tuşlarına basın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Натисніть %1$@, а щоб повернутися, %2$@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhấn %1$@, và %2$@ để quay lại"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 %1$@，按 %2$@ 返回"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 %1$@，按 %2$@ 返回"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Press %1$@, and %2$@ to go back"
           }
         }
       }
@@ -86076,214 +85250,6 @@
         }
       }
     },
-    "Swipe for the next song": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حرّك للأغنية التالية"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Llisca per a la cançó següent"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přejeďte na další skladbu"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skub til næste sang"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum nächsten Titel streichen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Σαρώστε για το επόμενο τραγούδι"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desliza para la siguiente canción"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vaihda kappaletta pyyhkäisemällä"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Balayez pour le morceau suivant"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "החלקה לשיר הבא"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगले गाने के लिए स्वाइप करें"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Povucite za sljedeću pjesmu"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legyintsen a következő dalhoz"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesek untuk lagu berikutnya"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scorri per il brano successivo"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スワイプで次の曲へ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "쓸어넘겨 다음 노래로"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leret untuk lagu seterusnya"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sveip til neste sang"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veeg voor het volgende nummer"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przesuń po następny utwór"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deslize para a próxima música"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deslize para a próxima música"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glisați pentru melodia următoare"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Смахните к следующей песне"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Potiahnite na ďalšiu skladbu"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podrsajte za naslednjo skladbo"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Svep för nästa låt"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ปัดเพื่อไปเพลงถัดไป"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sonraki şarkı için kaydırın"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Змахніть до наступної пісні"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vuốt để sang bài tiếp theo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "轻扫切换到下一首"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "滑動切換到下一首"
-          }
-        }
-      }
-    },
     "Swipe left or right with three fingers, or scroll holding Shift": {
       "localizations": {
         "ar": {
@@ -86700,210 +85666,418 @@
         }
       }
     },
-    "Swipe to close it": {
+    "Swipe left with three fingers": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حرّك لإغلاقه"
+            "value": "حرّك لليسار بثلاثة أصابع"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Llisca per tancar-lo"
+            "value": "Llisca a l’esquerra amb tres dits"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zavřete ho přejetím"
+            "value": "Přejeďte třemi prsty doleva"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skub for at lukke den"
+            "value": "Skub til venstre med tre fingre"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Schließen streichen"
+            "value": "Mit drei Fingern nach links streichen"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε για να την κλείσετε"
+            "value": "Σαρώστε αριστερά με τρία δάχτυλα"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desliza para cerrarlo"
+            "value": "Desliza a la izquierda con tres dedos"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sulje se pyyhkäisemällä"
+            "value": "Pyyhkäise vasemmalle kolmella sormella"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Balayez pour la fermer"
+            "value": "Balayez vers la gauche avec trois doigts"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "החלקה לסגירה"
+            "value": "יש להחליק שמאלה בשלוש אצבעות"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "बंद करने के लिए स्वाइप करें"
+            "value": "तीन उँगलियों से बाएँ स्वाइप करें"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite da ga zatvorite"
+            "value": "Povucite ulijevo s tri prsta"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legyintsen a bezárásához"
+            "value": "Legyintsen balra három ujjal"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gesek untuk menutupnya"
+            "value": "Gesek ke kiri dengan tiga jari"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorri per chiuderlo"
+            "value": "Scorri a sinistra con tre dita"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スワイプで閉じる"
+            "value": "3本指で左にスワイプ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "쓸어서 닫기"
+            "value": "세 손가락으로 왼쪽으로 쓸기"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leret untuk menutupnya"
+            "value": "Leret ke kiri dengan tiga jari"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip for å lukke den"
+            "value": "Sveip mot venstre med tre fingre"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veeg om te sluiten"
+            "value": "Veeg met drie vingers naar links"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń, aby go zamknąć"
+            "value": "Przesuń trzema palcami w lewo"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para fechá-lo"
+            "value": "Deslize para a esquerda com três dedos"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para o fechar"
+            "value": "Deslize para a esquerda com três dedos"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați pentru a-l închide"
+            "value": "Glisați la stânga cu trei degete"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Смахните, чтобы закрыть его"
+            "value": "Смахните влево тремя пальцами"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zatvorte ho potiahnutím"
+            "value": "Potiahnite troma prstami doľava"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podrsajte, da ga zaprete"
+            "value": "Podrsajte levo s tremi prsti"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Svep för att stänga den"
+            "value": "Svep åt vänster med tre fingrar"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ปัดเพื่อปิด"
+            "value": "ปัดไปทางซ้ายด้วยสามนิ้ว"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kapatmak için kaydırın"
+            "value": "Üç parmakla sola kaydırın"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Змахніть, щоб закрити його"
+            "value": "Змахніть ліворуч трьома пальцями"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vuốt để đóng"
+            "value": "Vuốt sang trái bằng ba ngón"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻扫以关闭"
+            "value": "用三根手指向左轻扫"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "滑動以關閉"
+            "value": "用三指向左滑動"
+          }
+        }
+      }
+    },
+    "Swipe right with three fingers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حرّك لليمين بثلاثة أصابع"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llisca a la dreta amb tres dits"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přejeďte třemi prsty doprava"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skub til højre med tre fingre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit drei Fingern nach rechts streichen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Σαρώστε δεξιά με τρία δάχτυλα"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza a la derecha con tres dedos"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pyyhkäise oikealle kolmella sormella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balayez vers la droite avec trois doigts"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש להחליק ימינה בשלוש אצבעות"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तीन उँगलियों से दाएँ स्वाइप करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Povucite udesno s tri prsta"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legyintsen jobbra három ujjal"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesek ke kanan dengan tiga jari"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorri a destra con tre dita"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3本指で右にスワイプ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세 손가락으로 오른쪽으로 쓸기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leret ke kanan dengan tiga jari"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sveip mot høyre med tre fingre"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veeg met drie vingers naar rechts"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń trzema palcami w prawo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deslize para a direita com três dedos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deslize para a direita com três dedos"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glisați la dreapta cu trei degete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смахните вправо тремя пальцами"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potiahnite troma prstami doprava"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podrsajte desno s tremi prsti"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svep åt höger med tre fingrar"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปัดไปทางขวาด้วยสามนิ้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üç parmakla sağa kaydırın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змахніть праворуч трьома пальцями"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuốt sang phải bằng ba ngón"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用三根手指向右轻扫"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用三指向右滑動"
           }
         }
       }
