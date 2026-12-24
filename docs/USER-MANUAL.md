@@ -90,9 +90,9 @@ Shift and swiping with two fingers does what three fingers would.
 Near the end, Live Activities show in the notch one after another, made up.
 Point at a symbol on the card to see that one, open it as you would any other,
 and try its buttons, which change nothing on your Mac. **Switch to menu bar**
-shows them as macOS does, in the menu bar, and **Switch to notch** brings them
-back: yours show wherever they are as you go on. Until then the Mac's own stay
-out of the menu bar.
+shows them as macOS does, in the menu bar or as a banner under it, and a click
+opens one there too. **Switch to notch** brings them back: yours show wherever
+they are as you go on. Until then the Mac's own stay out of the menu bar.
 
 **Allow** means macOS asks next, and **Continue** only goes on. **Skip** goes
 past a step, or past the whole tour from its first page.

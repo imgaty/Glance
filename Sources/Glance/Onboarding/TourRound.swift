@@ -21,6 +21,7 @@ final class TourRound: ObservableObject {
     private var song: NowPlaying?
     private var pointed: PreviewActivity?
     private var task: Task<Void, Never>?
+    private let bar = TourMenuBar()
 
     /// Those with nothing to be pressed while they only show beside the camera, what's playing first (the user,
     /// 2026-12-24: "so play has more priority in the list"). A screen recording stands in for the battery on a Mac
@@ -36,6 +37,8 @@ final class TourRound: ObservableObject {
     struct MenuBar {
         var show: (PreviewActivity?, Date) -> Void
         var end: () -> Void
+        /// It's open, or has the pointer on it: it stays for as long.
+        var isHeld: () -> Bool = { false }
     }
 
     /// Long enough to see what it is, one after the other.
@@ -45,8 +48,7 @@ final class TourRound: ObservableObject {
     init(holds: Double = 2.8, rests: Double = 0.35) {
         self.holds = holds
         self.rests = rests
-        let bar = TourMenuBar()
-        menuBar = MenuBar(show: bar.show, end: bar.end)
+        menuBar = MenuBar(show: bar.show, end: bar.end, isHeld: { [bar] in bar.isHeld })
     }
 
     func play(on model: NotchModel, song: NowPlaying, inMenuBar: Bool = false) {
@@ -55,10 +57,11 @@ final class TourRound: ObservableObject {
         self.inMenuBar = inMenuBar
         // Do Not Disturb, whose moon stands for every Focus on the card.
         let focus = FocusChange(name: String(localized: "Focus"), symbol: "moon.fill", state: .on, stateText: String(localized: "On"))
+        bar.song = song
         (turns, self.song) = (ActivityTurns(model: model, rests: rests, holds: holds, width: 460, focus: focus.alert(kind: .focus)), song)
         // The AirPods turn in 3D: read before it's their turn.
         Task { _ = await DeviceTurn.prepare(.airpodsPro2) }
-        go(on: fitting(from: shown ?? Self.activities[0]))
+        go(on: shown ?? Self.activities[0])
     }
 
     func stop() {
@@ -78,17 +81,11 @@ final class TourRound: ObservableObject {
         task?.cancel()
         toMenuBar ? clearNotch(turns) : menuBar.end()
         inMenuBar = toMenuBar
-        let one = fitting(from: shown ?? Self.activities[0])
-        go(on: one, since: one == shown ? since : nil)
+        go(on: shown ?? Self.activities[0], since: shown == nil ? nil : since)
     }
 
-    /// Whether one shows where they do now: some macOS only announces, under the menu bar.
-    private func fits(_ activity: PreviewActivity) -> Bool { !inMenuBar || MenuBarPill.has(activity) }
-
-    /// The first that does, from one on, or after it.
-    private func fitting(from one: PreviewActivity, after: Int = 0) -> PreviewActivity {
-        let all = Self.activities, place = (all.firstIndex(of: one) ?? 0) + after
-        return all.indices.lazy.map { all[(place + $0) % all.count] }.first { fits($0) } ?? one
+    private static func next(after one: PreviewActivity) -> PreviewActivity {
+        activities[((activities.firstIndex(of: one) ?? -1) + 1) % activities.count]
     }
 
     /// The pointer came onto a kind on the card, or left it.
@@ -98,7 +95,7 @@ final class TourRound: ObservableObject {
             return
         }
         pointed = activity
-        guard activity != shown, fits(activity), let turns else { return }
+        guard activity != shown, let turns else { return }
         task?.cancel()
         inMenuBar ? menuBar.show(nil, .now) : clearNotch(turns)
         go(on: activity)
@@ -118,15 +115,17 @@ final class TourRound: ObservableObject {
                 (self.shown, self.since, start) = (one, start ?? .now, nil)
                 if self.inMenuBar {
                     self.menuBar.show(one, self.since)
-                    try? await Task.sleep(for: .seconds(self.holds))
-                    guard !Task.isCancelled else { return }
+                    repeat {
+                        try? await Task.sleep(for: .seconds(self.menuBar.isHeld() ? 0.3 : self.holds))
+                        guard !Task.isCancelled else { return }
+                    } while self.menuBar.isHeld()
                     self.menuBar.show(nil, .now)
                 } else {
                     await turns.show(one, song: song, since: self.since)
                 }
                 try? await Task.sleep(for: .seconds(self.rests))
                 guard !Task.isCancelled else { return }
-                if self.pointed == nil { one = self.fitting(from: one, after: 1) }
+                if self.pointed == nil { one = Self.next(after: one) }
             }
         }
     }

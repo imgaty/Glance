@@ -364,7 +364,7 @@ struct OnboardingTourTests {
         try await settle("Left something behind") { model.recognition == nil && model.stopwatch == nil && model.alert == nil }
     }
 
-    @Test("In the menu bar only what macOS has there shows, with the notch bare, and back in the notch it's the same one")
+    @Test("In the menu bar every one shows as macOS has it, a pill or a banner, with the notch bare, and back in the notch it's the same one")
     func roundInMenuBar() async throws {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         let round = TourRound(holds: 0.3, rests: 0.05), song = NowPlaying.demo(.tour, looksUpSong: false)
@@ -385,13 +385,12 @@ struct OnboardingTourTests {
         try await settle("No call in the menu bar") { pills.last == .call && model.call == nil }
         // One taken away before the next, all the way round.
         try await settle("Never came round again") { pills.filter { $0 == .call }.count == 2 }
-        #expect(pills.compactMap(\.self).allSatisfy(MenuBarPill.has))
         #expect(zip(pills, pills.dropFirst()).allSatisfy { $0 == nil || $1 == nil })
-        #expect(TourRound.activities.filter(MenuBarPill.has).allSatisfy { pills.contains($0) })
+        #expect(TourRound.activities.allSatisfy { pills.contains($0) })
+        #expect(TourRound.activities.allSatisfy { $0 == .announcement || MenuBarPill.has($0) != (TourMenuBar.banner($0) != nil) })
         #expect(model.call == nil && model.timer == nil && model.stopwatch == nil && model.alert == nil)
-        // macOS only announces these, under the menu bar.
         round.point(at: .device, true)
-        #expect(round.shown != .device)
+        try await settle("No AirPods under the menu bar") { pills.last == .device }
         round.point(at: .device, false)
         round.point(at: .stopwatch, true)
         try await settle("No stopwatch in the menu bar") { pills.last == .stopwatch }
@@ -409,6 +408,20 @@ struct OnboardingTourTests {
         try await settle("No call in the menu bar") { pills.last == .call }
         round.stop()
         #expect(pills.last == .some(nil) && ended == 2)
+    }
+
+    @Test("A pill's card is centered under it, a point under the menu bar, and never against the display's sides")
+    func pillCard() {
+        let screen = CGRect(x: 100, y: 50, width: 1512, height: 982), size = CGSize(width: 260, height: 73)
+        func card(_ middle: CGFloat) -> CGRect { TourPillCard.frame(size, under: CGRect(x: middle - 30, y: 0, width: 60, height: 22), on: screen, menuBar: 37) }
+        #expect(card(900) == CGRect(x: 770, y: 1032 - 37 - 1 - 73, width: 260, height: 73))
+        #expect(card(1600).maxX == screen.maxX - 8 && card(110).minX == screen.minX + 8)
+        // Every one with a pill has something to open to, no wider than macOS lets one be.
+        let song = NowPlaying.demo(.tour, looksUpSong: false)
+        for activity in TourRound.activities where TourMenuBar.banner(activity) == nil {
+            let size = NSHostingView(rootView: TourPillOpened(activity, since: .now, song: song)).fittingSize
+            #expect(TourPillCard.widths.contains(size.width) && (TourPillCard.least...180).contains(size.height), "\(activity) is \(size)")
+        }
     }
 
     @Test("In the menu bar one is as far from the end on every display, and never under the notch")

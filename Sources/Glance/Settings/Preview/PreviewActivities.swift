@@ -196,6 +196,22 @@ struct ActivityTurns {
         }
     }
 
+    static func call(since start: Date) -> CallShown { CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: .connected(since: start)) }
+    static var airDrop: AirDropShown { AirDropShown(id: "preview", sender: "iPhone", preview: ActivityBench.photo(), fraction: 0.35) }
+
+    /// The sound turned up a few steps, as its key does.
+    static func turnUpSound() -> Task<Void, Never> {
+        let level = LevelActivity.preview
+        level.set(LevelShown(kind: .volume, value: 6.0 / 16))
+        return Task {
+            for step in 7...10 {
+                try? await Task.sleep(for: .seconds(0.4))
+                guard !Task.isCancelled else { return }
+                level.set(level.shown.changed(to: .volume, value: Double(step) / 16, showing: true))
+            }
+        }
+    }
+
     /// `start` is when a call, a timer or a recording began, for one that goes on from the menu bar.
     func show(_ activity: PreviewActivity, song: NowPlaying, since start: Date = .now) async {
         switch activity {
@@ -204,17 +220,8 @@ struct ActivityTurns {
         case .control:
             await say(AppControl.example.alert)
         case .level:
-            // The sound turned up a few steps, as its key does.
-            let level = LevelActivity.preview
-            level.set(LevelShown(kind: .volume, value: 6.0 / 16))
-            let presses = Task {
-                for step in 7...10 {
-                    try? await Task.sleep(for: .seconds(0.4))
-                    guard !Task.isCancelled else { return }
-                    level.set(level.shown.changed(to: .volume, value: Double(step) / 16, showing: true))
-                }
-            }
-            await say(NotchAlert(kind: .level, content: .level, spoken: level.shown.spoken, seconds: 2.8))
+            let presses = Self.turnUpSound()
+            await say(NotchAlert(kind: .level, content: .level, spoken: LevelActivity.preview.shown.spoken, seconds: 2.8))
             presses.cancel()
         case .announcement:
             await announce(song)
@@ -228,9 +235,9 @@ struct ActivityTurns {
             guard !Task.isCancelled else { return }
             await say(DeviceWatch.alert(name: "AirPods Pro", model: .airpodsPro2, battery: 88))
         case .call:
-            await hold(\.call, CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: .connected(since: start)))
+            await hold(\.call, Self.call(since: start))
         case .airDrop:
-            await hold(\.airdrop, AirDropShown(id: "preview", sender: "iPhone", preview: ActivityBench.photo(), fraction: 0.35))
+            await hold(\.airdrop, Self.airDrop)
         case .timer:
             let timer = NotchTimer.State.running(until: start + 300, total: 300)
             model.timerWing = SystemActivityView.wing(for: .timer(timer), restingHeight: model.closedSize.height)

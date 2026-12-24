@@ -263,7 +263,7 @@ private struct PillShape<Content: View>: View {
 }
 
 /// What's playing: its cover, and the waveform in its colors.
-private struct NowPlayingPill: View {
+struct NowPlayingPill: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
     static let width: CGFloat = 58
 
@@ -439,7 +439,7 @@ struct MenuBarPill: View {
 /// One of Control Center's banners: glass under the menu bar, at the screen's right end, with a
 /// symbol, two lines of words in the middle, and a ring with a level in it; or the sound's or the
 /// brightness's level.
-private struct MenuBarBanner: View {
+struct MenuBarBanner: View {
     let activity: PreviewActivity
 
     @Environment(\.colorScheme) private var colorScheme
@@ -577,15 +577,20 @@ private struct MenuBarBanner: View {
 /// it darker in Dark Mode and lighter in light. Not public, so linked weakly and used only where it's
 /// there, as `FadingGlass` is; the regular glass elsewhere.
 enum BannerGlass {
-    static let glass: Glass = {
+    static let glass = make(scrim: true)
+    /// The card a pill opens to, which has none of the banner's veil.
+    static let card = make(scrim: false)
+
+    private static func make(scrim: Bool) -> Glass {
         let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
         let parts = [
             "$s7SwiftUI6_GlassV7regularACvgZ", "$s7SwiftUI6_GlassV8adaptiveyACSbF", "$s7SwiftUI6_GlassV15excludingShadowyACSbF",
             "$s7SwiftUI6_GlassV10forceScrimyACSbF",
         ]
         guard parts.allSatisfy({ dlsym(all, $0) != nil }), FadingGlass.laidOutAsGlass else { return .regular }
-        return Glass.privateRegular().privateAdaptive(false).privateExcludingShadow(true).privateScrim(true)
-    }()
+        let glass = Glass.privateRegular().privateAdaptive(false).privateExcludingShadow(true)
+        return scrim ? glass.privateScrim(true) : glass
+    }
 }
 
 /// SwiftUI's own, for `BannerGlass`, public only because a weak link needs it.
