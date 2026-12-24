@@ -13,9 +13,9 @@ import os
 /// The lyrics Music and Spotify fetch for the song they play, read from where each app keeps them
 /// on the Mac, so the notch shows the same lines, timed the same, as the app. Both apps ask their
 /// own servers for a song's lyrics as it starts, whether or not their lyrics are open, and keep the
-/// reply in a cache of their own. Nothing is sent anywhere: only those files are read. For a song the
-/// app has no lyrics for, as one it couldn't fetch them for while offline, LRCLIB's stand in (see
-/// `LyricsStore.load`). Read on macOS 27.3, with Music 1.7.3 and Spotify 1.3.14.
+/// reply in a cache of their own. Nothing is sent anywhere: only those files are read, and a song
+/// the app has no lyrics for, as one it couldn't fetch them for while offline, has none here
+/// either. Read on macOS 27.3, with Music 1.7.3 and Spotify 1.3.14.
 enum AppLyrics {
     /// Whether the app's own lyrics are the ones shown for what it plays.
     static func reads(_ app: String?) -> Bool { app == PlayerScripting.music || app == PlayerScripting.spotify }

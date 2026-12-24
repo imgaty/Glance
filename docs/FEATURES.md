@@ -74,8 +74,8 @@ Click the waveform to see the words beside the player, lit line by line as
 they're sung, and word by word in `Music` when its lyrics time each word. In
 `Music` and `Spotify` they're the app's own, timed the same, read from what the
 app keeps on the Mac. Lyrics you write yourself in `Music` show too, without
-times. For other players, and for songs the app has none for, they come from
-[LRCLIB](https://lrclib.net), and only show when they match the song.
+times. For other players they come from [LRCLIB](https://lrclib.net), and only
+show when they match the song.
 
 ### Animated covers
 

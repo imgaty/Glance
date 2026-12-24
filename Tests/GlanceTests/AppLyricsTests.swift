@@ -8,6 +8,7 @@
 import Foundation
 import QuartzCore
 import SQLite3
+import Synchronization
 import Testing
 
 @testable import Glance
@@ -746,7 +747,7 @@ struct AppLyricsTests {
             searchLate: { _, _, title, _, _ in
                 try? await Task.sleep(for: .milliseconds(300))
                 return Task.isCancelled ? nil : .plain(["\(title), fetched later"])
-            }, searchWeb: { _, _, _, _ in .unavailable })
+            })
         func play(_ title: String) {
             store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: PlayerScripting.spotify)
         }
@@ -761,49 +762,29 @@ struct AppLyricsTests {
         try await settle { store.content == .plain(["Three, fetched later"]) }
     }
 
-    @Test("A Music song with none kept shows LRCLIB's lyrics, then Music's once it keeps them")
-    @MainActor func musicStandIn() async throws {
+    @Test("A song Music or Spotify has no lyrics for shows none, and nothing of it is sent to LRCLIB", arguments: [PlayerScripting.music, PlayerScripting.spotify])
+    @MainActor func nothingSent(app: String) async throws {
+        let asked = Mutex<[String]>([])
         let store = LyricsStore(
-            searchApp: { _, _, _, _, _ in nil },
-            searchLate: { _, _, title, _, _ in
-                try? await Task.sleep(for: .milliseconds(300))
-                return Task.isCancelled ? nil : .plain(["\(title), Music's"])
-            },
-            searchWeb: { title, _, _, _ in title == "Unknown" ? nil : .plain(["\(title), LRCLIB's"]) })
-        func play(_ title: String) {
-            store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: PlayerScripting.music)
-        }
-        play("One")
-        try await settle { store.content == .plain(["One, LRCLIB's"]) }
-        try await settle { store.content == .plain(["One, Music's"]) }
-        play("Unknown")
-        try await settle { store.content == .unavailable }
-        try await settle { store.content == .plain(["Unknown, Music's"]) }
-    }
-
-    @Test("A song the app says it has none for shows LRCLIB's, and keeps them when the app says so late", arguments: [PlayerScripting.music, PlayerScripting.spotify])
-    @MainActor func standInForNone(app: String) async throws {
-        let store = LyricsStore(
-            searchApp: { _, _, title, _, _ in title == "Said Later" ? nil : .unavailable },
-            searchLate: { _, _, _, _, _ in
-                try? await Task.sleep(for: .milliseconds(100))
-                return .unavailable
-            },
-            searchWeb: { title, _, _, _ in title == "Nobody Has It" ? .unavailable : .plain(["\(title), LRCLIB's"]) })
-        func play(_ title: String) {
+            searchApp: { _, _, title, _, _ in title == "None Kept" ? nil : .unavailable },
+            searchLate: { _, _, _, _, _ in .unavailable },
+            searchWeb: { title, _, _, _ in
+                asked.withLock { $0.append(title) }
+                return .plain(["\(title), LRCLIB's"])
+            })
+        func play(_ title: String, in app: String) async throws {
             store.load(title: title, artist: "An Artist", album: "", duration: 200, composer: "A Writer", app: app)
+            try await settle { store.content != .loading }
         }
-        play("One")
-        try await settle { store.content == .plain(["One, LRCLIB's"]) }
-        play("Nobody Has It")
-        try await settle { store.content == .unavailable }
-        play("Said Later")
-        try await settle { store.content == .plain(["Said Later, LRCLIB's"]) }
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(store.content == .plain(["Said Later, LRCLIB's"]))
-        // Known from then on, with nothing asked again.
-        play("One")
-        #expect(store.content == .plain(["One, LRCLIB's"]))
+        for title in ["None Kept", "Said to Have None"] {
+            try await play(title, in: app)
+            #expect(store.content == .unavailable)
+        }
+        #expect(asked.withLock { $0 }.isEmpty)
+        // Other players' songs have only LRCLIB's.
+        try await play("In a Browser", in: "com.apple.Safari")
+        #expect(store.content == .plain(["In a Browser, LRCLIB's"]))
+        #expect(asked.withLock { $0 } == ["In a Browser"])
     }
 
     @Test("Spotify's announcement names the track without asking it anything, but not an episode, an ad or a song of the user's own")

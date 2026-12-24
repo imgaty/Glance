@@ -516,9 +516,10 @@ enum LyricsMatch {
 
 /// Finds a song's lyrics as it starts, so they're ready the moment they're shown. For Music and
 /// Spotify, they're the app's own, read from where the app keeps them (see `AppLyrics`), so the
-/// lines and their timing are the app's, and nothing is sent anywhere. For other players, and for a
-/// song the app has none for, they're from LRCLIB (lrclib.net), a free, open lyrics database: only the
-/// song's title, artist, album and length are sent, and nothing with Lyrics turned off in Settings.
+/// lines and their timing are the app's, and nothing is sent anywhere, not even for a song the app has
+/// none for (the user, 2026-12-19 and 24). For other players, they're from LRCLIB (lrclib.net), a free,
+/// open lyrics database: only the song's title, artist, album and length are sent, and nothing with
+/// Lyrics turned off in Settings.
 @MainActor
 final class LyricsStore: ObservableObject {
     static let shared = LyricsStore()
@@ -531,7 +532,7 @@ final class LyricsStore: ObservableObject {
     private let searchApp: AppSearch
     /// Looks for them after that came back with none, until there are some (see `AppLyrics.late`).
     private let searchLate: AppSearch
-    /// Looks for a song's lyrics on LRCLIB.
+    /// Looks for a song's lyrics on LRCLIB, for the players that keep none here.
     typealias WebSearch = @Sendable (_ title: String, _ artist: String, _ album: String, _ duration: Double) async -> Content?
     private let searchWeb: WebSearch
 
@@ -641,42 +642,28 @@ final class LyricsStore: ObservableObject {
             task = Task {
                 var found = await searchApp(app, songID, title, artist, duration)
                 guard !Task.isCancelled, self.track == track else { return }
-                guard found == nil || found == .unavailable else { return keep(found, for: track) }
-                // LRCLIB's stand in where the app has none for the song, or none that can be read here:
-                // Music shows a song's words from memory once it has fetched them, and lets go of the
-                // copy on disk within hours (2026-12-20: none kept for a song it was showing them for),
-                // and Spotify has none for songs LRCLIB has timed (2026-12-22, the user's).
-                let standIn = await searchWeb(title, artist, album, duration)
-                guard !Task.isCancelled, self.track == track else { return }
-                content = standIn ?? .unavailable
-                if standIn == nil { unanswered = (track, .now + Self.retryAfter) }
-                // The app may still fetch its own, as when its own lyrics are opened, so they're looked
-                // for until it does or the song changes, rather than only when the song is next
-                // reported; unless it has said there are none.
+                // None kept, as when the app couldn't fetch them offline: none to show. The app may
+                // still fetch them, as when its own lyrics are opened, so they're looked for until it
+                // does or the song changes, rather than only when the song is next reported.
                 if found == nil {
+                    content = .unavailable
                     found = await searchLate(app, songID, title, artist, duration)
                     guard !Task.isCancelled, self.track == track else { return }
-                    guard found == .unavailable else { return keep(found, for: track) }
                 }
-                if let standIn { cache[track] = standIn }
+                guard let found else { return }
+                content = found
+                cache[track] = found
             }
             return
         }
         task = Task {
-            let found = await Self.find(title: title, artist: artist, album: album, duration: duration)
+            let found = await searchWeb(title, artist, album, duration)
             guard !Task.isCancelled, self.track == track else { return }
             content = found ?? .unreachable
             // A song with no lyrics isn't asked about again; one LRCLIB was too busy to answer is,
             // after a moment.
             if let found { cache[track] = found } else { unanswered = (track, .now + Self.retryAfter) }
         }
-    }
-
-    /// The app's own, shown from now on whenever the song plays.
-    private func keep(_ found: Content?, for track: String) {
-        guard let found else { return }
-        content = found
-        cache[track] = found
     }
 
     /// A picture's song: the words Music keeps for it, timed by the word as Music sings them, once

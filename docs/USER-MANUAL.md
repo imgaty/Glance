@@ -468,10 +468,10 @@ from there instead.
 For songs playing in `Music` or `Spotify`, the lyrics are the app's own: the
 same lines, timed the same, with pauses in the singing where the app shows
 them. The app fetches them as each song starts, and Glance reads them from where
-the app keeps them on your Mac, so nothing is sent for them. For a song the app
-has no lyrics for, [LRCLIB](https://lrclib.net)'s show in their place, and with
-none there either, `No Lyrics Available`. If the app fetches its own later, they
-show as soon as it has them.
+the app keeps them on your Mac, so nothing is sent for them. A song the app has
+no lyrics for shows `No Lyrics Available`, and so does one playing offline whose
+lyrics the app hasn't fetched before. If the app fetches them later, they show
+as soon as it has them.
 
 Lyrics you write yourself in `Music`, in a song's info under `Custom Lyrics`,
 show in place of Apple's, as they do in `Music`, and so do lyrics kept in a
@@ -495,9 +495,9 @@ only as much as it has to, and goes back to its size as it leaves. The very
 longest lines are smaller from the start instead, in longer rows across the full
 width, so their words stay as large as they can. The notch stays the same size.
 
-For other players, lyrics come from LRCLIB. They're found as each song starts,
-so they're ready when you ask for them, and show only when a record matches the
-song's title, artist and length.
+For other players, lyrics come from [LRCLIB](https://lrclib.net), found as each
+song starts so they're ready when you ask for them, and show only when a record
+matches the song's title, artist and length.
 
 After the last line, who wrote the song shows, when that's known. For a song in
 your `Music` library, it's the `composer` in the song's info.
@@ -1469,11 +1469,11 @@ and a value it can't read goes back to its default.
 4. **Repeat one doesn't work in Spotify.** Update Spotify or, to keep an older
    one, allow `Accessibility` in **Settings > General > Permissions**.
 
-5. **A song has no lyrics.** LRCLIB has no timed lyrics that match it, and
-   Glance shows none rather than another song's. In `Music` or `Spotify`, the
-   app has none for it either, or hasn't fetched them, as when the song started
-   offline. Glance looks again when you show the lyrics later, so once the app
-   has them, the notch does too. If it says lyrics can't be reached, LRCLIB
+5. **A song has no lyrics.** In `Music` or `Spotify`, the app has none for it,
+   or hasn't fetched them, as when the song started offline. Glance looks again
+   when you show the lyrics later, so once the app has them, the notch does too.
+   For other players, LRCLIB has no timed lyrics that match it. Glance shows
+   none rather than another song's. If it says lyrics can't be reached, LRCLIB
    isn't answering: Glance keeps asking, and they show once it does.
 
 6. **Nothing shows for an app.** It may be turned off in
