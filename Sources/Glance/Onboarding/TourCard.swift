@@ -212,6 +212,7 @@ struct TourCard: View {
         case .sound: TourBars(allowed: !lessons.song.isUnheard, song: lessons.song)
         case .players: TourPlayers()
         case .drop: if let photo = lessons.photo { TourPhoto(file: photo, moved: lessons.dragged) }
+        case .screenshots: TourScreenshot()
         case .activities: TourActivities(round: lessons.round)
         case .ready: TourIcon(size: TourPicture.size.height)
         }

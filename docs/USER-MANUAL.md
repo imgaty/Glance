@@ -69,10 +69,10 @@ Test timers, calls and recordings change only their made-up activity.
 
 The first time Glance opens, a short tour teaches it at the notch itself, one
 thing at a time: opening it, changing songs and closing it with a swipe,
-dropping a file in the tray, and going from the player to the tray. A card under
-the notch says what to do, and the tour goes on once you've done it. What your
-Mac or your settings have no use for is left out, such as the swipes without a
-trackpad.
+dropping a file in the tray, keeping screenshots there, and going from the
+player to the tray. A card under the notch says what to do, and the tour goes on
+once you've done it. What your Mac or your settings have no use for is left out,
+such as the swipes without a trackpad.
 
 What needs a permission says why first, then macOS asks. Whatever you answer,
 the tour goes on. To change the permissions later, use

@@ -24,6 +24,16 @@ enum TourPicture {
             .strokeBorder(.white, lineWidth: line)
             .frame(width: size.width, height: size.height)
     }
+
+    /// The notch at the top of a display, on its way from closed to open, to this height.
+    static func notch(open: Double, height: CGFloat, @ViewBuilder content: () -> some View) -> some View {
+        let corner = (4 + 5 * open) * scale
+        return UnevenRoundedRectangle(bottomLeadingRadius: corner, bottomTrailingRadius: corner, style: .continuous)
+            .strokeBorder(.white, lineWidth: line)
+            .overlay(alignment: .topLeading, content: content)
+            .frame(width: max((32 + 28 * open) * scale, 0), height: max((10 + (height - 10) * open) * scale, 0))
+            .frame(width: size.width)
+    }
 }
 
 /// Glance's icon, as large as it's seen: its picture has room around it, for its shadow.
@@ -245,19 +255,73 @@ struct TourOpening: View {
 
     private func draw(_ scene: Scene) -> some View {
         let arrow = NSCursor.arrow.image, hot = NSCursor.arrow.hotSpot, scale = TourPicture.scale
-        let size = CGSize(width: (32 + 28 * scene.open) * scale, height: (10 + 26 * scene.open) * scale), corner = (4 + 5 * scene.open) * scale
         let tip = CGPoint(x: (57 + 20 * scene.away) * scale, y: (6 + 40 * scene.away) * scale)
         return ZStack(alignment: .topLeading) {
-            UnevenRoundedRectangle(bottomLeadingRadius: corner, bottomTrailingRadius: corner, style: .continuous)
-                .strokeBorder(.white, lineWidth: TourPicture.line)
-                .overlay(alignment: .topLeading) { player.opacity(min(max(scene.open * 2 - 1, 0), 1)) }
-                .frame(width: max(size.width, 0), height: max(size.height, 0))
-                .frame(width: TourPicture.size.width)
+            TourPicture.notch(open: scene.open, height: 36) { player.opacity(min(max(scene.open * 2 - 1, 0), 1)) }
             Image(nsImage: arrow)
                 .resizable()
                 .frame(width: arrow.size.width * scale, height: arrow.size.height * scale)
                 .scaleEffect(1 - (clicks ? 0.14 : 0) * scene.pressed, anchor: UnitPoint(x: hot.x / arrow.size.width, y: hot.y / arrow.size.height))
                 .offset(x: tip.x - hot.x * scale, y: tip.y - hot.y * scale)
+                .opacity(scene.seen)
+        }
+    }
+}
+
+/// A screenshot, in the corner macOS shows it in as it's taken, going up into the tray by itself.
+struct TourScreenshot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Scene {
+        var seen = 0.0
+        /// How far it's come, from the corner to the tray.
+        var gone = 0.0
+        var open = 0.0
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if reduceMotion {
+                draw(Scene(seen: 1, gone: 1, open: 1))
+            } else {
+                KeyframeAnimator(initialValue: Scene(), repeating: true) {
+                    draw($0)
+                } keyframes: { _ in
+                    KeyframeTrack(\.seen) {
+                        LinearKeyframe(0, duration: 0.35)
+                        LinearKeyframe(1, duration: 0.2)
+                        LinearKeyframe(1, duration: 2.75)
+                        LinearKeyframe(0, duration: 0.15)
+                        LinearKeyframe(0, duration: 0.75)
+                    }
+                    KeyframeTrack(\.gone) {
+                        LinearKeyframe(0, duration: 1.35)
+                        LinearKeyframe(1, duration: 0.7, timingCurve: .easeInOut)
+                        LinearKeyframe(1, duration: 2.15)
+                    }
+                    KeyframeTrack(\.open) {
+                        LinearKeyframe(0, duration: 1.35)
+                        SpringKeyframe(1, duration: 1.95, spring: Spring(response: NotchMotion.response, dampingRatio: NotchMotion.damping))
+                        SpringKeyframe(0, duration: 0.9, spring: Spring(response: NotchMotion.response, dampingRatio: 1))
+                    }
+                }
+            }
+        }
+        .frame(width: TourPicture.size.width, height: TourPicture.size.height, alignment: .top)
+        .overlay { TourPicture.outline }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(_ scene: Scene) -> some View {
+        let scale = TourPicture.scale, middle = TourPicture.size.width / 2
+        let corner = CGPoint(x: TourPicture.size.width - 18 * scale, y: TourPicture.size.height - 14.5 * scale), tray = CGPoint(x: middle, y: 13 * scale)
+        return ZStack(alignment: .topLeading) {
+            TourPicture.notch(open: scene.open, height: 26) { EmptyView() }
+            RoundedRectangle(cornerRadius: 3 * scale, style: .continuous)
+                .fill(.blue)
+                .frame(width: 22 * scale, height: 15 * scale)
+                .position(x: corner.x + (tray.x - corner.x) * scene.gone, y: corner.y + (tray.y - corner.y) * scene.gone)
                 .opacity(scene.seen)
         }
     }

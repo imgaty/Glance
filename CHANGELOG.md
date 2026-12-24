@@ -966,8 +966,9 @@
 
 - Rebuilt the welcome tour as lessons at the notch itself: a card under it says
   what to do, and the tour goes on once you've done it. It asks for each
-  permission where it's first of use, and says why. New is a page to choose
-  between the notch and the menu bar for Live Activities.
+  permission where it's first of use, and says why. New are a page to choose
+  between the notch and the menu bar for Live Activities, and one that asks for
+  the folder screenshots are saved in, so they reach the tray.
 - Added moving Glance to Applications by itself: opened from anywhere else, it
   offers to at the notch, where you drag its icon up to **Applications**.
 - Changed releases from a disk image to a zip.

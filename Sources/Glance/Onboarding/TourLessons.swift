@@ -92,7 +92,7 @@ final class TourLessons {
         case .songs, .close: open()
         case .pages where !progress.asking: open()
         case .open: invite()
-        case .sound, .players, .drop, .pages, .activities, .ready: notch?.closeAfterLesson()
+        case .sound, .players, .drop, .screenshots, .pages, .activities, .ready: notch?.closeAfterLesson()
         }
     }
 

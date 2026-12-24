@@ -24,6 +24,8 @@ enum TourStep: CaseIterable {
     case players
     /// A photo, to be dragged up into the tray.
     case drop
+    /// Screenshots going into the tray by themselves: the folder macOS saves them in.
+    case screenshots
     /// Three fingers, from the player to that photo: Accessibility.
     case pages
     /// What comes to the notch by itself, there one after another (the user, 2026-12-23: "a page on the
@@ -42,6 +44,7 @@ enum TourStep: CaseIterable {
         var barsMove = true
         var players = true
         var tray = true
+        var screenshots = true
     }
 
     static func all(_ room: Room) -> [TourStep] {
@@ -52,6 +55,7 @@ enum TourStep: CaseIterable {
             case .sound: room.barsMove
             case .players: room.players
             case .drop: room.tray
+            case .screenshots: room.tray && room.screenshots
             case .pages: room.tray && room.trackpad && room.turns
             case .open, .activities, .ready: true
             }
@@ -64,13 +68,14 @@ enum TourStep: CaseIterable {
         case .sound: [.audio]
         // Control alone: Repeat One's Accessibility has a step of its own.
         case .players: [.music, .spotifyControl]
+        case .screenshots: [.captures]
         case .pages: [.accessibility]
         case .open, .songs, .close, .drop, .activities, .ready: []
         }
     }
 
     /// Something to do once it's asked for: the rest only show what was allowed at work.
-    var hasLesson: Bool { ![.sound, .players].contains(self) }
+    var hasLesson: Bool { ![.sound, .players, .screenshots].contains(self) }
 
     /// Something to pick or turn on, with the keyboard too: a switch is gray without it.
     var takesKeyboard: Bool { [.activities, .ready].contains(self) }
@@ -82,7 +87,7 @@ extension TourStep.Room {
         return TourStep.Room(
             trackpad: hasTrackpad, skips: defaults.bool(forKey: Preferences.swipeToSkip), closes: defaults.bool(forKey: Preferences.swipeToOpen),
             turns: defaults.bool(forKey: Preferences.swipeToSwitch), barsMove: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            players: !TourWords.players.isEmpty, tray: Tray.isOn)
+            players: !TourWords.players.isEmpty, tray: Tray.isOn, screenshots: Tray.keepsScreenshots)
     }
 
     /// Whether there's a trackpad or a Magic Mouse to swipe on, as macOS lists what takes fingers.
@@ -131,6 +136,9 @@ struct TourWords: Hashable {
         case .drop:
             title = String(localized: "Drop files in the notch")
             text = String(localized: "Drag this photo up to Keep in Tray.")
+        case .screenshots:
+            title = String(localized: "Keep your screenshots")
+            text = String(localized: "To put them in the tray, Glance has to see your \(CaptureFolder.current.title) folder.")
         case .pages where asking:
             title = String(localized: "Swipe to your files")
             text =
