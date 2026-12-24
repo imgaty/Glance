@@ -96,6 +96,7 @@ struct LiveActivityPlaceTests {
             Preferences.liveActivity: MenuBarLiveActivities.nowPlayingPill, Preferences.activityAirDrop: MenuBarLiveActivities.airDrop,
             Preferences.activityScreenRecording: MenuBarLiveActivities.capture, Preferences.activityVoiceMemos: MenuBarLiveActivities.voiceMemos,
             Preferences.activityRecognition: MenuBarLiveActivities.musicRecognition, Preferences.activityShortcuts: MenuBarLiveActivities.shortcutsPill,
+            Preferences.activityControl: MenuBarLiveActivities.controlPill,
         ]
         let banners: [String: MenuBarBanners.Banner] = [
             Preferences.activityDevices: .device, Preferences.activityLowBattery: .lowBattery, Preferences.activityFocus: .focus, Preferences.activityLevels: .level,
@@ -131,7 +132,7 @@ struct LiveActivityPlaceTests {
         let none = defaults(.menuBar)
         let pills: Set<String> = [
             MenuBarLiveActivities.nowPlayingPill, MenuBarLiveActivities.capture, MenuBarLiveActivities.voiceMemos,
-            MenuBarLiveActivities.musicRecognition, MenuBarLiveActivities.shortcutsPill,
+            MenuBarLiveActivities.musicRecognition, MenuBarLiveActivities.shortcutsPill, MenuBarLiveActivities.controlPill,
         ]
         #expect(MenuBarLiveActivities.hidden(seen: ["com.example.timer"], in: none).isEmpty)
         #expect(MenuBarLiveActivities.hidden(seen: ["com.example.timer"], in: defaults(.notch)) == pills.union(["com.example.timer", MenuBarLiveActivities.airDrop]))

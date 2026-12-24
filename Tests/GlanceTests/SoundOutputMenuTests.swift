@@ -128,7 +128,7 @@ struct SoundOutputMenuTests {
             contentRect: CGRect(x: screen.visibleFrame.midX, y: screen.visibleFrame.minY + 100, width: popover.contentView.frame.width, height: popover.contentView.frame.height),
             styleMask: [.borderless], backing: .buffered, defer: false)
         panel.contentView = popover.contentView
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         panel.ignoresMouseEvents = true
         panel.orderFrontRegardless()
         defer { panel.orderOut(nil) }
@@ -191,7 +191,7 @@ struct SoundOutputMenuTests {
             })
         let window = NSWindow(contentRect: CGRect(origin: screen.visibleFrame.origin, size: popover.contentSize), styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = popover.contentView
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         window.ignoresMouseEvents = true
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }

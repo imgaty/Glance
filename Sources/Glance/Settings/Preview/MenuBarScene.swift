@@ -304,13 +304,14 @@ private struct NowPlayingPill: View {
 struct MenuBarPill: View {
     private let activity: PreviewActivity
     /// When it came in, for the times on it.
-    @State private var start = Date.now
+    @State private var start: Date
 
-    init?(_ activity: PreviewActivity) {
+    init?(_ activity: PreviewActivity, since start: Date = .now) {
         switch activity {
         case .announcement, .charging, .lowBattery, .device, .focus, .level: return nil
-        case .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut: self.activity = activity
+        case .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut, .control: self.activity = activity
         }
+        _start = State(initialValue: start)
     }
 
     /// Whether macOS has a kind in the menu bar itself.
@@ -383,6 +384,12 @@ struct MenuBarPill: View {
             } trailing: {
                 ListeningWave()
             }
+        case .control:
+            ends(width: 46) {
+                AppControlMark(size: 12, centered: false)
+            } trailing: {
+                Text(AppControl.example.apps.count.formatted()).font(Self.digits)
+            }
         case .announcement, .charging, .lowBattery, .device, .focus, .level:
             EmptyView()
         }
@@ -444,7 +451,7 @@ private struct MenuBarBanner: View {
     init?(_ activity: PreviewActivity) {
         switch activity {
         case .lowBattery, .device, .focus, .level: self.activity = activity
-        case .announcement, .charging, .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut:
+        case .announcement, .charging, .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut, .control:
             return nil
         }
     }
@@ -480,7 +487,7 @@ private struct MenuBarBanner: View {
                     .foregroundStyle(Color(.sRGB, red: 152 / 255, green: 133 / 255, blue: 1))
                     .padding(.leading, 14)
             }
-        case .announcement, .charging, .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut:
+        case .announcement, .charging, .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut, .control:
             EmptyView()
         }
     }

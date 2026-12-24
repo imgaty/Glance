@@ -67,8 +67,8 @@ final class NotchSwipes: @unchecked Sendable {
     /// the end of every swipe.
     private static let isTwentySeven = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
 
-    /// Glance itself, and not its tests: theirs would stand between the user and the Mac, holding up what
-    /// they press and swipe for as long as a test keeps it waiting (the user, 2026-12-24).
+    /// Glance itself, and not its tests: with theirs, the sound, brightness and playback keys, and swipes, would
+    /// wait for as long as a test is busy, and macOS 27.4 lists each program that hears them.
     static let isGlance = Bundle.main.bundleIdentifier == "dev.vibe.Glance"
 
     /// Taps once Accessibility is allowed; asked again as soon as it is (see `AccessibilityAccess`),

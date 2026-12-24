@@ -59,20 +59,28 @@ enum MenuBarShade {
             let pixels = context.data?.bindMemory(to: UInt8.self, capacity: part.width * part.height * 4)
         else { return nil }
         context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
-        let changes = (0...255).map { change(at: Double($0) / 255, blackText: blackText) * 255 }
-        for row in 0..<part.height {
-            let strength = strength(at: (Double(first + row) + 0.5 - above) * scale, of: size.height)
-            guard strength > 0 else { continue }
-            let line = pixels + row * part.width * 4
-            for x in 0..<part.width {
-                let point = line + x * 4
-                let light = 0.2126 * Double(point[0]) + 0.7152 * Double(point[1]) + 0.0722 * Double(point[2])
-                let change = changes[min(Int(light.rounded()), 255)] * strength
-                for channel in 0..<3 { point[channel] = UInt8(min(max(Double(point[channel]) + change, 0), 255).rounded()) }
-            }
+        shade(pixels, width: part.width, height: part.height, blackText: blackText) { row in
+            strength(at: (Double(first + row) + 0.5 - above) * scale, of: size.height)
         }
         guard let image = context.makeImage() else { return nil }
         return Band(image: image, size: CGSize(width: CGFloat(part.width) * scale, height: CGFloat(part.height) * scale), top: (CGFloat(first) - above) * scale)
+    }
+
+    /// Drawn into a part of a desktop picture, its pixels red, green, blue and alpha, by how much of it there
+    /// is at each row.
+    static func shade(_ pixels: UnsafeMutablePointer<UInt8>, width: Int, height: Int, blackText: Bool, strength: (Int) -> Double) {
+        let changes = (0...255).map { change(at: Double($0) / 255, blackText: blackText) * 255 }
+        for row in 0..<height {
+            let much = strength(row)
+            guard much > 0 else { continue }
+            let line = pixels + row * width * 4
+            for x in 0..<width {
+                let point = line + x * 4
+                let light = 0.2126 * Double(point[0]) + 0.7152 * Double(point[1]) + 0.0722 * Double(point[2])
+                let change = changes[min(Int(light.rounded()), 255)] * much
+                for channel in 0..<3 { point[channel] = UInt8(min(max(Double(point[channel]) + change, 0), 255).rounded()) }
+            }
+        }
     }
 }
 

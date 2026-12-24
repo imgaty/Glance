@@ -69,8 +69,7 @@ struct ListeningBandsTests {
         let levels = BinnedFFT(sampleRate: rate).levels(window)
         // 1 kHz is in the fourth band, 527 to 1,500 Hz.
         #expect(levels.firstIndex(of: levels.max()!) == 3)
-        try await Task.sleep(for: .milliseconds(120))
-        #expect(lock.withLock { !published.isEmpty })
+        #expect(await eventually { lock.withLock { !published.isEmpty } })
         let silence = [Float](repeating: 0, count: BinnedFFT.size)
         silence.withUnsafeBufferPointer { bands.append($0.baseAddress!, count: $0.count) }
         #expect(BinnedFFT(sampleRate: rate).levels(try #require(bands.latest())).allSatisfy { $0 == 0 })

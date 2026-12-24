@@ -39,6 +39,7 @@ struct LogFeedTests {
             ("liveactivitiesd", "Ending activity 1-2.34", [.calls]),
             ("ControlCenter", "Sorted active attributions from SystemStatus update: []", [.capture]),
             ("sharingd", "Receive StateMachine PreAccept START", [.airDrop]),
+            ("AXVisualSupportAgent", "event=diu v=1 side=agent result=added client=4711.52", [.control]),
             // The right words from another process, and other words from the right one.
             ("Finder", "Receive StateMachine PreAccept START", []),
             ("sharingd", "Something else", []),

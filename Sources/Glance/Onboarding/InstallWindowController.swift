@@ -77,7 +77,7 @@ final class InstallWindowController {
             }
             withAnimation(isStill ? nil : NotchMotion.arriveWide) { stage.isOpen = true }
             try? await Task.sleep(for: .milliseconds(300))
-            withAnimation(TourCard.motion) { card.out = true }
+            card.out = true
             say(.install)
         }
     }
@@ -104,8 +104,9 @@ final class InstallWindowController {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         if let screens { NotificationCenter.default.removeObserver(screens) }
-        withAnimation(TourCard.motion) { card.out = false }
-        try? await Task.sleep(for: .milliseconds(220))
+        let back = isStill ? 0.22 : card.back(into: closed).lands
+        card.out = false
+        try? await Task.sleep(for: .seconds(back))
         withAnimation(NotchMotion.fold) { stage.isOpen = false }
         try? await Task.sleep(for: .milliseconds(300))
         if !isStill, NSScreen.screens.first.map(NotchController.resting)?.camera != true {

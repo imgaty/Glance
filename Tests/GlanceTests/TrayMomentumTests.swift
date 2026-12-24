@@ -20,7 +20,7 @@ struct TrayMomentumTests {
     func momentumReachesTheNotch() throws {
         _ = NSApplication.shared
         let panel = NotchPanel(frame: CGRect(x: 0, y: 0, width: 300, height: 120))
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         var phases: [NSEvent.Phase] = []
         var momentum: [NSEvent.Phase] = []
         panel.onScroll = { event in

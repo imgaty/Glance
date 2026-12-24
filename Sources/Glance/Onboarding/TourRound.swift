@@ -8,15 +8,15 @@
 import SwiftUI
 
 /// Live Activities on the welcome tour's notch, made up, one after another for as long as their step is on,
-/// or in the menu bar while that's pointed at or picked. Pointed at on the card, one shows at once, and again
+/// or in the menu bar while that's picked. Pointed at on the card, one shows at once, and again
 /// and again until the pointer leaves it.
 @MainActor
 final class TourRound: ObservableObject {
-    /// The one that shows, or on its way there.
+    /// The one that shows, and when it came.
     @Published private(set) var shown: PreviewActivity?
+    private var since = Date.now
     private(set) var inMenuBar = false
-    /// Has the menu bar show one, or none; a test's own shows it elsewhere.
-    var menuBar: (PreviewActivity?) -> Void = TourMenuBar().show
+    var menuBar: MenuBar
     private var turns: ActivityTurns?
     private var song: NowPlaying?
     private var pointed: PreviewActivity?
@@ -30,6 +30,13 @@ final class TourRound: ObservableObject {
         .voiceMemo, .stopwatch, .recognition, .shortcut,
     ]
 
+    /// Has the menu bar show one since a time, or none until the next, or none for good. A test's own does it
+    /// elsewhere.
+    struct MenuBar {
+        var show: (PreviewActivity?, Date) -> Void
+        var end: () -> Void
+    }
+
     /// Long enough to see what it is, one after the other.
     private let holds: Double
     private let rests: Double
@@ -37,9 +44,12 @@ final class TourRound: ObservableObject {
     init(holds: Double = 2.8, rests: Double = 0.35) {
         self.holds = holds
         self.rests = rests
+        let bar = TourMenuBar()
+        menuBar = MenuBar(show: bar.show, end: bar.end)
     }
 
     func play(on model: NotchModel, song: NowPlaying, inMenuBar: Bool = false) {
+        MenuBarLiveActivities.shared.tour(true)
         guard turns?.model !== model || task == nil else { return move(toMenuBar: inMenuBar) }
         self.inMenuBar = inMenuBar
         // Do Not Disturb, whose moon stands for every Focus on the card.
@@ -47,28 +57,38 @@ final class TourRound: ObservableObject {
         (turns, self.song) = (ActivityTurns(model: model, rests: rests, holds: holds, width: 460, focus: focus.alert(kind: .focus)), song)
         // The AirPods turn in 3D: read before it's their turn.
         Task { _ = await DeviceTurn.prepare(.airpodsPro2) }
-        go(on: shown ?? Self.activities[0])
+        go(on: fitting(from: shown ?? Self.activities[0]))
     }
 
     func stop() {
         guard let turns else { return }
+        MenuBarLiveActivities.shared.tour(false)
         task?.cancel()
         (task, self.turns, pointed) = (nil, nil, nil)
-        clear(turns)
+        if inMenuBar { menuBar.end() }
+        clearNotch(turns)
         shown = nil
     }
 
-    /// Over to the menu bar or back to the notch, at once, with the one that shows.
+    /// Over to the menu bar or back to the notch, at once, with the one that shows, which goes on from the time
+    /// it's at.
     private func move(toMenuBar: Bool) {
         guard toMenuBar != inMenuBar, let turns else { return }
         task?.cancel()
-        clear(turns)
+        toMenuBar ? clearNotch(turns) : menuBar.end()
         inMenuBar = toMenuBar
-        go(on: shown ?? Self.activities[0])
+        let one = fitting(from: shown ?? Self.activities[0])
+        go(on: one, since: one == shown ? since : nil)
     }
 
     /// Whether one shows where they do now: some macOS only announces, under the menu bar.
     private func fits(_ activity: PreviewActivity) -> Bool { !inMenuBar || MenuBarPill.has(activity) }
+
+    /// The first that does, from one on, or after it.
+    private func fitting(from one: PreviewActivity, after: Int = 0) -> PreviewActivity {
+        let all = Self.activities, place = (all.firstIndex(of: one) ?? 0) + after
+        return all.indices.lazy.map { all[(place + $0) % all.count] }.first { fits($0) } ?? one
+    }
 
     /// The pointer came onto a kind on the card, or left it.
     func point(at activity: PreviewActivity, _ isOn: Bool) {
@@ -79,34 +99,33 @@ final class TourRound: ObservableObject {
         pointed = activity
         guard activity != shown, fits(activity), let turns else { return }
         task?.cancel()
-        clear(turns)
+        inMenuBar ? menuBar.show(nil, .now) : clearNotch(turns)
         go(on: activity)
     }
 
-    private func go(on first: PreviewActivity) {
+    private func go(on first: PreviewActivity, since start: Date? = nil) {
         task?.cancel()
         task = Task { [weak self] in
-            var place = Self.activities.firstIndex(of: first) ?? 0
+            var one = first, start = start
             while let self, let turns = self.turns, let song = self.song, !Task.isCancelled {
-                while !self.fits(Self.activities[place]) { place = (place + 1) % Self.activities.count }
                 // A call coming in, or a timer that's done, isn't made up, and has the notch first; nor does one
                 // come while it's open.
                 while !self.inMenuBar, self.isTaken(turns.model) {
                     try? await Task.sleep(for: .seconds(0.3))
                     guard !Task.isCancelled else { return }
                 }
-                self.shown = Self.activities[place]
+                (self.shown, self.since, start) = (one, start ?? .now, nil)
                 if self.inMenuBar {
-                    self.menuBar(Self.activities[place])
+                    self.menuBar.show(one, self.since)
                     try? await Task.sleep(for: .seconds(self.holds))
                     guard !Task.isCancelled else { return }
-                    self.menuBar(nil)
+                    self.menuBar.show(nil, .now)
                 } else {
-                    await turns.show(Self.activities[place], song: song)
+                    await turns.show(one, song: song, since: self.since)
                 }
                 try? await Task.sleep(for: .seconds(self.rests))
                 guard !Task.isCancelled else { return }
-                if self.pointed == nil { place = (place + 1) % Self.activities.count }
+                if self.pointed == nil { one = self.fitting(from: one, after: 1) }
             }
         }
     }
@@ -116,8 +135,5 @@ final class TourRound: ObservableObject {
     /// Whether an announcement can be one of these.
     private static func says(_ alert: NotchAlert) -> Bool { !alert.stays && ![.incomingCall, .timerDone, .alarm].contains(alert.kind) }
 
-    private func clear(_ turns: ActivityTurns) {
-        if inMenuBar { menuBar(nil) }
-        turns.clear(alert: turns.model.alert.map(Self.says) ?? true)
-    }
+    private func clearNotch(_ turns: ActivityTurns) { turns.clear(alert: turns.model.alert.map(Self.says) ?? true) }
 }

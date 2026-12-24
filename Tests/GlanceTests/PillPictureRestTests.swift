@@ -26,6 +26,9 @@ struct PillPictureRestTests {
         // A picture that couldn't be read is never taken for the one before.
         #expect(PillPicture.pause(after: nil, last: nil) == PillPicture.every)
         #expect(PillPicture.rest >= .seconds(10))
+        // The wallpaper alone shows in no pill, so a window's shadow on it is followed sooner.
+        #expect(PillPicture.pause(after: wallpaper, last: wallpaper, rest: PillPicture.wallpaperRest) == .seconds(1))
+        #expect(PillPicture.pause(after: moved, last: wallpaper, rest: PillPicture.wallpaperRest) == PillPicture.every)
     }
 
     /// The user, 2026-12-21: recording part of the screen, "it was showing a black square".

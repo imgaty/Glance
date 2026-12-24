@@ -151,6 +151,14 @@ enum NotchSpace {
         return copyFocused(calls.connection())?.takeRetainedValue() as String? ?? NSScreen.main?.notchID
     }
 
+    /// Puts a display in focus, as a click on a window there does. Every question macOS asks comes up on the
+    /// one in focus (read in AppKit on 27.4: an alert is centered on the display whose menu bar is lit), and a
+    /// panel that's on every desktop leaves that wherever it was.
+    static func focus(on display: String) {
+        guard NSScreen.screensHaveSeparateSpaces, focusedDisplay() != display, let calls, let setFocused, let eventTime else { return }
+        setFocused(calls.connection(), display as CFString, eventTime())
+    }
+
     private static func displayOfFrontWindow() -> String? {
         guard let app = NSWorkspace.shared.frontmostApplication?.processIdentifier,
             let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
@@ -196,6 +204,16 @@ enum NotchSpace {
     private static let copyFocused: CopyFocused? = {
         guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return nil }
         return dlsym(skyLight, "SLSCopyActiveMenuBarDisplayIdentifier").map { unsafeBitCast($0, to: CopyFocused.self) }
+    }()
+
+    private typealias SetFocused = @convention(c) (Int32, CFString, UInt64) -> Void
+    private typealias EventTime = @convention(c) () -> UInt64
+    private static let (setFocused, eventTime): (SetFocused?, EventTime?) = {
+        guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return (nil, nil) }
+        return (
+            dlsym(skyLight, "SLSSetActiveMenuBarDisplayIdentifier").map { unsafeBitCast($0, to: SetFocused.self) },
+            dlsym(skyLight, "SLSCurrentEventTimestamp").map { unsafeBitCast($0, to: EventTime.self) }
+        )
     }()
 
     private typealias IsAnimating = @convention(c) (Int32, CFString) -> Bool

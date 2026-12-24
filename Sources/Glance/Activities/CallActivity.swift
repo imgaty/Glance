@@ -1398,6 +1398,8 @@ final class CallWatch: ObservableObject {
     private var since: Date?
     /// When a call in another app started: by its own time, where it shows one, as Discord does.
     private var clock = CallClock()
+    /// When Glance opened, until a call that was already going on has been looked up.
+    private var opened: Date?
     private var watch: Timer?
     private var minuteTimer: Timer?
     private var showing: CallShown?
@@ -1415,6 +1417,7 @@ final class CallWatch: ObservableObject {
             self?.refresh()
         }
         CallLiveActivity.shared.start()
+        opened = .now
         // Once a second: which calling app has the microphone, asked off the notch's thread.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -1430,6 +1433,24 @@ final class CallWatch: ObservableObject {
         RunLoop.main.add(timer, forMode: .common)
         watch = timer
         CallBanners.shared.follow()
+        refresh()
+    }
+
+    /// A call already going on as Glance opens began before it: macOS's log says when, wherever its app shows no
+    /// time Glance can read.
+    private func findStart(of app: CallAudio.App) {
+        guard let opened else { return }
+        self.opened = nil
+        guard Date.now.timeIntervalSince(opened) < 15 else { return }
+        Task.detached(priority: .utility) { [weak self] in
+            guard let start = MicrophoneLog.start(of: app.bundle) else { return }
+            await self?.began(start)
+        }
+    }
+
+    private func began(_ start: Date) {
+        guard microphone != nil else { return }
+        clock.began(start)
         refresh()
     }
 
@@ -1487,6 +1508,7 @@ final class CallWatch: ObservableObject {
             let isDiscord = microphone.bundle.hasPrefix(DiscordCall.bundle)
             let discord = isDiscord ? DiscordCall.shared.read() : nil
             if let name = discord?.name { who = name }
+            findStart(of: microphone)
             guard let started = clock.going(shown: discord?.elapsed, at: .now, waitsForTime: isDiscord) else { return }
             show(
                 CallShown(
@@ -1677,6 +1699,9 @@ struct CallClock: Equatable {
         if waitsForTime, now.timeIntervalSince(heard) < Self.wait { return nil }
         return heard
     }
+
+    /// It's known to have begun earlier than it was first heard.
+    mutating func began(_ date: Date) { heard = min(heard ?? date, date) }
 
     private mutating func read(_ seconds: Int, at now: Date) {
         let reading = Span(seconds: seconds, at: now)

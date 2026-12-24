@@ -29,8 +29,14 @@ import os
 /// bar is hidden until the pointer brings it down over the app, and a cover could only show the app
 /// through it, or a video call's frames late. A game in full screen, under the share's cover through a
 /// call, was a corner of it drawn late, pictured five times a second, and the Mac lagged (2026-12-20).
-/// The camera, or anything else, leaves the pill as it is. Without Screen Recording or Accessibility
-/// nothing is covered, and the share is left to the pill alone (see `ScreenSharingWatch`).
+/// The camera, or anything else, leaves the pill as it is.
+///
+/// None of it needs the user to allow anything. With Accessibility the pill is asked for by name; without
+/// it, it's found in a still of the menu bar. With Screen Recording the cover shows what the screen does
+/// behind the pill; without it, the wallpaper there, shaded as macOS shades it (see `MenuBarStill`), which
+/// any app may picture. Only where that isn't what's there, as with the menu bar's background shown, or
+/// before macOS 27, does a cover need them, and until then the share is left to the pill alone (see
+/// `ScreenSharingWatch`).
 ///
 /// The microphone's pill fades in about 70 ms after Control Center lists the microphone (see
 /// `SensorAttributions`; measured 2026-12-13 from stills of the menu bar), so its cover goes up as
@@ -95,6 +101,21 @@ final class SharingPillCover {
     nonisolated static let handedOverKey = "relaunchCoveredPills"
     /// How long the new copy covers them by what was handed over, by when it has heard for itself.
     nonisolated static let handedOverFor: TimeInterval = 15
+
+    /// The welcome tour is open, with Live Activities to show in the notch: every display's pill is covered
+    /// while the screen's shared, as after it, though the tour's notch shows its own song and no share. The
+    /// tour asks where they show, and macOS's still there with the notch picked looked broken (the user,
+    /// 2026-12-24: "other ones are showing even if on the notch").
+    private var touring = false
+
+    func tour(_ covers: Bool) {
+        // Its tests, run by another app, leave the menu bar's pills be.
+        guard covers != touring, NotchSwipes.isGlance else { return }
+        observe()
+        touring = covers
+        Self.log.notice("The welcome tour \(covers ? "covers" : "leaves", privacy: .public) the share's pill")
+        watch(now: true)
+    }
 
     /// A display's notch shows the share, or no longer does.
     func notch(_ notch: ObjectIdentifier, on display: CGDirectDisplayID, shows: Bool) {
@@ -173,6 +194,7 @@ final class SharingPillCover {
             HandedOver(pills: shown.filter { covers[$0.key]?.isClosed == false }).save()
         }
         notches = SharingNotches()
+        touring = false
         unfollow()
         watching?.cancel()
         watching = nil
@@ -222,15 +244,20 @@ final class SharingPillCover {
             othersScreen: attributions.contains { $0.kind == SensorAttributions.screen && !own.contains($0.bundle) })
     }
 
-    /// Whether a pill can be covered at all: found by Accessibility, and what's behind it pictured with
-    /// Screen Recording.
-    nonisolated static var isAllowed: Bool { AXIsProcessTrusted() && ScreenCapture.isAllowed }
+    /// Whether a pill can be covered at all: found, and what's behind it pictured.
+    nonisolated static var isAllowed: Bool { finds && pictures }
 
-    /// Asks macOS, once, for the Screen Recording a cover needs, as there's a pill to cover. Not without
-    /// Accessibility, as it couldn't be found; nor over the welcome tour; nor with an app in full screen
-    /// on every display, whose menu bar is hidden.
+    /// By Accessibility, or in a still of the menu bar.
+    nonisolated private static var finds: Bool { AXIsProcessTrusted() || MenuBarStill.isAvailable }
+
+    /// With Screen Recording, or from the wallpaper, where the menu bar stands on nothing else.
+    nonisolated private static var pictures: Bool { ScreenCapture.isAllowed || MenuBarStill.isAvailable && MenuBarStill.isClear }
+
+    /// Asks macOS, once, for the Screen Recording a cover needs, as there's a pill to cover and no other
+    /// way to picture what's behind it. Not where the pill couldn't be found; nor over the welcome tour;
+    /// nor with an app in full screen on every display, whose menu bar is hidden.
     static func askToCover() {
-        guard AXIsProcessTrusted(), !ScreenCapture.isAllowed, !OnboardingWindowController.isOpen else { return }
+        guard finds, !pictures, !OnboardingWindowController.isOpen else { return }
         guard !Set(NSScreen.screens.compactMap(\.displayNumber)).subtracting(fullScreenDisplays()).isEmpty else { return }
         ScreenCapture.askOnce()
     }
@@ -367,9 +394,9 @@ final class SharingPillCover {
 
     // MARK: Covering
 
-    /// Whether the menu bars are looked at: while a notch shows the share, a cover's up, or the
-    /// microphone records with its pill to be covered.
-    private var active: Bool { !notches.displays.isEmpty || !covers.isEmpty || (following && capture.microphone) }
+    /// Whether the menu bars are looked at: while a notch shows the share, a cover's up, the microphone
+    /// records with its pill to be covered, or the welcome tour is open.
+    private var active: Bool { touring || !notches.displays.isEmpty || !covers.isEmpty || (following && capture.microphone) }
 
     /// Looks for the pills while anything's to be covered or a cover's up, every half second, or every
     /// tenth while a cover waits for its pill to come or go; `now` looks at once.
@@ -404,7 +431,7 @@ final class SharingPillCover {
             shown[display] = nil
         }
         guard allowed else {
-            for cover in covers.values { cover.close("no Accessibility or Screen Recording") }
+            for cover in covers.values { cover.close("it can't be found or pictured any more") }
             covers = [:]
             return false
         }
@@ -417,7 +444,7 @@ final class SharingPillCover {
             let pill = Self.pill(on: bounds, among: bars.compactMap(\.pill))
             let full = fullScreen.contains(display)
             let mic = microphone && !full
-            let share = Self.coversShare(notchShows: notches.displays.contains(display), fullScreen: full)
+            let share = Self.coversShare(notchShows: touring || notches.displays.contains(display), fullScreen: full)
             let look = Look(
                 pill: pill,
                 covered: pill.map {
@@ -482,8 +509,9 @@ final class SharingPillCover {
         var screen: Bool { symbols.contains(SharingPillCover.screenSymbol) }
     }
 
-    /// A display's menu bar, as MenuBarAgent tells Accessibility: where it is, where its status items
-    /// begin, the pill left out, and its pill. A display can have two, with the same items.
+    /// A display's menu bar, as MenuBarAgent tells Accessibility, or as it's drawn (see `MenuBarStill`):
+    /// where it is, where its status items begin, the pill left out, and its pill. A display can have two,
+    /// with the same items.
     struct Bar: Equatable {
         let frame: CGRect
         let itemsStart: CGFloat?
@@ -502,19 +530,22 @@ final class SharingPillCover {
 
     /// Where a display's pill comes as it's made: its covered place is 7 to 56 points left of the status
     /// items, 46 wide with its outline (read 2026-12-13 on both displays, menu bars 30 and 33 tall), so
-    /// that and a few points more to its left, for a wider one, the menu bar's height.
+    /// that and a few points more to its left, for a wider one, the menu bar's height but for its last
+    /// point, where a window right under it has the line round it.
     nonisolated static func expected(on display: CGRect, among bars: [Bar]) -> CGRect? {
         guard let bar = bars.first(where: { $0.itemsStart != nil && display.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }),
             let start = bar.itemsStart
         else { return nil }
-        return CGRect(x: start - 62, y: bar.frame.minY, width: 56, height: bar.frame.height).intersection(display)
+        return CGRect(x: start - 62, y: bar.frame.minY, width: 56, height: bar.frame.height - 1).intersection(display)
     }
 
-    /// Every display's pills, as MenuBarAgent tells Accessibility.
+    /// Every display's pills.
     nonisolated static func pills() -> [Pill] { bars().compactMap(\.pill) }
 
     /// Every display's menu bar: one Accessibility window each, two for a display with a full-screen app.
+    /// Without Accessibility, from a still of each.
     nonisolated static func bars() -> [Bar] {
+        guard AXIsProcessTrusted() else { return MenuBarStill.isAvailable ? MenuBarStill.bars() : [] }
         guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgent).first else { return [] }
         let app = AXUIElementCreateApplication(agent.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 0.3)
@@ -735,7 +766,8 @@ final class PillCover {
 /// as soon as one's wanted and again as the place changes.
 /// Still pictures, never a stream: macOS shows a screen being captured in this very pill for as long
 /// as an app streams the screen (see `BannerCover`'s `Mirror`), so a stream would light the pill it
-/// covers, and keep it lit once what it covered had gone. A still opens no such session.
+/// covers, and keep it lit once what it covered had gone. A still opens no such session. Without Screen
+/// Recording it's the wallpaper alone that's pictured (see `MenuBarStill`), which macOS doesn't count.
 final class PillPicture: @unchecked Sendable {
     let display: CGDirectDisplayID
     let bounds: CGRect
@@ -756,10 +788,13 @@ final class PillPicture: @unchecked Sendable {
     /// camera. Five a second, over two displays' pills through a call, kept macOS's privacy indicator
     /// service busy with a whole core, and the Mac lagged (2026-12-20).
     static let rest: Duration = .seconds(10)
+    /// And between two of the wallpaper alone, which show nowhere and take 5 ms: a window's shadow on the
+    /// menu bar comes and goes with it.
+    static let wallpaperRest: Duration = .seconds(1)
 
     /// How long after a picture begins till the next is taken: soon, or a while once it's the same as
     /// the one before.
-    static func pause(after picture: Data?, last: Data?) -> Duration {
+    static func pause(after picture: Data?, last: Data?, rest: Duration = PillPicture.rest) -> Duration {
         picture != nil && picture == last ? rest : every
     }
     /// Pictures that may fail in a row, the last one staying meanwhile, before the cover gives up.
@@ -773,6 +808,13 @@ final class PillPicture: @unchecked Sendable {
     }
 
     func start(content known: SCShareableContent?) async {
+        guard ScreenCapture.isAllowed else {
+            let bounds = self.bounds
+            return await keep(rest: Self.wallpaperRest) { area in
+                guard let image = MenuBarStill.behind(area, on: bounds) else { throw CocoaError(.featureUnsupported) }
+                return image
+            }
+        }
         var content = known.flatMap { SharingPillCover.isCurrent($0, on: bounds) ? $0 : nil }
         if content == nil {
             do {
@@ -794,12 +836,7 @@ final class PillPicture: @unchecked Sendable {
         configuration.showsCursor = false
         configuration.ignoreShadows = false
         configuration.dynamicRange = .sdr
-        var failedInARow = 0
-        var last: Data?
-        while let area = lock.withLock({ stopped ? nil : self.area }) {
-            let began = ContinuousClock.now
-            var pause = Self.every
-            lock.withLock { awake = false }
+        await keep(rest: Self.rest) { [bounds, scale] area in
             let over = Set(BannerCover.over(area, among: BannerCover.shownWindows()).map(\.id))
             if over != leftOut {
                 if !over.isSubset(of: known.windows.map(\.windowID)), let fresh = try? await BannerCover.askContent() { known = fresh }
@@ -809,9 +846,22 @@ final class PillPicture: @unchecked Sendable {
             configuration.sourceRect = area.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
             configuration.width = Int((area.width * scale).rounded())
             configuration.height = Int((area.height * scale).rounded())
+            let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: configuration)
+            guard let image = output.sdrImage else { throw CocoaError(.featureUnsupported) }
+            return image
+        }
+    }
+
+    /// One picture after another of where it's to be, each shown as it's taken, till it's stopped.
+    private func keep(rest: Duration, _ take: (CGRect) async throws -> CGImage) async {
+        var failedInARow = 0
+        var last: Data?
+        while let area = lock.withLock({ stopped ? nil : self.area }) {
+            let began = ContinuousClock.now
+            var pause = Self.every
+            lock.withLock { awake = false }
             do {
-                let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: configuration)
-                guard let image = output.sdrImage else { throw CocoaError(.featureUnsupported) }
+                let image = try await take(area)
                 let wanted: Bool = lock.withLock {
                     guard !stopped else { return false }
                     pictures += 1
@@ -819,7 +869,7 @@ final class PillPicture: @unchecked Sendable {
                 }
                 if wanted { show?(image, area) }
                 let data = image.dataProvider?.data as Data?
-                pause = Self.pause(after: data, last: last)
+                pause = Self.pause(after: data, last: last, rest: rest)
                 last = data
                 failedInARow = 0
             } catch {

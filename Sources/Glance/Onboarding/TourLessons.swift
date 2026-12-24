@@ -7,6 +7,7 @@
 
 import AppKit
 import Combine
+import SwiftUI
 
 /// Has each step of the welcome tour done at the notch: opens or closes it for the step, hears what's done
 /// on it, and goes on from there by itself.
@@ -33,9 +34,6 @@ final class TourLessons {
     private static let folder = FileManager.default.temporaryDirectory.appending(path: "Glance Tour")
     /// The Live Activities, one after another.
     let round = TourRound()
-    /// The place for them the pointer is on, on the card.
-    private var pointed: LiveActivityPlace?
-    private var pointing: Task<Void, Never>?
     /// What the tray has kept it as, remembered should Glance quit before the tour ends.
     private var kept: Set<UUID> {
         get { Set((UserDefaults.standard.stringArray(forKey: Self.keptKey) ?? []).compactMap(UUID.init)) }
@@ -68,6 +66,9 @@ final class TourLessons {
             // Once it's open, or shut: it's told just before.
             Task { self?.turned(open: open) }
         }.store(in: &watches)
+        notch.model.$lyrics.dropFirst().sink { [weak self] on in
+            Task { if on, self?.progress.step == .lyrics { self?.did() } }
+        }.store(in: &watches)
         Tray.shared.$items.dropFirst().sink { [weak self] items in Task { self?.look(in: items) } }.store(in: &watches)
         if !steps.isEmpty { ready() }
     }
@@ -83,45 +84,30 @@ final class TourLessons {
     private func ready() {
         next?.cancel()
         hops?.cancel()
-        pointing?.cancel()
-        pointed = nil
         // With none to be shown there, its song doesn't come back to it either.
         notch?.rehearses = progress.step == .activities || progress.step == .ready && LiveActivityPlace.current() == .menuBar
         if progress.step == .activities { playActivities() } else { round.stop() }
+        if notch?.model.lyrics == true { withAnimation(ToolMotion.open) { notch?.model.lyrics = false } }
         switch progress.step {
-        case .songs, .close: open()
+        case .songs, .close, .lyrics: open()
         case .pages where !progress.asking: open()
         case .open: invite()
         case .sound, .players, .drop, .screenshots, .pages, .activities, .ready: notch?.closeAfterLesson()
         }
     }
 
-    /// Where they're pointed at, or else where they're set to show.
+    /// Where they're set to show.
     private func playActivities() {
         guard progress.step == .activities, let notch else { return }
-        round.play(on: notch.model, song: song, inMenuBar: (pointed ?? .current()) == .menuBar)
+        round.play(on: notch.model, song: song, inMenuBar: LiveActivityPlace.current() == .menuBar)
     }
 
-    /// The pointer came onto one of their two places on the card, or left it: they go there to be seen, and
-    /// back.
-    func point(at place: LiveActivityPlace, _ isOn: Bool) {
-        if isOn { pointed = place } else if pointed == place { pointed = nil }
-        pointing?.cancel()
-        pointing = Task {
-            // Not for one only passed over on the way to the other.
-            try? await Task.sleep(for: .seconds(0.12))
-            guard !Task.isCancelled else { return }
-            playActivities()
-        }
-    }
-
-    /// Picked: in the notch, or left to macOS in the menu bar.
+    /// In the notch, or left to macOS in the menu bar: they go there to be seen, and the step stays, to try
+    /// the other.
     func choose(_ place: LiveActivityPlace) {
         LiveActivityPlace.turn(on: place != .menuBar)
-        pointing?.cancel()
-        pointed = nil
         playActivities()
-        did()
+        say()
     }
 
     private func open(after wait: Double = 0) {
@@ -169,8 +155,8 @@ final class TourLessons {
     func end() {
         next?.cancel()
         hops?.cancel()
-        pointing?.cancel()
         round.stop()
+        notch?.model.lyrics = false
         watches = []
         notch?.made = nil
         steps = []
@@ -187,13 +173,15 @@ final class TourLessons {
     // MARK: What's done at the notch
 
     /// How long what was done stays in sight before the next step.
-    private static let look = 1.3
+    private static let look = 0.7
+    /// The words take a moment to come, and to be read.
+    private static let reading = 3.2
 
     private func did() {
         guard !progress.done else { return }
         hops?.cancel()
         (progress.done, progress.missed) = (true, false)
-        goOn(after: Self.look)
+        goOn(after: progress.step == .lyrics ? Self.reading : Self.look)
     }
 
     private func turned(open isOpen: Bool) {
@@ -202,8 +190,8 @@ final class TourLessons {
         case .open where isOpen: did()
         case .close where !isOpen: did()
         // Closed before the lesson was done in it.
-        case .songs where !isOpen, .pages where !isOpen && !progress.asking:
-            if !progress.done { open(after: 0.7) }
+        case .songs where !isOpen, .lyrics where !isOpen, .pages where !isOpen && !progress.asking:
+            if !progress.done { open(after: 0.25) }
         default: break
         }
     }
@@ -268,7 +256,9 @@ final class TourLessons {
 
     /// Read out by VoiceOver, which stays wherever it was.
     private func say() {
-        let words = TourWords(progress.step, asking: progress.asking, allowed: progress.access.read(permissions, .accessibility) == .granted)
+        let words = TourWords(
+            progress.step, asking: progress.asking, allowed: progress.access.read(permissions, .accessibility) == .granted,
+            inMenuBar: LiveActivityPlace.current() == .menuBar)
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: "\(words.title). \(words.text)", .priority: NSAccessibilityPriorityLevel.high.rawValue])

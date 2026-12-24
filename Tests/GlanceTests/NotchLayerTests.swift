@@ -22,7 +22,7 @@ struct NotchLayerTests {
         _ = NSApplication.shared
         let panel = NotchPanel(frame: CGRect(x: 300, y: 300, width: 40, height: 20))
         // Behind the wallpaper, out of the way.
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         defer { panel.close() }
         for _ in 0..<2 {
             panel.orderFrontRegardless()

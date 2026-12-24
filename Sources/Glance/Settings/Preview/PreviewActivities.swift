@@ -11,7 +11,7 @@ import SwiftUI
 /// What the picture on the Live Activities page shows besides what's playing, in the order of the
 /// page's switches: each turned on there, made up, one after another.
 enum PreviewActivity: CaseIterable {
-    case announcement, charging, lowBattery, device, call, airDrop, screenRecording, screenSharing, voiceMemo, timer, stopwatch, alarm, focus, level, recognition, shortcut
+    case announcement, charging, lowBattery, device, call, airDrop, screenRecording, screenSharing, voiceMemo, timer, stopwatch, alarm, focus, level, recognition, shortcut, control
 
     private var key: String {
         switch self {
@@ -31,6 +31,7 @@ enum PreviewActivity: CaseIterable {
         case .level: Preferences.activityLevels
         case .recognition: Preferences.activityRecognition
         case .shortcut: Preferences.activityShortcuts
+        case .control: Preferences.activityControl
         }
     }
 
@@ -44,6 +45,7 @@ enum PreviewActivity: CaseIterable {
             case .announcement: on(activity.key) && on(Preferences.liveActivity)
             case .charging, .lowBattery: on(activity.key) && hasBattery
             case .device, .call, .airDrop, .timer, .stopwatch, .screenRecording, .screenSharing, .voiceMemo, .alarm, .focus, .level, .recognition, .shortcut: on(activity.key)
+            case .control: on(activity.key) && AppControl.isTold
             }
         }
     }
@@ -67,7 +69,7 @@ struct PreviewTurn: Equatable {
             guard activity == .announcement else { return !inNotch.contains(activity) }
             return place == .menuBar || defaults.object(forKey: Preferences.liveActivity) as? Bool == false
         }
-        let all = (chosen ?? PreviewActivity.allCases.filter { hasBattery || ![.charging, .lowBattery].contains($0) })
+        let all = (chosen ?? PreviewActivity.allCases.filter { (hasBattery || ![.charging, .lowBattery].contains($0)) && ($0 != .control || AppControl.isTold) })
         let notch = all.filter { !showsInMenuBar($0) && (chosen != nil || inNotch.contains($0)) }
         var menuBar: [PreviewActivity] = []
         for activity in all.filter(showsInMenuBar) {
@@ -194,10 +196,13 @@ struct ActivityTurns {
         }
     }
 
-    func show(_ activity: PreviewActivity, song: NowPlaying) async {
+    /// `start` is when a call, a timer or a recording began, for one that goes on from the menu bar.
+    func show(_ activity: PreviewActivity, song: NowPlaying, since start: Date = .now) async {
         switch activity {
         case .focus:
             await say(focus ?? ActivityBench.focus())
+        case .control:
+            await say(AppControl.example.alert)
         case .level:
             // The sound turned up a few steps, as its key does.
             let level = LevelActivity.preview
@@ -223,26 +228,30 @@ struct ActivityTurns {
             guard !Task.isCancelled else { return }
             await say(DeviceWatch.alert(name: "AirPods Pro", model: .airpodsPro2, battery: 88))
         case .call:
-            await hold(\.call, CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: .connected(since: .now)))
+            await hold(\.call, CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: .connected(since: start)))
         case .airDrop:
             await hold(\.airdrop, AirDropShown(id: "preview", sender: "iPhone", preview: ActivityBench.photo(), fraction: 0.35))
         case .timer:
-            let timer = NotchTimer.State.running(until: .now + 300, total: 300)
+            let timer = NotchTimer.State.running(until: start + 300, total: 300)
             model.timerWing = SystemActivityView.wing(for: .timer(timer), restingHeight: model.closedSize.height)
             await hold(\.timer, timer)
         case .stopwatch:
-            let stopwatch = Stopwatch.running(since: .now)
+            let stopwatch = Stopwatch.running(since: start)
             model.timerWing = SystemActivityView.wing(for: .stopwatch(stopwatch), restingHeight: model.closedSize.height)
             await hold(\.stopwatch, stopwatch)
         case .screenRecording:
-            await hold(\.screenRecording, ScreenRecording.recording(since: .now))
+            await hold(\.screenRecording, ScreenRecording.recording(since: start))
         case .screenSharing:
             await hold(\.screenSharing, ActivityBench.sharingFixture)
         case .shortcut:
             await hold(\.shortcut, ShortcutShown(run: .fixture()))
         case .recognition:
+            // Its bars move with the song itself, as they do with what it hears.
+            let levels = MusicRecognitionActivity.shared.levels, wasMadeUp = levels.madeUp
+            let hears = levels.hear(PicturedSound(sound: song.sound, start: Date.now.timeIntervalSinceReferenceDate - 20))
             model.recognitionIdentity = UUID()
             await hold(\.recognition, MusicRecognitionActivity.State.recognizing)
+            if hears { levels.stopHearing(madeUp: wasMadeUp) }
         case .alarm:
             // Ringing, as it comes in: the tall alert over everything, as the iPhone's Clock shows it.
             let alarm = ActivityBench.alarmFixture()
@@ -256,7 +265,7 @@ struct ActivityTurns {
                 RecordingLevels.shared.madeUp = true
                 RecordingLevels.shared.start()
             }
-            await hold(\.voiceMemo, VoiceMemo.recording(since: .now))
+            await hold(\.voiceMemo, VoiceMemo.recording(since: start))
             if madeUp, VoiceMemoWatch.shared.memo == nil { RecordingLevels.shared.stop() }
         }
     }
@@ -291,7 +300,7 @@ struct ActivityTurns {
     private func say(_ alert: NotchAlert) async {
         let model = model
         let wing = SystemActivityView.wing(for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
-        let extended = NotchController.extendedWing(for: alert, closed: model.closedSize)
+        let extended = NotchController.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera)
         model.changeActivityPresentation {
             model.alertWing = wing
             model.alert = alert

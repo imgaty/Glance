@@ -30,9 +30,13 @@
   microphone meanwhile, to the open screen share: click one to see what it's
   doing, and again to switch to it. A share now shows in one place, the notch or
   the menu bar, never both.
-- Fixed macOS 27.4's notice in the menu bar of the apps that can control your
-  Mac, or read your keyboard and mouse, being hidden with macOS's other Live
-  Activities. It now always shows.
+- Added `App Control`: as an app starts to control your Mac, or to read your
+  keyboard and mouse, the notch says which, in place of macOS 27.4's notice in
+  the menu bar.
+- Changed a shared screen's row to be only as wide as the app it's turned to
+  needs.
+- Changed covering macOS's microphone or screen-sharing pill to need no
+  permission, unless the menu bar has a background.
 - Changed the notch to show only the latest thing: something new ends what was
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer
@@ -979,6 +983,13 @@
   permission where it's first of use, and says why. New are a page to choose
   between the notch and the menu bar for Live Activities, and one that asks for
   the folder screenshots are saved in, so they reach the tray.
+- Changed the welcome to fold into a drop that flies into the notch and
+  splashes, and each lesson's card to pour out of it and back.
+- Added trying Live Activities in the welcome tour: they open, their buttons
+  work on what the tour made up, and **Switch to menu bar** shows them as macOS
+  does, with the Mac's own hidden meanwhile.
+- Changed the welcome tour's buttons to say **Allow** where macOS asks next, and
+  macOS's questions to show on the display the tour is on.
 - Added moving Glance to Applications by itself: opened from anywhere else, it
   offers to at the notch, where you drag its icon up to **Applications**.
 - Changed releases from a disk image to a zip.

@@ -340,7 +340,7 @@ struct ScreenSharingTests {
         #expect(laptop.contains(SharingPillCover.covered(CGRect(x: -437, y: 461, width: 47, height: 27), on: Self.laptop)))
         // Nothing of the status items.
         #expect(main.maxX <= 1922 && laptop.maxX <= -382)
-        #expect(main.height == 30 && laptop.height == 33)
+        #expect(main.height == 29 && laptop.height == 32)
         #expect(SharingPillCover.expected(on: CGRect(x: 2304, y: 0, width: 1920, height: 1080), among: Self.bars) == nil)
         let empty = SharingPillCover.Bar(frame: CGRect(x: 0, y: 0, width: 2304, height: 30), itemsStart: nil, pill: nil)
         #expect(SharingPillCover.expected(on: Self.main, among: [empty]) == nil)
@@ -439,9 +439,12 @@ struct ScreenSharingTests {
         #expect(width("Zoom") >= 185 + 2 * (TimerLayout.content(h) + TimerLayout.buttonEdge(h)))
         #expect(width(long) > width("Zoom"))
         #expect(width(long) <= 185 + 2 * (TimerLayout.buttonEdge(h) + RecordingLook.openShareInk.ink.width + NotchType.size * RecordingLook.openDotGap
-            + RecordingLook.shareNamesMost + LiveActivityView.cameraGap) + 1)
-        // Switching between them never moves the notch.
-        #expect(width("Zoom", "A Longer Name") == width("A Longer Name", "Zoom") && width("Zoom", "A Longer Name") == width("A Longer Name"))
+            + AppRow.nameMost + LiveActivityView.cameraGap) + 1)
+        // With no camera in the way, only what they say is between the ends.
+        let bare = RecordingLook.sharingWidth(restingHeight: h, camera: 185, apps: [ScreenSharing.App(name: "Zoom", bundle: "Zoom")], hasCamera: false)
+        #expect(bare < width("Zoom") - 60 && bare >= 185 + 2 * TimerLayout.buttonEdge(h))
+        // As wide as the one it's turned to needs, and no wider.
+        #expect(width("Zoom", "A Longer Name") < width("A Longer Name", "Zoom"))
     }
 
     /// The user, 2026-12-23, of their names in a row of their own: "too much wasted space".

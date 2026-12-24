@@ -16,7 +16,7 @@ final class LogFeed {
     /// What's read from the log. The one stream has all of it, whoever is reading, so nothing is missed
     /// while a stream starts over for another reader.
     enum Topic: CaseIterable, Sendable {
-        case banners, levels, focus, calls, capture, airDrop, menuBar
+        case banners, levels, focus, calls, capture, airDrop, menuBar, control
 
         var predicate: String {
             switch self {
@@ -27,6 +27,7 @@ final class LogFeed {
             case .capture: ScreenSharingWatch.predicate
             case .airDrop: AirDropRequests.predicate
             case .menuBar: StatusItemLog.predicate
+            case .control: AppControlLine.predicate
             }
         }
 
@@ -40,6 +41,7 @@ final class LogFeed {
             case .capture: SensorAttributions.prefix
             case .airDrop: "Receive StateMachine"
             case .menuBar: "Creating status item"
+            case .control: AppControlLine.signature
             }
         }
     }

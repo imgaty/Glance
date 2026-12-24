@@ -419,6 +419,7 @@ enum Preferences {
             activityRecognition: true,
             activityShortcuts: true,
             activityFocus: true,
+            activityControl: true,
             activityLevels: true,
             activityClockTimers: true,
             // Off: macOS keeps its timer out of the menu bar once it's taken out, after Glance is gone.
@@ -536,6 +537,8 @@ enum Preferences {
     static let activityRecognition = "activityRecognition"
     static let activityShortcuts = "activityShortcuts"
     static let activityFocus = "activityFocus"
+    /// An app beginning to control the Mac (see `AppControl`).
+    static let activityControl = "activityControl"
     /// The sound and the brightness, changed by their keys, show in place of macOS's banners for them
     /// (see `LevelActivity`).
     static let activityLevels = "activityLevels"

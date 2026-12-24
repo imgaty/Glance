@@ -13,65 +13,79 @@ import SwiftUI
 final class TourHelloPlace: ObservableObject {
     enum Phase { case coming, here, gone }
     @Published var phase = Phase.coming
-}
-
-/// The welcome, in the middle of the main display: a black card that shrinks up to the top of the screen
-/// and becomes the notch, so where Glance lives is the first thing it shows.
-struct TourHello: View {
-    @ObservedObject var place: TourHelloPlace
+    /// As tall as its words make it.
+    @Published fileprivate var height: CGFloat = 340
     /// The notch at rest, and its middle from the display's leading edge.
     let resting: CGSize
     let center: CGFloat
+    /// There's a camera in it, so it's there already.
+    let hasCamera: Bool
     let screen: CGSize
+
+    init(resting: CGSize, center: CGFloat, hasCamera: Bool, screen: CGSize) {
+        (self.resting, self.center, self.hasCamera, self.screen) = (resting, center, hasCamera, screen)
+    }
+
+    /// Its way up from there.
+    var flight: TourFlight {
+        let card = CGRect(x: (screen.width - TourHello.width) / 2, y: (screen.height - height) / 2, width: TourHello.width, height: height)
+        return TourFlight(card: card, corner: TourHello.corner, notch: resting, center: center, isThere: hasCamera)
+    }
+}
+
+/// The welcome, in the middle of the main display: a black card that folds into a ball, goes up to the top of
+/// the screen and flows into the notch, or becomes it, so where Glance lives is the first thing it shows.
+struct TourHello: View {
+    @ObservedObject var place: TourHelloPlace
     let start: () -> Void
     let skip: () -> Void
-    @State private var height: CGFloat = 340
+    /// Since it left.
+    @State private var time = 0.0
     @ObservedObject private var accessibility = SystemAccessibility.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let width: CGFloat = 380
-    private static let corner: CGFloat = 44
-    /// How long the way up takes to look done, and the spring it's on.
-    static let flight = 0.5
-    static let spring = Animation.spring(response: 0.55, dampingFraction: 0.86)
+    fileprivate static let corner: CGFloat = 44
 
     var body: some View {
-        let phase = place.phase
-        let card = CGRect(x: (screen.width - Self.width) / 2, y: (screen.height - height) / 2, width: Self.width, height: height)
-        let flies = phase == .gone && !reduceMotion
-        let shape = flies ? .resting(resting, x: center) : TourShape(rect: card, corner: Self.corner)
+        let phase = place.phase, screen = place.screen, flight = place.flight
+        let flies = phase == .gone && !reduceMotion, waits = phase == .coming && !reduceMotion
         ZStack {
             Color.black.opacity(phase == .here ? 0.42 : 0)
                 .animation(.easeInOut(duration: phase == .here ? 0.35 : 0.5), value: phase)
-            // The open notch's own, gone as the card goes up.
-            CastShadow(
-                shape: RoundedRectangle(cornerRadius: Self.corner, style: .continuous), dark: phase == .here ? OpenShadow.opacity : 0,
-                blurs: !accessibility.opaque, stands: true
-            )
-            .frame(width: Self.width, height: height)
-            .animation(.easeOut(duration: phase == .here ? 0.25 : 0.12), value: phase)
-            shape
-                .fill(.black)
-                .opacity(phase == .coming || (phase == .gone && reduceMotion) ? 0 : 1)
-                .animation(Self.spring, value: flies)
-                .animation(.easeOut(duration: 0.25), value: phase == .here)
-            words
-                .frame(width: Self.width)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.height
-                } action: {
-                    height = $0
-                }
-                .opacity(phase == .here ? 1 : 0)
-                .animation(phase == .here ? .easeOut(duration: 0.3).delay(0.05) : .easeIn(duration: 0.12), value: phase)
-                // Up along with the card, and never past its edges.
-                .scaleEffect(flies ? resting.width / Self.width : 1)
-                .position(x: flies ? center : screen.width / 2, y: flies ? resting.height / 2 : screen.height / 2)
-                .frame(width: screen.width, height: screen.height)
-                .clipShape(shape)
-                .animation(Self.spring, value: flies)
+            ZStack {
+                // The open notch's own, gone as the card folds.
+                CastShadow(
+                    shape: RoundedRectangle(cornerRadius: Self.corner, style: .continuous), dark: phase == .here ? OpenShadow.opacity : 0,
+                    blurs: !accessibility.opaque, stands: true
+                )
+                .frame(width: flight.card.width, height: flight.card.height)
+                .scaleEffect(flies ? flight.radius * 2 / flight.card.width : 1)
+                .animation(.easeOut(duration: phase == .here ? 0.25 : 0.12), value: phase)
+                TourFlightShape(flight: flight, time: time)
+                    .fill(.black)
+                    .opacity(phase == .coming || (phase == .gone && reduceMotion) ? 0 : 1)
+                    .animation(.easeOut(duration: 0.25), value: phase)
+                words
+                    .frame(width: Self.width)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        place.height = $0
+                    }
+                    .modifier(TourFold(shape: TourFlightShape(flight: flight, time: time)))
+                    .opacity(phase == .here ? 1 : 0)
+                    .animation(phase == .here ? .easeOut(duration: 0.3).delay(0.05) : .easeIn(duration: 0.1), value: phase)
+                    .frame(width: screen.width, height: screen.height)
+                    .clipShape(TourFlightShape(flight: flight, time: time))
+            }
+            .frame(width: screen.width, height: screen.height)
+            // In with a little bounce.
+            .scaleEffect(waits ? 0.88 : 1)
+            .animation(.spring(response: 0.42, dampingFraction: 0.6), value: waits)
         }
         .frame(width: screen.width, height: screen.height)
+        .onChange(of: flies) { if flies { withAnimation(.linear(duration: flight.ends)) { time = flight.ends } } }
         .environment(\.colorScheme, .dark)
         .environment(\.controlActiveState, .key)
         .ignoresSafeArea()

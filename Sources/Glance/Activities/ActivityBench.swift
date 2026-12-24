@@ -63,6 +63,8 @@ final class ActivityBench {
         case alarm, alarmNoSnooze, alarmUnavailable, alarmPending, alarmFailed
         /// Local invocation snapshots only; these scenarios never execute a user shortcut.
         case shortcut, shortcutStarting, shortcutStopping, shortcutStopDelayed, shortcutComplete, shortcutStopped, shortcutEndedAfterStop, shortcutFailed, shortcutConcurrent
+        /// An app that began to control the Mac.
+        case control
         case recognition, recognitionFound, recognitionFoundOpen, recognitionPermission, recognitionMatch, recognitionNoMatch, recognitionDenied, recognitionRestricted, recognitionOffline, recognitionFailed, recognitionCancelled
         /// AirDrop alone, nothing made up: for real files, coming in or going out.
         case airdropReal
@@ -72,12 +74,13 @@ final class ActivityBench {
         var playsMusic: Bool { self == .music || self == .musicOpened || self == .musicPaging || self == .volumeSweep || self == .volumeSlider || self == .lyrics }
 
         /// Said for a moment, with no view of its own to open to.
-        var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus, .levels].contains(self) }
+        var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus, .levels, .control].contains(self) }
 
         /// How the menu names it, in English, as the menu is only in builds made from source.
         var title: String {
             switch self {
             case .focus: "Focus Change"
+            case .control: "App Control"
             case .levels: "Volume and Brightness"
             case .music: "Music"
             case .musicOpened: "Music, Opened and Closed"
@@ -162,7 +165,7 @@ final class ActivityBench {
                 ]
             ),
             ("Shortcuts", [.shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent]),
-            ("Announced", [.focus, .levels, .charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery]),
+            ("Announced", [.focus, .control, .levels, .charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery]),
         ]
 
         /// What can be tried beside another: all but those that touch something real.
@@ -213,7 +216,7 @@ final class ActivityBench {
             Preferences.liveActivity, Preferences.musicTrackPop, Preferences.lyrics, Preferences.tray, Preferences.swipeToSkip,
             Preferences.activityAlarms, Preferences.activityFocus, Preferences.activityLevels, Preferences.activityCharging, Preferences.activityLowBattery, Preferences.activityDevices, Preferences.activityAirDrop,
             Preferences.activityClockTimers, Preferences.activityStopwatch, Preferences.activityScreenRecording, Preferences.activityVoiceMemos,
-            Preferences.activityScreenSharing, Preferences.activityRecognition, Preferences.activityShortcuts,
+            Preferences.activityScreenSharing, Preferences.activityRecognition, Preferences.activityShortcuts, Preferences.activityControl,
         ] { off[key] = false }
         if Self.scenes.contains(.airdropReal) { off[Preferences.activityAirDrop] = true }
         if Self.playsMusic { off[Preferences.liveActivity] = true }
@@ -303,6 +306,7 @@ final class ActivityBench {
         case .voiceMemo: await voiceMemo(paused: false)
         case .voiceMemoPaused: await voiceMemo(paused: true)
         case .focus: await announce([{ Self.focus() }], every: 6)
+        case .control: await announce([{ AppControl.example.alert }], every: 6)
         case .levels: await levels()
         case .charging: await announce(Self.charging(), every: 6)
         case .lowBattery, .lowBatteryReal: await announce(Self.lowBatteries(), every: 10)

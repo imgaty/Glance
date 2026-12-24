@@ -44,6 +44,21 @@ final class RecordingLevels: ObservableObject {
     /// At the bench: made up, with nothing listened to.
     var madeUp = false
     private var madeUpAt = 0
+    /// The song its bars move with while it's made up, as the welcome tour's.
+    private var song: PicturedSound?
+
+    /// Hears a song made up, unless it really listens, until it's told to stop.
+    func hear(_ song: PicturedSound) -> Bool {
+        guard clock == nil else { return false }
+        (self.song, madeUp) = (song, true)
+        start()
+        return true
+    }
+
+    func stopHearing(madeUp was: Bool) {
+        stop()
+        (song, madeUp) = (nil, was)
+    }
 
     /// As many as the open waveform shows, and one more on its way out.
     static let kept = RecordingLook.openRecorded + 1
@@ -54,7 +69,10 @@ final class RecordingLevels: ObservableObject {
         if withBands, madeUp {
             // At the bench and in tests, as the made-up song's waveform moves.
             let timer = Timer(timeInterval: 1 / BinnedFFT.readingsPerSecond, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.bands = WaveformGlyph.demoLevels(at: Date.now.timeIntervalSinceReferenceDate) }
+                MainActor.assumeIsolated {
+                    let now = Date.now.timeIntervalSinceReferenceDate
+                    self?.bands = self?.song?.levels(at: now) ?? WaveformGlyph.demoLevels(at: now)
+                }
             }
             RunLoop.main.add(timer, forMode: .common)
             bandClock = timer

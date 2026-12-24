@@ -164,7 +164,7 @@ struct SongAnnouncementTests {
         let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
         // Behind the wallpaper, never over the desktop.
         let panel = NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0 is NotchPanel }
-        panel?.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        panel?.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         defer { controller.tearDown() }
         let model = controller.model
         model.activityReducesMotion = false
@@ -215,7 +215,7 @@ struct SongAnnouncementTests {
         let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
         // Behind the wallpaper, never over the desktop.
         let panel = NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0 is NotchPanel }
-        panel?.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        panel?.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         let activities = Activities.shared
         defer {
             activities.dismiss(.focus)

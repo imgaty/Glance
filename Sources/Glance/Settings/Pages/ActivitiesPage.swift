@@ -23,7 +23,7 @@ struct ActivitiesPage: View {
         (Preferences.activityScreenRecording, .screenRecording), (Preferences.activityScreenSharing, .screenSharing), (Preferences.activityVoiceMemos, .voiceMemo),
         (Preferences.activityClockTimers, .timer), (Preferences.activityStopwatch, .stopwatch),
         (Preferences.activityAlarms, .alarm), (Preferences.activityFocus, .focus), (Preferences.activityLevels, .level), (Preferences.activityRecognition, .recognition),
-        (Preferences.activityShortcuts, .shortcut),
+        (Preferences.activityShortcuts, .shortcut), (Preferences.activityControl, .control),
     ]
 
     /// A kind of Live Activity as `Custom` lists it, with the switches it stands for.
@@ -59,6 +59,7 @@ struct ActivitiesPage: View {
             Kind(name: "Music Recognition", symbol: "shazam.logo.fill", color: .blue, keys: [Preferences.activityRecognition]),
             Kind(name: "Shortcuts", symbol: "square.2.layers.3d.fill", color: .indigo, keys: [Preferences.activityShortcuts]),
         ]
+        if AppControl.isTold { kinds.append(Kind(name: "App Control", symbol: "cursorarrow.rays", color: .blue, keys: [Preferences.activityControl])) }
         return kinds
     }
 

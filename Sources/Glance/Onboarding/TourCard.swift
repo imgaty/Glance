@@ -45,12 +45,22 @@ struct TourShape: Shape {
 @MainActor
 final class TourCardPlace: ObservableObject {
     @Published var out = false
+    /// About to go back into it, from right under it.
+    @Published var leaves = false
     /// In the window's points, from its top.
     var frame = CGRect.zero { didSet { if frame != oldValue { moved() } } }
     var moved: () -> Void = {}
+
+    /// Its way back into the notch from where it is, as long as it takes.
+    func back(into closed: CGSize) -> TourFlight {
+        TourFlight(
+            card: CGRect(x: frame.minX, y: closed.height + TourCard.gap, width: frame.width, height: frame.height), corner: TourCard.corner, notch: closed,
+            center: frame.midX, isThere: true)
+    }
 }
 
-/// A black card that hangs from the notch: it comes out of it and goes back into it, and goes up and down with it.
+/// A black card that hangs from the notch: it's poured out of it and flows back into it, and goes up and down
+/// with it.
 struct HangingCard<Content: View>: View {
     @ObservedObject var place: TourCardPlace
     /// The notch at rest.
@@ -63,20 +73,24 @@ struct HangingCard<Content: View>: View {
     @ViewBuilder let content: Content
     @ObservedObject private var accessibility = SystemAccessibility.shared
     @State private var height: CGFloat = 0
+    /// How often it has come out and gone back in, and how far along it is (see `TourPourShape`).
+    @State private var turn = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let out = place.out || reduceMotion, middle = window.width / 2
-        let top = closed.height + TourCard.gap, pushed = out ? pushed : 0
+        let middle = window.width / 2, top = closed.height + TourCard.gap
         let card = CGRect(x: middle - width / 2, y: top, width: width, height: height)
         // With Reduce Motion on, it only fades, where it stays.
-        let shape = out ? TourShape(rect: card, corner: TourCard.corner) : .resting(closed, x: middle)
+        let shape = TourPourShape(card: card, corner: TourCard.corner, notch: closed, center: middle, turn: reduceMotion ? 1 : turn)
+        let alone = TourPourShape(card: card, corner: TourCard.corner, notch: closed, center: middle, turn: reduceMotion ? 1 : turn, alone: true)
         ZStack(alignment: .top) {
             // The open notch's own (the user, 2026-12-23: "a backdrop blur and shadow like on the notch itself").
-            CastShadow(shape: shape, dark: place.out ? OpenShadow.opacity : 0, blurs: !accessibility.opaque, stands: true)
+            CastShadow(shape: alone, dark: place.out ? OpenShadow.opacity : 0, blurs: !accessibility.opaque, stands: true)
+                .animation(place.out ? .easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.14) : .easeIn(duration: 0.1), value: place.out)
             shape
                 .fill(.black)
                 .opacity(place.out || !reduceMotion ? 1 : 0)
+                .animation(.easeInOut(duration: 0.25), value: place.out)
             content
                 .frame(width: width)
                 .onGeometryChange(for: CGFloat.self) {
@@ -84,13 +98,20 @@ struct HangingCard<Content: View>: View {
                 } action: { new in
                     height == 0 ? height = new : withAnimation(NotchMotion.island) { height = new }
                 }
+                // It spreads and folds with the card, bounce and all, never past its sides.
+                .modifier(TourFold(shape: alone))
                 .opacity(place.out ? 1 : 0)
-                .animation(place.out ? .easeOut(duration: 0.25).delay(0.1) : .easeIn(duration: 0.1), value: place.out)
-                // It grows out of the notch along with the card, never past its sides.
-                .scaleEffect(out ? 1 : 0.5, anchor: .top)
-                .offset(y: out ? top : 0)
+                .animation(place.out ? .easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.17) : .easeIn(duration: 0.1), value: place.out)
+                .offset(y: top)
                 .frame(width: window.width, height: window.height, alignment: .top)
-                .clipShape(shape)
+                .clipShape(alone)
+        }
+        .onChange(of: place.out, initial: true) { was, out in
+            let next = (turn / 2).rounded(.down) * 2 + (out ? 1 : 2)
+            guard was != out else { return turn = out ? 1 : 0 }
+            let pour = TourPour(card: card, corner: TourCard.corner, notch: closed, center: middle)
+            let back = TourFlight(card: card, corner: TourCard.corner, notch: closed, center: middle, isThere: true)
+            withAnimation(.linear(duration: out ? pour.ends : back.ends)) { turn = next }
         }
         // Moved whole as the notch opens and closes, rather than outlined again all the way.
         .offset(y: pushed)
@@ -110,9 +131,8 @@ struct TourCard: View {
     @ObservedObject var model: NotchModel
     @ObservedObject var place: TourCardPlace
     let lessons: TourLessons
+    @AppStorage(Preferences.liveActivityPlace) private var activities = LiveActivityPlace.notch
 
-    /// Out of the notch and back into it.
-    static let motion = Animation.spring(response: 0.5, dampingFraction: 0.78)
     /// The room around what's on it, the same on all four sides, to what's drawn rather than to its frames,
     /// and as much between a picture and its words (the user, 2026-12-23).
     static let room: CGFloat = 22
@@ -123,31 +143,34 @@ struct TourCard: View {
     fileprivate static let corner: CGFloat = 36
     /// Between a step's words and its button, at the least, and how tall that is.
     private static let overButton: CGFloat = 13
-    private static let button: CGFloat = 24
+    fileprivate static let button: CGFloat = 24
 
     /// How wide the words are: as English has them, or for a language that says it at more length, as wide
     /// as it takes to leave them, with the button under them, no taller than the picture, and to have the
-    /// switch beside its button, and two buttons side by side.
+    /// switch, and the way to the menu bar and back, beside their button.
     static let column = column(
         for: Set(TourWords.steps),
         least: VStack {
-            TourPlaces(point: { _, _ in }, choose: { _ in })
+            TourPlaces(inMenuBar: false, choose: { _ in }, goOn: {})
+            TourPlaces(inMenuBar: true, choose: { _ in }, goOn: {})
             TourSwitch(goOn: {})
         })
 
     /// Wide enough for these words, and for the buttons under them.
     static func column(for said: Set<TourWords>, least buttons: some View) -> CGFloat {
         let most = TourPicture.size.height - button - overButton, least = NSHostingView(rootView: buttons.fixedSize()).fittingSize.width
-        return stride(from: 236, to: 340, by: 4).first { width in width >= least && said.allSatisfy { TourText.height(of: $0, width: width) <= most } } ?? 340
+        return stride(from: 236, to: 340, by: 4).first { width in width >= least && said.allSatisfy { TourText.height(of: $0, width: width) <= most } } ?? max(least.rounded(.up), 340)
     }
 
     private var allowed: Bool { progress.access.read(lessons.permissions, .accessibility) == .granted }
-    private var words: TourWords { TourWords(progress.step, asking: progress.asking, asked: progress.asked, allowed: allowed) }
+    private var words: TourWords {
+        TourWords(progress.step, asking: progress.asking, asked: progress.asked, allowed: allowed, inMenuBar: activities == .menuBar)
+    }
 
     var body: some View {
         // Under Live Activities one after another it's clear of the tallest all along: pointed at, none slips
         // from under the pointer.
-        let clear = progress.step == .activities ? LevelLayout.height(restingHeight: model.closedSize.height) : 0
+        let clear = progress.step == .activities && !place.leaves ? LevelLayout.height(restingHeight: model.closedSize.height) : 0
         HangingCard(
             place: place, closed: model.closedSize, pushed: max(model.metrics.height, clear) - model.closedSize.height, width: Self.width,
             window: Self.window
@@ -161,7 +184,8 @@ struct TourCard: View {
         let words = words
         return ZStack(alignment: .top) {
             lesson(words)
-                .id(words)
+                // As Live Activities go to the other place, only its words change.
+                .id(progress.step == .activities ? TourWords(.activities) : words)
                 .transition(Self.turn)
         }
         .animation(.easeInOut(duration: 0.25), value: words)
@@ -210,6 +234,7 @@ struct TourCard: View {
         case .close: TourTrackpad(gesture: .close)
         case .pages: TourTrackpad(gesture: .tools, held: !allowed && !progress.asking)
         case .sound: TourBars(allowed: !lessons.song.isUnheard, song: lessons.song)
+        case .lyrics: TourLyrics(song: lessons.song)
         case .players: TourPlayers()
         case .drop: if let photo = lessons.photo { TourPhoto(file: photo, moved: lessons.dragged) }
         case .screenshots: TourScreenshot()
@@ -218,11 +243,11 @@ struct TourCard: View {
         }
     }
 
-    /// Where macOS has to be asked, only Continue, which has it ask; while it does, that it's waited for. With
+    /// Where macOS has to be asked, only Allow, which has it ask; while it does, that it's waited for. With
     /// nothing to be done, on past what it says.
     @ViewBuilder private var buttons: some View {
         if progress.step == .activities {
-            TourPlaces(point: lessons.point, choose: lessons.choose)
+            TourPlaces(inMenuBar: activities == .menuBar, choose: lessons.choose) { lessons.skip() }
         } else if progress.step == .ready {
             TourSwitch { lessons.skip() }
         } else if progress.asking {
@@ -233,7 +258,7 @@ struct TourCard: View {
                 }
                 .transition(.opacity)
             } else {
-                Button("Continue") { lessons.ask() }
+                Button(progress.asksNext ? "Allow" : "Continue") { lessons.ask() }
                     .buttonStyle(.glassProminent)
                     .keyboardShortcut(.defaultAction)
             }
@@ -278,6 +303,7 @@ struct TourText: View {
             Text(words.title)
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
+                .contentTransition(.opacity)
                 // Clear of the button beside it.
                 .padding(.trailing, words.closes ? 22 : 0)
             Text(words.text)
@@ -295,23 +321,47 @@ struct TourText: View {
     }
 }
 
-/// The two places Live Activities can show in, to pick one: pointed at, they show there (the user, 2026-12-23:
-/// "should make it clear that it's either on the notch or on the menubar").
-private struct TourPlaces: View {
-    let point: (LiveActivityPlace, Bool) -> Void
+/// Under the words that say where Live Activities show, the way to the other place: they go across at once, back
+/// and forth for as long as it takes to pick. A link rather than a switch of any kind (the user, 2026-12-24).
+struct TourPlaces: View {
+    let inMenuBar: Bool
     let choose: (LiveActivityPlace) -> Void
+    let goOn: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button(LiveActivityPlace.menuBar.title) { choose(.menuBar) }
-                .buttonStyle(.glass)
-                .onHover { point(.menuBar, $0) }
-            Button(LiveActivityPlace.notch.title) { choose(.notch) }
+        HStack(spacing: 0) {
+            Button {
+                choose(inMenuBar ? .notch : .menuBar)
+            } label: {
+                HStack(spacing: 5) {
+                    // Where it goes: a screen's menu bar, or Glance's own mark, a screen with a notch.
+                    ZStack {
+                        if inMenuBar {
+                            Image(nsImage: GlanceLogo.make(width: 14))
+                        } else {
+                            Image(systemName: "menubar.rectangle")
+                        }
+                    }
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75), value: inMenuBar)
+                    Text(inMenuBar ? "Switch to notch" : "Switch to menu bar")
+                        .contentTransition(.opacity)
+                        .animation(.easeInOut(duration: 0.25), value: inMenuBar)
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.tint)
+                .frame(height: TourCard.button)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            Spacer(minLength: 8)
+            Button("Continue", action: goOn)
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
-                .onHover { point(.notch, $0) }
+                .fixedSize()
         }
-        .fixedSize()
     }
 }
 

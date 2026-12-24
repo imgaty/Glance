@@ -57,7 +57,7 @@ struct MenuBarLiveActivitiesTests {
         let switches = [
             MenuBarLiveActivities.nowPlayingPill: Preferences.liveActivity, MenuBarLiveActivities.capture: Preferences.activityScreenRecording,
             MenuBarLiveActivities.voiceMemos: Preferences.activityVoiceMemos, MenuBarLiveActivities.musicRecognition: Preferences.activityRecognition,
-            MenuBarLiveActivities.shortcutsPill: Preferences.activityShortcuts,
+            MenuBarLiveActivities.shortcutsPill: Preferences.activityShortcuts, MenuBarLiveActivities.controlPill: Preferences.activityControl,
         ]
         for key in switches.values { defaults.set(true, forKey: key) }
         #expect(MenuBarLiveActivities.kept(in: defaults) == [MenuBarLiveActivities.clockPill])

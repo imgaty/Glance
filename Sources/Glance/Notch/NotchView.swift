@@ -343,6 +343,7 @@ final class NotchModel: ObservableObject {
             guard alert?.id != oldValue?.id else { return }
             pressedAlertButton = nil
             if focusedAlertButton != nil { focusedAlertButton = nil }
+            if alertApp != nil { alertApp = nil }
         }
     }
     @NotchValue var alertWing: CGFloat = 0
@@ -419,6 +420,10 @@ final class NotchModel: ObservableObject {
     @NotchValue var demoPointer: CGPoint?
     /// The welcome tour's Live Activities are on: made up, their buttons do nothing.
     @NotchValue var rehearses = false
+    /// Puts away what the tour made up, its own button pressed (see `clockActions`).
+    var endRehearsed: (() -> Void)?
+    /// Which of the apps in the sharing row it's turned to.
+    @NotchValue var sharingApp: String?
     @NotchValue var demoPressing = false
     /// Which page the open notch shows: the player, or the tray.
     @NotchValue var page: NotchPage = .player
@@ -493,6 +498,19 @@ final class NotchModel: ObservableObject {
     @NotchValue var pressedAlertButton: AlertButton?
     /// The one with the ring, while the keyboard is on an announcement.
     @NotchValue var focusedAlertButton: AlertButton?
+    /// The app App Control's extended to; none, the one that has just begun.
+    @NotchValue var alertApp: pid_t?
+
+    /// An app's icon in App Control pressed: it turns to it, or, on it already, brings it forward.
+    func press(_ app: AppControl.App) {
+        guard case .control(let control)? = alert?.content, control.apps.contains(app) else { return }
+        guard control.app(alertApp) != app else { return app.open() }
+        withAnimation(IslandMotion.resize) {
+            alertApp = app.pid
+            alertExtendedWing = AppControlExtendedView.wing(
+                for: control, chosen: app.pid, restingHeight: closedSize.height, closedWidth: closedSize.width, hasCamera: hasCamera)
+        }
+    }
 
     /// Opened to an activity's own view, as the Dynamic Island expands one, rather than to the
     /// player: AirDrop, the timer, the stopwatch, or an alarm.
@@ -683,7 +701,7 @@ final class NotchModel: ObservableObject {
         switch recording {
         case .voiceMemo: RecordingLook.memoWidth(restingHeight: closedSize.height, camera: camera)
         case .screen(let screen): RecordingLook.screenWidth(restingHeight: closedSize.height, camera: camera, length: screen.length())
-        case .sharing(let sharing): RecordingLook.sharingWidth(restingHeight: closedSize.height, camera: camera, apps: sharing.apps)
+        case .sharing(let sharing): RecordingLook.sharingWidth(restingHeight: closedSize.height, camera: camera, apps: sharing.apps, shown: sharing.app(sharingApp), hasCamera: hasCamera)
         }
     }
 
@@ -874,7 +892,7 @@ final class NotchModel: ObservableObject {
         case .device: return ExpandedDeviceLayout.height(name: alert?.name ?? "", low: alert?.kind.runsLow == true, restingHeight: h)
         default: break
         }
-        if alertExtended, alert?.kind == .focus { return TimerLayout.rowHeight(h) }
+        if alertExtended, alert?.kind == .focus || alert?.kind == .control { return TimerLayout.rowHeight(h) }
         return TimerLayout.tallHeight(h)
     }
 
@@ -1486,12 +1504,13 @@ struct NotchView: View {
                 timerName: model.activities.first.map(model.name(of:)) ?? String(localized: "Timer"),
                 leadingOnly: model.detached != nil, grown: isOpen && grownFrom != nil, hoveredButton: model.hoveredButton,
                 open: { model.openNotch() },
-                extended: model.alertExtended,
+                extended: model.alertExtended, turnedTo: model.alertApp, press: { model.press($0) },
                 notch: CGSize(width: m.bodyWidth, height: m.height)
             )
             .environment(\.pressedAlertButton, model.pressedAlertButton)
             .environment(\.focusedAlertButton, model.focusedAlertButton)
             .environment(\.activityPreview, activityPreview)
+            .environment(\.hasCamera, model.hasCamera)
             .atNotchStep(width: m.bodyWidth, height: m.height)
             .allowsHitTesting(false)
             // What grew out of it fades on its own, as the Mac's island's does: gone at once as the
@@ -1527,6 +1546,7 @@ struct NotchView: View {
             .islandFade(!model.activityFolded)
             // Preview activities are made up; their controls must never act on real sessions.
             .environment(\.activityPreview, activityPreview)
+            .environment(\.hasCamera, model.hasCamera)
             .allowsHitTesting(!activityPreview)
             // Laid out at their open sizes so they never reflow; the growing shape reveals them.
             // With the lyrics, the notch widens both ways: the player takes the left, the lyrics the
@@ -1813,10 +1833,11 @@ struct NotchView: View {
                 let visible = shown && model.expanded == activity
                 ExpandedTimerView(
                     shown: clock, name: name, restingHeight: h, camera: model.camera, width: width,
-                    revealed: visible, closedWidth: grownOrigin(activity)
+                    revealed: visible, closedWidth: grownOrigin(activity), actions: model.clockActions
                 )
                 .frame(width: width, height: ExpandedTimerView.height(for: clock, restingHeight: h))
-                .environment(\.notchControls, visible && !activityPreview)
+                .environment(\.notchControls, visible && !inPicture)
+                .environment(\.hasCamera, model.hasCamera)
                 .allowsHitTesting(visible)
                 .accessibilityHidden(true, isEnabled: !visible)
                 .transition(IslandMotion.fade)
@@ -1913,9 +1934,12 @@ struct NotchView: View {
                 let visible = shown && model.expanded == activity
                 ExpandedRecordingView(
                     recording: recording, restingHeight: model.closedSize.height, camera: model.camera, width: model.openWidth(of: recording),
-                    revealed: visible, closedWidth: grownOrigin(activity)
+                    revealed: visible, closedWidth: grownOrigin(activity), controlPermissionOverride: model.rehearses ? true : nil,
+                    stopAction: model.rehearses ? { model.stopRehearsed(activity) } : nil, openAction: model.rehearses ? {} : nil,
+                    turnedTo: model.sharingApp, turn: { model.sharingApp = $0 }
                 )
-                .environment(\.notchControls, visible && !activityPreview)
+                .environment(\.notchControls, visible && !inPicture)
+                .environment(\.hasCamera, model.hasCamera)
                 .allowsHitTesting(visible)
                 .accessibilityHidden(true, isEnabled: !visible)
                 .transition(IslandMotion.fade)
@@ -2329,6 +2353,8 @@ struct SoundMenuAction: Equatable {
 extension EnvironmentValues {
     @Entry var notchControls = true
     @Entry var activityPreview = false
+    /// The display has a camera in the middle of the notch, which nothing shows behind.
+    @Entry var hasCamera = true
     @Entry var soundMenuChanged = SoundMenuAction()
     @Entry var tray: Tray? = nil
 }

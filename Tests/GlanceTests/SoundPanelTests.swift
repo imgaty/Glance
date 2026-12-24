@@ -99,7 +99,7 @@ struct SoundPanelTests {
         let screen = try #require(NSScreen.screens.first)
         let panel = SoundPanel(menu: menu, maximumHeight: 700)
         // Behind the wallpaper and never key: shown only so its rows have a place on the screen.
-        panel.window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        panel.window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         panel.window.ignoresMouseEvents = true
         panel.window.setFrame(
             SoundPanel.windowFrame(around: CGRect(origin: CGPoint(x: screen.visibleFrame.midX, y: screen.visibleFrame.minY + 100), size: panel.contentSize)), display: true)

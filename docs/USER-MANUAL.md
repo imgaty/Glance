@@ -83,8 +83,15 @@ which macOS 27.4 calls **System & App Protection Override**. Click **+** under
 it, choose Glance and allow it; before macOS 27.4, turn on Glance in the list.
 **System Settings** then closes by itself, unless you already had it open.
 
-Near the end, choose whether Live Activities show in the notch or in the menu
-bar. **Skip** goes past a step, or past the whole tour from its first page.
+Near the end, Live Activities show in the notch one after another, made up.
+Point at a symbol on the card to see that one, open it as you would any other,
+and try its buttons, which change nothing on your Mac. **Switch to menu bar**
+shows them as macOS does, in the menu bar, and **Switch to notch** brings them
+back: yours show wherever they are as you go on. Until then the Mac's own stay
+out of the menu bar.
+
+**Allow** means macOS asks next, and **Continue** only goes on. **Skip** goes
+past a step, or past the whole tour from its first page.
 
 <br>
 
@@ -1129,18 +1136,28 @@ Hover over or click the notch while the share has it, or click its bubble, and
 it opens to the symbol and the app's name in blue over `Currently Sharing`, and
 the app's icon: click it to switch to that app. Any other app sharing the
 screen, or using the camera or the microphone, has its icon beside it: click one
-to see what it's doing, and click it again to switch to it. Like a call or a
-recording, a share isn't swiped away: it stays until the share ends. Turn it
-off, with screen recordings and voice memos, with `Recordings` in
-**Settings > Live Activities**.
+to see what it's doing, and click it again to switch to it. The notch is only as
+wide as the app it shows needs. Like a call or a recording, a share isn't swiped
+away: it stays until the share ends. Turn it off, with screen recordings and
+voice memos, with `Recordings` in **Settings > Live Activities**.
 
-While the notch shows the share, Glance covers macOS's pill in the menu bar
-with what's behind it, so the share shows only in the notch, and clicking there
-does nothing. That needs `Accessibility`, to find the pill, and
-`Screen & System Audio Recording`, to show what's behind it; without either,
-the share shows only in the pill. While it covers the pill, macOS counts Glance
-among the apps using the screen, and once the share ends the pill goes within a
-few seconds.
+While the notch shows the share, Glance covers macOS's pill in the menu bar with
+the menu bar as it looks without it, so the share shows only in the notch, and
+clicking there does nothing. That needs no permission, unless the menu bar has a
+background: then it needs `Screen & System Audio Recording`, and without it the
+share shows only in the pill. Once the share ends, the pill goes within a few
+seconds.
+
+### App control
+
+As an app starts to control your Mac, or to read your keyboard and mouse, macOS
+27.4 says so in the menu bar. The notch says it in its place, once: a blue stack
+with a pointer beside the camera. Hover over or click it while it shows, and it
+opens to the app's name over what it can do, and its icon: click it to switch to
+that app. With several, each has its icon: click one to see what it can do.
+
+Set `App Control` to `Menu Bar` under `Custom` in **Settings > Live Activities**
+to leave it to macOS, whose own sign stays for as long as the app can.
 
 ### Voice Memos
 
@@ -1299,38 +1316,36 @@ pictured playback controls are decorative.
 
 The picture of the notch at the top of the page shows what's turned on, made up,
 one after another: Now Playing, Battery, Devices, Calls, AirDrop, Recordings,
-Clock, Alarms, Focus, Volume and Brightness, Music Recognition, and Shortcuts.
-While nothing of yours is playing, it plays a song of its own, so Now Playing
-shows too. Turning a switch on shows it at once. The notch and its second bubble
-open separately, after the pointer rests on them or with the chosen click.
-The cycle waits while an activity is open. Its sample controls do not change
-real calls, recordings, timers, or sound routes. With Reduce Motion on, the
-preview stays on what's playing. With `Custom` chosen, pointing at a kind in
-the list shows only that kind in the picture, whether it's on or not, until you
-point at another.
+Clock, Alarms, Focus, Volume and Brightness, Music Recognition, Shortcuts, and
+App Control. While nothing of yours is playing, it plays a song of its own, so
+Now Playing shows too. Turning a switch on shows it at once. The notch and its
+second bubble open separately, after the pointer rests on them or with the
+chosen click. The cycle waits while an activity is open. Its sample controls do
+not change real calls, recordings, timers, or sound routes. With Reduce Motion
+on, the preview stays on what's playing. With `Custom` chosen, pointing at a
+kind in the list shows only that kind in the picture, whether it's on or not,
+until you point at another.
 
 `Show Live Activities in` chooses where they show. `Notch`, the first value,
 shows every one beside the camera, and hides macOS's own in the menu bar, and
 other apps' too once `Accessibility` is allowed. Clock's is covered while the
 notch shows its timer or stopwatch, rather than turned off, as without it macOS
 shows ringing alarms nowhere, not even as a notification. AirDrop's shows only
-while a request someone sends you waits for an answer. macOS 27.4's notice of
-the apps that can control your Mac, or read your keyboard and mouse, always
-shows. `Menu Bar` shows none in the notch, not even the song's, and leaves them
-all to macOS, in the menu bar or as its own banners. `Custom` lists each kind,
-as in the table below, with `Notch` or `Menu Bar` beside it, all `Notch` at
-first: those set to `Menu Bar` stay macOS's. On macOS 27.3, Glance covers
-macOS's banners for the kinds the notch shows, and for anything else unless
-`Menu Bar` is chosen. Unless `Menu Bar` is chosen, it also covers macOS's pill
-in the menu bar with its orange microphone while an app uses the microphone,
-except in full screen, where the menu bar shows only as you point at it. A
-camera in use still shows its pill. A covered pill doesn't open when clicked.
-Each choice takes effect at once, even for an activity already showing, which
-goes on in the other place as it stands. Turning the notch off or quitting
-Glance gives macOS back its own, unless Glance is only reopening after a
-rebuild or an update.
-Glance never turns anything off in **System Settings > Menu Bar > Live
-Activities**, and turns back on what earlier versions turned off there.
+while a request someone sends you waits for an answer. `Menu Bar` shows none in
+the notch, not even the song's, and leaves them all to macOS, in the menu bar or
+as its own banners. `Custom` lists each kind, as in the table below, with
+`Notch` or `Menu Bar` beside it, all `Notch` at first: those set to `Menu Bar`
+stay macOS's. On macOS 27.3, Glance covers macOS's banners for the kinds the
+notch shows, and for anything else unless `Menu Bar` is chosen. Unless `Menu
+Bar` is chosen, it also covers macOS's pill in the menu bar with its orange
+microphone while an app uses the microphone, except in full screen, where the
+menu bar shows only as you point at it. A camera in use still shows its pill. A
+covered pill doesn't open when clicked. Each choice takes effect at once, even
+for an activity already showing, which goes on in the other place as it stands.
+Turning the notch off or quitting Glance gives macOS back its own, unless Glance
+is only reopening after a rebuild or an update. Glance never turns anything off
+in **System Settings > Menu Bar > Live Activities**, and turns back on what
+earlier versions turned off there.
 
 | Setting | Operation |
 | --- | --- |
@@ -1347,6 +1362,7 @@ Activities**, and turns back on what earlier versions turned off there.
 | `Volume and Brightness` | Shows the volume, the display's brightness and the keyboard's as you press their keys, in place of macOS's banners for them, from macOS 27.3 |
 | `Music Recognition` | Enables recognition started from Glance's menu, and follows song searches started from Control Center, Siri or another app |
 | `Shortcuts` | Shows shortcuts as they run, wherever you start them, with a button to stop each; turning this off does not interrupt them |
+| `App Control` | Says which app can control your Mac, or read your keyboard and mouse, as it starts to, in place of macOS 27.4's notice in the menu bar |
 
 ### Behavior
 
@@ -1419,7 +1435,7 @@ Review them in **Settings > General > Permissions**, or in
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
 | `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; answering the keys for the volume and the brightness, the monitor in focus included; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
-| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and its pill in the menu bar while another app shares the screen or uses the microphone, and Clock's while the notch shows its timer or stopwatch. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
+| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and, where the menu bar has a background, its pill while another app shares the screen or uses the microphone, and Clock's while the notch shows its timer or stopwatch. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |
 | `Files & Folders`, for the folder screenshots are saved in | Keeping screenshots and screen recordings in the tray |

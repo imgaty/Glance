@@ -38,6 +38,7 @@ final class OnboardingWindowController {
     private var watching: Task<Void, Never>?
     private var flight: Task<Void, Never>?
     private var way: Task<Void, Never>?
+    private var asks: Task<Void, Never>?
     private var monitors: [Any] = []
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var switches: AnyCancellable?
@@ -66,11 +67,11 @@ final class OnboardingWindowController {
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { inUse = front }
         notches.beginTour()
         permissions.refresh()
-        // macOS asks on the display of the window in use: the tour's, whatever app was used meanwhile.
         var asking = access
         asking.ask = { [weak self, access] permissions, permission in
-            self?.takeKeyboard()
-            access.ask(permissions, permission)
+            guard let self else { return }
+            takeKeyboard()
+            onItsDisplay { access.ask(permissions, permission) }
         }
         let lessons = TourLessons(permissions: permissions, access: asking) { [weak self] in
             self?.notches?.pointerMoved(nil)
@@ -81,8 +82,10 @@ final class OnboardingWindowController {
         self.lessons = lessons
         notches.tourLanded = { [weak self] in self?.hang(from: $0) }
 
-        let resting = NotchController.resting(on: screen), place = TourHelloPlace()
-        let view = TourHello(place: place, resting: resting.size, center: resting.centerX - screen.frame.minX, screen: screen.frame.size) { [weak self] in
+        let resting = NotchController.resting(on: screen)
+        let place = TourHelloPlace(
+            resting: resting.size, center: resting.centerX - screen.frame.minX, hasCamera: resting.camera, screen: screen.frame.size)
+        let view = TourHello(place: place) { [weak self] in
             self?.goUp(place) {
                 self?.notches?.landTour(playing: lessons.song)
                 lessons.start()
@@ -102,15 +105,18 @@ final class OnboardingWindowController {
     /// The card goes up, and the notch is where it ends.
     private func goUp(_ place: TourHelloPlace, then landed: @escaping () -> Void) {
         guard place.phase == .here else { return }
+        let way = place.flight, isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         place.phase = .gone
         flight = Task {
-            try? await Task.sleep(for: .seconds(TourHello.flight))
+            try? await Task.sleep(for: .seconds(isStill ? 0.3 : way.touch))
             guard !Task.isCancelled else { return }
-            landed()
-            // The notch is there under it by the time it goes.
-            try? await Task.sleep(for: .milliseconds(120))
-            hello?.orderOut(nil)
+            // Under the notch from here on, which takes over from it as it swells.
+            let left = hello
             hello = nil
+            left?.level = level(Self.behindNotch)
+            landed()
+            try? await Task.sleep(for: .seconds(isStill ? 0.12 : way.ends - way.touch))
+            left?.orderOut(nil)
         }
     }
 
@@ -135,13 +141,14 @@ final class OnboardingWindowController {
             if self?.pictured == nil { self?.guide?.makeKey() }
         }
         way = Task {
-            try? await Task.sleep(for: .seconds(0.55))
+            // At once, out of the splash the welcome makes, or as the notch gets there.
+            await Task.yield()
             guard !Task.isCancelled else { return }
             present(guide)
             guide.level = level(Self.behindNotch)
-            withAnimation(TourCard.motion) { card.out = true }
+            card.out = true
             listen()
-            try? await Task.sleep(for: .seconds(0.7))
+            try? await Task.sleep(for: .seconds(0.6))
             guard !Task.isCancelled else { return }
             isHung = true
             keepUnder(access.dialogs())
@@ -160,18 +167,24 @@ final class OnboardingWindowController {
         watching?.cancel()
         way?.cancel()
         isHung = false
-        let isShut = notches?.tour?.model.state != .open
+        let isUnder = notches?.tour?.model.state != .open && lessons?.progress.step != .activities
         notches?.tour?.closeAfterLesson()
+        card.leaves = true
         way = Task {
-            // The notch shuts first, the card going up with it: only then is there room behind it.
-            if !isShut { try? await Task.sleep(for: .seconds(0.25)) }
+            // The notch shuts first, the card going up with it: only right under it does it flow back in.
+            if !isUnder { try? await Task.sleep(for: .seconds(0.2)) }
             guard !Task.isCancelled else { return }
             guide?.level = level(Self.behindNotch)
-            withAnimation(TourCard.motion) { card.out = false }
-            try? await Task.sleep(for: .seconds(0.3))
+            let back = notches?.tour.map { card.back(into: $0.model.closedSize).touch } ?? 0
+            card.out = false
+            try? await Task.sleep(for: .seconds(back))
+            guard !Task.isCancelled else { return }
+            // Hit by it, the notch hops, and is back at rest as the last of the splash is.
+            notches?.tour?.hop()
+            try? await Task.sleep(for: .seconds(0.32))
             guard !Task.isCancelled else { return }
             notches?.tour?.fold()
-            try? await Task.sleep(for: .seconds(0.3))
+            try? await Task.sleep(for: .seconds(0.4))
             guard !Task.isCancelled else { return }
             leave()
         }
@@ -182,13 +195,14 @@ final class OnboardingWindowController {
         if pictured == nil { UserDefaults.standard.set(true, forKey: Preferences.onboardingDone) }
         watching?.cancel()
         way?.cancel()
+        asks?.cancel()
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         for (center, observer) in observers { center.removeObserver(observer) }
         observers = []
         lessons?.tidy()
         (lessons, switches) = (nil, nil)
-        (card.out, isHung) = (false, false)
+        (card.out, card.leaves, isHung) = (false, false, false)
         guide?.orderOut(nil)
         guide = nil
         notches?.tourLanded = nil
@@ -221,6 +235,25 @@ final class OnboardingWindowController {
         guard pictured == nil else { return }
         AppWindows.comeForward()
         window?.makeKey()
+    }
+
+    /// macOS asks on the display in focus, which can be another than the tour's: its windows are on every
+    /// desktop, so neither a click on them nor the keyboard brings it along (the user, 2026-12-24: "i was doing
+    /// it on the external and the prompt showed on the mac").
+    private func onItsDisplay(_ ask: @escaping () -> Void) {
+        guard pictured == nil, let display = window?.screen?.notchID, NotchSpace.focusedDisplay() != display else { return ask() }
+        asks?.cancel()
+        asks = Task {
+            // Glance coming forward can take it back to where it was, so until it has stayed a moment.
+            var stayed = 0
+            for _ in 0..<12 where stayed < 3 {
+                NotchSpace.focus(on: display)
+                try? await Task.sleep(for: .milliseconds(30))
+                guard !Task.isCancelled else { return }
+                stayed = NotchSpace.focusedDisplay() == display ? stayed + 1 : 0
+            }
+            ask()
+        }
     }
 
     /// With no window left, Glance would stay the app in use with nothing but its menus to show for it.

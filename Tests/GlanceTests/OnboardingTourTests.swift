@@ -23,10 +23,11 @@ struct OnboardingTourTests {
     private final class Answers {
         var states: [Permissions.Permission: Permissions.State] = [:]
         var asked: [Permissions.Permission] = []
+        var asksForAccessibility = true
 
         @MainActor func tour() -> TourProgress {
             let progress = TourProgress()
-            progress.access = TourAccess(dialogs: { [] }) { [self] in
+            progress.access = TourAccess(dialogs: { [] }, asksForAccessibility: asksForAccessibility) { [self] in
                 states[$1] ?? .notDetermined
             } ask: { [self] in
                 asked.append($1)
@@ -64,6 +65,38 @@ struct OnboardingTourTests {
         // Turned down, it isn't asked again: its switch is there.
         tour.arrive(at: .players, permissions)
         #expect(!tour.asking)
+    }
+
+    @Test("The button says Allow only where macOS asks next")
+    func allowOrContinue() {
+        let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
+        tour.arrive(at: .players, permissions)
+        #expect(tour.asksNext)
+        // Neither question comes: a press asks the second, and one more only goes on.
+        tour.goOn(permissions, now: start)
+        #expect(!tour.look(permissions, dialogs: [], now: start + 9) && !tour.locked && tour.asksNext)
+        tour.goOn(permissions, now: start + 10)
+        #expect(!tour.look(permissions, dialogs: [], now: start + 20) && !tour.locked && !tour.asksNext)
+        #expect(answers.asked == [.music, .spotifyControl])
+        // Hidden, its question is brought back, once.
+        tour.arrive(at: .sound, permissions)
+        tour.goOn(permissions, now: start)
+        var hidden = Self.other
+        hidden.covered = true
+        _ = tour.look(permissions, dialogs: [hidden], now: start + 1)
+        #expect(!tour.locked && tour.asksNext)
+        #expect(tour.fetch() == hidden && !tour.asksNext)
+    }
+
+    @Test("Where Accessibility means lifting the Mac's protections, it's never asked for: two fingers and Shift are taught")
+    func withoutAccessibility() {
+        let answers = Answers(), permissions = Permissions()
+        answers.asksForAccessibility = false
+        let tour = answers.tour()
+        tour.arrive(at: .pages, permissions)
+        #expect(!tour.asking && answers.asked.isEmpty)
+        #expect(TourAccess(read: { _, _ in .notDetermined }, ask: { _, _ in }).asksForAccessibility)
+        #expect(TourWords(.pages, allowed: false).text.contains("hold Shift"))
     }
 
     @Test("Accessibility's dialog closed is an answer, and turning it on goes on by itself")
@@ -151,7 +184,7 @@ struct OnboardingTourTests {
     func asksOnlyWhatsMissing() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour()
         answers.states = [.audio: .granted, .spotifyControl: .notInstalled]
-        for step in [TourStep.sound, .open, .songs, .close, .drop, .activities, .ready] {
+        for step in [TourStep.sound, .open, .songs, .close, .lyrics, .drop, .activities, .ready] {
             tour.arrive(at: step, permissions)
             #expect(!tour.asking)
         }
@@ -196,6 +229,14 @@ struct OnboardingTourTests {
         }
     }
 
+    @Test("Live Activities' card says where they show now, and only there do its words change")
+    func places() {
+        let notch = TourWords(.activities), bar = TourWords(.activities, inMenuBar: true)
+        #expect(notch.title != bar.title && notch.text == bar.text && notch.closes == bar.closes)
+        #expect(TourWords.steps.contains(notch) && TourWords.steps.contains(bar))
+        for step in TourStep.allCases where step != .activities { #expect(TourWords(step, inMenuBar: true) == TourWords(step)) }
+    }
+
     @Test("Every card is one size: the longest words and what's under them, beside the picture")
     func oneSize() async throws {
         let size = CGSize(width: TourCard.width, height: TourPicture.size.height + TourCard.room * 2)
@@ -233,11 +274,12 @@ struct OnboardingTourTests {
 
     @Test("Nothing is taught that this Mac doesn't have, or that's off")
     func fewerSteps() {
-        #expect(TourStep.all(TourStep.Room(trackpad: false)) == [.open, .sound, .players, .drop, .screenshots, .activities, .ready])
-        #expect(TourStep.all(TourStep.Room(skips: false, closes: false, turns: false)) == [.open, .sound, .players, .drop, .screenshots, .activities, .ready])
+        #expect(TourStep.all(TourStep.Room(trackpad: false)) == [.open, .sound, .lyrics, .players, .drop, .screenshots, .activities, .ready])
+        #expect(TourStep.all(TourStep.Room(skips: false, closes: false, turns: false)) == [.open, .sound, .lyrics, .players, .drop, .screenshots, .activities, .ready])
         #expect(!TourStep.all(TourStep.Room(players: false)).contains(.players))
         // With Reduce Motion they hold still, so there's nothing to listen for.
         #expect(!TourStep.all(TourStep.Room(barsMove: false)).contains(.sound))
+        #expect(!TourStep.all(TourStep.Room(lyrics: false)).contains(.lyrics))
         // Not kept in the tray, or with no tray, they need no folder seen.
         #expect(!TourStep.all(TourStep.Room(screenshots: false)).contains(.screenshots))
         #expect(!TourStep.all(TourStep.Room(tray: false)).contains(.screenshots))
@@ -322,8 +364,16 @@ struct OnboardingTourTests {
     func roundInMenuBar() async throws {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         let round = TourRound(holds: 0.3, rests: 0.05), song = NowPlaying.demo(.tour, looksUpSong: false)
-        var pills: [PreviewActivity?] = []
-        round.menuBar = { pills.append($0) }
+        var pills: [PreviewActivity?] = [], since = Date.distantPast, ended = 0
+        round.menuBar = .init(
+            show: {
+                pills.append($0)
+                since = $1
+            },
+            end: {
+                pills.append(nil)
+                ended += 1
+            })
         round.play(on: model, song: song)
         try await settle("No call") { model.call != nil }
         #expect(pills.isEmpty)
@@ -341,9 +391,12 @@ struct OnboardingTourTests {
         round.point(at: .device, false)
         round.point(at: .stopwatch, true)
         try await settle("No stopwatch in the menu bar") { pills.last == .stopwatch }
+        let start = since
         round.play(on: model, song: song)
-        #expect(pills.last == .some(nil))
-        try await settle("No stopwatch back in the notch") { model.stopwatch != nil }
+        // Its room goes with it only now: it stays from one to the next.
+        #expect(pills.last == .some(nil) && ended == 1)
+        // The same one, on from the time it was at.
+        try await settle("No stopwatch back in the notch") { model.stopwatch == .running(since: start) }
         let count = pills.count
         round.stop()
         #expect(pills.count == count)
@@ -351,7 +404,110 @@ struct OnboardingTourTests {
         round.play(on: model, song: song, inMenuBar: true)
         try await settle("No call in the menu bar") { pills.last == .call }
         round.stop()
-        #expect(pills.last == .some(nil))
+        #expect(pills.last == .some(nil) && ended == 2)
+    }
+
+    @Test("In the menu bar one is as far from the end on every display, and never under the notch")
+    func besideTheIcons() {
+        let bar: ClosedRange<CGFloat> = 0...1512, notch: ClosedRange<CGFloat> = 663...849
+        func middle(_ edge: CGFloat?, mirrored: Bool = false, always: Bool = true) -> CGFloat? {
+            TourMenuBar.middle(64, edge: edge, on: bar, notch: notch, isMirrored: mirrored, always: always)
+        }
+        #expect(middle(400) == 1080 && middle(400, mirrored: true) == 432)
+        #expect(TourMenuBar.middle(46, edge: 400, on: 1512...3816, notch: 2571...2757, isMirrored: false, always: false) == 3393)
+        // No room for it left of the icons, or none given by macOS.
+        for edge: CGFloat? in [600, 1400, nil] {
+            #expect(middle(edge) == 889 && middle(edge, mirrored: true) == 623)
+            #expect(middle(edge, always: false) == nil)
+        }
+    }
+
+    @Test("What flies speeds up, goes on at that speed and slows down again, and gets all the way")
+    func trip() throws {
+        for far: CGFloat in [98, 632, 1100] {
+            let trip = TourTrip(far: far), every = 0.001
+            let speeds: [Double] = stride(from: 0, through: trip.takes, by: every).map { trip.speed(at: $0) }
+            let top = try #require(speeds.max()), first = try #require(speeds.firstIndex { $0 > top - 0.01 }), last = try #require(speeds.lastIndex { $0 > top - 0.01 })
+            #expect(speeds[0] == 0 && zip(speeds[...first], speeds[1...first]).allSatisfy { $0 <= $1 })
+            #expect(Double(last - first) * every > 0.02 && top <= TourTrip.fastest + 1)
+            #expect(zip(speeds[last...], speeds[(last + 1)...]).allSatisfy { $0 >= $1 } && trip.speed(at: trip.takes) == 0)
+            // It's as far as those speeds take it.
+            let sum = speeds.reduce(0, +) * every
+            #expect(trip.gone(at: 0) == 0 && trip.gone(at: trip.takes) == far && abs(sum - far) < 1)
+        }
+        // On its way up a tall display it's at full speed for a while.
+        #expect(abs(TourTrip(far: 632).speed(at: 0.2) - TourTrip.fastest) < 1)
+    }
+
+    @Test("The welcome folds into a drop, which goes up, runs together with the notch and is it; the lessons' card falls out of it the same way")
+    func liquid() {
+        func pieces(_ path: Path) -> Int {
+            var count = 0
+            path.forEach { if case .move = $0 { count += 1 } }
+            return count
+        }
+        /// What's drawn of it on the display: at rest most of the notch is past its top.
+        func seen(_ path: Path) -> CGRect { path.intersection(Path(CGRect(x: 0, y: 0, width: 2304, height: 1296))).boundingRect }
+        let notch = CGSize(width: 185, height: 32), rest = seen(TourShape.resting(notch, x: 1152).path(in: .zero))
+        func isSame(_ one: CGRect, _ other: CGRect, by far: CGFloat = 1) -> Bool {
+            abs(one.minX - other.minX) < far && abs(one.maxX - other.maxX) < far && abs(one.minY - other.minY) < far && abs(one.maxY - other.maxY) < far
+        }
+        let hello = CGRect(x: 962, y: 478, width: 380, height: 340), lesson = CGRect(x: 912, y: 40, width: 480, height: 149)
+        for (card, corner, isThere) in [(hello, 44.0, false), (hello, 44, true), (lesson, 36, true)] {
+            let flight = TourFlight(card: card, corner: corner, notch: notch, center: 1152, isThere: isThere)
+            #expect(isSame(seen(TourFlightShape(flight: flight, time: 0).path(in: .zero)), card))
+            #expect(isSame(flight.liquid(at: 0.001).path().boundingRect.intersection(card.insetBy(dx: -4, dy: -4)), card, by: 5))
+            // Nothing jumps as the real notch takes its place, but for the ends of its flare, too thin to see, nor is
+            // any of it past the top of the screen.
+            #expect(isSame(flight.liquid(at: flight.ends - 0.001).path().boundingRect, rest, by: 2))
+            let times = stride(from: 0.01, to: flight.ends, by: 0.02).map { ($0, flight.liquid(at: $0).path()) }
+            #expect(times.allSatisfy { $0.1.boundingRect.minY >= 0 && $0.1.boundingRect.width < card.width + 30 })
+            // Once it touches the notch, or what comes down to it from the top of the screen, they're one for good.
+            let joined = times.first { $0.1.boundingRect.minY < 1 && pieces($0.1) == 1 }?.0 ?? .infinity
+            #expect(times.allSatisfy { pieces($0.1) <= ($0.0 < joined ? 2 : 1) && ($0.0 >= joined || !isThere || pieces($0.1) == 2) })
+            #expect(joined <= flight.touch + 0.02)
+            // Its bottom goes on up from there as it came, slower and slower: nothing of it stops, or goes at once.
+            let bottoms = stride(from: flight.touch - 0.1, to: flight.ends, by: 1 / 60.0).map { flight.liquid(at: $0).path().boundingRect.maxY }
+            let steps = zip(bottoms, bottoms.dropFirst()).map { $0 - $1 }
+            #expect(zip(steps, steps.dropFirst()).allSatisfy { abs($0 - $1) < 45 })
+            // It splashes into the notch that's there, and comes out again a little.
+            #expect(!isThere || steps.contains { $0 < -0.5 })
+        }
+        // A drop on its way, longer than it's wide.
+        let up = TourFlight(card: hello, corner: 44, notch: notch, center: 1152, isThere: false), drop = up.liquid(at: 0.25).path().boundingRect
+        #expect((60...90).contains(drop.width) && (1.2...2.2).contains(drop.height / drop.width) && abs(drop.midX - 1152) < 1)
+        let pour = TourPour(card: lesson, corner: 36, notch: notch, center: 1152)
+        #expect(isSame(pour.liquid(at: 0).path().boundingRect, rest, by: 2))
+        let times = stride(from: 0.01, to: pour.parts, by: 0.01).map { pieces(pour.liquid(at: $0).path()) }
+        #expect(times.first == 1 && times.last == 2 && zip(times, times.dropFirst()).allSatisfy(<=))
+        #expect(isSame(pour.liquid(at: pour.ends).block?.rect ?? .zero, lesson))
+    }
+
+    @Test("A card's words stay within it as it folds and as it spreads, and are left alone while it's still or not measured yet")
+    func fold() {
+        let notch = CGSize(width: 185, height: 32), hello = CGRect(x: 962, y: 478, width: 380, height: 340), lesson = CGRect(x: 912, y: 42, width: 480, height: 149)
+        /// Where the words are drawn: they're in the middle of the card, as large as it, until they're moved.
+        func words<Moving: TourMovingCard>(_ shape: Moving) -> CGRect {
+            let size = shape.card.size, corners = [CGPoint.zero, CGPoint(x: size.width, y: size.height)].map { $0.applying(TourFold(shape: shape).effectValue(size: size)) }
+            return CGRect(x: corners[0].x, y: corners[0].y, width: corners[1].x - corners[0].x, height: corners[1].y - corners[0].y)
+                .offsetBy(dx: shape.card.minX, dy: shape.card.minY)
+        }
+        func follow<Moving: TourMovingCard>(_ shape: Moving) -> Bool {
+            guard let moved = shape.moved else { return words(shape) == shape.card }
+            let words = words(shape)
+            return moved.insetBy(dx: -0.01, dy: -0.01).contains(words) && abs(words.midX - moved.midX) < 0.01 && abs(words.width / words.height - shape.card.width / shape.card.height) < 0.01
+        }
+        for isThere in [false, true] {
+            let flight = TourFlight(card: hello, corner: 44, notch: notch, center: 1152, isThere: isThere)
+            #expect(stride(from: 0, to: flight.ends, by: 0.01).allSatisfy { follow(TourFlightShape(flight: flight, time: $0)) })
+            #expect(words(TourFlightShape(flight: flight, time: 0.1)).width < 300)
+        }
+        func turned(_ turn: Double, _ card: CGRect) -> TourPourShape { TourPourShape(card: card, corner: 36, notch: notch, center: 1152, turn: turn, alone: true) }
+        #expect(stride(from: 0, through: 3, by: 0.01).allSatisfy { follow(turned($0, lesson)) })
+        #expect(words(turned(0.2, lesson)).width < 200 && words(turned(1.1, lesson)).width < 400)
+        // Buttons drawn where there's no place at all crash the app.
+        let unmeasured = CGRect(x: 912, y: 42, width: 480, height: 0)
+        #expect(stride(from: 0, through: 2, by: 0.1).allSatisfy { TourFold(shape: turned($0, unmeasured)).effectValue(size: lesson.size).isIdentity })
     }
 
     @Test("A card blurs what's behind it as its shadow falls, no further, and the notch on up past the top of the screen")

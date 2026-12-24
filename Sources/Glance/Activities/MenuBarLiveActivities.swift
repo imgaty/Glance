@@ -70,17 +70,16 @@ final class MenuBarLiveActivities {
     nonisolated static let musicRecognition = "com.apple.musicrecognition.mac"
     nonisolated static let shortcutsPill = "com.apple.WorkflowKit.ShortcutsViewService"
     nonisolated static let airDrop = "com.apple.Sharing.AirDropUI"
-    /// macOS 27.4's own notice of the apps that control the Mac, or read its keyboard and mouse.
-    nonisolated static let privacyNotice = "com.apple.accessibility.AXVisualSupportAgent"
+    /// macOS 27.4's own pill of the apps that control the Mac, or read its keyboard and mouse (see `AppControl`).
+    nonisolated static let controlPill = "com.apple.accessibility.AXVisualSupportAgent"
 
     /// macOS's own apps whose Live Activities the notch shows, or follows when they're begun
     /// elsewhere: on the list from the start, before any pill of theirs has shown.
-    nonisolated static let known: Set<String> = [nowPlayingPill, capture, voiceMemos, musicRecognition, shortcutsPill]
+    nonisolated static let known: Set<String> = [nowPlayingPill, capture, voiceMemos, musicRecognition, shortcutsPill, controlPill]
 
-    /// Pills this never hides: Clock's (see `kept`); macOS's privacy notice, which nothing in the notch
-    /// stands in for (the user, 2026-12-24: "make it show too"); and AirDrop's and a call's, which go on
-    /// the list and come off it apart.
-    nonisolated static let apart: Set<String> = [clockPill, privacyNotice, airDrop, CallLiveActivity.bundle]
+    /// Pills this never hides: Clock's (see `kept`); and AirDrop's and a call's, which go on the list
+    /// and come off it apart.
+    nonisolated static let apart: Set<String> = [clockPill, airDrop, CallLiveActivity.bundle]
 
     /// The pills left showing. Clock's always: Glance reads a ringing alarm from its pill alone, and
     /// with it hidden the alarm would show nowhere, not even as a notification. The others while
@@ -89,7 +88,7 @@ final class MenuBarLiveActivities {
         var kept: Set<String> = [clockPill]
         let switches = [
             nowPlayingPill: Preferences.liveActivity, capture: Preferences.activityScreenRecording, voiceMemos: Preferences.activityVoiceMemos,
-            musicRecognition: Preferences.activityRecognition, shortcutsPill: Preferences.activityShortcuts,
+            musicRecognition: Preferences.activityRecognition, shortcutsPill: Preferences.activityShortcuts, controlPill: Preferences.activityControl,
         ]
         for (pill, key) in switches where !defaults.bool(forKey: key) { kept.insert(pill) }
         return kept
@@ -99,10 +98,21 @@ final class MenuBarLiveActivities {
     /// those whose pills have shown with `Notch` chosen, as no switch is theirs; and AirDrop's while
     /// the notch shows AirDrop.
     nonisolated static func hidden(seen: Set<String>, in defaults: UserDefaults = .standard) -> Set<String> {
+        // The tour shows its own, made up, and none of the Mac's beside them (the user, 2026-12-24).
+        if tours { return known.union(seen).subtracting(apart).union([airDrop]) }
         let others = LiveActivityPlace.current(in: defaults) == .notch ? seen : []
         var apps = known.union(others).subtracting(apart).subtracting(kept(in: defaults))
         if MenuBarDenyList.hides(true, in: defaults) { apps.insert(airDrop) }
         return apps
+    }
+
+    /// While the welcome tour shows its own Live Activities, in the notch or in the menu bar.
+    nonisolated(unsafe) private(set) static var tours = false
+
+    func tour(_ isOn: Bool) {
+        guard isOn != Self.tours else { return }
+        Self.tours = isOn
+        check()
     }
 
     func start() {
@@ -422,7 +432,7 @@ final class MenuBarLiveActivities {
             let seen = { Set(UserDefaults.standard.stringArray(forKey: MenuBarLiveActivities.seenKey) ?? []) }
             return Self(
                 now: { .now },
-                hiding: { UserDefaults.standard.bool(forKey: Preferences.hideMenuBarLiveActivities) },
+                hiding: { tours || UserDefaults.standard.bool(forKey: Preferences.hideMenuBarLiveActivities) },
                 owned: { UserDefaults.standard.stringArray(forKey: MenuBarLiveActivities.turnedOffKey) ?? [] },
                 saveOwned: { owned in
                     if owned.isEmpty {

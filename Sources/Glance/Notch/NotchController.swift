@@ -516,7 +516,15 @@ final class NotchController {
         sharingWatch = ScreenSharingWatch.shared.$sharing.removeDuplicates().sink { [weak self] sharing in
             MainActor.assumeIsolated { self?.show(sharing: sharing) }
         }
-        if ActivityBench.scene == nil, let display = displayNumber {
+        if ActivityBench.scene == nil, touring {
+            // The tour's shows no share, and macOS's pill goes and comes back with where they're to show.
+            sharingShownWatch = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+                .map { _ in ScreenSharingWatch.enabled }
+                .prepend(ScreenSharingWatch.enabled)
+                .removeDuplicates()
+                .receive(on: DispatchQueue.main)
+                .sink { covers in MainActor.assumeIsolated { SharingPillCover.shared.tour(covers) } }
+        } else if ActivityBench.scene == nil, let display = displayNumber {
             sharingShownWatch = model.$screenSharing.map { $0 != nil }
                 .combineLatest(model.$dismissed.map { $0.contains(.screenSharing) })
                 .map { shared, dismissed in shared && !dismissed }
@@ -761,6 +769,7 @@ final class NotchController {
         set {
             guard newValue != model.rehearses else { return }
             model.rehearses = newValue
+            model.endRehearsed = newValue ? { [weak self] in self?.closeAfterLesson() } : nil
             popTask?.cancel()
             showActivity(nowPlaying.isPlaying, immediately: true)
         }
@@ -806,7 +815,11 @@ final class NotchController {
             clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch, sharingWatch, sharingShownWatch,
             airDropWatch, alarmWatch, recognitionWatch, shortcutWatch, lookWatch, trayWatch, trayNamesWatch, trayTouch,
         ].forEach { $0?.cancel() }
-        if sharingShownWatch != nil, let display = displayNumber { SharingPillCover.shared.notch(ObjectIdentifier(self), on: display, shows: false) }
+        if touring {
+            SharingPillCover.shared.tour(false)
+        } else if sharingShownWatch != nil, let display = displayNumber {
+            SharingPillCover.shared.notch(ObjectIdentifier(self), on: display, shows: false)
+        }
         stopPolling()
         touchWatch = nil
         touchTarget?.orderOut(nil)
@@ -953,7 +966,7 @@ final class NotchController {
             withAnimation(IslandMotion.resize) {
                 model.alert = alert
                 model.alertWing = SystemActivityView.wing(for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
-                if let wing = Self.extendedWing(for: alert, closed: model.closedSize) { model.alertExtendedWing = wing }
+                if let wing = Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) { model.alertExtendedWing = wing }
             }
             return
         }
@@ -990,7 +1003,7 @@ final class NotchController {
             if let alert {
                 model.alertWing = SystemActivityView.wing(
                     for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
-                if let wing = Self.extendedWing(for: alert, closed: model.closedSize) {
+                if let wing = Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) {
                     model.alertExtendedWing = wing
                 } else {
                     model.alertExtended = false
@@ -1634,14 +1647,16 @@ final class NotchController {
         let touch = model.state == .open ? (notch: false, bubble: false) : touching(at: p)
         switch model.state {
         case .closed, .peek:
-            let onBubble = button == nil && touch.bubble
+            // An extended announcement's icons are in it, not over it: on one, the pointer's on the notch.
+            let onButton = button != nil && !model.alertExtended
+            let onBubble = !onButton && touch.bubble
             if onBubble != model.bubbleHovered { hoverBubble(onBubble, at: p) }
-            let onNotch = button == nil && !onBubble && touch.notch
+            let onNotch = !onButton && !onBubble && touch.notch
             // The outline swells under the pointer, leaning toward it, the notch's or the bubble's,
             // even with nothing to open (the user, 2026-12-07: "the notch should follow").
             model.hover(at: onNotch && model.swells ? IslandSwell.place(of: p, in: restingRect, rightToLeft: Self.readsRightToLeft) : nil)
             model.hoverBubble(at: onBubble ? bubbleZone.map { IslandSwell.place(of: p, in: $0, rightToLeft: Self.readsRightToLeft) } : nil)
-            if button != nil {
+            if onButton {
                 // On a done timer's button the notch stays as it is, so a click there is the button's.
                 openTask?.cancel()
             } else if onBubble {
@@ -1699,10 +1714,11 @@ final class NotchController {
         }
     }
 
-    /// The button of a timer that's done, or Low Battery's, in the closed notch, at a point on the
-    /// screen.
+    /// The button of a timer that's done, or Low Battery's, or an app's icon in App Control extended, in
+    /// the closed notch, at a point on the screen.
     private func alertButton(at p: CGPoint) -> AlertButton? {
-        guard !model.activityControlsHidden, !locked, model.alert?.tall == true, model.state != .open, let view = panel.contentView else { return nil }
+        guard !model.activityControlsHidden, !locked, model.alert?.tall == true || model.alertExtended, model.state != .open, let view = panel.contentView
+        else { return nil }
         let local = view.convert(panel.convertPoint(fromScreen: p), from: nil)
         let inNotch = CGPoint(x: local.x, y: local.y - Layout.pastTop)
         return model.alertButtons.first { $0.value.contains(inNotch) }?.key
@@ -1865,6 +1881,7 @@ final class NotchController {
         case .alarmStop: AlarmActivity.shared.perform(.stop, expectedID: model.alarm?.alarm.id)
         case .lowPower:
             LowPowerMode.shared.toggle()
+        case .app(let app): return model.press(app)
         }
         model.hoveredButton = nil
     }
@@ -2003,10 +2020,11 @@ final class NotchController {
     /// does, never by itself (the user, 2026-11-28: the extended view "is a view for when the user
     /// clicks/hovers on the notch"; 2026-12-16, of AirPods running low: "shows in line and on hover
     /// expands").
-    static func extendedWing(for alert: NotchAlert, closed: CGSize) -> CGFloat? {
+    static func extendedWing(for alert: NotchAlert, closed: CGSize, hasCamera: Bool = true) -> CGFloat? {
         switch alert.content {
         case .device: ExpandedDeviceLayout.wing(name: alert.name ?? "", restingHeight: closed.height, closedWidth: closed.width)
         case .status where alert.kind == .focus: FocusExtendedView.wing(restingHeight: closed.height, closedWidth: closed.width)
+        case .control(let control): AppControlExtendedView.wing(for: control, restingHeight: closed.height, closedWidth: closed.width, hasCamera: hasCamera)
         default: nil
         }
     }
@@ -2014,7 +2032,7 @@ final class NotchController {
     /// An announcement with an extended view extends, clicked or under the pointer as **Open with**
     /// allows, and stays as long again.
     private func extend(_ alert: NotchAlert) {
-        guard let wing = Self.extendedWing(for: alert, closed: model.closedSize) else { return }
+        guard let wing = Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) else { return }
         model.alertExtendedWing = wing
         lingerTask?.cancel()
         model.extend()
@@ -2079,7 +2097,7 @@ final class NotchController {
         }
         // Closed for a moment: what's announced goes, and it opens back to where it was.
         if !forDrop, !holds.contains(.keyboard), reopening != nil, let alert = model.alert, !alert.stays,
-            Self.extendedWing(for: alert, closed: model.closedSize) == nil
+            Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) == nil
         {
             if byClick {
                 reopening?.holds.insert(.clicked)
@@ -2090,7 +2108,7 @@ final class NotchController {
         // An announcement with an extended view opens to that, as clicking any live activity opens
         // its own; the keyboard still opens the player.
         if !forDrop, !holds.contains(.keyboard), let alert = model.alert, !model.collapsed,
-            Self.extendedWing(for: alert, closed: model.closedSize) != nil
+            Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) != nil
         {
             if byClick { Self.clicks.notice("Extending an announcement on a click: \(String(describing: alert.kind), privacy: .public)") }
             openedByHover = byHover

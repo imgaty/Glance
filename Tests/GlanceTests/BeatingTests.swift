@@ -24,7 +24,7 @@ struct BeatingTests {
             Color.red
         }
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 20, height: 20), styleMask: .borderless, backing: .buffered, defer: false)
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         window.ignoresMouseEvents = true
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view.frame(width: 20, height: 20))

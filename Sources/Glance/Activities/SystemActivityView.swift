@@ -53,6 +53,9 @@ struct SystemActivityView: View {
     var open: () -> Void = {}
     /// A device being announced is extended, with the pointer on it.
     var extended = false
+    /// App Control extended: the app it's turned to, and what pressing one's icon does.
+    var turnedTo: pid_t? = nil
+    var press: (AppControl.App) -> Void = { _ in }
     /// The size the notch is going to, less its flares.
     var notch = CGSize.zero
     /// What shows, kept on once it's gone as it fades while the wings fold, so it rides in with their
@@ -137,6 +140,13 @@ struct SystemActivityView: View {
                     .id("\(alert.id)-extended")
                     .transition(IslandMotion.fade)
                     .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(alert.spoken)
+            } else if let alert = shownAlert, extended, case .control(let control) = alert.content {
+                AppControlExtendedView(control: control, chosen: turnedTo, hovered: hoveredButton, camera: closedWidth, restingHeight: restingHeight, press: press)
+                    .modifier(IslandReveal(hidden: self.alert == nil))
+                    .id("\(alert.id)-extended")
+                    .transition(IslandMotion.fade)
+                    .accessibilityElement(children: .contain)
                     .accessibilityLabel(alert.spoken)
             } else if let alert = shownAlert {
                 // Each side kept to its own end, so it rides in and out with it, and from the end
@@ -356,6 +366,9 @@ struct SystemActivityView: View {
                 .lineLimit(1)
         case .status(let symbol, let tint, _, _):
             ArrivingSymbol(symbol: symbol, color: tint, size: size + 2, side: side)
+        // It fills more of its size than other symbols do.
+        case .control:
+            AppControlMark(size: size).frame(width: side, height: side)
         // Laid out on their own (see `TimerDoneView`, `LowBatteryView` and `IncomingCallView`).
         case .timerDone, .lowBattery, .incomingCall, .alarm, .level:
             EmptyView()
@@ -377,6 +390,8 @@ struct SystemActivityView: View {
         case .status(_, let tint, let text, _):
             MarqueeText(text: text, font: IslandType.font(size, weight: .semibold, restingHeight: restingHeight), active: true, alignment: .trailing)
                 .foregroundStyle(tint)
+        case .control(let control):
+            if let app = control.apps.first { AppControlIcon(app: app, side: side) }
         case .timerDone, .lowBattery, .incomingCall, .alarm, .level:
             EmptyView()
         }
@@ -409,25 +424,32 @@ struct SystemActivityView: View {
         guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config)
             ?? SystemSymbol.image(symbol)?.withSymbolConfiguration(config)
         else { return CGSize(width: size, height: size) }
+        let ink = ink(of: image).size
+        symbolInks.withLock { $0[key] = ink }
+        return ink
+    }
+    private static let symbolInks = OSAllocatedUnfairLock(initialState: [String: CGSize]())
+
+    /// Where a picture's ink is in it, from its top left.
+    static func ink(of image: NSImage) -> CGRect {
+        let whole = CGRect(origin: .zero, size: image.size)
         let scale: CGFloat = 4
         let width = Int(ceil(image.size.width * scale)), height = Int(ceil(image.size.height * scale))
         guard width > 0, height > 0,
             let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue),
             let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        else { return image.size }
+        else { return whole }
         context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return image.size }
+        guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return whole }
         var top = height, bottom = -1, left = width, right = -1
         for y in 0..<height {
             for x in 0..<width where data[y * width + x] > 40 {
                 top = min(top, y); bottom = max(bottom, y); left = min(left, x); right = max(right, x)
             }
         }
-        let ink = bottom < 0 ? image.size : CGSize(width: CGFloat(right - left + 1) / scale, height: CGFloat(bottom - top + 1) / scale)
-        symbolInks.withLock { $0[key] = ink }
-        return ink
+        guard bottom >= 0 else { return whole }
+        return CGRect(x: CGFloat(left) / scale, y: CGFloat(top) / scale, width: CGFloat(right - left + 1) / scale, height: CGFloat(bottom - top + 1) / scale)
     }
-    private static let symbolInks = OSAllocatedUnfairLock(initialState: [String: CGSize]())
 
     /// How far in from its end the timer's ring or the stopwatch's symbol sits: as far as from the
     /// top and bottom, concentric with the end.
@@ -514,6 +536,8 @@ struct SystemActivityView: View {
                 )
             case .status(_, _, let text, _):
                 (inset + side + gap, gap + width(text, size, .semibold) + outset)
+            case .control:
+                (inset + side + gap, gap + side + outset)
             }
         return min(max(left, right), maxWing)
     }

@@ -641,6 +641,8 @@ enum AlertButton: Hashable {
     case accept, decline
     /// A ringing alarm's.
     case snooze, alarmStop
+    /// An app's icon among those controlling the Mac.
+    case app(AppControl.App)
 
     /// Its name, said to VoiceOver as the keyboard reaches it.
     @MainActor var spoken: String {
@@ -651,6 +653,7 @@ enum AlertButton: Hashable {
         case .accept: String(localized: "Accept")
         case .decline: String(localized: "Decline")
         case .snooze: String(localized: "Snooze")
+        case .app(let app): app.name
         }
     }
 
@@ -718,19 +721,21 @@ extension EnvironmentValues {
 }
 
 private struct AlertButtonFeedback: ViewModifier {
-    let button: AlertButton
+    let button: AlertButton?
+    /// Pressed, it lights up as well as shrinking; a picture only shrinks.
+    let fills: Bool
     @Environment(\.pressedAlertButton) private var pressed
     @Environment(\.focusedAlertButton) private var focused
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let down = enabled && pressed == button
+        let down = enabled && button != nil && pressed == button
         content
-            .overlay(Capsule().fill(.white.opacity(down ? 0.1 : 0)))
+            .overlay(Capsule().fill(.white.opacity(down && fills ? 0.1 : 0)))
             // As around the open notch's controls (see `keyRing`).
             .overlay {
-                if enabled, focused == button {
+                if enabled, button != nil, focused == button {
                     Capsule()
                         .strokeBorder(.white, lineWidth: 2)
                         .padding(-4)
@@ -760,11 +765,13 @@ extension View {
             .accessibilityAction(.default, action)
     }
 
-    func reportsFrame(_ button: AlertButton) -> some View {
-        modifier(AlertButtonFeedback(button: button))
+    /// Nil for one out of sight, which can't be pressed.
+    func reportsFrame(_ button: AlertButton?, fills: Bool = true) -> some View {
+        modifier(AlertButtonFeedback(button: button, fills: fills))
             .background {
                 GeometryReader { proxy in
-                    Color.clear.preference(key: AlertButtonFrames.self, value: [button: proxy.frame(in: .named(ControlFrames.space))])
+                    Color.clear.preference(
+                        key: AlertButtonFrames.self, value: button.map { [$0: proxy.frame(in: .named(ControlFrames.space))] } ?? [:])
                 }
             }
     }

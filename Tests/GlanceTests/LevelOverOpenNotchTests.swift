@@ -40,7 +40,7 @@ struct LevelOverOpenNotchTests {
         let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
         let panel = try #require(NSApp.windows.compactMap { $0 as? NotchPanel }.first { !before.contains(ObjectIdentifier($0)) && $0.contentView is NotchEventView })
         // Behind the wallpaper, and taking nothing from the real pointer.
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         panel.ignoresMouseEvents = true
         let view = try #require(panel.contentView as? NotchEventView)
         controller.model.activityReducesMotion = false

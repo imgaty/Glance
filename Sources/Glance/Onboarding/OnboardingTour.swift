@@ -20,6 +20,9 @@ enum TourStep: CaseIterable {
     case songs, close
     /// The bars that move with what's playing: audio from apps.
     case sound
+    /// The same bars, clicked in the player, for the words to the song (the user, 2026-12-24: "teach that the
+    /// waveform on the player opens lyrics").
+    case lyrics
     /// The player's buttons: control of Music and Spotify.
     case players
     /// A photo, to be dragged up into the tray.
@@ -42,6 +45,7 @@ enum TourStep: CaseIterable {
         var turns = true
         /// They hold still with Reduce Motion.
         var barsMove = true
+        var lyrics = true
         var players = true
         var tray = true
         var screenshots = true
@@ -53,6 +57,7 @@ enum TourStep: CaseIterable {
             case .songs: room.trackpad && room.skips
             case .close: room.trackpad && room.closes
             case .sound: room.barsMove
+            case .lyrics: room.lyrics
             case .players: room.players
             case .drop: room.tray
             case .screenshots: room.tray && room.screenshots
@@ -70,7 +75,7 @@ enum TourStep: CaseIterable {
         case .players: [.music, .spotifyControl]
         case .screenshots: [.captures]
         case .pages: [.accessibility]
-        case .open, .songs, .close, .drop, .activities, .ready: []
+        case .open, .songs, .close, .lyrics, .drop, .activities, .ready: []
         }
     }
 
@@ -87,6 +92,7 @@ extension TourStep.Room {
         return TourStep.Room(
             trackpad: hasTrackpad, skips: defaults.bool(forKey: Preferences.swipeToSkip), closes: defaults.bool(forKey: Preferences.swipeToOpen),
             turns: defaults.bool(forKey: Preferences.swipeToSwitch), barsMove: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            lyrics: defaults.bool(forKey: Preferences.lyrics),
             players: !TourWords.players.isEmpty, tray: Tray.isOn, screenshots: Tray.keepsScreenshots)
     }
 
@@ -106,9 +112,10 @@ struct TourWords: Hashable {
     /// only its answer leads on.
     let closes: Bool
 
-    /// `asked`: macOS is asking now. `allowed`: Accessibility is, so three fingers are the notch's.
+    /// `asked`: macOS is asking now. `allowed`: Accessibility is, so three fingers are the notch's. `inMenuBar`:
+    /// Live Activities are, and not in the notch.
     @MainActor
-    init(_ step: TourStep, asking: Bool = false, asked: Bool = false, allowed: Bool = true) {
+    init(_ step: TourStep, asking: Bool = false, asked: Bool = false, allowed: Bool = true, inMenuBar: Bool = false) {
         closes = step.hasLesson && !asking && step != .ready
         switch step {
         case .open:
@@ -129,6 +136,9 @@ struct TourWords: Hashable {
         case .sound:
             title = String(localized: "Bring the bars to life")
             text = String(localized: "To move them with your music, Glance listens to the app that's playing. Nothing is recorded.")
+        case .lyrics:
+            title = String(localized: "Click the bars for lyrics")
+            text = String(localized: "The words show beside the player.")
         case .players:
             title = String(localized: "Save and shuffle songs")
             let players = Self.players.formatted(.list(type: .and))
@@ -144,8 +154,7 @@ struct TourWords: Hashable {
             text =
                 asked
                 ? PermissionList.addsApps
-                    ? String(localized: "Click +, then choose Glance and allow it.")
-                    : String(localized: "Turn on Glance in Accessibility, then come back here.")
+                    ? String(localized: "Click +, then choose Glance and allow it.") : String(localized: "Turn on Glance in Accessibility, then come back here.")
                 : String(localized: "Three fingers normally switch desktops. Accessibility lets Glance use them when you point at the notch.")
         case .pages:
             title = String(localized: "Find the photo")
@@ -158,8 +167,8 @@ struct TourWords: Hashable {
                 case (false, false): String(localized: "Point at the notch, hold Shift and swipe left with two fingers.")
                 }
         case .activities:
-            title = String(localized: "Notch or menu bar?")
-            text = String(localized: "Pick where Live Activities show up: calls, timers, recordings and more.")
+            title = inMenuBar ? String(localized: "In the menu bar") : String(localized: "In the notch")
+            text = String(localized: "Calls, timers, recordings and more show up here.")
         case .ready:
             title = String(localized: "You're all set")
             text = String(localized: "Settings are in the menu bar.")
@@ -177,7 +186,7 @@ struct TourWords: Hashable {
     @MainActor static var steps: [TourWords] {
         let said = TourStep.allCases.flatMap { step in
             [
-                TourWords(step), TourWords(step, allowed: false), TourWords(step, asking: true, allowed: false),
+                TourWords(step), TourWords(step, inMenuBar: true), TourWords(step, allowed: false), TourWords(step, asking: true, allowed: false),
                 TourWords(step, asking: true, asked: true, allowed: false),
             ]
         }
@@ -245,6 +254,10 @@ struct PermissionDialog: Equatable {
 @MainActor
 struct TourAccess {
     var dialogs: () -> [PermissionDialog] = PermissionDialog.shown
+    /// For three fingers, which macOS would otherwise take for a swipe between desktops. Asked for on macOS 27.4 too,
+    /// where it means adding Glance by hand past macOS's warnings, as without it nothing says why they do nothing
+    /// (the user, 2026-12-24: "onboarding didnt ask me for 3 finger slide permission").
+    var asksForAccessibility = true
     var read: (Permissions, Permissions.Permission) -> Permissions.State
     var ask: (Permissions, Permissions.Permission) -> Void
 
@@ -264,7 +277,7 @@ struct TourAccess {
 
     /// What a step still has to ask for, an app that isn't on this Mac aside.
     func missing(at step: TourStep, _ permissions: Permissions) -> [Permissions.Permission] {
-        step.asksFirst.filter { ![.granted, .notInstalled].contains(read(permissions, $0)) }
+        step.asksFirst.filter { ![.granted, .notInstalled].contains(read(permissions, $0)) && ($0 != .accessibility || asksForAccessibility) }
     }
 }
 
@@ -284,7 +297,7 @@ final class TourProgress: ObservableObject {
     /// The dialog for what was asked is up, and can be seen: nothing goes on until it's answered (the user,
     /// 2026-12-22).
     @Published private(set) var dialogUp = false
-    /// It's behind another app's window: Continue brings it back.
+    /// It's behind another app's window: Allow brings it back.
     @Published private(set) var covered: PermissionDialog?
     /// It was brought back once and is still covered, so it isn't waited for.
     private var fetched = false
@@ -299,6 +312,8 @@ final class TourProgress: ObservableObject {
     private var clear = Date.distantPast
 
     var locked: Bool { asking && asked && covered == nil && (dialogUp || !acknowledged) }
+    /// Whether the next press has macOS ask, or brings its question back, rather than only go on.
+    var asksNext: Bool { !asked || covered != nil && !fetched || left.count > 1 }
 
     func arrive(at step: TourStep, _ permissions: Permissions) {
         self.step = step

@@ -14,7 +14,7 @@ import SwiftUI
 /// comes back.
 struct NotchAlert: Identifiable, Equatable {
     enum Kind: Equatable {
-        case charging, lowBattery, device, deviceBattery, caseBattery, timerDone, incomingCall, focus, alarm, level
+        case charging, lowBattery, device, deviceBattery, caseBattery, timerDone, incomingCall, focus, alarm, level, control
 
         /// A device or its case running low: its ring red.
         var runsLow: Bool { self == .deviceBattery || self == .caseBattery }
@@ -51,6 +51,8 @@ struct NotchAlert: Identifiable, Equatable {
         /// The sound or the brightness changed by its keys, as macOS's own banner shows it, taller than
         /// the notch. What it shows is read live, as it changes in place (see `LevelActivity`).
         case level
+        /// An app that began to control the Mac: macOS's symbol for it on the left, the app's icon on the right.
+        case control(AppControl)
     }
 
     /// Taller than the notch, as the Dynamic Island's Alarm is, for what's to be acted on.
@@ -95,7 +97,7 @@ struct NotchAlert: Identifiable, Equatable {
         switch kind {
         case .focus, .charging, .lowBattery: return true
         case .device, .deviceBattery, .caseBattery: return name == next.name
-        case .timerDone, .incomingCall, .alarm, .level: return false
+        case .timerDone, .incomingCall, .alarm, .level, .control: return false
         }
     }
 
@@ -224,6 +226,13 @@ final class Activities: ObservableObject {
                 UserDefaults.standard.bool(forKey: Preferences.activityFocus)
             else { return }
             self?.post(change.alert(kind: .focus))
+        }
+        AppControlWatch.shared.start { [weak self] control in
+            guard ActivityBench.scene == nil,
+                UserDefaults.standard.bool(forKey: Preferences.notchEnabled),
+                UserDefaults.standard.bool(forKey: Preferences.activityControl)
+            else { return }
+            self?.post(control.alert)
         }
     }
 
