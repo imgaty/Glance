@@ -12,10 +12,20 @@ Glance needs a Mac with Apple silicon and macOS 26 or later.
 
 ### From a release
 
-Download `Glance.dmg` from the
-[releases](https://github.com/imgaty/Glance/releases/latest), open it, and drag
-Glance onto the Applications folder beside it. Then open Glance from
-Applications.
+Download `Glance.zip` from the
+[releases](https://github.com/imgaty/Glance/releases/latest). If your browser
+doesn't unpack it, open it, then open Glance.
+
+Opened from anywhere but Applications, Glance offers to move there itself, at
+the notch: drag its icon up to **Applications**. Alternatively, click
+**Applications**, or press Return. Glance copies itself there, in place of an
+older copy, and opens again from there. If your account can't change
+Applications, it goes to the one in your home folder. The downloaded copy stays
+where it is, and you can delete it.
+
+Click **Not Now** to use Glance from where it is; it doesn't ask again. If the
+copy fails, **Show in Finder** shows you the downloaded Glance, to drag to
+Applications yourself.
 
 ### Opening it the first time
 
@@ -23,11 +33,6 @@ Glance is signed but not notarized by Apple, so the first time it opens, macOS
 says it couldn't verify it. Click **Done**, then:
 
 1. Open **System Settings > Privacy & Security**.
-
-The status appears above a standard action button. Choose **Open Settings…**
-beside a privacy permission, then turn off Glance there. For `Power control`,
-choose **Remove** to remove its approval directly. Removing power control
-leaves the current Low Power Mode setting unchanged.
 2. Scroll down to "Glance was blocked to protect your Mac." and click
    **Open Anyway**.
 3. Confirm with your password or Touch ID, and click **Open Anyway** once more.
@@ -62,15 +67,19 @@ Test timers, calls and recordings change only their made-up activity.
 
 ### The welcome tour
 
-The first time Glance opens, a short tour shows each feature, sets up the
-choices that matter, and asks for the permissions: **Request…** beside each one
-brings up macOS's own question, and one already allowed reads `Allowed`.
-`Control Music` and `Control Spotify` show only with that app on your Mac. To
-change them later, use **Settings > General > Permissions**.
+The first time Glance opens, a short tour teaches it at the notch itself, one
+thing at a time: opening it, changing songs and closing it with a swipe,
+dropping a file in the tray, and going from the player to the tray. A card under
+the notch says what to do, and the tour goes on once you've done it. What your
+Mac or your settings have no use for is left out, such as the swipes without a
+trackpad.
 
-The page dots sit between the navigation buttons, or above them when the labels
-need more room. Layout and background names wrap under their pictures without
-shrinking the text.
+What needs a permission says why first, then macOS asks. Whatever you answer,
+the tour goes on. To change the permissions later, use
+**Settings > General > Permissions**.
+
+Near the end, choose whether Live Activities show in the notch or in the menu
+bar. **Skip** goes past a step, or past the whole tour from its first page.
 
 <br>
 
@@ -140,21 +149,19 @@ opens under the pointer, the arrow grows back.
 Every opening, closing and switch moves on one spring, with a slight overshoot.
 What the notch shows grows straight into its open view and closes straight back
 to it: an activity beside the camera, or the player with music there. Beside a
-bubble, the notch's end takes the bubble in at once and grows from there, and
-the bubble buds off again as it closes. Anything that changes what the notch
+bubble, the bubble runs back into the notch and all of it folds first, and the
+bubble buds off again once it has closed. Anything that changes what the notch
 shows first folds to the camera housing, then grows into the next view about a
 quarter of a second after it began: opening the bubble's activity, closing back
 into it, switching activities, an announcement, and a second activity coming or
-going. Opened from its bubble, an activity has the notch's own activity beside
-it as a bubble, and clicking that bubble opens it. What opens comes in once the
-notch has grown, sharp in about a quarter of a second, and goes at once as it
-closes. What shows beside the camera does the reverse: it goes at once as the
-notch opens, and comes back out of a blur as it closes. After closing, the notch
-comes back a little taller and settles. Only the open notch casts a shadow, and
-what's behind its edge blurs slightly, fading out with the shadow. Device
-announcements use this sequence too. When the last activity ends, it stays at
-the housing. Time and progress updates keep their place, and a new action
-replaces an unfinished transition.
+going. What opens comes in once the notch has grown, sharp in about a quarter of
+a second, and goes at once as it closes. What shows beside the camera does the
+reverse: it goes at once as the notch opens, and comes back out of a blur as it
+closes. After closing, the notch comes back a little taller and settles. Only
+the open notch casts a shadow, and what's behind its edge blurs slightly, fading
+out with the shadow. Device announcements use this sequence too. When the last
+activity ends, it stays at the housing. Time and progress updates keep their
+place, and a new action replaces an unfinished transition.
 
 With Reduce Motion on, nothing bounces or swells: the notch, bubbles and cover
 settle straight where they're going, the star glows without swelling, the skip
@@ -359,10 +366,9 @@ time. The timeline cannot be dragged or selected with Tab until a duration
 is available.
 
 Beside the playback controls are two buttons of your choice. Choose them in
-**Settings > Player > Controls > Customize Controls…**. From the keyboard, Tab
-goes between the two buttons and the controls under them, Space selects a button
-or puts a control in the selected one, and Delete takes a control out of a
-button.
+**Settings > Player > Controls**: drag a control to either side of the player in
+the picture above, or click one to add it or take it out. Control-click it to
+choose its side. **Restore Defaults** brings back the first two.
 
 | Control | Operation |
 | --- | --- |
@@ -371,7 +377,6 @@ button.
 | `Repeat` | Repeats all songs, one song, or none (`Music` and `Spotify`) |
 | `Sound Output` | Chooses where the sound plays, and the app's volume |
 | `Lyrics` | Shows the song's words |
-| `None` | Leaves the place empty |
 
 While Spotify's DJ chooses the music, its symbol takes the left button's place,
 as it takes shuffle's in Spotify. It stays still while the music plays, and
@@ -390,7 +395,7 @@ sound as the waveform, the colors behind the player turn blue, and the times
 show `--:--`. Next skips the DJ's words and goes on to the song.
 
 To keep the left button as it is while the DJ plays, turn off `Spotify DJ` in
-Customize Controls.
+**Settings > Player > Controls**.
 
 ### Sound output and volume
 
@@ -568,9 +573,11 @@ then. To never keep what you copy in an app, add the app under
 
 Each screenshot and screen recording joins the tray as soon as it's saved,
 wherever you save them, and stays as long as copies do, or until you remove it
-if you choose Keep. A screen recording joins as soon as you stop it, before
-macOS saves it: the tray keeps a copy of its own, and the one macOS saves later
-isn't added a second time. Turn this off with
+if you choose Keep. Glance needs to see the folder macOS saves them in, such as
+Desktop: allow it with **Allow Access** in **Settings > Tray**, or in
+**Settings > General > Permissions**. A screen recording joins as soon as you
+stop it, before macOS saves it: the tray keeps a copy of its own, and the one
+macOS saves later isn't added a second time. Turn this off with
 **Settings > Tray > Keep screenshots and screen recordings**.
 
 ### Seeing everything
@@ -735,9 +742,9 @@ Compact accessory percentages stay at least 10 points tall, and the Low Power
 Mode instruction uses the notch's readable secondary text color.
 While a change is pending, the capsule ignores additional presses. A failed
 change keeps the actual mode visible and offers another try in the subtitle.
-Enable `Power control` in **Settings > General > Permissions** to use the Low
-Power Mode button. Choose **Request…**, then **Continue**, and approve Glance's
-helper in **System Settings > General > Login Items & Extensions**. This setup
+Turn on `Power control` in **Settings > General > Permissions** to use the Low
+Power Mode button, choose **Continue**, and approve Glance's helper in
+**System Settings > General > Login Items & Extensions**. This setup
 is optional and needs an administrator's approval. The helper can change only
 Low Power Mode, and only for a signed copy of Glance from the same developer.
 After setup, the battery button turns the mode on and off directly, without
@@ -757,14 +764,19 @@ covered instead, as AirPods' is, which needs `Screen & System Audio Recording`.
 Low Battery stays while the
 pointer is on it, and with VoiceOver or Switch Control on, it stays until you
 press its button or swipe it away.
-On macOS 27.3, macOS's own banners for the volume and the brightness are covered
-the same way while the notch shows them. Glance reads macOS's log to know when
-you press the keys, which needs an administrator account. macOS shows the
-brightness's banner on the MacBook's own display even while another display is
-in focus, so it's covered there, while the level shows on the display in focus.
-macOS can show its other banners on any display, and moves one as you go from
-one display to another, so with more than one display, each is covered on all
-of them while it's up.
+
+With `Accessibility` allowed, Glance answers the keys for the volume and the
+display's brightness itself while a notch is in sight, so macOS shows no banner
+for them. Each press is the step macOS takes. The keyboard's brightness, the
+keys with Option, Command or Control held, and what Glance can't change, such as
+an output with no volume of its own, stay with macOS. On macOS 27.3, its banner
+for those is covered the same way while the notch shows the level. Glance reads
+macOS's log to know when you press them, which needs an administrator account.
+macOS shows the brightness's banner on the MacBook's own display even while
+another display is in focus, so it's covered there, while the level shows on the
+display in focus. macOS can show its other banners on any display, and moves one
+as you go from one display to another, so with more than one display, each is
+covered on all of them while it's up.
 
 With the notch open, it closes to show the level, then opens again right after
 to what it showed: the player, the tray, or a live activity. Click the level to
@@ -828,7 +840,8 @@ seconds, with the pause symbol while it's stopped.
 With two activities going on, the one that started first keeps the left of the
 notch, and the other moves out into a round bubble of its own off the notch's
 right end, as the iPhone shows two activities at once: with music playing first,
-the music shows its cover and the timer its ring in the bubble. A timer that
+the music shows its cover and the timer its ring in the bubble. The
+bubble shows only the activity's icon, such as a call's phone. A timer that
 keeps the notch shows its time beside its ring, in short units such as `3m` or
 `27s`, as the iPhone's Clock does with two activities. A third waits
 its turn. As on the iPhone, they take their turns in the order they started,
@@ -849,18 +862,18 @@ running. Once it's stopped, start it again or reset it.
 
 With two activities showing, the pointer passing over them opens neither: the
 notch or the bubble opens once the pointer stops on it, a little after the hover
-delay. A click opens either if **Open with** includes it. Opened from the notch,
-the bubble runs back into the notch's end, as on the iPhone, and rides out on it
-as the notch opens until the end takes it in; once the notch has closed it buds
+delay. A click opens either if **Open with** includes it. Whichever you open,
+the bubble first runs back into the notch, which folds to the camera, and then
+the one you chose grows out of it; once the notch has closed, the bubble buds
 off again. Shared covers, rings, call times and recording waveforms move only
 when their compact and open positions are on the same side. An element that
 switches sides fades in place, including a recording dot or cover opened from
 the right-hand bubble. AirDrop's ring stays on the right and moves between its
-positions. Other details fade in after opening and fade away before closing.
-The stopped stopwatch shows a pause mark inside its dimmed ring, so its state
-stays clear even when there is only room for the symbol.
-If Clock cannot perform a command, Glance refreshes its state and stops the
-sequence. A failed Stop does not continue into Reset or Restart.
+positions. Other details fade in after opening and fade away before closing. The
+stopped stopwatch shows a pause mark inside its dimmed ring, so its state stays
+clear even when there is only room for the symbol. If Clock cannot perform a
+command, Glance refreshes its state and stops the sequence. A failed Stop does
+not continue into Reset or Restart.
 
 With Reduce Motion on, Clock digits change without rolling and timer rings
 update without sweeping. The stopwatch's hand stays still while its time
@@ -1109,17 +1122,18 @@ your own screen with macOS's Screenshot shows only as a recording.
 
 Hover over or click the notch while the share has it, or click its bubble, and
 it opens to the symbol and the app's name in blue over `Currently Sharing`, and
-the app's icon: click it to switch to that app. With two apps sharing at once,
-both names show, and the icon is the first one's. Like a call or a recording,
-a share isn't swiped away: it stays until the share ends. Turn it off, with
-screen recordings and voice memos, with `Recordings` in
+the app's icon: click it to switch to that app. Any other app sharing the
+screen, or using the camera or the microphone, has its icon beside it: click one
+to see what it's doing, and click it again to switch to it. Like a call or a
+recording, a share isn't swiped away: it stays until the share ends. Turn it
+off, with screen recordings and voice memos, with `Recordings` in
 **Settings > Live Activities**.
 
 While the notch shows the share, Glance covers macOS's pill in the menu bar
 with what's behind it, so the share shows only in the notch, and clicking there
 does nothing. That needs `Accessibility`, to find the pill, and
 `Screen & System Audio Recording`, to show what's behind it; without either,
-the pill stays in the menu bar. While it covers the pill, macOS counts Glance
+the share shows only in the pill. While it covers the pill, macOS counts Glance
 among the apps using the screen, and once the share ends the pill goes within a
 few seconds.
 
@@ -1209,6 +1223,9 @@ again before the previous change has finished.
 Changing the layout or opening lyrics reshapes the notch while its background
 keeps moving.
 
+With the pointer over a setting in **Appearance**, **Player** or **Tray**, the
+picture at the top shows what it does.
+
 ### Appearance
 
 The Liquid Glass slider shows clear and filled glass symbols. The Blur slider
@@ -1240,7 +1257,7 @@ selected output.
 | --- | --- |
 | `Layout` | `Cover on top` or `Cover on the side` |
 | `Background` | `Tint`, `Spotlight`, or `None` behind the player (`None` at first). `Tint` tints the glass with the cover's colors, and the glass shows through them as it's set in **Settings > Appearance**: dark over black glass, see-through over clear glass, blurred over blurred glass, and fading from black with `Gradient glass`. `Spotlight` is a glow of the cover's colors that comes out of the cover and travels slowly round it, its colors turning, going behind the cover as it passes the camera; it holds still while paused. With more than one display and `Use the same appearance on all displays` off in **Settings > Appearance**, each display keeps its own, chosen with the `Display` menu above it |
-| `Controls` | The two buttons beside the playback controls |
+| `Controls` | The two buttons beside the playback controls: drag one to a side, or click it to add or remove it. **Restore Defaults** brings back the first two |
 | `Lyrics` | Whether clicking the waveform shows the words |
 | `Tint progress bar` | Colors the progress bar with the accent color (off at first) |
 | `Animated cover` | Plays an album's animated cover, when it has one (on at first, unless **Reduce motion** is on) |
@@ -1370,15 +1387,14 @@ different display reshapes the same Settings preview, keeping its current page.
 
 ## Permissions
 
-In the welcome tour, each permission explains why it's asked, with
-**Request…** beside it, or `Allowed` once it is. In
-**Settings > General > Permissions**, each has a switch instead, on while it's
-allowed.
+The welcome tour asks for a permission where it's first of use, and says why. In
+**Settings > General > Permissions**, each has a switch, on while it's allowed.
+Turning off `Power control` leaves Low Power Mode as it is.
 
-Once control of Music or Spotify has been confirmed, **Allow Access** keeps the
-last answer while that player is closed. It checks again when the player runs
-or Glance comes forward. A player is never opened just to read its permission;
-only choosing **Request…** may open it so macOS can ask.
+Once control of Music or Spotify has been confirmed, Glance keeps the last
+answer while that player is closed. It checks again when the player runs or
+Glance comes forward. A player is never opened just to read its permission; only
+asking for it may open it, so macOS can ask.
 
 macOS asks for each of these the first time Glance needs it. Review them in
 **Settings > General > Permissions**, or in
@@ -1392,10 +1408,11 @@ macOS asks for each of these the first time Glance needs it. Review them in
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
-| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; changing the brightness of the monitor in focus with the keys; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
+| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; answering the keys for the volume and the brightness, the monitor in focus included; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
 | `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and its pill in the menu bar while another app shares the screen or uses the microphone, and Clock's while the notch shows its timer or stopwatch. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |
+| `Files & Folders`, for the folder screenshots are saved in | Keeping screenshots and screen recordings in the tray |
 | `Paste from Other Apps` (only if macOS asks) | Keeping what you copy in the tray |
 
 <br>

@@ -13,6 +13,16 @@
 - Changed the open notch to close for the volume and the brightness as you
   press their keys, show the level, and open again right after to what it
   showed. Click the level to go back at once.
+- Changed the keys for the volume and the display's brightness to be answered by
+  Glance while a notch is in sight, so macOS's banner no longer shows beside the
+  notch, or a second time. It needs `Accessibility`.
+- Changed the bubble off the notch's end to show only the activity's icon: a
+  call shows its phone, without the time. Opening either of the two folds both
+  into the camera first, and then the one you chose grows out of it.
+- Added the icons of every app sharing the screen, or using the camera or the
+  microphone meanwhile, to the open screen share: click one to see what it's
+  doing, and again to switch to it. A share now shows in one place, the notch or
+  the menu bar, never both.
 - Changed the notch to show only the latest thing: something new ends what was
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer
@@ -238,10 +248,6 @@
   two lines of words end where the words do, and the notch is only as tall as
   that needs.
 
-- Changed a call in the bubble off the notch's end to a pill as wide as its
-  green phone and time need, the time as large as beside the camera, rather
-  than a circle it had to shrink to fit.
-
 - Added shortcuts started anywhere to the notch, not only those run from its
   menu: from the Shortcuts app, Terminal or any other app, each with its name,
   its icon, a ring that fills as it runs, and a button to stop it.
@@ -285,11 +291,9 @@
 
 - Changed opening, closing and switching, the player and the tray included, to
   one spring with a slight overshoot. What the notch shows grows straight into
-  its open view and closes straight back, beside a bubble too, which the notch's
-  end takes in at once. Opening the bubble's activity, closing back into it, and
-  another activity taking the notch fold to the camera first, and the notch's
-  own activity stays as a bubble beside the open view. After closing, the notch
-  comes back a little taller and settles.
+  its open view and closes straight back. Opening beside a bubble, closing back
+  into it, and another activity taking the notch fold to the camera first. After
+  closing, the notch comes back a little taller and settles.
 
 - Changed what opens to come in once the notch has grown, sharp in about a
   quarter of a second, and to go at once as it closes. Bubbles sit a little
@@ -572,6 +576,8 @@
 - Changed an animated cover to keep playing as the song changes: it turns over
   while it plays, and an album shown before comes round already playing. A new
   album's animated cover still fades in once it's found.
+- Changed the buttons beside the player's own to two shades of gray, with the
+  star in one: hollow, and filled in once the song is saved.
 - Added the star's swell and glow, as when a song is saved, when the song
   changes to one that's already a favorite in `Music` while the player shows.
 
@@ -648,7 +654,7 @@
 - Changed the speaker button's waves to follow the current volume without
   shifting the speaker.
 - Added Spotify DJ's current artwork and controls, including `Spotify DJ` in
-  **Customize Controls**. Shuffle and repeat follow what Spotify makes
+  **Settings > Player**. Shuffle and repeat follow what Spotify makes
   available for the current audio.
 - Fixed Shuffle and Repeat in the player turning back off at every press with
   `Spotify`. Each press now changes them in Spotify itself.
@@ -840,10 +846,6 @@
   closing it, after Sound was pressed again while it was still fading out.
   It lasted until Glance quit.
 
-- Fixed the bubble resting too far from an open view. It now keeps its gap
-  from the open notch's side, rather than from the tip of its flared top
-  corner, and comes about 12 points closer.
-
 - Fixed a click just beside the open notch leaving it open. A click anywhere
   but the notch, or the bubble beside it, now closes it.
 
@@ -959,6 +961,21 @@
 
 ### Settings
 
+- Rebuilt the welcome tour as lessons at the notch itself: a card under it says
+  what to do, and the tour goes on once you've done it. It asks for each
+  permission where it's first of use, and says why. New is a page to choose
+  between the notch and the menu bar for Live Activities.
+- Added moving Glance to Applications by itself: opened from anywhere else, it
+  offers to at the notch, where you drag its icon up to **Applications**.
+- Changed releases from a disk image to a zip.
+- Changed the player's controls in **Settings > Player** to a row each on the
+  page: drag one to a side of the player in the picture, or click it to add or
+  remove it. **Restore Defaults** brings back the first two.
+- Changed the picture at the top of **Settings > Appearance**, **Player** and
+  **Tray** to show what the setting under the pointer does.
+- Added the folder screenshots are saved in to
+  **Settings > General > Permissions** and **Settings > Tray**, as Glance has to
+  see it to keep them.
 - Changed the name of the `Opening` page to `Behavior`.
 - Changed **Settings > General > About** to be laid out as macOS's own About:
   a larger icon over Glance's name and version, then when it was built and
@@ -1004,15 +1021,6 @@
   pointer went from one gesture to the next, and coming in without its cover
   or with the song changing partway. It's ready as the page opens, and every
   gesture plays on the welcome tour's song.
-- Added keyboard selection and removal to **Customize Controls**, alongside
-  dragging controls between buttons or out of the player.
-- Updated the welcome tour's navigation, captions, permission controls and
-  previews to follow Settings.
-- Changed **Allow Access** in the welcome tour to be laid out as its other
-  pages: a symbol over the title, then each permission with its symbol in your
-  accent color beside it. One already allowed reads `Allowed` beside a green
-  check, and `Control Music` and `Control Spotify` show only with that app on
-  your Mac.
 - Changed new installs to start with your Mac's own settings:
   `Haptic feedback` as **Force Click and haptic feedback** is set in
   **System Settings > Trackpad**, and `Animated cover` off while
@@ -1049,7 +1057,7 @@
   turning it off takes it back. `Open at login` moved there.
 - Fixed `Control Spotify` staying off in **Settings > General > Permissions**
   and in the welcome tour while Spotify was open, even when it was allowed, and
-  turning it on or choosing **Request…** doing nothing.
+  turning it on doing nothing.
 - Fixed Spotify coming forward as macOS asks whether Glance may control it, and
   the question showing on Spotify's display. Spotify now stays where it is, and
   is opened out of sight if it wasn't open.

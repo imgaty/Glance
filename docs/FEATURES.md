@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 23 December 2026`
+`Created: 11 October 2026` | `Last updated: 24 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -60,7 +60,8 @@ iPhone. With more than one display, music, timers, calls and recordings show on
 all of them, and what comes and goes only on the one in focus.
 Clock alarms appear when an identifiable ringing alert is available, with the
 actions that alert actually offers. Focus changes appear as short
-announcements, and the volume and the brightness show as you press their keys.
+announcements, and the volume and the brightness show as you press their keys,
+in place of macOS's banners.
 The brightness keys change the monitor in focus, when it takes its brightness
 over its cable, rather than always the MacBook's own display.
 Song searches started from Control Center or Siri, and shortcuts started from

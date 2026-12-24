@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 21 December 2026`
+`Created: 11 October 2026` | `Last updated: 24 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -156,7 +156,7 @@ For anything larger than a bug fix, open an
 
 ## Releasing
 
-Releases are disk images on
+Releases are zips on
 [GitHub Releases](https://github.com/imgaty/Glance/releases), each with the
 `appcast.xml` that Glance reads through Sparkle to find new versions.
 
@@ -181,8 +181,8 @@ no copy of Glance out there can be updated again.
 1. Add a `## Release x.y.z` section to `CHANGELOG.md`. It becomes the release
    notes.
 2. Run `./release.sh x.y.z`. It sets the version, builds Glance, packs and signs
-   `dist/Glance.dmg`, and adds it to `updater/appcast.xml`.
-3. Open `dist/Glance.dmg` and check that Glance works.
+   `dist/Glance.zip`, and adds it to `updater/appcast.xml`.
+3. Open `dist/Glance.zip` and check that Glance works.
 4. Commit and push.
 5. Run `./release.sh x.y.z --publish` to put it on GitHub. Every copy of Glance
    finds it from then on.
