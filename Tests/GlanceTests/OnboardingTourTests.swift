@@ -24,10 +24,11 @@ struct OnboardingTourTests {
         var states: [Permissions.Permission: Permissions.State] = [:]
         var asked: [Permissions.Permission] = []
         var asksForAccessibility = true
+        var asksAgain = false
 
         @MainActor func tour() -> TourProgress {
             let progress = TourProgress()
-            progress.access = TourAccess(dialogs: { [] }, asksForAccessibility: asksForAccessibility) { [self] in
+            progress.access = TourAccess(dialogs: { [] }, asksForAccessibility: asksForAccessibility, asksAgain: { [self] _ in asksAgain }) { [self] in
                 states[$1] ?? .notDetermined
             } ask: { [self] in
                 asked.append($1)
@@ -49,12 +50,16 @@ struct OnboardingTourTests {
         #expect(!at(0.5, dialog: true) && tour.locked)
         // However long it takes.
         #expect(!at(500, dialog: true) && tour.locked)
-        answers.states[.music] = .granted
-        // Answered, but the next dialog may be just behind it.
+        (answers.states[.music], answers.asksAgain) = (.granted, true)
+        // Answered, but Music's second question is just behind it.
         #expect(!at(500.3, dialog: false))
-        #expect(!at(500.6, dialog: true) && tour.locked)
-        #expect(!at(501, dialog: false))
-        #expect(at(502, dialog: false))
+        #expect(!at(502, dialog: false) && tour.locked)
+        // But one that never came isn't waited for forever.
+        #expect(at(503.5, dialog: false))
+        #expect(!at(502.5, dialog: true) && tour.locked)
+        // With that answered too, Spotify's comes at the very next look.
+        answers.asksAgain = false
+        #expect(at(502.75, dialog: false))
         tour.answered(permissions)
         #expect(answers.asked == [.music, .spotifyControl] && tour.locked)
         answers.states[.spotifyControl] = .denied

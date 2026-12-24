@@ -527,6 +527,9 @@ enum ScreenCapture {
 /// welcome tour or in Settings, so macOS never asks out of nowhere.
 enum MusicLibraryAccess {
     private static let state = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    private static let asking = OSAllocatedUnfairLock(initialState: false)
+    /// From it being asked for to its answer.
+    static var isAsking: Bool { asking.withLock { $0 } }
 
     /// Tests, run by another app, read what that app may.
     static var isAllowed: Bool {
@@ -545,8 +548,10 @@ enum MusicLibraryAccess {
     /// macOS asks as the folder is read, which waits for the answer.
     static func request() {
         guard !isAllowed else { return }
+        asking.withLock { $0 = true }
         DispatchQueue.global().async {
             if (try? FileManager.default.contentsOfDirectory(atPath: MusicLyrics.cache.path)) != nil { allowed() }
+            asking.withLock { $0 = false }
         }
     }
 }

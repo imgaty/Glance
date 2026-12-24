@@ -251,6 +251,8 @@ struct TourAccess {
     /// where it means adding Glance by hand past macOS's warnings, as without it nothing says why they do nothing
     /// (the user, 2026-12-24: "onboarding didnt ask me for 3 finger slide permission").
     var asksForAccessibility = true
+    /// Another question for the same is up, or on its way: Music asks twice, the second just after the first.
+    var asksAgain: (Permissions.Permission) -> Bool = { $0 == .music && MusicLibraryAccess.isAsking }
     var read: (Permissions, Permissions.Permission) -> Permissions.State
     var ask: (Permissions, Permissions.Permission) -> Void
 
@@ -376,8 +378,9 @@ final class TourProgress: ObservableObject {
             case .denied: permission != .accessibility && seen
             case .notDetermined: false
             }
-        // Music asks twice, the second just after the first.
-        guard !answer else { return quiet > (permission == .music ? 0.8 : 0.3) }
+        // The next question comes as soon as this one's gone (the user, 2026-12-24: "the spotify prompt takes more
+        // time to show than the others").
+        guard !answer else { return quiet > (access.asksAgain(permission) ? 3 : 0.2) }
         // A question that never came, as with an app that doesn't open, isn't waited for forever.
         if !acknowledged, quiet > (seen ? (permission == .accessibility ? 0.2 : 3) : 8) { acknowledged = true }
         return false
