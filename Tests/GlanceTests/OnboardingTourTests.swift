@@ -244,15 +244,26 @@ struct OnboardingTourTests {
         let right: CGFloat = natural == mirrored ? 60 : -60
         let next = NotchController.bringsNextSong(right, rightToLeft: mirrored) ? "right" : "left"
         #expect((NotchGesture.towardNextSong > 0) == (next == "right"))
-        #expect(TourWords(.songs).ways.map(\.says) == ["Swipe left or right with two fingers", "Click the player's buttons"])
+        #expect(TourWords(.songs).text == "Swipe left or right with two fingers, or click the player's buttons.")
         let tray = NotchController.pageStep(right) == 1 ? "right" : "left"
-        #expect(TourWords(.pages).ways.map(\.says).prefix(2) == ["Swipe \(tray) with three fingers", "Hold Shift and swipe with two fingers"])
+        #expect(TourWords(.pages).text.hasPrefix("Swipe \(tray) with three fingers, or two while holding Shift"))
         // Pushed up, it closes: against the scroll too.
-        #expect(TourWords(.close).ways.map(\.says).prefix(2) == ["Swipe \(natural ? "down" : "up") with two fingers", "Click outside it"])
-        // With the shortcuts there are, which those that open the player also close it with.
-        for (step, action) in [(TourStep.open, Shortcuts.Action.music), (.close, .music), (.pages, .tray)] where !Shortcuts.shared.taken.contains(action) {
-            let combo = Shortcuts.shared.combos[action] ?? action.standard
-            #expect(TourWords(step).ways.last?.shows == .keys(combo.keys) && TourWords(step).ways.last?.says.contains(combo.symbols) == true)
+        #expect(TourWords(.close).text.hasPrefix("Swipe \(natural ? "down" : "up") with two fingers"))
+    }
+
+    @Test("Every way a card names has its picture, and the shortcut that closes the notch is the open page's own")
+    func ways() throws {
+        guard Shortcuts.shared.taken.isEmpty else { return }
+        let player = try #require(TourWay.combo(for: .player)), tray = try #require(TourWay.combo(for: .tray))
+        #expect(player != tray)
+        for (step, page, combo) in [(TourStep.open, NotchPage.player, player), (.close, .player, player), (.close, .tray, tray), (.pages, .player, tray)] {
+            let words = TourWords(step, page: page)
+            #expect(words.ways.last == .keys(combo.keys) && words.text.contains(combo.symbols), "\(step): \(words.text)")
+        }
+        #expect(!TourWords(.close, page: .tray).text.contains(player.symbols) && !TourWords(.close).text.contains(tray.symbols))
+        // One sentence, but for the way back from the tray.
+        for step in TourStep.allCases where step.hasLesson && ![.pages, .ready].contains(step) {
+            #expect(TourWords(step).text.filter { ".!?".contains($0) }.count == 1, "\(TourWords(step).text)")
         }
     }
 

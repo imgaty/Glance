@@ -7,74 +7,56 @@
 
 import SwiftUI
 
-/// One of the ways to do what a step of the tour teaches, for its card to say, and to show in its turn (the user,
-/// 2026-12-24: "someplaces it should allow multiple ways to reach a place and the onboarding should say that").
-struct TourWay: Hashable {
-    enum Shown: Hashable {
-        case pointer, buttons, outside
-        case swipe(NotchGesture, held: Bool)
-        case keys([String])
-    }
-
-    let says: String
-    let shows: Shown
+/// One of the ways to do what a step of the tour teaches: its picture shows each in turn, and its words name them
+/// all in one sentence (the user, 2026-12-24: "someplaces it should allow multiple ways to reach a place and the
+/// onboarding should say that", "make the description of all sections of onboarding say: click the notch or press
+/// opt shift 1").
+enum TourWay: Hashable {
+    case pointer, buttons, outside
+    case swipe(NotchGesture, held: Bool)
+    case keys([String])
 
     /// Once through its picture.
     var lasts: Double {
-        switch shows {
+        switch self {
         case .pointer, .buttons, .outside: 3.7
         case .swipe: 3.2
         case .keys: 2.6
         }
     }
 
-    /// Only those that work on this Mac, with the shortcuts it has.
-    @MainActor static func all(for step: TourStep) -> [TourWay] {
-        let player = combo(.music), tray = combo(.tray)
-        switch step {
-        case .open:
-            return [
-                TourWay(says: Opening.current.onClick ? String(localized: "Click the notch") : String(localized: "Point at the notch"), shows: .pointer),
-                player.map { TourWay(says: String(localized: "Press \($0.symbols)"), shows: .keys($0.keys)) },
-            ].compactMap(\.self)
-        case .songs:
-            return [
-                TourWay(says: String(localized: "Swipe left or right with two fingers"), shows: .swipe(.songs, held: false)),
-                TourWay(says: String(localized: "Click the player's buttons"), shows: .buttons),
-            ]
-        case .close:
-            let swipe = NotchGesture.towardClosed > 0 ? String(localized: "Swipe down with two fingers") : String(localized: "Swipe up with two fingers")
-            return [
-                TourWay(says: swipe, shows: .swipe(.close, held: false)), TourWay(says: String(localized: "Click outside it"), shows: .outside),
-                player.map { TourWay(says: String(localized: "Press \($0.symbols)"), shows: .keys($0.keys)) },
-            ].compactMap(\.self)
-        case .pages:
-            let swipe = NotchGesture.towardTray > 0 ? String(localized: "Swipe right with three fingers") : String(localized: "Swipe left with three fingers")
-            return [
-                TourWay(says: swipe, shows: .swipe(.tools, held: false)),
-                TourWay(says: String(localized: "Hold Shift and swipe with two fingers"), shows: .swipe(.tools, held: true)),
-                tray.map { tray in
-                    let says = player.map { String(localized: "Press \(tray.symbols), and \($0.symbols) to go back") } ?? String(localized: "Press \(tray.symbols)")
-                    return TourWay(says: says, shows: .keys(tray.keys))
-                },
-            ].compactMap(\.self)
-        case .sound, .lyrics, .players, .drop, .screenshots, .activities, .ready: return []
-        }
+    /// Only those that work on this Mac, with the shortcuts it has. `page`: the one the notch is open to.
+    @MainActor static func all(for step: TourStep, page: NotchPage) -> [TourWay] {
+        let ways: [TourWay?] =
+            switch step {
+            case .open: [.pointer, combo(for: .player).map { .keys($0.keys) }]
+            case .songs: [.swipe(.songs, held: false), .buttons]
+            case .close: [.swipe(.close, held: false), .outside, combo(for: page).map { .keys($0.keys) }]
+            case .pages: [.swipe(.tools, held: false), .swipe(.tools, held: true), thereAndBack.map { .keys($0.tray.keys) }]
+            case .sound, .lyrics, .players, .drop, .screenshots, .activities, .ready: []
+            }
+        return ways.compactMap(\.self)
     }
 
-    /// The shortcut there is for something, unless another app has it.
-    @MainActor private static func combo(_ action: Shortcuts.Action) -> KeyCombo? {
-        let shortcuts = Shortcuts.shared
+    /// The shortcut that opens a page, and closes the notch only from that same one, unless another app has it.
+    @MainActor static func combo(for page: NotchPage) -> KeyCombo? {
+        let shortcuts = Shortcuts.shared, action = page == .tray ? Shortcuts.Action.tray : .music
         return action.isAvailable && !shortcuts.taken.contains(action) ? shortcuts.combos[action] ?? action.standard : nil
+    }
+
+    /// To the tray, and back to the player.
+    @MainActor static var thereAndBack: (tray: KeyCombo, player: KeyCombo)? {
+        guard let tray = combo(for: .tray), let player = combo(for: .player) else { return nil }
+        return (tray, player)
     }
 }
 
-/// The way that's said, in the picture's place.
+/// The way that shows now, in the picture's place.
 struct TourWayPicture: View {
     let way: TourWay
 
     var body: some View {
-        switch way.shows {
+        switch way {
         case .pointer: TourOpening(clicks: Opening.current.onClick)
         case .buttons: TourSkipping()
         case .outside: TourClosing()
@@ -95,7 +77,7 @@ private struct TourSkipping: View {
                     Image(systemName: "pause.fill")
                     Image(systemName: "forward.fill")
                         .scaleEffect(1 - 0.2 * scene.pressed)
-                        .foregroundStyle(scene.pressed > 0 ? .blue : .white)
+                        .foregroundStyle(.blue)
                 }
                 .font(.system(size: 9 * scale))
                 .foregroundStyle(.white)
@@ -109,7 +91,7 @@ private struct TourSkipping: View {
 private struct TourClosing: View {
     var body: some View {
         TourClick(tip: CGPoint(x: 34, y: 50), stays: 1.3, staysOver: true) { scene in
-            TourPicture.notch(open: 1 - scene.open, height: 36) { EmptyView() }
+            TourPicture.notch(open: 1 - scene.open, height: 36) { TourPlayer().opacity(min(max(1 - scene.open * 2, 0), 1)) }
         }
     }
 }

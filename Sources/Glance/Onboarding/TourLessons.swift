@@ -254,7 +254,7 @@ final class TourLessons {
 
     /// Read out by VoiceOver, which stays wherever it was.
     private func say() {
-        let words = TourWords(progress.step, inMenuBar: LiveActivityPlace.current() == .menuBar)
+        let words = TourWords(progress.step, page: notch?.model.page ?? .player, inMenuBar: LiveActivityPlace.current() == .menuBar)
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: "\(words.title). \(words.text)", .priority: NSAccessibilityPriorityLevel.high.rawValue])

@@ -164,7 +164,7 @@ struct TourCard: View {
         return stride(from: 236, to: 340, by: 4).first { width in width >= least && said.allSatisfy { TourText.height(of: $0, width: width) <= most } } ?? max(least.rounded(.up), 340)
     }
 
-    private var words: TourWords { TourWords(progress.step, inMenuBar: activities == .menuBar) }
+    private var words: TourWords { TourWords(progress.step, page: model.page, inMenuBar: activities == .menuBar) }
 
     var body: some View {
         // Under Live Activities one after another it's clear of the tallest all along: pointed at, none slips
@@ -217,7 +217,7 @@ struct TourCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 // In place of its own words, a moment, and no lower than them.
                 ZStack(alignment: .topLeading) {
-                    TourText(words: words, way: turn).opacity(progress.missed ? 0 : 1)
+                    TourText(words: words).opacity(progress.missed ? 0 : 1)
                     if progress.missed { TourText(words: TourWords(missed: words), bright: true).transition(.opacity) }
                 }
                 .animation(.easeInOut(duration: 0.2), value: progress.missed)
@@ -306,8 +306,6 @@ struct TourCard: View {
 struct TourText: View {
     let words: TourWords
     var bright = false
-    /// The one of its ways that's shown, lit.
-    var way = 0
 
     /// How far under the top of its line the title's letters start: left out, so they're level with what's
     /// beside them.
@@ -321,20 +319,9 @@ struct TourText: View {
                 .contentTransition(.opacity)
                 // Clear of the button beside it.
                 .padding(.trailing, words.closes ? 22 : 0)
-            if words.ways.isEmpty {
-                Text(words.text)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(bright ? 1 : 0.62))
-            } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    ForEach(words.ways.indices, id: \.self) { index in
-                        Text(words.ways[index].says)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(index == way ? 1 : 0.62))
-                    }
-                }
-                .animation(.easeInOut(duration: 0.25), value: way)
-            }
+            Text(words.text)
+                .font(.system(size: 13))
+                .foregroundStyle(.white.opacity(bright ? 1 : 0.62))
         }
         .padding(.top, -Self.overTitle)
         .fixedSize(horizontal: false, vertical: true)

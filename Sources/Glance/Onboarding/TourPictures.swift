@@ -9,8 +9,11 @@ import AppKit
 import SwiftUI
 
 /// The pictures beside the welcome tour's words, all in one place of this size, drawn as Trackpad settings
-/// draws its gestures: an outline with nothing in it, and only what moves in color.
+/// draws its gestures: an outline with nothing in it, white and blue, and one gray for what's in neither (the user,
+/// 2026-12-24: "make every animation on a section at least 2 colors, white and blue, if that looks too saturated,
+/// add one shade of gray and only one").
 enum TourPicture {
+    static let gray = Color(white: 0.5)
     /// As tall as three lines of a card's words under their title, with the button under them, so a picture
     /// goes from the top of the card to its bottom (the user, 2026-12-23), and as wide for that as the
     /// trackpad in Trackpad settings.
@@ -285,27 +288,58 @@ struct TourOpening: View {
     let clicks: Bool
 
     var body: some View {
-        TourClick(clicks: clicks, stays: 1.3, staysOver: true) { scene in
-            TourPicture.notch(open: scene.open, height: 36) { player.opacity(min(max(scene.open * 2 - 1, 0), 1)) }
+        // Where it stays, it's clear of the bars.
+        TourClick(clicks: clicks, tip: CGPoint(x: 54, y: 6), stays: 1.3, staysOver: true) { scene in
+            TourPicture.notch(open: scene.open, height: 36) { TourPlayer().opacity(min(max(scene.open * 2 - 1, 0), 1)) }
         }
     }
+}
 
-    /// A cover, a title over its artist, and how far it's got.
-    private var player: some View {
+/// What's playing, in the open notch: a cover, a title over its artist, the bars, and how far it's got.
+struct TourPlayer: View {
+    var body: some View {
         let scale = TourPicture.scale, thin = 2.5 * scale
-        return VStack(alignment: .leading, spacing: 5 * scale) {
+        VStack(alignment: .leading, spacing: 5 * scale) {
             HStack(spacing: 4 * scale) {
-                RoundedRectangle(cornerRadius: 3 * scale, style: .continuous).frame(width: 13 * scale, height: 13 * scale)
+                RoundedRectangle(cornerRadius: 3 * scale, style: .continuous).fill(.white).frame(width: 13 * scale, height: 13 * scale)
                 VStack(alignment: .leading, spacing: 3 * scale) {
-                    Capsule().frame(width: 15 * scale, height: thin)
-                    Capsule().frame(width: 10 * scale, height: thin).opacity(0.5)
+                    Capsule().fill(.white).frame(width: 14 * scale, height: thin)
+                    Capsule().fill(TourPicture.gray).frame(width: 9.5 * scale, height: thin)
                 }
+                Spacer(minLength: 0)
+                TourLittleBars { WaveformGlyph.demoLevels(at: $0.timeIntervalSinceReferenceDate) }
             }
-            Capsule().frame(width: 44 * scale, height: thin).opacity(0.5)
+            Capsule().fill(TourPicture.gray).frame(height: thin)
         }
-        .foregroundStyle(.white)
+        .frame(width: 44 * scale)
         .padding(.leading, 8 * scale)
         .padding(.top, 8 * scale)
+    }
+}
+
+/// The player's bars, as few as still read as sound.
+struct TourLittleBars: View {
+    let levels: (Date) -> [Float]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let size = CGSize(width: 8.5, height: 8.7)
+    private static let bar: CGFloat = 1.9
+
+    var body: some View {
+        let scale = TourPicture.scale, thick = Self.bar * scale
+        Beating(every: 1.0 / WaveformGlyph.demoRate, paused: reduceMotion) { now in
+            let levels = reduceMotion ? WaveformGlyph.motionless : levels(now)
+            HStack(spacing: 0) {
+                ForEach([1, 2, 4], id: \.self) { band in
+                    if band > 1 { Spacer(minLength: 0) }
+                    Capsule().fill(.blue)
+                        .frame(width: thick, height: thick + (Self.size.height * scale - thick) * CGFloat(min(max(levels[band], 0), 1)))
+                }
+            }
+            .animation(WaveformGlyph.readingCurve, value: now)
+        }
+        .frame(width: Self.size.width * scale, height: Self.size.height * scale)
+        .geometryGroup()
     }
 }
 
@@ -314,7 +348,6 @@ struct TourOpening: View {
 /// 2026-12-24: "keep just the cover and the lyrics and waveform", "and the playback bar").
 struct TourLyrics: View {
     @ObservedObject var song: NowPlaying
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // In Trackpad settings' own points. The player is as wide as the first drawing's, and makes room for the words.
     private static let around: CGFloat = 8
@@ -322,9 +355,6 @@ struct TourLyrics: View {
     private static let narrowed: CGFloat = 31
     private static let cover: CGFloat = 13
     private static let thin: CGFloat = 2.5
-    /// Three bars are as few as still read as sound.
-    private static let bars = CGSize(width: 8.5, height: 8.7)
-    private static let bar: CGFloat = 1.9
     /// From the player to the words, as much black as there is around them, inside the outline (the user, 2026-12-24);
     /// how wide each line of them is, and from one to the next.
     private static let between = around - TourPicture.line / TourPicture.scale
@@ -355,29 +385,12 @@ struct TourLyrics: View {
             HStack(spacing: 0) {
                 RoundedRectangle(cornerRadius: 3 * scale, style: .continuous).fill(.white).frame(width: Self.cover * scale, height: Self.cover * scale)
                 Spacer(minLength: 0)
-                sound.scaleEffect(1 - 0.14 * pressed)
+                TourLittleBars { TourSound.levels(of: song, at: $0) }.scaleEffect(1 - 0.14 * pressed)
             }
             Spacer(minLength: 0)
-            Capsule().fill(.white.opacity(0.5)).frame(height: Self.thin * scale)
+            Capsule().fill(TourPicture.gray).frame(height: Self.thin * scale)
         }
         .frame(width: width * scale, height: Self.player.height * scale)
-    }
-
-    private var sound: some View {
-        let scale = TourPicture.scale, thick = Self.bar * scale
-        return Beating(every: 1.0 / WaveformGlyph.demoRate, paused: reduceMotion) { now in
-            let levels = reduceMotion ? WaveformGlyph.motionless : TourSound.levels(of: song, at: now)
-            HStack(spacing: 0) {
-                ForEach([1, 2, 4], id: \.self) { band in
-                    if band > 1 { Spacer(minLength: 0) }
-                    Capsule().fill(.blue)
-                        .frame(width: thick, height: thick + (Self.bars.height * scale - thick) * CGFloat(min(max(levels[band], 0), 1)))
-                }
-            }
-            .animation(WaveformGlyph.readingCurve, value: now)
-        }
-        .frame(width: Self.bars.width * scale, height: Self.bars.height * scale)
-        .geometryGroup()
     }
 
     /// Three lines, level with the player's middle, the second being sung: as they go up, the first goes, the third
@@ -390,7 +403,7 @@ struct TourLyrics: View {
             // One after another, from the side the notch widens to.
             let wait = 0.08 * min(max(place, 0), 2), shown = TourFlight.ease(0.42 + wait, 0.84 + wait, scene.open)
             ZStack {
-                Capsule().fill(.white.opacity(0.32 * (1 - lit)))
+                Capsule().fill(TourPicture.gray.opacity(1 - lit))
                 Capsule().fill(.blue.opacity(lit))
             }
             .frame(width: Self.words[line] * scale, height: Self.thin * scale)
@@ -462,8 +475,8 @@ struct TourScreenshot: View {
     }
 }
 
-/// The bars that move with what's playing, large, in its cover's colors: at rest for as long as Glance can't
-/// hear it, but for a while every few seconds, which is how they'd go.
+/// The bars that move with what's playing, large: at rest for as long as Glance can't hear it, but for a while
+/// every few seconds, which is how they'd go.
 struct TourBars: View {
     let allowed: Bool
     @ObservedObject var song: NowPlaying
@@ -473,7 +486,9 @@ struct TourBars: View {
     var body: some View {
         let moves = (allowed || showing) && !reduceMotion
         TourSound(song: song, moves: moves)
+            .frame(width: 62 * TourPicture.scale, height: 45 * TourPicture.scale)
             .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+            .overlay { TourPicture.outline }
             .accessibilityHidden(true)
             .task(id: allowed) {
                 while !allowed, !Task.isCancelled {
@@ -512,7 +527,7 @@ private struct TourSound: View {
             ForEach(0..<AudioLevels.bands, id: \.self) { band in
                 let bar = WaveformGlyph.bar(band, level: levels[band], in: proxy.size)
                 Capsule()
-                    .fill(song.accent(from: .artwork))
+                    .fill(.blue)
                     .frame(width: bar.width, height: bar.height)
                     .position(x: bar.midX, y: bar.midY)
             }
@@ -540,7 +555,7 @@ struct TourPlayers: View {
             }
             Spacer(minLength: 0)
             if reduceMotion {
-                row(lit: nil)
+                row(lit: 0)
             } else {
                 PhaseAnimator(Self.buttons.indices) {
                     row(lit: $0)
@@ -553,21 +568,21 @@ struct TourPlayers: View {
         .accessibilityHidden(true)
     }
 
-    private func row(lit: Int?) -> some View {
+    private func row(lit: Int) -> some View {
         HStack(spacing: 0) {
             ForEach(Self.buttons.indices, id: \.self) { index in
                 if index > 0 { Spacer(minLength: 0) }
                 Image(systemName: Self.buttons[index].symbol)
                     .symbolVariant(lit == index && Self.buttons[index] == .favorite ? .fill : .none)
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white.opacity(lit == nil || lit == index ? 1 : 0.35))
+                    .foregroundStyle(lit == index ? .blue : .white)
             }
         }
     }
 }
 
-/// The kinds of Live Activities, each an icon: the one that shows now in its color, the rest dimmed. Pointed
-/// at, one shows.
+/// The kinds of Live Activities, each an icon: the one that shows now in blue, the rest white. Pointed at, one
+/// shows.
 struct TourActivities: View {
     @ObservedObject var round: TourRound
 
@@ -593,7 +608,7 @@ struct TourActivities: View {
 
     private func kind(_ activity: PreviewActivity) -> some View {
         let isLit = round.shown == activity, look = Self.look(of: activity)
-        return icon(activity, tint: isLit ? look.color : .white.opacity(0.35))
+        return icon(activity, tint: isLit ? .blue : .white)
             .animation(.easeInOut(duration: 0.25), value: isLit)
             .fixedSize()
             .frame(width: Self.side, height: Self.side)
@@ -616,25 +631,25 @@ struct TourActivities: View {
     /// AirPods Pro 3, or AirPods Pro on macOS 26, which has no symbol for them.
     private static let airPods = SystemSymbol.exists("airpods.pro.gen3") ? "airpods.pro.gen3" : "airpods.pro"
 
-    /// macOS's own symbol for each, in the notch's color, and its name in Settings: solid shapes filled, the
+    /// macOS's own symbol for each, and its name in Settings: solid shapes filled, the
     /// clocks and AirDrop outlined, and the recording's dot and Shazam's mark with no ring round them. Each has the
     /// size it looks as large as the rest at: with one for all, the battery is half as wide again as any other.
-    static func look(of activity: PreviewActivity) -> (symbol: String, size: CGFloat, color: Color, name: LocalizedStringKey) {
+    static func look(of activity: PreviewActivity) -> (symbol: String, size: CGFloat, name: LocalizedStringKey) {
         switch activity {
-        case .call: ("phone.fill", 20, .green, "Calls")
-        case .timer: ("timer", 19, TimerLayout.ink, "Timer")
-        case .device: (airPods, 17, .white, "Devices")
-        case .airDrop: ("airdrop", 18, .blue, "AirDrop")
-        case .charging: ("battery.100percent", 15, .green, "Battery")
-        case .focus: ("moon.fill", 19, FocusChange.color(for: "moon.fill"), "Focus")
-        case .level: ("speaker.wave.2.fill", 18, .white, "Volume and Brightness")
-        case .screenRecording: ("circle.fill", 14, .red, "Screen Recording")
-        case .voiceMemo: ("waveform", 19, .red, "Voice Memo")
-        case .stopwatch: ("stopwatch", 18, TimerLayout.ink, "Stopwatch")
-        case .recognition: ("shazam.logo", 19, ShazamLook.blue, "Music Recognition")
-        // The glyph on the icon the notch shows for a shortcut, in that icon's color.
-        case .shortcut: ("app.2.stack.3d.fill", 17, Color(nsColor: ShortcutLook.newShortcut.color ?? .systemCyan), "Shortcuts")
-        default: ("play.fill", 19, .pink, "Now Playing")
+        case .call: ("phone.fill", 20, "Calls")
+        case .timer: ("timer", 19, "Timer")
+        case .device: (airPods, 17, "Devices")
+        case .airDrop: ("airdrop", 18, "AirDrop")
+        case .charging: ("battery.100percent", 15, "Battery")
+        case .focus: ("moon.fill", 19, "Focus")
+        case .level: ("speaker.wave.2.fill", 18, "Volume and Brightness")
+        case .screenRecording: ("circle.fill", 14, "Screen Recording")
+        case .voiceMemo: ("waveform", 19, "Voice Memo")
+        case .stopwatch: ("stopwatch", 18, "Stopwatch")
+        case .recognition: ("shazam.logo", 19, "Music Recognition")
+        // The glyph on the icon the notch shows for a shortcut.
+        case .shortcut: ("app.2.stack.3d.fill", 17, "Shortcuts")
+        default: ("play.fill", 19, "Now Playing")
         }
     }
 }
@@ -754,7 +769,7 @@ struct TourCheck: View {
         Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 46 * TourPicture.scale))
             .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, .green)
+            .foregroundStyle(.white, .blue)
             .symbolEffect(.drawOn, isActive: !drawn && !reduceMotion)
             .frame(width: TourPicture.size.width, height: TourPicture.size.height)
             .onAppear { drawn = true }
