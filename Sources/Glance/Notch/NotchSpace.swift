@@ -15,7 +15,17 @@ import AppKit
 enum NotchSpace {
     static func add(_ window: NSWindow) {
         guard let calls, let space else { return }
-        calls.add(calls.connection(), [window.windowNumber] as CFArray, [space] as CFArray)
+        let connection = calls.connection(), windows = [window.windowNumber] as CFArray
+        calls.add(connection, windows, [space] as CFArray)
+        // Taken out of the layer to be hidden, as in full screen, macOS put it on every desktop, where it
+        // stayed: back in the layer too, it slid away with the first of them (the user, 2026-12-24).
+        calls.remove(connection, windows, desktops() as CFArray)
+    }
+
+    /// Every desktop and full-screen app of every display.
+    private static func desktops() -> [UInt64] {
+        guard let calls, let displays = copySpaces?(calls.connection())?.takeRetainedValue() as? [[String: Any]] else { return [] }
+        return displays.flatMap { ($0["Spaces"] as? [[String: Any]] ?? []).compactMap { ($0["id64"] as? NSNumber)?.uint64Value } }
     }
 
     static func remove(_ window: NSWindow) {

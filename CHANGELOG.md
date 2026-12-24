@@ -840,6 +840,8 @@
 - Fixed the notch sliding away with the desktop while moving to another one, or
   to a full-screen app, and coming back with the next. It stays at the top of
   the screen.
+- Fixed the notch sliding away with the desktop again on a display where a
+  full-screen app had hidden it.
 
 - Fixed a click on the notch opening the player while the song was paused and
   no longer showed in the notch. It now opens the tray, with the player a swipe
