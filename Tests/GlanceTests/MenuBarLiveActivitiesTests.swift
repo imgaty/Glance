@@ -12,6 +12,15 @@ import Testing
 
 @Suite("Native Live Activities settings")
 struct MenuBarLiveActivitiesTests {
+    @Test("The tour hides nothing before hiding has begun, so no test of it changes the Mac's own list")
+    @MainActor func tourBeforeHiding() {
+        let system = FakeActivitySettings()
+        let manager = system.manager()
+        manager.tour(true)
+        #expect(system.lists.isEmpty)
+        #expect(!MenuBarLiveActivities.tours)
+    }
+
     @Test("Labeled native switches stay in section order and ignore surrounding controls")
     func switches() {
         var reader = MenuBarLiveActivities.SectionReader(heading: "Live Activities")

@@ -37,6 +37,8 @@
   needs.
 - Changed covering macOS's microphone or screen-sharing pill to need no
   permission, unless the menu bar has a background.
+- Fixed a call that was already going on as Glance opened counting from then. It
+  now shows the call's real length, within half a minute of opening.
 - Changed the notch to show only the latest thing: something new ends what was
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer

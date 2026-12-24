@@ -109,8 +109,9 @@ final class MenuBarLiveActivities {
     /// While the welcome tour shows its own Live Activities, in the notch or in the menu bar.
     nonisolated(unsafe) private(set) static var tours = false
 
+    /// Nothing changes until hiding has begun, which it never does in a test: the list is the Mac's own.
     func tour(_ isOn: Bool) {
-        guard isOn != Self.tours else { return }
+        guard timer != nil, isOn != Self.tours else { return }
         Self.tours = isOn
         check()
     }
