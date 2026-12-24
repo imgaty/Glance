@@ -572,11 +572,8 @@ struct TourActivities: View {
     @ObservedObject var round: TourRound
 
     private static let columns = 4
-    /// About as large as each of them looks: with little more room between them than it takes to tell them apart
-    /// (the user, 2026-12-24: "why are they so small?").
-    private static let side: CGFloat = 28
-    /// How much larger than `look` has them.
-    static let scale = side / 20
+    /// About as large as each of them looks (28 was too large: the user, 2026-12-24).
+    private static let side: CGFloat = 20
 
     var body: some View {
         let kinds = TourRound.activities, rows = kinds.count / Self.columns
@@ -601,7 +598,7 @@ struct TourActivities: View {
             .fixedSize()
             .frame(width: Self.side, height: Self.side)
             // No gap between one and the next.
-            .contentShape(Rectangle().inset(by: -6))
+            .contentShape(Rectangle().inset(by: -12))
             .onHover { round.point(at: activity, $0) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(look.name)
@@ -610,9 +607,9 @@ struct TourActivities: View {
     @ViewBuilder private func icon(_ activity: PreviewActivity, tint: Color) -> some View {
         let look = Self.look(of: activity)
         if activity == .recognition {
-            ShazamGlyph(side: look.size * Self.scale, tint: tint)
+            ShazamGlyph(side: look.size, tint: tint)
         } else {
-            SystemSymbol.glyph(look.symbol, size: look.size * Self.scale, weight: .medium).symbolRenderingMode(.monochrome).foregroundStyle(tint)
+            SystemSymbol.glyph(look.symbol, size: look.size, weight: .medium).symbolRenderingMode(.monochrome).foregroundStyle(tint)
         }
     }
 
