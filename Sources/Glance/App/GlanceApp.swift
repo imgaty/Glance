@@ -944,9 +944,10 @@ final class NotchManager: TourNotches {
         return !controllers.isEmpty && defaults.bool(forKey: Preferences.notchEnabled) && LiveActivityPlace.current(in: defaults) != .menuBar
     }
 
+    /// On the display the pointer's on, or, while the tour teaches it, on the tour's own.
     func perform(_ action: Shortcuts.Action) {
         let location = NSEvent.mouseLocation
-        let controller = controllers.first { $0.screenFrame.contains(location) } ?? controllers.first
+        let controller = tour ?? controllers.first { $0.screenFrame.contains(location) } ?? controllers.first
         switch action {
         case .music: controller?.toggleFromKeyboard(.player)
         case .tray: controller?.toggleFromKeyboard(.tray)

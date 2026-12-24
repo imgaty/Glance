@@ -159,7 +159,7 @@ final class MenuBarLiveActivities {
     }
 
     private func currentIntent() -> Intent {
-        Intent(hiding: dependencies.hiding(), active: active(), apps: dependencies.apps())
+        Intent(hiding: dependencies.hiding(), active: active(), tours: Self.tours, apps: dependencies.apps())
     }
 
     @discardableResult
@@ -367,9 +367,12 @@ final class MenuBarLiveActivities {
         var hiding: Bool
         /// Whether the notch shows Live Activities.
         var active: Bool
+        /// The welcome tour shows its own, wherever they're to show: the Mac's never show beside them, with Menu Bar
+        /// picked either.
+        var tours = false
         /// The apps hidden while hiding (see `hidden(seen:in:)`).
         var apps: Set<String>
-        var hidesAny: Bool { hiding && active }
+        var hidesAny: Bool { hiding && active || tours }
         /// The apps on MenuBarAgent's list now.
         var hidden: Set<String> { hidesAny ? apps : [] }
     }

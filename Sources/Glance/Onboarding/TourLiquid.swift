@@ -231,6 +231,9 @@ struct TourFlight {
     private let spring: Spring
     private let speed: Double
 
+    /// How much longer it's shown to take than it's told in, and a card on its way out of the notch too (the user,
+    /// 2026-12-24: "a TINY BIT too fast").
+    static let pace = 1.15
     /// It leaves while it still folds.
     private static let leaves = 0.03
     static let reach: CGFloat = 46

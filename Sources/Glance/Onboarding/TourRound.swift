@@ -22,11 +22,12 @@ final class TourRound: ObservableObject {
     private var pointed: PreviewActivity?
     private var task: Task<Void, Never>?
 
-    /// Those with nothing to be pressed while they only show beside the camera. What's playing stands in for
-    /// the battery on a Mac without one.
+    /// Those with nothing to be pressed while they only show beside the camera, what's playing first (the user,
+    /// 2026-12-24: "so play has more priority in the list"). A screen recording stands in for the battery on a Mac
+    /// without one.
     static let activities: [PreviewActivity] = [
-        .call, .timer, .device, .airDrop,
-        .level, .focus, BatteryWatch.hasBattery ? .charging : .announcement, .screenRecording,
+        .announcement, .call, .timer, .device,
+        .airDrop, .level, .focus, BatteryWatch.hasBattery ? .charging : .screenRecording,
         .voiceMemo, .stopwatch, .recognition, .shortcut,
     ]
 

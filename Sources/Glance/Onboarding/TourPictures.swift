@@ -206,6 +206,9 @@ private struct TourClick<Notch: View>: View {
     let stays: Double
     /// With Reduce Motion, it's open rather than about to be clicked.
     var restsOpen = false
+    /// The pointer stays on what it opens, and that closes as it goes back (the user, 2026-12-24: "the cursor in
+    /// the animation fades when hovering the notch"); otherwise it's gone once it has opened it.
+    var staysOver = false
     @ViewBuilder let notch: (TourClickScene) -> Notch
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -220,20 +223,21 @@ private struct TourClick<Notch: View>: View {
             if reduceMotion {
                 draw(TourClickScene(seen: restsOpen ? 0 : 1, away: 0, open: restsOpen ? 1 : 0))
             } else {
-                KeyframeAnimator(initialValue: TourClickScene(), repeating: true) {
+                KeyframeAnimator(initialValue: TourClickScene(seen: staysOver ? 1 : 0), repeating: true) {
                     draw($0)
                 } keyframes: { _ in
-                    // Gone once it has opened it, not over what it opens to.
                     KeyframeTrack(\.seen) {
                         LinearKeyframe(1, duration: 0.2)
                         LinearKeyframe(1, duration: 1.4)
-                        LinearKeyframe(0, duration: 0.25)
-                        LinearKeyframe(0, duration: round - 1.85)
+                        LinearKeyframe(staysOver ? 1 : 0, duration: 0.25)
+                        LinearKeyframe(staysOver ? 1 : 0, duration: round - 1.85)
                     }
                     KeyframeTrack(\.away) {
                         LinearKeyframe(1, duration: 0.35)
                         LinearKeyframe(0, duration: 0.8, timingCurve: .easeInOut)
-                        LinearKeyframe(0, duration: round - 1.15)
+                        LinearKeyframe(0, duration: Self.opens + stays - 1.15)
+                        LinearKeyframe(staysOver ? 1 : 0, duration: 0.8, timingCurve: .easeInOut)
+                        LinearKeyframe(staysOver ? 1 : 0, duration: Self.closes - 0.8)
                     }
                     KeyframeTrack(\.pressed) {
                         LinearKeyframe(0, duration: 1.3)
@@ -281,7 +285,7 @@ struct TourOpening: View {
     let clicks: Bool
 
     var body: some View {
-        TourClick(clicks: clicks, stays: 1.3) { scene in
+        TourClick(clicks: clicks, stays: 1.3, staysOver: true) { scene in
             TourPicture.notch(open: scene.open, height: 36) { player.opacity(min(max(scene.open * 2 - 1, 0), 1)) }
         }
     }
@@ -568,8 +572,11 @@ struct TourActivities: View {
     @ObservedObject var round: TourRound
 
     private static let columns = 4
-    /// About as large as each of them looks.
-    private static let side: CGFloat = 20
+    /// About as large as each of them looks: with little more room between them than it takes to tell them apart
+    /// (the user, 2026-12-24: "why are they so small?").
+    private static let side: CGFloat = 28
+    /// How much larger than `look` has them.
+    static let scale = side / 20
 
     var body: some View {
         let kinds = TourRound.activities, rows = kinds.count / Self.columns
@@ -594,7 +601,7 @@ struct TourActivities: View {
             .fixedSize()
             .frame(width: Self.side, height: Self.side)
             // No gap between one and the next.
-            .contentShape(Rectangle().inset(by: -12))
+            .contentShape(Rectangle().inset(by: -6))
             .onHover { round.point(at: activity, $0) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(look.name)
@@ -603,9 +610,9 @@ struct TourActivities: View {
     @ViewBuilder private func icon(_ activity: PreviewActivity, tint: Color) -> some View {
         let look = Self.look(of: activity)
         if activity == .recognition {
-            ShazamGlyph(side: look.size, tint: tint)
+            ShazamGlyph(side: look.size * Self.scale, tint: tint)
         } else {
-            SystemSymbol.glyph(look.symbol, size: look.size, weight: .medium).symbolRenderingMode(.monochrome).foregroundStyle(tint)
+            SystemSymbol.glyph(look.symbol, size: look.size * Self.scale, weight: .medium).symbolRenderingMode(.monochrome).foregroundStyle(tint)
         }
     }
 

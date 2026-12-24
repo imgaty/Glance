@@ -981,10 +981,11 @@
 ### Settings
 
 - Rebuilt the welcome tour as lessons at the notch itself: a card under it says
-  what to do, and the tour goes on once you've done it. It asks for each
-  permission where it's first of use, and says why. New are a page to choose
-  between the notch and the menu bar for Live Activities, and one that asks for
-  the folder screenshots are saved in, so they reach the tray.
+  what to do, and the tour goes on once you've done it, whether with a swipe, a
+  click or a shortcut. It asks for each permission where it's first of use, and
+  says why. New are a page to choose between the notch and the menu bar for Live
+  Activities, and one that asks for the folder screenshots are saved in, so they
+  reach the tray.
 - Changed the welcome to fold into a drop that flies into the notch and
   splashes, and each lesson's card to pour out of it and back.
 - Added trying Live Activities in the welcome tour: they open, their buttons
@@ -1090,7 +1091,8 @@
   is opened out of sight if it wasn't open.
 - Fixed nothing opening as Glance asked for `Accessibility` on macOS 27.4, which
   no longer shows a question for it. **System Settings** opens where Glance can
-  be allowed, the welcome tour says how, and it closes by itself once done.
+  be allowed, the welcome tour says which of macOS's buttons to press, and it
+  closes by itself once done.
 - Fixed `Repeat` in the player asking for `Accessibility` with nothing showing
   on macOS 27.4, for a `Spotify` that needs it. It now asks as the tour does.
 - Fixed Glance staying closed after **Quit & Reopen**, which macOS offers as

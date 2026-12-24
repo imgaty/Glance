@@ -154,7 +154,7 @@ struct TourWords: Hashable {
             text =
                 asked
                 ? PermissionList.addsApps
-                    ? String(localized: "Click +, then choose Glance and allow it.") : String(localized: "Turn on Glance in Accessibility, then come back here.")
+                    ? String(localized: "Click +, then Glance, then Override System Protections, not Choose Apps.") : String(localized: "Turn on Glance in Accessibility, then come back here.")
                 : String(localized: "Three fingers normally switch desktops. Accessibility lets Glance use them when you point at the notch.")
         case .pages:
             title = String(localized: "Find the photo")

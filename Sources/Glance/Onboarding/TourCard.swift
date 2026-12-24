@@ -86,7 +86,7 @@ struct HangingCard<Content: View>: View {
         ZStack(alignment: .top) {
             // The open notch's own (the user, 2026-12-23: "a backdrop blur and shadow like on the notch itself").
             CastShadow(shape: alone, dark: place.out ? OpenShadow.opacity : 0, blurs: !accessibility.opaque, stands: true)
-                .animation(place.out ? .easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.14) : .easeIn(duration: 0.1), value: place.out)
+                .animation(place.out ? .easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.14 * TourFlight.pace) : .easeIn(duration: 0.1), value: place.out)
             shape
                 .fill(.black)
                 .opacity(place.out || !reduceMotion ? 1 : 0)
@@ -101,7 +101,7 @@ struct HangingCard<Content: View>: View {
                 // It spreads and folds with the card, bounce and all, never past its sides.
                 .modifier(TourFold(shape: alone))
                 .opacity(place.out ? 1 : 0)
-                .animation(place.out ? .easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.17) : .easeIn(duration: 0.1), value: place.out)
+                .animation(place.out ? .easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.17 * TourFlight.pace) : .easeIn(duration: 0.1), value: place.out)
                 .offset(y: top)
                 .frame(width: window.width, height: window.height, alignment: .top)
                 .clipShape(alone)
@@ -111,7 +111,7 @@ struct HangingCard<Content: View>: View {
             guard was != out else { return turn = out ? 1 : 0 }
             let pour = TourPour(card: card, corner: TourCard.corner, notch: closed, center: middle)
             let back = TourFlight(card: card, corner: TourCard.corner, notch: closed, center: middle, isThere: true)
-            withAnimation(.linear(duration: out ? pour.ends : back.ends)) { turn = next }
+            withAnimation(.linear(duration: (out ? pour.ends : back.ends) * TourFlight.pace)) { turn = next }
         }
         // Moved whole as the notch opens and closes, rather than outlined again all the way.
         .offset(y: pushed)
@@ -335,16 +335,11 @@ struct TourPlaces: View {
                 choose(inMenuBar ? .notch : .menuBar)
             } label: {
                 HStack(spacing: 5) {
-                    // Where it goes: a screen's menu bar, or Glance's own mark, a screen with a notch.
-                    ZStack {
-                        if inMenuBar {
-                            Image(nsImage: GlanceLogo.make(width: 14))
-                        } else {
-                            Image(systemName: "menubar.rectangle")
-                        }
-                    }
-                    .transition(.scale(scale: 0.5).combined(with: .opacity))
-                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75), value: inMenuBar)
+                    // Half a turn, after which it looks as it did.
+                    Image(systemName: "arrow.left.arrow.right")
+                        .imageScale(.small)
+                        .rotationEffect(.degrees(inMenuBar ? 180 : 0))
+                        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.75), value: inMenuBar)
                     Text(inMenuBar ? "Switch to notch" : "Switch to menu bar")
                         .contentTransition(.opacity)
                         .animation(.easeInOut(duration: 0.25), value: inMenuBar)

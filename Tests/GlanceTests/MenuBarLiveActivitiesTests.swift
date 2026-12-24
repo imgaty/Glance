@@ -21,6 +21,16 @@ struct MenuBarLiveActivitiesTests {
         #expect(!MenuBarLiveActivities.tours)
     }
 
+    /// The user, 2026-12-24: "other live activities running by the mac are showing as well".
+    @Test("While the tour shows its own, the Mac's are hidden wherever they're to show")
+    func tourHidesAll() {
+        let apps: Set<String> = [MenuBarLiveActivities.nowPlayingPill, MenuBarLiveActivities.controlPill]
+        for (hiding, active) in [(true, true), (true, false), (false, false)] {
+            #expect(MenuBarLiveActivities.Intent(hiding: hiding, active: active, tours: true, apps: apps).hidden == apps)
+            #expect(MenuBarLiveActivities.Intent(hiding: hiding, active: active, apps: apps).hidden == (hiding && active ? apps : []))
+        }
+    }
+
     @Test("Labeled native switches stay in section order and ignore surrounding controls")
     func switches() {
         var reader = MenuBarLiveActivities.SectionReader(heading: "Live Activities")

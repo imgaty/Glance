@@ -71,8 +71,9 @@ The first time Glance opens, a short tour teaches it at the notch itself, one
 thing at a time: opening it, changing songs and closing it with a swipe,
 dropping a file in the tray, keeping screenshots there, and going from the
 player to the tray. A card under the notch says what to do, and the tour goes on
-once you've done it. What your Mac or your settings have no use for is left out,
-such as the swipes without a trackpad.
+once you've done it, whichever way: with a swipe, a click, the player's own
+buttons, or ⌥⇧1 and ⌥⇧2. What your Mac or your settings have no use for is left
+out, such as the swipes without a trackpad.
 
 What needs a permission says why first, then macOS asks. Whatever you answer,
 the tour goes on. To change the permissions later, use
@@ -80,8 +81,11 @@ the tour goes on. To change the permissions later, use
 
 For `Accessibility`, **System Settings** opens at the list of apps allowed,
 which macOS 27.4 calls **System & App Protection Override**. Click **+** under
-it, choose Glance and allow it; before macOS 27.4, turn on Glance in the list.
-**System Settings** then closes by itself, unless you already had it open.
+it, choose Glance, then **Override System Protections**, and allow what macOS
+asks next. **Choose Apps** would only add Glance to the list, with no access.
+Before macOS 27.4, turn on Glance in the list. **System Settings** then closes
+by itself, unless you already had it open. Without `Accessibility`, holding
+Shift and swiping with two fingers does what three fingers would.
 
 Near the end, Live Activities show in the notch one after another, made up.
 Point at a symbol on the card to see that one, open it as you would any other,

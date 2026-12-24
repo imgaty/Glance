@@ -1,0 +1,165 @@
+//
+//  TourLessonsTests.swift
+//  Glance
+//
+//  Created by Gaty on 24/12/2026.
+//
+
+import AppKit
+import Testing
+
+@testable import Glance
+
+/// Each lesson of the welcome tour done every way there is, on a notch of the test's own: what it's told by its
+/// window is handed to it here, never posted to the Mac.
+@Suite("Every way through a lesson", .serialized)
+@MainActor
+struct TourLessonsTests {
+    @MainActor private struct Tour {
+        let lessons: TourLessons
+        let notch: NotchController
+        let panel: NotchPanel
+        /// On the closed notch, in its middle.
+        let middle: CGPoint
+        var isOpen: Bool { notch.model.state == .open }
+        var isDone: Bool { lessons.progress.done }
+
+        func end() {
+            lessons.end()
+            notch.tearDown()
+        }
+    }
+
+    /// The tour at a step, with all macOS asks about allowed.
+    private func tour(at step: TourStep) async throws -> Tour {
+        _ = NSApplication.shared
+        Preferences.registerDefaults()
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+        let access = TourAccess(dialogs: { [] }, read: { _, _ in .granted }, ask: { _, _ in })
+        let lessons = TourLessons(permissions: Permissions(), access: access, dragged: {}, ended: {})
+        let notch = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: lessons.song, touring: true))
+        let panel = try #require(NSApp.windows.compactMap { $0 as? NotchPanel }.first { !before.contains(ObjectIdentifier($0)) && $0.contentView is NotchEventView })
+        // Behind the wallpaper, and taking nothing from the real pointer.
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
+        panel.ignoresMouseEvents = true
+        lessons.start()
+        lessons.take(notch)
+        try #require(lessons.steps.contains(step))
+        while lessons.progress.step != step { lessons.skip() }
+        let tour = Tour(
+            lessons: lessons, notch: notch, panel: panel, middle: CGPoint(x: NotchController.resting(on: screen).centerX, y: screen.frame.maxY - 8))
+        if step != .open { try await settle("Not open for the lesson") { tour.isOpen } }
+        // Whatever the steps before it left on its way.
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!tour.isDone)
+        return tour
+    }
+
+    /// Two fingers, or with Shift held.
+    private func swipe(_ tour: Tour, dx: Int32 = 0, dy: Int32 = 0, shift: Bool = false) throws {
+        for (phase, times) in [(1, 1), (2, 8), (4, 1)] {
+            for _ in 0..<times {
+                let moves: Int32 = phase == 2 ? 1 : 0
+                let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy * moves, wheel2: dx * moves, wheel3: 0))
+                event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase))
+                event.flags = shift ? .maskShift : []
+                tour.panel.onScroll?(try #require(NSEvent(cgEvent: event)))
+            }
+        }
+    }
+
+    /// Toward the page on the right, as a page follows the fingers.
+    private var onward: Int32 { NotchController.readsRightToLeft ? 12 : -12 }
+
+    @Test("The notch is opened with a click or either of its shortcuts")
+    func opens() async throws {
+        let ways: [(Tour) -> Void] = [
+            { ($0.panel.contentView as? NotchEventView)?.onMouseDown?($0.middle); ($0.panel.contentView as? NotchEventView)?.onMouseUp?($0.middle) },
+            { $0.notch.toggleFromKeyboard(.player) }, { $0.notch.toggleFromKeyboard(.tray) },
+        ]
+        for (index, way) in ways.enumerated() {
+            let tour = try await tour(at: .open)
+            // Its song has just come to it.
+            try await settle("Not at rest") { tour.notch.model.activityTransitionTask == nil && !tour.notch.model.activityControlsHidden }
+            way(tour)
+            try await settle("Way \(index) didn't count") { tour.isDone }
+            tour.end()
+        }
+    }
+
+    @Test("A song is changed with two fingers or with the player's own buttons, and not by one coming to its end")
+    func songs() async throws {
+        let ways: [(Tour) throws -> Void] = [
+            { try swipe($0, dx: 12) }, { try swipe($0, dx: -12) }, { $0.lessons.song.next() }, { $0.lessons.song.previous() },
+        ]
+        for (index, way) in ways.enumerated() {
+            let tour = try await tour(at: .songs)
+            tour.lessons.song.play(listed: tour.lessons.song.listed + 1)
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(!tour.isDone)
+            try way(tour)
+            try await settle("Way \(index) didn't count") { tour.isDone }
+            tour.end()
+        }
+    }
+
+    @Test("The notch is closed with two fingers, its shortcut or a click outside it, but not one on the tour's card, nor in another lesson")
+    func closes() async throws {
+        let up: Int32 = 12
+        let ways: [(Tour) throws -> Void] = [
+            { try swipe($0, dy: up) }, { $0.notch.toggleFromKeyboard(.player) }, { $0.notch.clicked(outsideAt: CGPoint(x: $0.middle.x, y: $0.middle.y - 600)) },
+        ]
+        for (index, way) in ways.enumerated() {
+            let tour = try await tour(at: .close), below = CGPoint(x: tour.middle.x, y: tour.middle.y - 300)
+            tour.notch.clicked(inGlance: TourPanel(frame: CGRect(x: 0, y: 0, width: 100, height: 100), content: NSView()), at: below)
+            #expect(tour.isOpen && !tour.isDone)
+            try way(tour)
+            try await settle("Way \(index) didn't count") { tour.isDone && !tour.isOpen }
+            tour.end()
+        }
+        let tour = try await tour(at: .songs)
+        tour.notch.clicked(outsideAt: CGPoint(x: tour.middle.x, y: tour.middle.y - 600))
+        #expect(tour.isOpen)
+        tour.end()
+    }
+
+    @Test("The tray is come to with three fingers, Shift and two, or its shortcut, whether the notch is open or shut")
+    func pages() async throws {
+        let along: CGFloat = NotchController.scrollsNaturally != NotchController.readsRightToLeft ? 0.05 : -0.05
+        let ways: [(Tour) throws -> Void] = [
+            { tour in
+                tour.notch.swipe(.began)
+                for _ in 0..<4 { tour.notch.swipe(.moved(along)) }
+                tour.notch.swipe(.ended(flick: nil))
+            },
+            { try swipe($0, dx: onward, shift: true) }, { $0.notch.toggleFromKeyboard(.tray) },
+            {
+                $0.notch.closeAfterLesson()
+                $0.notch.toggleFromKeyboard(.tray)
+            },
+        ]
+        for (index, way) in ways.enumerated() {
+            let tour = try await tour(at: .pages)
+            #expect(tour.notch.model.page == .player)
+            try way(tour)
+            try await settle("Way \(index) didn't count") { tour.isDone && tour.notch.model.page == .tray }
+            tour.end()
+        }
+    }
+
+    @Test("The tour opening the notch again by itself is no way to the tray, not even with its song paused and gone from the closed notch")
+    func opensOnThePlayer() async throws {
+        let tour = try await tour(at: .pages)
+        defer { tour.end() }
+        tour.lessons.song.togglePlayPause()
+        try await settle("Its song stayed") { !tour.notch.model.activity }
+        for _ in 0..<2 {
+            tour.notch.toggleFromKeyboard(.player)
+            try await settle("Never closed") { !tour.isOpen }
+            try await settle("Never opened again") { tour.isOpen }
+            #expect(tour.notch.model.page == .player && !tour.isDone)
+        }
+    }
+}

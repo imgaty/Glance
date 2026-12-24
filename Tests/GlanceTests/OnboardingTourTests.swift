@@ -335,6 +335,9 @@ struct OnboardingTourTests {
             let ink = SystemActivityView.symbolInk(look.symbol, size: look.size)
             #expect((13.5...24).contains(max(ink.width, ink.height)), "\(look.symbol) is \(ink)")
         }
+        // What's playing comes first, and a screen recording only on a Mac without a battery.
+        #expect(TourRound.activities.first == .announcement && TourRound.activities.count == 12)
+        #expect(TourRound.activities.contains(.screenRecording) == !BatteryWatch.hasBattery)
         #expect(Set(looks.map(\.symbol)).count == looks.count)
     }
 
@@ -343,8 +346,9 @@ struct OnboardingTourTests {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         let round = TourRound(holds: 0.4, rests: 0.05), song = NowPlaying.demo(.tour, looksUpSong: false)
         round.play(on: model, song: song)
+        #expect(round.shown == nil || round.shown == .announcement)
         try await settle("No call") { model.call != nil }
-        #expect(round.shown == .call && TourRound.activities.first == .call)
+        #expect(round.shown == .call)
         try await settle("Nothing after the call") { model.call == nil && model.timer != nil }
         #expect(round.shown == .timer)
         round.point(at: .stopwatch, true)

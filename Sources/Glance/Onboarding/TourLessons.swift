@@ -9,8 +9,9 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// Has each step of the welcome tour done at the notch: opens or closes it for the step, hears what's done
-/// on it, and goes on from there by itself.
+/// Has each step of the welcome tour done at the notch: opens or closes it for the step, sees it done, whichever
+/// way it was, and goes on from there by itself (the user, 2026-12-24: "allow to pass it also by clicking the
+/// keyboard combination").
 @MainActor
 final class TourLessons {
     let progress = TourProgress()
@@ -46,6 +47,7 @@ final class TourLessons {
         self.dragged = dragged
         self.ended = ended
         progress.access = access
+        song.skipped = { [weak self] in if self?.progress.step == .songs { self?.did() } }
     }
 
     // MARK: From one step to the next
@@ -61,11 +63,11 @@ final class TourLessons {
     func take(_ notch: NotchController) {
         self.notch = notch
         watches = []
-        notch.made = { [weak self] in self?.made($0) }
         notch.model.$opened.dropFirst().sink { [weak self] open in
             // Once it's open, or shut: it's told just before.
             Task { self?.turned(open: open) }
         }.store(in: &watches)
+        notch.model.$page.dropFirst().sink { [weak self] _ in Task { self?.turned() } }.store(in: &watches)
         notch.model.$lyrics.dropFirst().sink { [weak self] on in
             Task { if on, self?.progress.step == .lyrics { self?.did() } }
         }.store(in: &watches)
@@ -86,6 +88,7 @@ final class TourLessons {
         hops?.cancel()
         // With none to be shown there, its song doesn't come back to it either.
         notch?.rehearses = progress.step == .activities || progress.step == .ready && LiveActivityPlace.current() == .menuBar
+        notch?.closesOnClick = progress.step == .close
         if progress.step == .activities { playActivities() } else { round.stop() }
         if notch?.model.lyrics == true { withAnimation(ToolMotion.open) { notch?.model.lyrics = false } }
         switch progress.step {
@@ -158,7 +161,7 @@ final class TourLessons {
         round.stop()
         notch?.model.lyrics = false
         watches = []
-        notch?.made = nil
+        notch?.closesOnClick = false
         steps = []
         ended()
     }
@@ -189,6 +192,7 @@ final class TourLessons {
         switch progress.step {
         case .open where isOpen: did()
         case .close where !isOpen: did()
+        case .pages where isOpen: turned()
         // Closed before the lesson was done in it.
         case .songs where !isOpen, .lyrics where !isOpen, .pages where !isOpen && !progress.asking:
             if !progress.done { open(after: 0.25) }
@@ -196,12 +200,10 @@ final class TourLessons {
         }
     }
 
-    private func made(_ gesture: NotchGesture) {
-        switch (gesture, progress.step) {
-        case (.songs, .songs), (.close, .close): did()
-        case (.tools, .pages) where !progress.asking && notch?.model.page == .tray: did()
-        default: break
-        }
+    /// To the tray, with fingers, the keyboard or something dragged there: the tour itself only opens the player.
+    private func turned() {
+        guard progress.step == .pages, !progress.asking, let model = notch?.model, model.state == .open, model.page == .tray else { return }
+        did()
     }
 
     private func look(in items: [TrayItem]) {

@@ -108,14 +108,14 @@ final class OnboardingWindowController {
         let way = place.flight, isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         place.phase = .gone
         flight = Task {
-            try? await Task.sleep(for: .seconds(isStill ? 0.3 : way.touch))
+            try? await Task.sleep(for: .seconds(isStill ? 0.3 : way.touch * TourFlight.pace))
             guard !Task.isCancelled else { return }
             // Under the notch from here on, which takes over from it as it swells.
             let left = hello
             hello = nil
             left?.level = level(Self.behindNotch)
             landed()
-            try? await Task.sleep(for: .seconds(isStill ? 0.12 : way.ends - way.touch))
+            try? await Task.sleep(for: .seconds(isStill ? 0.12 : (way.ends - way.touch) * TourFlight.pace))
             left?.orderOut(nil)
         }
     }
@@ -148,7 +148,7 @@ final class OnboardingWindowController {
             guide.level = level(Self.behindNotch)
             card.out = true
             listen()
-            try? await Task.sleep(for: .seconds(0.6))
+            try? await Task.sleep(for: .seconds(0.6 * TourFlight.pace))
             guard !Task.isCancelled else { return }
             isHung = true
             keepUnder(access.dialogs())
@@ -177,7 +177,7 @@ final class OnboardingWindowController {
             guide?.level = level(Self.behindNotch)
             let back = notches?.tour.map { card.back(into: $0.model.closedSize).touch } ?? 0
             card.out = false
-            try? await Task.sleep(for: .seconds(back))
+            try? await Task.sleep(for: .seconds(back * TourFlight.pace))
             guard !Task.isCancelled else { return }
             // Hit by it, the notch hops, and is back at rest as the last of the splash is.
             notches?.tour?.hop()

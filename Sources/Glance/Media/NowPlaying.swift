@@ -705,12 +705,17 @@ final class NowPlaying: ObservableObject {
             ? PicturedSound(sound: sound, start: reportedAt.timeIntervalSinceReferenceDate - elapsed, isSilent: isUnheard) : nil
     }
 
+    /// Told as a picture's player is asked for another song, rather than going on to it by itself: with a button, a
+    /// swipe or the keyboard, for the tour that teaches it.
+    var skipped: (() -> Void)?
+
     private func skip(_ command: DemoCommand) {
         switch command {
         case .next: play(listed: listed + 1)
         case .previous: play(listed: listed - 1)
-        default: break
+        default: return
         }
+        skipped?()
     }
 
     /// One of the playlist's songs, round from the last to the first and back, on to the next as

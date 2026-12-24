@@ -81,8 +81,9 @@ final class NotchController {
     /// The welcome tour's own (see `NotchManager.tour`): it shows only the tour's song, whatever else is going
     /// on, and stays open until it's swiped closed or the tour closes it.
     let touring: Bool
-    /// Told each gesture made on it, for the tour that teaches them.
-    var made: ((NotchGesture) -> Void)?
+    /// For the tour's lesson on closing it: a click anywhere but on the tour's card closes it then, as it will
+    /// after the tour.
+    var closesOnClick = false
     private let panel: NotchPanel
     private let eventView = NotchEventView()
     private var tornDown = false
@@ -517,13 +518,8 @@ final class NotchController {
             MainActor.assumeIsolated { self?.show(sharing: sharing) }
         }
         if ActivityBench.scene == nil, touring {
-            // The tour's shows no share, and macOS's pill goes and comes back with where they're to show.
-            sharingShownWatch = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-                .map { _ in ScreenSharingWatch.enabled }
-                .prepend(ScreenSharingWatch.enabled)
-                .removeDuplicates()
-                .receive(on: DispatchQueue.main)
-                .sink { covers in MainActor.assumeIsolated { SharingPillCover.shared.tour(covers) } }
+            // The tour's shows no share, nor does the menu bar: only what the tour makes up is seen anywhere.
+            SharingPillCover.shared.tour(true)
         } else if ActivityBench.scene == nil, let display = displayNumber {
             sharingShownWatch = model.$screenSharing.map { $0 != nil }
                 .combineLatest(model.$dismissed.map { $0.contains(.screenSharing) })
@@ -1725,7 +1721,7 @@ final class NotchController {
     }
 
     func clicked(outsideAt p: CGPoint) {
-        guard holds.isDisjoint(with: [.sound, .tour]) else { return }
+        guard !holds.contains(.sound), !holds.contains(.tour) || closesOnClick else { return }
         // On Siri's panel, the click is Siri's; anywhere else, Siri's turn is over too.
         if holds.contains(.siri) {
             if SiriPanel.frame?.contains(p) == true { return }
@@ -1739,6 +1735,7 @@ final class NotchController {
     /// the watch on other apps' clicks never hears. Off the notch, it closes it as a click in
     /// another app does (see `clickIsOutside`).
     func clicked(inGlance window: NSWindow?, at p: CGPoint) {
+        if closesOnClick, window is TourPanel { return }
         let look = QLPreviewPanel.sharedPreviewPanelExists() ? QLPreviewPanel.shared() : nil
         let outside = Self.clickIsOutside(
             in: window, own: [panel, touchTarget].compactMap { $0 }, menuUp: holds.contains(.menu), sharing: Tray.shared.sharing,
@@ -2119,7 +2116,8 @@ final class NotchController {
         // nothing, as the Dynamic Island has nothing to expand with nothing going on. A paused song
         // gone from the notch opens to the tray too, from a click or the pointer; its shortcut still
         // opens the player.
-        let paused = !holds.contains(.keyboard) && songOutOfSight
+        // A lesson of the tour is on the page it asked for.
+        let paused = !holds.contains(.keyboard) && songOutOfSight && !touring
         guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty, paused: paused, trayOn: Tray.isOn) else {
             Self.clicks.notice("Nothing to open: song \(self.nowPlaying.hasMedia, privacy: .public), playing \(self.nowPlaying.isPlaying, privacy: .public), activities \(self.model.activities.count, privacy: .public)")
             return
@@ -2354,9 +2352,9 @@ final class NotchController {
             panel.orderFrontRegardless()
         }
         // Quick Look brought Glance to the front; with no window of its own up, the app that was in
-        // front before comes back.
+        // front before comes back. The tour's card is one: the keyboard goes back to its buttons.
         // Not while Share's picker, which needs Glance in front, is up.
-        if NSApp.isActive, !Tray.shared.sharing, !NSApp.windows.contains(where: { $0.isVisible && !($0 is NSPanel) }) {
+        if NSApp.isActive, !Tray.shared.sharing, !NSApp.windows.contains(where: { $0.isVisible && (!($0 is NSPanel) || $0 is TourPanel) }) {
             NSApp.deactivate()
         }
     }
@@ -3145,7 +3143,6 @@ final class NotchController {
         if model.state == .open {
             if case .activity(let shown) = model.spot, Self.isOver(shown, in: model) { end(shown) }
             if model.state == .open { close(holdUntilExit: true) }
-            made?(.close)
             return true
         }
         forgetPlace()
@@ -3363,7 +3360,6 @@ final class NotchController {
         guard let next = NotchModel.spot(after: model.spot, by: step, in: pageRow) else { return false }
         if case .activity(let shown) = model.spot { cameFrom = shown }
         go(to: next)
-        made?(.tools)
         return true
     }
 
@@ -3437,7 +3433,6 @@ final class NotchController {
         if abs(swipe) > 56 {
             pullFired = true
             if Self.bringsNextSong(swipe, rightToLeft: Self.readsRightToLeft) { nowPlaying.next() } else { nowPlaying.previous() }
-            made?(.songs)
             Opening.tap()
             withAnimation(NotchMotion.spring(response: 0.4, dampingFraction: 0.6)) { model.nudge = 0 }
             return

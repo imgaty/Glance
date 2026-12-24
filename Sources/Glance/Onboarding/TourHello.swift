@@ -85,7 +85,7 @@ struct TourHello: View {
             .animation(.spring(response: 0.42, dampingFraction: 0.6), value: waits)
         }
         .frame(width: screen.width, height: screen.height)
-        .onChange(of: flies) { if flies { withAnimation(.linear(duration: flight.ends)) { time = flight.ends } } }
+        .onChange(of: flies) { if flies { withAnimation(.linear(duration: flight.ends * TourFlight.pace)) { time = flight.ends } } }
         .environment(\.colorScheme, .dark)
         .environment(\.controlActiveState, .key)
         .ignoresSafeArea()

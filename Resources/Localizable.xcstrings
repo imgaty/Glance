@@ -19626,210 +19626,210 @@
         }
       }
     },
-    "Click +, then choose Glance and allow it.": {
+    "Click +, then Glance, then Override System Protections, not Choose Apps.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "انقر على +، ثم اختر Glance واسمح به."
+            "value": "انقر على +، ثم اختر Glance، ثم «تجاوز حمايات النظام» وليس «اختيار التطبيقات»."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fes clic a +, tria Glance i permet-lo."
+            "value": "Fes clic a +, tria Glance i després Ignora les proteccions del sistema, no Selecciona apps."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klikněte na +, vyberte Glance a povolte ho."
+            "value": "Klikněte na +, vyberte Glance a potom Obejít systémové ochrany, ne Vybrat aplikace."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klik på +, vælg Glance, og tillad det."
+            "value": "Klik på +, vælg Glance og derefter Tilsidesæt systembeskyttelser, ikke Vælg apps."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klicke auf +, wähle Glance aus und erlaube es."
+            "value": "Klicke auf +, wähle Glance und dann „Schutzfunktionen des Systems umgehen“, nicht „Apps“."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Κάντε κλικ στο +, επιλέξτε το Glance και επιτρέψτε το."
+            "value": "Κάντε κλικ στο +, επιλέξτε το Glance και μετά «Παράκαμψη των προστασιών συστήματος», όχι «Επιλογή εφαρμογών»."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz clic en +, elige Glance y permítelo."
+            "value": "Haz clic en +, elige Glance y luego Anular protecciones del sistema, no Seleccionar apps."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klikkaa +, valitse Glance ja salli se."
+            "value": "Klikkaa +, valitse Glance ja sitten Ohita järjestelmäsuojaukset, ei Valitse apit."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cliquez sur +, choisissez Glance, puis autorisez-le."
+            "value": "Cliquez sur +, choisissez Glance, puis Ignorer les protections système, et non Choisir des apps."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש ללחוץ על +, לבחור את Glance ולאשר."
+            "value": "יש ללחוץ על +, לבחור את Glance ואז את «עקיפת הגנות המערכת», לא את «בחירת יישומים»."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "+ पर क्लिक करें, फिर Glance चुनें और अनुमति दें।"
+            "value": "+ पर क्लिक करें, Glance चुनें, फिर “सिस्टम सुरक्षाएँ ओवरराइड करें” चुनें, न कि “ऐप्स चुनें”।"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kliknite +, odaberite Glance i dozvolite mu pristup."
+            "value": "Kliknite +, odaberite Glance, a zatim Nadjačaj zaštite sustava, a ne Odabir aplikacija."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kattintson a + gombra, válassza ki a Glance-et, majd engedélyezze."
+            "value": "Kattintson a +, a Glance, majd a Rendszerbiztonsági funkciók felülbírálása gombra, ne az Appok kiválasztása gombra."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klik +, pilih Glance, lalu izinkan."
+            "value": "Klik +, pilih Glance, lalu Abaikan Perlindungan Sistem, bukan Pilih App."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fai clic su +, scegli Glance e consenti l’accesso."
+            "value": "Fai clic su +, scegli Glance, poi Ignora protezioni di sistema, non Scegli app."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「+」をクリックし、Glanceを選択して許可してください。"
+            "value": "「+」をクリックしてGlanceを選び、「アプリを選択」ではなく「システム保護を無視」を選択してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "+를 클릭하고 Glance를 선택한 다음 허용하십시오."
+            "value": "+를 클릭하고 Glance를 선택한 다음 ‘앱 선택’이 아니라 ‘시스템 보호 기능 오버라이드’를 선택하십시오."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klik +, pilih Glance, kemudian benarkannya."
+            "value": "Klik +, pilih Glance, kemudian Gantikan Perlindungan Sistem, bukan Pilih App."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klikk på +, velg Glance og tillat det."
+            "value": "Klikk på +, velg Glance og deretter Overstyr systembeskyttelse, ikke Velg apper."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klik op +, kies Glance en sta het toe."
+            "value": "Klik op +, kies Glance en daarna Opheffing systeembeveiligingen, niet Kies apps."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kliknij +, wybierz Glance i zezwól na dostęp."
+            "value": "Kliknij +, wybierz Glance, a potem Obejście ochrony systemowej, nie Wybierz aplikacje."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique em +, escolha o Glance e permita o acesso."
+            "value": "Clique em +, escolha o Glance e depois Ignorar Proteções do Sistema, não Escolher Apps."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique em +, escolha o Glance e permita o acesso."
+            "value": "Clique em +, escolha o Glance e depois Ignorar proteções do sistema, não Escolher aplicações."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faceți clic pe +, alegeți Glance și permiteți accesul."
+            "value": "Faceți clic pe +, alegeți Glance, apoi Evitați protecțiile de sistem, nu Alegeți aplicațiile."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нажмите «+», выберите Glance и разрешите доступ."
+            "value": "Нажмите «+», выберите Glance, затем «Обойти защиту системы», а не «Выбор приложений»."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kliknite na +, vyberte Glance a povoľte ho."
+            "value": "Kliknite na +, vyberte Glance a potom Obchádzať systémové ochrany, nie Vyberte apky."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kliknite +, izberite Glance in ga dovolite."
+            "value": "Kliknite +, izberite Glance in nato Preglasi sistemske zaščite, ne Izbira aplikacij."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klicka på +, välj Glance och tillåt det."
+            "value": "Klicka på +, välj Glance och sedan Förbigå systemskydd, inte Välj appar."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คลิก + แล้วเลือก Glance และอนุญาต"
+            "value": "คลิก + เลือก Glance แล้วเลือก “แทนที่การปกป้องของระบบ” ไม่ใช่ “เลือกแอป”"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "+ düğmesine tıklayın, Glance’i seçip izin verin."
+            "value": "+ düğmesine tıklayın, Glance’i ve ardından Sistem Korumalarını Geçersiz Kıl’ı seçin, Uygulama Seç’i değil."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Клацніть +, виберіть Glance і дозвольте доступ."
+            "value": "Клацніть +, виберіть Glance, потім «Обхід системних захистів», а не «Оберіть програми»."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bấm vào +, rồi chọn Glance và cho phép."
+            "value": "Bấm vào +, chọn Glance, rồi chọn Ghi đè biện pháp bảo vệ hệ thống, không phải Chọn ứng dụng."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按“+”，然后选取 Glance 并允许。"
+            "value": "点按“+”，选取 Glance，然后选取“覆盖系统保护”，而不是“选取App”。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按一下「+」，然後選擇 Glance 並允許。"
+            "value": "按一下「+」，選擇 Glance，再選擇「覆蓋系統防護」，而不是「選擇App」。"
           }
         }
       }
