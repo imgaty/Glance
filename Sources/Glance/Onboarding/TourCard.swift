@@ -44,7 +44,9 @@ struct TourShape: Shape {
 /// Whether the card is out of the notch, and where it is, for its window to take only the clicks on it.
 @MainActor
 final class TourCardPlace: ObservableObject {
-    @Published var out = false
+    @Published var out = false { didSet { if out, !oldValue { times += 1 } } }
+    /// How often it has come out.
+    private(set) var times = 0
     /// About to go back into it, from right under it.
     @Published var leaves = false
     /// In the window's points, from its top.
@@ -208,7 +210,8 @@ struct TourCard: View {
                     picture.transition(Self.turn)
                 } else {
                     let shown = min(turn, words.ways.count - 1)
-                    TourWayPicture(way: words.ways[shown]).id(shown).transition(Self.turn)
+                    // From its start as the card comes out, which is made before (see `OnboardingWindowController.ready`).
+                    TourWayPicture(way: words.ways[shown]).id([place.times, shown]).transition(Self.turn)
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: progress.done)
@@ -232,7 +235,8 @@ struct TourCard: View {
             .frame(width: Self.column, height: TourPicture.size.height, alignment: .top)
         }
         .padding(Self.room)
-        .task(id: words.ways) {
+        .task(id: place.out ? words.ways : []) {
+            guard place.out else { return }
             turn = 0
             while words.ways.count > 1 {
                 try? await Task.sleep(for: .seconds(words.ways[turn].lasts))

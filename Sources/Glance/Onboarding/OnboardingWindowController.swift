@@ -16,6 +16,8 @@ protocol TourNotches: AnyObject {
     /// Told of the tour's notch, and of the one after it should the display change.
     var tourLanded: ((NotchController) -> Void)? { get set }
     func beginTour()
+    /// Makes the tour's notch, out of sight until it lands.
+    func readyTour(playing song: NowPlaying)
     func landTour(playing song: NowPlaying)
     func endTour()
     func pointerMoved(_ move: TimeInterval?)
@@ -35,6 +37,8 @@ final class OnboardingWindowController {
     private(set) var hello: TourPanel?
     private(set) var guide: TourPanel?
     private let card = TourCardPlace()
+    /// The notch the card was made for.
+    private weak var cardNotch: NotchController?
     private var watching: Task<Void, Never>?
     private var flight: Task<Void, Never>?
     private var way: Task<Void, Never>?
@@ -86,12 +90,15 @@ final class OnboardingWindowController {
         let place = TourHelloPlace(
             resting: resting.size, center: resting.centerX - screen.frame.minX, hasCamera: resting.camera, screen: screen.frame.size)
         let view = TourHello(place: place) { [weak self] in
-            self?.goUp(place) {
-                self?.notches?.landTour(playing: lessons.song)
-                lessons.start()
+            Task {
+                await self?.ready()
+                self?.goUp(place) {
+                    self?.notches?.landTour(playing: lessons.song)
+                    lessons.start()
+                }
             }
         } skip: { [weak self] in
-            self?.goUp(place) { self?.leave() }
+            self?.goUp(place, still: true) { self?.leave() }
         }
         let hello = TourPanel(frame: screen.frame, content: NotchHostingView(rootView: view))
         self.hello = hello
@@ -100,11 +107,33 @@ final class OnboardingWindowController {
         present(hello)
         DispatchQueue.main.async { place.phase = .here }
         watch()
+        way = Task {
+            // Once it's in, and nothing moves.
+            try? await Task.sleep(for: .seconds(0.9))
+            guard !Task.isCancelled else { return }
+            await ready()
+        }
     }
 
-    /// The card goes up, and the notch is where it ends.
-    private func goUp(_ place: TourHelloPlace, then landed: @escaping () -> Void) {
+    /// The tour's notch and the card that hangs from it, made and drawn before the welcome goes up to it: made as
+    /// it touched the notch, they held its splash up for a third of a second (the user, 2026-12-24: "lagging when
+    /// animating between the welcome and onboarding").
+    private func ready() async {
+        guard let notches, let lessons, notches.tour == nil else { return }
+        notches.readyTour(playing: lessons.song)
+        guard let notch = notches.tour else { return }
+        makeCard(for: notch)
+        guide?.level = level(Self.behindNotch)
+        guide?.orderFrontRegardless()
+        CATransaction.flush()
+        try? await Task.sleep(for: .milliseconds(30))
+    }
+
+    /// The card goes up, and the notch is where it ends: from the moment it's touched, or once all is `still`,
+    /// where that's only made then.
+    private func goUp(_ place: TourHelloPlace, still: Bool = false, then landed: @escaping () -> Void) {
         guard place.phase == .here else { return }
+        self.way?.cancel()
         let way = place.flight, isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         place.phase = .gone
         flight = Task {
@@ -114,8 +143,12 @@ final class OnboardingWindowController {
             let left = hello
             hello = nil
             left?.level = level(Self.behindNotch)
-            landed()
+            if !still { landed() }
             try? await Task.sleep(for: .seconds(isStill ? 0.12 : (way.ends - way.touch) * TourFlight.pace))
+            if still {
+                landed()
+                try? await Task.sleep(for: .seconds(0.12))
+            }
             left?.orderOut(nil)
         }
     }
@@ -124,17 +157,9 @@ final class OnboardingWindowController {
     private func hang(from notch: NotchController) {
         guard let lessons else { return }
         lessons.take(notch)
-        let size = TourCard.window, screen = notch.screenFrame
-        let frame = CGRect(x: notch.centerX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height)
-        let host = NotchHostingView(rootView: TourCard(progress: lessons.progress, model: notch.model, place: card, lessons: lessons))
-        host.sizingOptions = []
+        if guide == nil || cardNotch !== notch { makeCard(for: notch) }
         // The display changed under it: already out.
-        if let guide {
-            guide.contentView = host
-            return guide.setFrame(frame, display: true)
-        }
-        let guide = TourPanel(frame: frame, content: host)
-        self.guide = guide
+        guard let guide, guide.alphaValue == 0 else { return }
         card.moved = { [weak self] in self?.takeClicks() }
         // macOS's dialogs and System Settings take the keyboard before these.
         switches = lessons.progress.$step.filter(\.takesKeyboard).sink { [weak self] _ in
@@ -153,6 +178,26 @@ final class OnboardingWindowController {
             isHung = true
             keepUnder(access.dialogs())
         }
+    }
+
+    /// Under this notch: out of sight until it comes out of it, or in place of the one that's out.
+    private func makeCard(for notch: NotchController) {
+        guard let lessons else { return }
+        cardNotch = notch
+        let size = TourCard.window, screen = notch.screenFrame
+        let frame = CGRect(x: notch.centerX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height)
+        let host = NotchHostingView(rootView: TourCard(progress: lessons.progress, model: notch.model, place: card, lessons: lessons))
+        host.sizingOptions = []
+        // Nor does VoiceOver find it there.
+        host.setAccessibilityHidden(guide?.alphaValue != 1)
+        if let guide {
+            guide.contentView = host
+            return guide.setFrame(frame, display: true)
+        }
+        let guide = TourPanel(frame: frame, content: host)
+        guide.alphaValue = 0
+        guide.ignoresMouseEvents = true
+        self.guide = guide
     }
 
     /// Out of the notch and at rest under it: in front of it from then on, as the shadow the open notch casts
@@ -225,6 +270,8 @@ final class OnboardingWindowController {
 
     private func present(_ window: TourPanel) {
         window.level = level(Self.over)
+        window.alphaValue = 1
+        window.contentView?.setAccessibilityHidden(false)
         window.ignoresMouseEvents = pictured != nil || window === guide
         window.orderFrontRegardless()
         // Return and Escape are its own from the start, whatever app was in use.

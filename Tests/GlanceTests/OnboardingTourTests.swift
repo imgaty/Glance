@@ -565,6 +565,27 @@ struct OnboardingTourTests {
         round.stop()
     }
 
+    @Test("The tour's notch is made before the welcome goes up to it, once and out of sight, and goes if it's skipped")
+    func madeBefore() async throws {
+        let windows = { NSApplication.shared.windows.filter(\.isVisible) }, before = windows()
+        let manager = NotchManager(nowPlaying: .demo(.tour, looksUpSong: false)), song = NowPlaying.demo(.tour, looksUpSong: false)
+        manager.readyTour(playing: song)
+        #expect(manager.tour == nil)
+        manager.beginTour()
+        manager.readyTour(playing: song)
+        let notch = try #require(manager.tour), made = windows().filter { !before.contains($0) }
+        #expect(notch.touring && !made.isEmpty && made.allSatisfy { $0.alphaValue == 0 && $0.contentView?.isAccessibilityHidden() == true })
+        manager.readyTour(playing: song)
+        #expect(manager.tour === notch)
+        // With the notch off, none shows on this Mac's own display after it.
+        let defaults = UserDefaults.standard, isOn = defaults.object(forKey: Preferences.notchEnabled)
+        defaults.set(false, forKey: Preferences.notchEnabled)
+        manager.endTour()
+        defaults.set(isOn, forKey: Preferences.notchEnabled)
+        #expect(manager.tour == nil)
+        try await settle("Its windows stayed") { !made.contains(where: \.isVisible) }
+    }
+
     @Test("The tour's song leaves the notch to its Live Activities, and comes back after them")
     func songMakesRoom() async throws {
         let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)

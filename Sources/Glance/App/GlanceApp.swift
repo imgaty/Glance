@@ -721,7 +721,11 @@ final class NotchManager: TourNotches {
             let tours = screen.notchID == tourDisplay
             if tours, touring == .coming { return nil }
             if let retained = previous.first(where: { $0.displayConfiguration == configuration && $0.touring == tours }) { return retained }
-            guard let controller = NotchController(screen: screen, onExternal: true, nowPlaying: tours ? tourSong ?? nowPlaying : nowPlaying, touring: tours)
+            // Its display has changed since it was made.
+            if tours, readied?.displayConfiguration != configuration { unready() }
+            guard
+                let controller = tours && readied != nil
+                    ? readied : NotchController(screen: screen, onExternal: true, nowPlaying: tours ? tourSong ?? nowPlaying : nowPlaying, touring: tours)
             else { return nil }
             tours || landing ? controller.land() : controller.show(expanding: switching)
             if tours { tourLanded?(controller) }
@@ -741,8 +745,10 @@ final class NotchManager: TourNotches {
     private enum Touring { case coming, there }
     private var touring: Touring?
     private var tourSong: NowPlaying?
+    /// The tour's notch while the welcome still waits, out of sight.
+    private var readied: NotchController?
     /// The tour's notch: another one, should the display change under it.
-    var tour: NotchController? { controllers.first(where: \.touring) }
+    var tour: NotchController? { controllers.first(where: \.touring) ?? readied }
     var tourLanded: ((NotchController) -> Void)?
 
     /// The main display's notch goes, or doesn't come yet as Glance opens.
@@ -753,11 +759,24 @@ final class NotchManager: TourNotches {
         if !madeFor.isEmpty { reload(switching: true) }
     }
 
+    func readyTour(playing song: NowPlaying) {
+        guard touring == .coming, readied == nil, let screen = NSScreen.screens.first else { return }
+        Preferences.seed(screen.notchID)
+        readied = NotchController(screen: screen, onExternal: true, nowPlaying: song, touring: true)
+        readied?.ready()
+    }
+
+    private func unready() {
+        readied?.tearDown()
+        readied = nil
+    }
+
     /// The tour's own is there, where its card has just gone up to.
     func landTour(playing song: NowPlaying) {
         touring = .there
         tourSong = song
         reload()
+        readied = nil
     }
 
     /// The main display's own is back in its place.
@@ -765,6 +784,7 @@ final class NotchManager: TourNotches {
         guard touring != nil else { return }
         touring = nil
         tourSong = nil
+        unready()
         reload(landing: true)
     }
 

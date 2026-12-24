@@ -725,6 +725,18 @@ final class NotchController {
         placeTouchTarget()
     }
 
+    /// In its place but out of sight, all it shows drawn, so that `land` has only to show it.
+    func ready() {
+        panel.alphaValue = 0
+        panel.contentView?.setAccessibilityHidden(true)
+        panel.orderFrontRegardless()
+        entryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard let self, !Task.isCancelled else { return }
+            self.model.entering = true
+        }
+    }
+
     /// In place at once, at rest, where the notch before it was or the tour's card has just gone up to,
     /// then out to what it shows.
     func land() {
@@ -732,6 +744,7 @@ final class NotchController {
         model.entering = true
         model.vanish = 0
         panel.alphaValue = 1
+        panel.contentView?.setAccessibilityHidden(false)
         panel.orderFrontRegardless()
         entryTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(90))
