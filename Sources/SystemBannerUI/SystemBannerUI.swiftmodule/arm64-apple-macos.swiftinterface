@@ -1,0 +1,193 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+// swift-module-flags: -target arm64-apple-macos26.0 -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -module-name SystemBannerUI
+import AVFoundation
+import Foundation
+import IconServicesTypes
+import Swift
+import SwiftUI
+@available(macOS 27.3, *)
+public enum SystemBannerVariant : Swift.CaseIterable, Swift.Hashable {
+  case banner
+  case compact
+  case minimal
+  case expanded
+  public static func == (a: SystemBannerUI.SystemBannerVariant, b: SystemBannerUI.SystemBannerVariant) -> Swift.Bool
+  public static var allCases: [SystemBannerUI.SystemBannerVariant] { get }
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int { get }
+}
+@available(macOS 27.3, *)
+public enum SystemBannerTrigger : Swift.Hashable {
+  case userInitiated
+  case systemInitiated
+  public static func == (a: SystemBannerUI.SystemBannerTrigger, b: SystemBannerUI.SystemBannerTrigger) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int { get }
+}
+@available(macOS 27.3, *)
+public protocol SystemBannerContent : Swift.CustomStringConvertible, Swift.Equatable {
+  associatedtype CompactLeading : SwiftUICore.View
+  associatedtype CompactTrailing : SwiftUICore.View
+  associatedtype Banner : SwiftUICore.View
+  associatedtype Minimal : SwiftUICore.View
+  associatedtype Expanded : SwiftUICore.View
+  var kind: Swift.Int { get }
+  var priority: Swift.Int { get }
+  var duration: Swift.Double? { get }
+  var wantsDismissButton: Swift.Bool { get }
+  var keyLineTint: SwiftUICore.Color? { get }
+  var targetDisplayID: Swift.UInt32? { get }
+  var accessibilityLabel: SwiftUICore.Text { get }
+  var accessibilityIdentifier: Swift.String? { get }
+  var presentationVariants: [SystemBannerUI.SystemBannerVariant] { get }
+  var preferredPresentationVariant: SystemBannerUI.SystemBannerVariant { get }
+  var compactLeading: Self.CompactLeading { get }
+  var compactTrailing: Self.CompactTrailing { get }
+  var banner: Self.Banner { get }
+  var minimal: Self.Minimal { get }
+  var expanded: Self.Expanded { get }
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SystemBannerContent {
+  public var kind: Swift.Int { get }
+  public var priority: Swift.Int { get }
+  public var duration: Swift.Double? { get }
+  public var wantsDismissButton: Swift.Bool { get }
+  public var keyLineTint: SwiftUICore.Color? { get }
+  public var targetDisplayID: Swift.UInt32? { get }
+  public var accessibilityIdentifier: Swift.String? { get }
+  public var presentationVariants: [SystemBannerUI.SystemBannerVariant] { get }
+  public var preferredPresentationVariant: SystemBannerUI.SystemBannerVariant { get }
+}
+@available(macOS 27.3, *)
+public struct SystemBannerBatteryLevel : Swift.Equatable, Swift.CustomStringConvertible {
+  public init(batteryLevel: Swift.Double, isLowBattery: Swift.Bool)
+  public var description: Swift.String { get }
+  public static func == (a: SystemBannerUI.SystemBannerBatteryLevel, b: SystemBannerUI.SystemBannerBatteryLevel) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+public struct SystemBannerFocusActivity : Swift.Identifiable, Swift.CustomStringConvertible {
+  public init(id: Swift.String, name: Swift.String, imageName: Swift.String, color: SwiftUICore.Color)
+  public var id: Swift.String { get }
+  public var description: Swift.String { get }
+}
+@available(macOS 27.3, *)
+public struct SystemBannerAsset : Swift.Equatable {
+  public enum SymbolColor : Swift.Equatable {
+    case accessibility
+    case color(SwiftUICore.Color)
+    public static func == (a: SystemBannerUI.SystemBannerAsset.SymbolColor, b: SystemBannerUI.SystemBannerAsset.SymbolColor) -> Swift.Bool
+  }
+  public init(symbol: SwiftUICore.Image, symbolColor: SystemBannerUI.SystemBannerAsset.SymbolColor?, image: SwiftUICore.Image?, icon: IconServicesTypes.ISIcon?, video: AVFoundation.AVAsset?)
+  public static func == (a: SystemBannerUI.SystemBannerAsset, b: SystemBannerUI.SystemBannerAsset) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+public enum LowBatterySystemBannerStyle : Swift.Equatable, Swift.CustomStringConvertible {
+  case warning(isLowPowerMode: Swift.Bool)
+  case charging(isLowPowerMode: Swift.Bool)
+  public var description: Swift.String { get }
+  public static func == (a: SystemBannerUI.LowBatterySystemBannerStyle, b: SystemBannerUI.LowBatterySystemBannerStyle) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+public struct LowBatterySystemBannerContent : SystemBannerUI.SystemBannerContent {
+  public var kind: Swift.Int { get }
+  public var description: Swift.String { get }
+  public var accessibilityLabel: SwiftUICore.Text { get }
+  public var compactLeading: some SwiftUICore.View { get }
+  public var compactTrailing: some SwiftUICore.View { get }
+  public var banner: some SwiftUICore.View { get }
+  public var minimal: some SwiftUICore.View { get }
+  public var expanded: some SwiftUICore.View { get }
+  public static func == (a: SystemBannerUI.LowBatterySystemBannerContent, b: SystemBannerUI.LowBatterySystemBannerContent) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+public struct SmartRoutingSystemBannerContent : SystemBannerUI.SystemBannerContent {
+  public enum Event : Swift.Int, Swift.Hashable {
+    case connected
+    case lowBattery
+    case autoConnected
+    case reverseRoute
+    public init?(rawValue: Swift.Int)
+    public typealias RawValue = Swift.Int
+    public var rawValue: Swift.Int { get }
+  }
+  public var kind: Swift.Int { get }
+  public var description: Swift.String { get }
+  public var accessibilityLabel: SwiftUICore.Text { get }
+  public var compactLeading: some SwiftUICore.View { get }
+  public var compactTrailing: some SwiftUICore.View { get }
+  public var banner: some SwiftUICore.View { get }
+  public var minimal: some SwiftUICore.View { get }
+  public var expanded: some SwiftUICore.View { get }
+  public static func == (a: SystemBannerUI.SmartRoutingSystemBannerContent, b: SystemBannerUI.SmartRoutingSystemBannerContent) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+public struct FocusModeSystemBannerContent : SystemBannerUI.SystemBannerContent {
+  public var kind: Swift.Int { get }
+  public var description: Swift.String { get }
+  public var accessibilityLabel: SwiftUICore.Text { get }
+  public var compactLeading: some SwiftUICore.View { get }
+  public var compactTrailing: some SwiftUICore.View { get }
+  public var banner: some SwiftUICore.View { get }
+  public var minimal: some SwiftUICore.View { get }
+  public var expanded: some SwiftUICore.View { get }
+  public static func == (a: SystemBannerUI.FocusModeSystemBannerContent, b: SystemBannerUI.FocusModeSystemBannerContent) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+public protocol SliderSystemBannerContent : SystemBannerUI.SystemBannerContent {
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SliderSystemBannerContent {
+  public var kind: Swift.Int { get }
+  public var accessibilityLabel: SwiftUICore.Text { get }
+  public var compactLeading: some SwiftUICore.View { get }
+  public var compactTrailing: some SwiftUICore.View { get }
+  public var banner: some SwiftUICore.View { get }
+  public var minimal: some SwiftUICore.View { get }
+  public var expanded: some SwiftUICore.View { get }
+}
+@available(macOS 27.3, *)
+public struct VolumeSystemBannerContent : SystemBannerUI.SliderSystemBannerContent {
+  public var description: Swift.String { get }
+  public static func == (a: SystemBannerUI.VolumeSystemBannerContent, b: SystemBannerUI.VolumeSystemBannerContent) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+public struct DisplayBrightnessSystemBannerContent : SystemBannerUI.SliderSystemBannerContent {
+  public var description: Swift.String { get }
+  public static func == (a: SystemBannerUI.DisplayBrightnessSystemBannerContent, b: SystemBannerUI.DisplayBrightnessSystemBannerContent) -> Swift.Bool
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.LowBatterySystemBannerContent {
+  public static func lowBattery(batteryLevel: SystemBannerUI.SystemBannerBatteryLevel, style: SystemBannerUI.LowBatterySystemBannerStyle, powerStateText: SwiftUICore.Text?, toggleHandler: @escaping (Swift.Bool) -> Swift.Void) -> SystemBannerUI.LowBatterySystemBannerContent
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.SmartRoutingSystemBannerContent {
+  public static func smartRouting(event: SystemBannerUI.SmartRoutingSystemBannerContent.Event, asset: SystemBannerUI.SystemBannerAsset, title: Swift.String, message: Swift.String, needsAlerting: Swift.Bool, batteryLevel: SystemBannerUI.SystemBannerBatteryLevel?, completion: (() -> Swift.Void)?) -> SystemBannerUI.SmartRoutingSystemBannerContent
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.FocusModeSystemBannerContent {
+  public static func focusMode(activity: SystemBannerUI.SystemBannerFocusActivity, isOn: Swift.Bool, toggleHandler: @escaping (Swift.Bool) -> Swift.Void) -> SystemBannerUI.FocusModeSystemBannerContent
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.VolumeSystemBannerContent {
+  public static func volume(value: Swift.Double, range: Swift.ClosedRange<Swift.Double>, deviceImage: SwiftUICore.Image?, displayName: Swift.String?, displaysDetailedInformation: Swift.Bool, duration: Swift.Double?, isEnabled: Swift.Bool, onValueChanged: ((Swift.Double, Swift.Double) -> Swift.Void)?, onEditingChanged: ((Swift.Bool) -> Swift.Void)?) -> SystemBannerUI.VolumeSystemBannerContent
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.DisplayBrightnessSystemBannerContent {
+  public static func displayBrightness(displayName: Swift.String?, value: Swift.Double, range: Swift.ClosedRange<Swift.Double>, isEnabled: Swift.Bool, duration: Swift.Double?, targetDisplayID: Swift.UInt32?, onValueChanged: ((Swift.Double, Swift.Double) -> Swift.Void)?) -> SystemBannerUI.DisplayBrightnessSystemBannerContent
+}
+@available(macOS 27.3, *)
+public class SystemBannerPresenter {
+  public init()
+  public var presentedSystemBannerContent: (any SystemBannerUI.SystemBannerContent)? { get }
+  public func present<A>(_ content: A) -> Swift.Bool where A : SystemBannerUI.SystemBannerContent
+  public func present<A>(_ content: A, trigger: SystemBannerUI.SystemBannerTrigger) -> Swift.Bool where A : SystemBannerUI.SystemBannerContent
+  public func dismiss(animated: Swift.Bool, completion: @escaping () -> Swift.Void) -> Swift.Bool
+  public func makeBannerView(for kind: Swift.Int) -> some SwiftUICore.View
+  public func makeMinimalView(for kind: Swift.Int) -> some SwiftUICore.View
+  public func makeExpandedView(for kind: Swift.Int) -> some SwiftUICore.View
+  public func makeCompactLeadingView(for kind: Swift.Int) -> some SwiftUICore.View
+  public func makeCompactTrailingView(for kind: Swift.Int) -> some SwiftUICore.View
+  deinit
+}

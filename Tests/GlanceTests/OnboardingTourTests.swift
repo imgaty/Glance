@@ -382,7 +382,7 @@ struct OnboardingTourTests {
         try await settle("Never came round again") { pills.filter { $0 == .call }.count == 2 }
         #expect(zip(pills, pills.dropFirst()).allSatisfy { $0 == nil || $1 == nil })
         #expect(TourRound.activities.allSatisfy { pills.contains($0) })
-        #expect(TourRound.activities.allSatisfy { $0 == .announcement || MenuBarPill.has($0) != (TourMenuBar.banner($0) != nil) })
+        if #available(macOS 27.3, *) { #expect(TourRound.activities.allSatisfy { $0 == .announcement || MenuBarPill.has($0) != MacBanners.has($0) }) }
         #expect(model.call == nil && model.timer == nil && model.stopwatch == nil && model.alert == nil)
         round.point(at: .device, true)
         try await settle("No AirPods under the menu bar") { pills.last == .device }
@@ -413,7 +413,7 @@ struct OnboardingTourTests {
         #expect(card(1600).maxX == screen.maxX - 8 && card(110).minX == screen.minX + 8)
         // Every one with a pill has something to open to, no wider than macOS lets one be.
         let song = NowPlaying.demo(.tour, looksUpSong: false)
-        for activity in TourRound.activities where TourMenuBar.banner(activity) == nil {
+        for activity in TourRound.activities where activity == .announcement || MenuBarPill.has(activity) {
             let size = NSHostingView(rootView: TourPillOpened(activity, since: .now, song: song)).fittingSize
             #expect(TourPillCard.widths.contains(size.width) && (TourPillCard.least...180).contains(size.height), "\(activity) is \(size)")
         }

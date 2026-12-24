@@ -1,6 +1,11 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+// macOS's own banners are drawn by SystemBannerUI, which is private: its interface, and the names of what's used of it, are
+// in this folder. See MacBanner.swift.
+let bannerFolder = Context.packageDirectory + "/Sources/SystemBannerUI"
+let banners = SwiftSetting.unsafeFlags(["-I", bannerFolder])
+
 let package = Package(
     name: "Glance",
     platforms: [.macOS("26.0")],
@@ -18,7 +23,9 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "Glance", dependencies: ["PowerControlInterface", .product(name: "Sparkle", package: "Sparkle")], path: "Sources/Glance"),
+            name: "Glance", dependencies: ["PowerControlInterface", .product(name: "Sparkle", package: "Sparkle")], path: "Sources/Glance",
+            swiftSettings: [banners],
+            linkerSettings: [.unsafeFlags(["-F", bannerFolder, "-Xlinker", "-weak_framework", "-Xlinker", "SystemBannerUI"])]),
         .target(name: "PowerControlInterface", path: "Sources/PowerControlInterface"),
         .executableTarget(name: "GlancePowerHelper", dependencies: ["PowerControlInterface"], path: "Sources/GlancePowerHelper"),
         .target(name: "NowPlayingHelper", path: "Sources/NowPlayingHelper"),
@@ -27,6 +34,6 @@ let package = Package(
             name: "GlanceShare", path: "Sources/GlanceShare",
             swiftSettings: [.unsafeFlags(["-application-extension"])],
             linkerSettings: [.unsafeFlags(["-application-extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]),
-        .testTarget(name: "GlanceTests", dependencies: ["Glance"], path: "Tests/GlanceTests"),
+        .testTarget(name: "GlanceTests", dependencies: ["Glance"], path: "Tests/GlanceTests", swiftSettings: [banners]),
     ]
 )

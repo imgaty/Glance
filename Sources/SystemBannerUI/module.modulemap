@@ -1,0 +1,4 @@
+module IconServicesTypes {
+    header "IconServicesTypes.h"
+    export *
+}

@@ -18,10 +18,9 @@ struct MenuBarLife: Equatable {
 /// The right end of a display's menu bar and what's under it, or its left end in a language read from
 /// the right, as macOS turns the whole bar round, as large as it is there, with macOS's own Live
 /// Activities in it: what shows, in place of the notch's, with Menu Bar chosen for them (the
-/// user, 2026-12-20: "the ACTUAL mac live activities"). Everything here is as macOS 27.3 draws it: the
-/// activities as capsules left of the status icons, measured from recordings of its menu bar, and
-/// what the Mac announces in glass under them, measured from Control Center's own banners
-/// (SystemBannerUI), in macOS's words.
+/// user, 2026-12-20: "the ACTUAL mac live activities"). The activities are capsules left of the status
+/// icons, measured from recordings of macOS 27.3's menu bar; what the Mac announces under them is
+/// macOS's own (see `MacBanner`).
 struct MenuBarEnd: View {
     let top: ScreenTop
     let life: MenuBarLife
@@ -44,7 +43,7 @@ struct MenuBarEnd: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: MenuBarBanner.gap) {
+        VStack(alignment: .trailing, spacing: 0) {
             HStack(spacing: 0) {
                 pills
                     .padding(.trailing, Self.lead)
@@ -52,14 +51,7 @@ struct MenuBarEnd: View {
             }
             .frame(height: top.menuBar)
             .offset(y: MenuBarStatus.drop(on: top))
-            ZStack {
-                if let banner = life.shows.flatMap(MenuBarBanner.init) {
-                    banner
-                        .id(banner.activity)
-                        .transition(.opacity)
-                }
-            }
-            .padding(.trailing, MenuBarBanner.edge)
+            MacBannerPicture(activity: life.shows)
         }
         .fixedSize()
         .onAppear { items.watch() }
@@ -214,6 +206,20 @@ enum MenuBarStatus {
         }
     }
 
+    /// From the display's end to the middle of one of the system's icons, and nothing for one that isn't there.
+    @MainActor static func middle(of item: MenuBarItem) -> CGFloat {
+        let items = MenuBarItems.shared, all = items.icons
+        guard let at = all.firstIndex(where: { $0.kind == .system(item) }) else { return 0 }
+        func width(from first: Int) -> CGFloat {
+            let rest = HStack(spacing: 0) {
+                HStack(spacing: 0) { icons(Array(all[first...])) }
+                clock(items.clock)
+            }
+            return NSHostingView(rootView: rest.modifier(MenuBarInk(light: false)).fixedSize()).fittingSize.width
+        }
+        return edge + (width(from: at) + width(from: at + 1)) / 2
+    }
+
     /// As Clock settings have it, a little apart from the icons.
     @ViewBuilder static func clock(_ clock: MenuBarClock) -> some View {
         Group {
@@ -297,7 +303,7 @@ struct NowPlayingPill: View {
 }
 
 /// The other kinds, each as macOS has it there; nil for what's announced under the menu bar instead
-/// (see `MenuBarBanner`), and for what's playing, which has its own. The screen's, the microphone's
+/// (see `MacBanner`), and for what's playing, which has its own. The screen's, the microphone's
 /// and Clock's are as seen in macOS's menu bar; AirDrop's, a shortcut's, music recognition's and the
 /// stopwatch's are what those activities give the Dynamic Island beside the camera, which is what
 /// the menu bar draws of any.
@@ -434,163 +440,18 @@ struct MenuBarPill: View {
     }
 }
 
-// MARK: - What the Mac announces
+// MARK: - A card
 
-/// One of Control Center's banners: glass under the menu bar, at the screen's right end, with a
-/// symbol, two lines of words in the middle, and a ring with a level in it; or the sound's or the
-/// brightness's level.
-struct MenuBarBanner: View {
-    let activity: PreviewActivity
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    /// Under the menu bar, and from the screen's right end.
-    static let gap: CGFloat = 4
-    static let edge: CGFloat = 10
-
-    init?(_ activity: PreviewActivity) {
-        switch activity {
-        case .lowBattery, .device, .focus, .level: self.activity = activity
-        case .announcement, .charging, .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut, .control:
-            return nil
-        }
-    }
-
-    var body: some View {
-        content
-            .foregroundStyle(.primary)
-            .glassEffect(BannerGlass.glass, in: Capsule())
-    }
-
-    @ViewBuilder private var content: some View {
-        switch activity {
-        case .level:
-            // Tall enough for the banner's own 66 points.
-            LiveLevelView(restingHeight: (66 - LevelLayout.row) / 2)
-                .environment(\.activityPreview, true)
-                .frame(width: LevelLayout.width, height: 66)
-                // Drawn in white, for the notch's black: black on the light banner.
-                .modifier(Inverted(on: colorScheme == .light))
-        case .device:
-            lines("AirPods Pro", Self.words("HID_DEVICE_CONNECTED"), width: 235, level: 88) {
-                Image(systemName: "airpods.pro").symbolRenderingMode(.hierarchical).font(.system(size: 22)).foregroundStyle(.secondary)
-                    .frame(width: 28)
-                    .padding(.leading, 12)
-            }
-        case .lowBattery:
-            lines(Self.words("Low Battery"), Self.words("Plug in soon to recharge"), width: 269.5, level: 20) {
-                LowBattery().padding(.leading, 14)
-            }
-        case .focus:
-            lines(Self.focusName, Self.words("FOCUS_MODE_ON"), width: 220) {
-                Image(systemName: "moon.fill").resizable().scaledToFit().frame(width: 24, height: 24)
-                    .foregroundStyle(Color(.sRGB, red: 152 / 255, green: 133 / 255, blue: 1))
-                    .padding(.leading, 14)
-            }
-        case .announcement, .charging, .call, .airDrop, .screenRecording, .screenSharing, .voiceMemo, .timer, .stopwatch, .alarm, .recognition, .shortcut, .control:
-            EmptyView()
-        }
-    }
-
-    /// The words in the middle of the banner, wider for longer ones; the symbol and the ring at its
-    /// ends.
-    private func lines(_ title: String, _ detail: String, width: CGFloat, level: Int? = nil, @ViewBuilder symbol: () -> some View) -> some View {
-        VStack(spacing: 0) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-            Text(detail)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-        }
-        .lineLimit(1)
-        .padding(.horizontal, 62)
-        .frame(minWidth: width, minHeight: 52, maxHeight: 52)
-        .overlay(alignment: .leading) { symbol() }
-        .overlay(alignment: .trailing) { if let level { LevelRing(level: level).padding(.trailing, 8) } }
-    }
-
-    private static func words(_ key: String) -> String {
-        SystemNotices.words(key, table: "SystemBannerUI", of: URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemBannerUI.framework"))
-    }
-
-    /// Do Not Disturb, as the Mac names it.
-    private static var focusName: String {
-        SystemNotices.words("MODE_NAME_DEFAULT", table: "Localizable", of: URL(fileURLWithPath: "/System/Library/PrivateFrameworks/DoNotDisturb.framework"))
-    }
-
-    private struct Inverted: ViewModifier {
-        let on: Bool
-
-        @ViewBuilder func body(content: Content) -> some View {
-            if on { content.colorInvert() } else { content }
-        }
-    }
-
-    /// A low battery's red, and a fuller one's green.
-    private static let red = Color(.sRGB, red: 1, green: 91 / 255, blue: 86 / 255)
-    private static let green = Color(.sRGB, red: 48 / 255, green: 209 / 255, blue: 88 / 255)
-
-    /// A battery's level as a ring round its number.
-    private struct LevelRing: View {
-        let level: Int
-        @Environment(\.colorScheme) private var colorScheme
-
-        var body: some View {
-            let color = level <= 20 ? MenuBarBanner.red : MenuBarBanner.green
-            ZStack {
-                Circle().inset(by: 2).stroke(colorScheme == .dark ? Color.white.opacity(0.22) : .black.opacity(0.36), lineWidth: 4)
-                Circle().inset(by: 2)
-                    .trim(from: 0, to: CGFloat(level) / 100)
-                    .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text(level.formatted())
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.secondary)
-            }
-            .frame(width: 36, height: 36)
-        }
-    }
-
-    /// The Mac's battery, nearly empty.
-    private struct LowBattery: View {
-        var body: some View {
-            HStack(spacing: 2) {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(.black.opacity(0.3))
-                    .overlay(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(MenuBarBanner.red)
-                            .frame(width: 6, height: 11)
-                            .padding(.leading, 3)
-                    }
-                    .frame(width: 34, height: 20)
-                UnevenRoundedRectangle(bottomTrailingRadius: 2, topTrailingRadius: 2, style: .continuous)
-                    .fill(.black.opacity(0.3))
-                    .frame(width: 3, height: 7)
-            }
-        }
-    }
-}
-
-/// The glass MenuBarAgent puts its banners in, read from its code on macOS 27.3: SwiftUI's own
-/// `_Glass.regular` that doesn't adapt to what's behind, without a shadow, over a scrim, which makes
-/// it darker in Dark Mode and lighter in light. Not public, so linked weakly and used only where it's
-/// there, as `FadingGlass` is; the regular glass elsewhere.
+/// The glass MenuBarAgent puts the card a pill opens to in, read from its code on macOS 27.3: SwiftUI's own
+/// `_Glass.regular` that doesn't adapt to what's behind, without a shadow. Not public, so linked weakly
+/// and used only where it's there, as `FadingGlass` is; the regular glass elsewhere.
 enum BannerGlass {
-    static let glass = make(scrim: true)
-    /// The card a pill opens to, which has none of the banner's veil.
-    static let card = make(scrim: false)
-
-    private static func make(scrim: Bool) -> Glass {
+    static let card: Glass = {
         let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
-        let parts = [
-            "$s7SwiftUI6_GlassV7regularACvgZ", "$s7SwiftUI6_GlassV8adaptiveyACSbF", "$s7SwiftUI6_GlassV15excludingShadowyACSbF",
-            "$s7SwiftUI6_GlassV10forceScrimyACSbF",
-        ]
+        let parts = ["$s7SwiftUI6_GlassV7regularACvgZ", "$s7SwiftUI6_GlassV8adaptiveyACSbF", "$s7SwiftUI6_GlassV15excludingShadowyACSbF"]
         guard parts.allSatisfy({ dlsym(all, $0) != nil }), FadingGlass.laidOutAsGlass else { return .regular }
-        let glass = Glass.privateRegular().privateAdaptive(false).privateExcludingShadow(true)
-        return scrim ? glass.privateScrim(true) : glass
-    }
+        return Glass.privateRegular().privateAdaptive(false).privateExcludingShadow(true)
+    }()
 }
 
 /// SwiftUI's own, for `BannerGlass`, public only because a weak link needs it.
@@ -601,6 +462,4 @@ extension Glass {
     public func privateAdaptive(_ on: Bool) -> Glass
     @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV15excludingShadowyACSbF")
     public func privateExcludingShadow(_ on: Bool) -> Glass
-    @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV10forceScrimyACSbF")
-    public func privateScrim(_ on: Bool) -> Glass
 }

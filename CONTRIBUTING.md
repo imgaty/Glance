@@ -40,7 +40,8 @@ from macOS.
 │   │   ├── Settings/         # The Settings window and pages
 │   │   └── Tray/             # The tray: files dropped and what's copied
 │   ├── GlanceShare/          # Glance Tray, in the Share menu
-│   └── NowPlayingHelper/     # Reads Now Playing inside perl
+│   ├── NowPlayingHelper/     # Reads Now Playing inside perl
+│   └── SystemBannerUI/       # What draws macOS's banners, to link with
 ├── Tests/GlanceTests/        # Unit tests
 ├── updater/appcast.xml       # Every release, for Check for Updates…
 ├── build.sh                  # Builds and signs Glance.app
@@ -106,6 +107,15 @@ finishes, so a file the sharing app made only for the moment is kept first.
 Since macOS 15.4, MediaRemote, the private framework behind Control Center's
 media controls, only answers processes signed by Apple. `/usr/bin/perl` is one,
 and can load a library, so Glance runs its Now Playing reader inside it.
+
+### Why SystemBannerUI is in the sources
+
+macOS 27.3 draws its banners under the menu bar with SystemBannerUI, a private
+framework. The welcome tour and the pictures in Settings show those same banners
+rather than drawings of them, and the folder has what building with it takes:
+its interface, and the names of the parts Glance uses. It's linked weakly, so
+Glance opens without it on an earlier macOS. To use one more part of it, add its
+name to `SystemBannerUI.tbd` and to `MacBanners.names`, or Glance won't link.
 
 ### Why build.sh makes optimized debug builds
 

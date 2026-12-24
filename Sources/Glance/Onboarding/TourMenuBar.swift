@@ -13,8 +13,8 @@ import SwiftUI
 ///
 /// An item of Glance's own holds its room there, with nothing in it: macOS 27.4 shows a picture of what's in an
 /// item, which left out the pill's black (the user, 2026-12-24: "the menubar preview breaks"). So the pill is over
-/// it, in a window on each display with a menu bar. What macOS only announces has its banner's place, under the
-/// menu bar of the tour's display (the user, 2026-12-24: "some are banners that appear so simulate the banners").
+/// it, in a window on each display with a menu bar. What macOS only announces is its own banner, on the tour's
+/// display (see `TourBanner`).
 @MainActor
 final class TourMenuBar {
     /// The tour's, for the pill of what's playing.
@@ -22,6 +22,13 @@ final class TourMenuBar {
     private var room: NSStatusItem?
     private var shown: PreviewActivity?
     private var pills: [TourPill] = []
+    private var banner: TourBanner?
+    /// The last ones, while they still go: macOS has one at a time.
+    private var going: [TourBanner] = []
+    /// The Mac's icons are known only while they're watched, and a banner hangs from one.
+    private var watchesIcons = false {
+        didSet { if watchesIcons != oldValue { watchesIcons ? MenuBarItems.shared.watch() : MenuBarItems.shared.unwatch() } }
+    }
     private var following: Task<Void, Never>?
     private var leaving: Task<Void, Never>?
     private var presses: Task<Void, Never>?
@@ -40,7 +47,12 @@ final class TourMenuBar {
         presses?.cancel()
         fold()
         pills.forEach { $0.leave() }
-        (pills, shown) = ([], activity)
+        if let banner {
+            going.append(banner)
+            banner.leave { [weak self] in self?.going.removeAll { $0 === banner } }
+        }
+        (pills, banner, shown) = ([], nil, activity)
+        if activity != nil { watchesIcons = true }
         guard let activity, let pill = pill(activity, since: start) else {
             leave(after: 0.7)
             if let activity { announce(activity) }
@@ -65,7 +77,7 @@ final class TourMenuBar {
     }
 
     /// It's open, or the pointer is on it.
-    var isHeld: Bool { card != nil || pills.contains { $0.frame.contains(NSEvent.mouseLocation) } }
+    var isHeld: Bool { card != nil || banner?.hasPointer == true || pills.contains { $0.frame.contains(NSEvent.mouseLocation) } }
 
     // MARK: Opened
 
@@ -105,23 +117,22 @@ final class TourMenuBar {
         return MenuBarPill(activity, since: start).map { AnyView($0) }
     }
 
-    /// The battery's is the one for when it's low.
-    static func banner(_ activity: PreviewActivity) -> MenuBarBanner? { MenuBarBanner(activity == .charging ? .lowBattery : activity) }
-
     private func announce(_ activity: PreviewActivity) {
-        guard let banner = Self.banner(activity), let screen = NSScreen.screens.first else { return }
-        if activity == .level { presses = ActivityTurns.turnUpSound() }
-        let size = NSHostingView(rootView: banner).fittingSize, far = MenuBarBanner.edge + size.width / 2
-        let place = CGPoint(
-            x: NotchController.readsRightToLeft ? screen.frame.minX + far : screen.frame.maxX - far,
-            y: screen.frame.maxY - NotchController.resting(on: screen).menuBar - MenuBarBanner.gap - size.height / 2)
-        pills = [TourPill(banner, size: size, on: screen, at: place, isBanner: true)]
-        pills.forEach { $0.come() }
+        following = Task { [weak self] in
+            while self?.going.isEmpty == false {
+                try? await Task.sleep(for: .seconds(0.02))
+                guard !Task.isCancelled else { return }
+            }
+            guard !Task.isCancelled, let self, let screen = NSScreen.screens.first else { return }
+            if activity == .level { presses = ActivityTurns.turnUpSound() }
+            banner = TourBanner(activity, on: screen)
+        }
     }
 
     /// For good: what's beside it closes up as it goes.
     func end() {
         show(nil)
+        watchesIcons = false
         leave(after: 0)
     }
 
@@ -204,12 +215,11 @@ final class TourMenuBar {
 ///
 /// It comes in as macOS 27.4 brings an item into the menu bar, and leaves as it takes one out (read from
 /// MenuBarAgent's `MenuBarItemTransition`): from half its size and seen through, about its middle, on a spring that goes
-/// a little over. A banner only fades.
+/// a little over.
 @MainActor
 final class TourPill {
     let screen: NSScreen
     private let size: CGSize
-    private let isBanner: Bool
     private let presence = Presence()
     private let window: TourPanel
     /// Over the menu bar and its items. The notch itself is one above.
@@ -240,19 +250,16 @@ final class TourPill {
         override func mouseDown(with event: NSEvent) { act() }
     }
 
-    init(_ content: some View, size: CGSize, on screen: NSScreen, at place: CGPoint, level: NSWindow.Level = TourPill.level, isBanner: Bool = false) {
-        (self.screen, self.size, self.isBanner) = (screen, size, isBanner)
-        presence.isIn = isBanner
-        let view = Pressed(rootView: TourPillView(content: AnyView(content), presence: presence, isBanner: isBanner))
+    init(_ content: some View, size: CGSize, on screen: NSScreen, at place: CGPoint, level: NSWindow.Level = TourPill.level) {
+        (self.screen, self.size) = (screen, size)
+        let view = Pressed(rootView: TourPillView(content: AnyView(content), presence: presence))
         view.sizingOptions = []
         window = TourPanel(frame: Self.frame(size, at: place), content: view)
-        // All of it takes the click, not what's drawn alone; but for a banner, which has nothing to open, and a test's.
-        window.ignoresMouseEvents = isBanner || level != Self.level
+        // All of it takes the click, not what's drawn alone; but for a test's.
+        window.ignoresMouseEvents = level != Self.level
         window.becomesKeyOnlyIfNeeded = true
         window.setAccessibilityElement(false)
         window.level = level
-        // Glass isn't drawn faded part way, but its window is.
-        window.alphaValue = isBanner ? 0 : 1
         window.orderFrontRegardless()
         // Drawn small and clear once, for it to come from there.
         window.displayIfNeeded()
@@ -263,14 +270,7 @@ final class TourPill {
         CGRect(x: place.x - size.width / 2, y: place.y - size.height / 2, width: size.width, height: size.height).insetBy(dx: -margin, dy: -margin)
     }
 
-    func come() { isBanner ? fade(to: 1) : (presence.isIn = true) }
-
-    private func fade(to alpha: CGFloat) {
-        NSAnimationContext.runAnimationGroup {
-            $0.duration = 0.25
-            window.animator().alphaValue = alpha
-        }
-    }
+    func come() { presence.isIn = true }
 
     /// Where it's seen.
     var frame: CGRect { window.frame.insetBy(dx: Self.margin, dy: Self.margin) }
@@ -284,7 +284,7 @@ final class TourPill {
 
     func leave() {
         window.ignoresMouseEvents = true
-        isBanner ? fade(to: 0) : (presence.isIn = false)
+        presence.isIn = false
         // Held until it's gone.
         Task { [window] in
             try? await Task.sleep(for: .seconds(Self.leaves))
@@ -296,18 +296,9 @@ final class TourPill {
 private struct TourPillView: View {
     let content: AnyView
     @ObservedObject var presence: TourPill.Presence
-    let isBanner: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if isBanner {
-            content.fixedSize().frame(maxWidth: .infinity, maxHeight: .infinity).environment(\.activityPreview, true).accessibilityHidden(true)
-        } else {
-            pill
-        }
-    }
-
-    private var pill: some View {
         content.fixedSize()
             .compositingGroup()
             // Open, its black gives way to the menu bar's own highlight, and what's in it to an arrow back.
@@ -325,5 +316,69 @@ private struct TourPillView: View {
             .environment(\.activityPreview, true)
             .environment(\.colorScheme, .dark)
             .accessibilityHidden(true)
+    }
+}
+
+/// A banner of macOS's (see `MacBanner`), in a window as large as macOS gives one, where macOS would put it on a
+/// display. With the pointer on it, it's as much in use; the room round it takes nothing.
+@MainActor
+final class TourBanner {
+    private let window: TourPanel
+    private let view: NSView
+    private let go: (@escaping () -> Void) -> Void
+    private var monitors: [Any] = []
+
+    /// Nil for what macOS has in the menu bar itself, or doesn't announce.
+    init?(_ activity: PreviewActivity, on screen: NSScreen, level: NSWindow.Level = TourPill.level) {
+        guard #available(macOS 27.3, *), let banner = MacBanner(activity) else { return nil }
+        let view = NotchHostingView(rootView: banner.view)
+        view.sizingOptions = []
+        (self.view, go) = (view, { banner.leave(gone: $0) })
+        window = TourPanel(
+            frame: MacBanners.frame(
+                middle: MacBanners.middle(activity), on: screen.frame, menuBar: NotchController.resting(on: screen).menuBar,
+                isMirrored: NotchController.readsRightToLeft),
+            content: view)
+        window.ignoresMouseEvents = true
+        window.becomesKeyOnlyIfNeeded = true
+        window.setAccessibilityElement(false)
+        window.level = level
+        window.orderFrontRegardless()
+        // A test's is out of reach.
+        guard level == TourPill.level else { return }
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp]
+        monitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in MainActor.assumeIsolated { self?.takeClicks() } },
+            NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
+                MainActor.assumeIsolated { self?.takeClicks() }
+                return event
+            },
+        ].compactMap { $0 }
+    }
+
+    /// The banner itself, as it's drawn now, or nil once it's closed.
+    var frame: CGRect? {
+        guard let drawn = view.layer?.sublayers?.first(where: { $0.frame.height > 40 }) else { return nil }
+        return window.convertToScreen(view.convert(drawn.frame, to: nil))
+    }
+
+    var hasPointer: Bool { frame?.contains(NSEvent.mouseLocation) == true }
+
+    private func takeClicks() {
+        // Not in the middle of a drag, which may well go past it.
+        guard NSEvent.pressedMouseButtons == 0 else { return }
+        let takes = hasPointer
+        if window.ignoresMouseEvents == takes { window.ignoresMouseEvents = !takes }
+    }
+
+    func leave(gone: @escaping () -> Void = {}) {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        window.ignoresMouseEvents = true
+        // Held until it's gone.
+        go {
+            self.window.orderOut(nil)
+            gone()
+        }
     }
 }

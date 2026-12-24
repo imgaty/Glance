@@ -1,0 +1,49 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64-macos, arm64e-macos ]
+install-name:    '/System/Library/PrivateFrameworks/SystemBannerUI.framework/Versions/A/SystemBannerUI'
+swift-abi-version: 7
+exports:
+  - targets:     [ arm64-macos, arm64e-macos ]
+    symbols:     [ '_$s14SystemBannerUI010LowBatteryaB5StyleO7warningyACSb_tcACmFWC',
+                   '_$s14SystemBannerUI010LowBatteryaB5StyleOMa',
+                   '_$s14SystemBannerUI010LowBatteryaB7ContentVAA0abF0AAMc',
+                   '_$s14SystemBannerUI010LowBatteryaB7ContentVMa',
+                   '_$s14SystemBannerUI012SmartRoutingaB7ContentV5EventO9connectedyA2EmFWC',
+                   '_$s14SystemBannerUI012SmartRoutingaB7ContentV5EventOMa',
+                   '_$s14SystemBannerUI012SmartRoutingaB7ContentVAA0abF0AAMc',
+                   '_$s14SystemBannerUI012SmartRoutingaB7ContentVMa',
+                   '_$s14SystemBannerUI017DisplayBrightnessaB7ContentVAA0abF0AAMc',
+                   '_$s14SystemBannerUI017DisplayBrightnessaB7ContentVMa',
+                   '_$s14SystemBannerUI06VolumeaB7ContentVAA0abE0AAMc',
+                   '_$s14SystemBannerUI06VolumeaB7ContentVMa',
+                   '_$s14SystemBannerUI09FocusModeaB7ContentVAA0abF0AAMc',
+                   '_$s14SystemBannerUI09FocusModeaB7ContentVMa',
+                   '_$s14SystemBannerUI0aB12BatteryLevelV07batteryE005isLowD0ACSd_SbtcfC',
+                   '_$s14SystemBannerUI0aB12BatteryLevelVMa',
+                   '_$s14SystemBannerUI0aB12BatteryLevelVMn',
+                   '_$s14SystemBannerUI0aB13FocusActivityV2id4name9imageName5colorACSS_S2S05SwiftC05ColorVtcfC',
+                   '_$s14SystemBannerUI0aB13FocusActivityVMa',
+                   '_$s14SystemBannerUI0aB5AssetV11SymbolColorOMa',
+                   '_$s14SystemBannerUI0aB5AssetV11SymbolColorOMn',
+                   '_$s14SystemBannerUI0aB5AssetV6symbol0E5Color5image4icon5videoAC05SwiftC05ImageV_AC06SymbolF0OSgAKSgSo6ISIconCSgSo7AVAssetCSgtcfC',
+                   '_$s14SystemBannerUI0aB5AssetVMa',
+                   '_$s14SystemBannerUI0aB7ContentMp',
+                   '_$s14SystemBannerUI0aB7ContentP4kindSivgTj',
+                   '_$s14SystemBannerUI0aB7ContentPA2A010LowBatteryabD0VRszrlE03lowF012batteryLevel5style14powerStateText13toggleHandlerAeA0abfI0V_AA0efaB5StyleO05SwiftC00M0VSgySbctFZ',
+                   '_$s14SystemBannerUI0aB7ContentPA2A012SmartRoutingabD0VRszrlE05smartF05event5asset5title7message13needsAlerting12batteryLevel10completionA2E5EventO_AA0aB5AssetVS2SSbAA0ab7BatteryO0VSgyycSgtFZ',
+                   '_$s14SystemBannerUI0aB7ContentPA2A017DisplayBrightnessabD0VRszrlE07displayF00G4Name5value5range9isEnabled8duration06targetE2ID14onValueChangedAESSSg_SdSNySdGSbSdSgs6UInt32VSgySd_SdtcSgtFZ',
+                   '_$s14SystemBannerUI0aB7ContentPA2A06VolumeabD0VRszrlE6volume5value5range11deviceImage11displayName27displaysDetailedInformation8duration9isEnabled14onValueChanged0s7EditingU0AESd_SNySdG05SwiftC00J0VSgSSSgSbSdSgSbySd_SdtcSgySbcSgtFZ',
+                   '_$s14SystemBannerUI0aB7ContentPA2A09FocusModeabD0VRszrlE05focusF08activity4isOn13toggleHandlerAeA0abE8ActivityV_SbySbctFZ',
+                   '_$s14SystemBannerUI0aB7TriggerO13userInitiatedyA2CmFWC',
+                   '_$s14SystemBannerUI0aB7TriggerOMa',
+                   '_$s14SystemBannerUI0aB9PresenterC04makeB4View3forQrSi_tFQOMQ',
+                   '_$s14SystemBannerUI0aB9PresenterC04makeB4View3forQrSi_tFTj',
+                   '_$s14SystemBannerUI0aB9PresenterC09presentedaB7ContentAA0abF0_pSgvgTj',
+                   '_$s14SystemBannerUI0aB9PresenterC7dismiss8animated10completionS2b_yyctFTj',
+                   '_$s14SystemBannerUI0aB9PresenterC7present_7triggerSbx_AA0aB7TriggerOtAA0aB7ContentRzlFTj',
+                   '_$s14SystemBannerUI0aB9PresenterCACycfC',
+                   '_$s14SystemBannerUI0aB9PresenterCACycfc',
+                   '_$s14SystemBannerUI0aB9PresenterCMa',
+                   '_$s14SystemBannerUI0aB9PresenterCMn' ]
+...
