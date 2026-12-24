@@ -70,7 +70,10 @@ final class AccessibilityList {
         var quit: (pid_t) -> Void = { NSRunningApplication(processIdentifier: $0)?.terminate() }
         /// How long macOS's question is waited for, how often the answer is looked for, and how long the list
         /// stays in sight with Glance allowed.
-        var pauses: (question: Duration, look: Duration, seen: Duration) = (.seconds(1), .milliseconds(250), .milliseconds(600))
+        var pauses: (question: Duration, look: Duration, seen: Duration) = (
+            // Where macOS still asks, its question can take a while to come.
+            addsApps ? .seconds(1) : .seconds(3), .milliseconds(250), .milliseconds(600)
+        )
     }
 
     nonisolated private static let settingsApp = "com.apple.systempreferences"
@@ -84,13 +87,15 @@ final class AccessibilityList {
 
     private let system: System
     private(set) var following: Task<Void, Never>?
+    /// Those opened for this, the last time it was asked for too.
+    private var opened: Set<pid_t> = []
 
     init(system: System = System()) { self.system = system }
 
     func ask() {
         following?.cancel()
         // One the user had open stays.
-        let before = system.open()
+        let before = system.open().subtracting(opened)
         system.ask()
         following = Task {
             let clock = ContinuousClock(), start = clock.now
@@ -102,7 +107,6 @@ final class AccessibilityList {
                 try? await Task.sleep(for: system.pauses.look)
                 guard !Task.isCancelled else { return }
             }
-            var opened: Set<pid_t> = []
             while !system.isAllowed() {
                 // Only those from before it's allowed: Glance opens one of its own after, out of sight.
                 opened = system.open().subtracting(before)
@@ -113,6 +117,7 @@ final class AccessibilityList {
             try? await Task.sleep(for: system.pauses.seen)
             guard !Task.isCancelled else { return }
             opened.forEach(system.quit)
+            opened = []
         }
     }
 }

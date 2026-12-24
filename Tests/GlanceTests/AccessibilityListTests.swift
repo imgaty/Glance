@@ -86,6 +86,19 @@ struct AccessibilityListTests {
         #expect(mac.asked == 2 && mac.quit == [7])
     }
 
+    @Test("Asked again with the list still open from the last time, it still quits once Glance is allowed")
+    func asksWhileOpen() async throws {
+        let mac = Mac(), settings = mac.settings()
+        settings.ask()
+        try await settle("Never opened") { mac.shown == 1 }
+        try await Task.sleep(for: .milliseconds(50))
+        settings.ask()
+        try await settle("Never came back to it") { mac.shown == 2 }
+        mac.allowed = true
+        await settings.following?.value
+        #expect(mac.quit == [7])
+    }
+
     @Test("It opens at Accessibility's list")
     func place() {
         #expect(AccessibilityList.place.scheme == "x-apple.systempreferences" && AccessibilityList.place.query == "Privacy_Accessibility")

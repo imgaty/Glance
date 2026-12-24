@@ -487,7 +487,7 @@ final class NowPlaying: ObservableObject {
             // command line tool, or in a Spotify without it its menu, when it isn't greyed out.
             let wanted = requestedRepeat ?? mode
             guard wanted == .one else { return readBack(after: .repeatMode(wanted)) }
-            if await !SpotifyDJ.repeatOne(), !SpotifyMenu.pressRepeat() { SpotifyMenu.askForPermission() }
+            if await !SpotifyDJ.repeatOne(), !SpotifyMenu.pressRepeat() { AccessibilityList.shared.ask() }
             readBack()
         }
     }
