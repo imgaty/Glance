@@ -70,14 +70,17 @@ final class MenuBarLiveActivities {
     nonisolated static let musicRecognition = "com.apple.musicrecognition.mac"
     nonisolated static let shortcutsPill = "com.apple.WorkflowKit.ShortcutsViewService"
     nonisolated static let airDrop = "com.apple.Sharing.AirDropUI"
+    /// macOS 27.4's own notice of the apps that control the Mac, or read its keyboard and mouse.
+    nonisolated static let privacyNotice = "com.apple.accessibility.AXVisualSupportAgent"
 
     /// macOS's own apps whose Live Activities the notch shows, or follows when they're begun
     /// elsewhere: on the list from the start, before any pill of theirs has shown.
     nonisolated static let known: Set<String> = [nowPlayingPill, capture, voiceMemos, musicRecognition, shortcutsPill]
 
-    /// Pills this never hides: Clock's (see `kept`), and AirDrop's and a call's, which go on the list
-    /// and come off it apart.
-    nonisolated static let apart: Set<String> = [clockPill, airDrop, CallLiveActivity.bundle]
+    /// Pills this never hides: Clock's (see `kept`); macOS's privacy notice, which nothing in the notch
+    /// stands in for (the user, 2026-12-24: "make it show too"); and AirDrop's and a call's, which go on
+    /// the list and come off it apart.
+    nonisolated static let apart: Set<String> = [clockPill, privacyNotice, airDrop, CallLiveActivity.bundle]
 
     /// The pills left showing. Clock's always: Glance reads a ringing alarm from its pill alone, and
     /// with it hidden the alarm would show nowhere, not even as a notification. The others while

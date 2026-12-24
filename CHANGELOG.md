@@ -23,6 +23,9 @@
   microphone meanwhile, to the open screen share: click one to see what it's
   doing, and again to switch to it. A share now shows in one place, the notch or
   the menu bar, never both.
+- Fixed macOS 27.4's notice in the menu bar of the apps that can control your
+  Mac, or read your keyboard and mouse, being hidden with macOS's other Live
+  Activities. It now always shows.
 - Changed the notch to show only the latest thing: something new ends what was
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer

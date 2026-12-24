@@ -49,6 +49,22 @@ struct MenuBarDenyListTests {
         #expect(store.listWrites == 0)
     }
 
+    @Test("macOS's privacy notice is never hidden, and one an earlier version put on the list comes off it")
+    func privacyNotice() {
+        let suite = "dev.vibe.Glance.tests.privacy-notice"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        LiveActivityPlace.choose(.notch, in: defaults)
+        let notice = MenuBarLiveActivities.privacyNotice, seen: Set<String> = ["com.example.timer", notice]
+        let store = FakeDenyStore()
+        store.list = [notice]
+        store.added = [notice]
+        MenuBarDenyList(apps: MenuBarLiveActivities.known.union(seen), store: store.store).apply(hidden: MenuBarLiveActivities.hidden(seen: seen, in: defaults))
+        #expect(store.list?.contains("com.example.timer") == true)
+        #expect(store.list?.contains(notice) == false)
+        #expect(!store.added.contains(notice))
+    }
+
     @Test("Looking again changes nothing, so it can run on every check")
     func idempotent() {
         let store = FakeDenyStore()

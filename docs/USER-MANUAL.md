@@ -1308,7 +1308,10 @@ point at another.
 shows every one beside the camera, and hides macOS's own in the menu bar, and
 other apps' too once `Accessibility` is allowed. Clock's is covered while the
 notch shows its timer or stopwatch, rather than turned off, as without it macOS
-shows ringing alarms nowhere, not even as a notification. macOS's own Live Activity shows only while a request someone sends you waits for an answer. `Menu Bar` shows none in the notch, not even the song's, and leaves them
+shows ringing alarms nowhere, not even as a notification. AirDrop's shows only
+while a request someone sends you waits for an answer. macOS 27.4's notice of
+the apps that can control your Mac, or read your keyboard and mouse, always
+shows. `Menu Bar` shows none in the notch, not even the song's, and leaves them
 all to macOS, in the menu bar or as its own banners. `Custom` lists each kind,
 as in the table below, with `Notch` or `Menu Bar` beside it, all `Notch` at
 first: those set to `Menu Bar` stay macOS's. On macOS 27.3, Glance covers
