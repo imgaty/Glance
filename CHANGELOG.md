@@ -926,8 +926,8 @@
   open notch's pages, so that on a call the tray seemed to come first from the
   left. They now go the way the tray's own row scrolls: the call's view on the
   left, the player next and the tray on the right.
-- Fixed three fingers still moving between desktops after `Accessibility` was
-  allowed with the notch open, until it was closed and opened again.
+- Changed three fingers on the notch to work without `Accessibility`, or any
+  other permission: neither the welcome tour nor Settings asks for it any more.
 - Fixed the notch letting what's behind it through as it opened and closed, with
   `Liquid Glass` all the way to black. It's now black from the start.
 
@@ -1091,10 +1091,10 @@
   is opened out of sight if it wasn't open.
 - Fixed nothing opening as Glance asked for `Accessibility` on macOS 27.4, which
   no longer shows a question for it. **System Settings** opens where Glance can
-  be allowed, the welcome tour says which of macOS's buttons to press, and it
-  closes by itself once done.
+  be allowed, and closes by itself once done.
 - Fixed `Repeat` in the player asking for `Accessibility` with nothing showing
-  on macOS 27.4, for a `Spotify` that needs it. It now asks as the tour does.
+  on macOS 27.4, for a `Spotify` that needs it. The list to allow Glance in now
+  opens.
 - Fixed Glance staying closed after **Quit & Reopen**, which macOS offers as
   `Screen Recording` is allowed, when System Settings was closed straight after.
   Glance now opens again by itself.

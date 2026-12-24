@@ -15,7 +15,7 @@ struct OnboardingTourTests {
         #expect(all == TourStep.allCases)
         #expect(all.prefix(3).allSatisfy { $0.asksFirst.isEmpty })
         let asked = all.flatMap(\.asksFirst)
-        #expect(asked == [.audio, .music, .spotifyControl, .captures, .accessibility])
+        #expect(asked == [.audio, .music, .spotifyControl, .captures])
         #expect(Set(all.map { TourWords($0).title }).count == all.count)
     }
 
@@ -23,12 +23,11 @@ struct OnboardingTourTests {
     private final class Answers {
         var states: [Permissions.Permission: Permissions.State] = [:]
         var asked: [Permissions.Permission] = []
-        var asksForAccessibility = true
         var asksAgain = false
 
         @MainActor func tour() -> TourProgress {
             let progress = TourProgress()
-            progress.access = TourAccess(dialogs: { [] }, asksForAccessibility: asksForAccessibility, asksAgain: { [self] _ in asksAgain }) { [self] in
+            progress.access = TourAccess(dialogs: { [] }, asksAgain: { [self] _ in asksAgain }) { [self] in
                 states[$1] ?? .notDetermined
             } ask: { [self] in
                 asked.append($1)
@@ -93,29 +92,6 @@ struct OnboardingTourTests {
         #expect(tour.fetch() == hidden && !tour.asksNext)
     }
 
-    @Test("Where Accessibility means lifting the Mac's protections, it's never asked for: two fingers and Shift are taught")
-    func withoutAccessibility() {
-        let answers = Answers(), permissions = Permissions()
-        answers.asksForAccessibility = false
-        let tour = answers.tour()
-        tour.arrive(at: .pages, permissions)
-        #expect(!tour.asking && answers.asked.isEmpty)
-        #expect(TourAccess(read: { _, _ in .notDetermined }, ask: { _, _ in }).asksForAccessibility)
-        #expect(TourWords(.pages, allowed: false).text.contains("Hold Shift"))
-    }
-
-    @Test("Accessibility's dialog closed is an answer, and turning it on goes on by itself")
-    func accessibilityAnswers() {
-        let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
-        tour.arrive(at: .pages, permissions)
-        tour.goOn(permissions, now: start)
-        #expect(!tour.look(permissions, dialogs: [Self.accessibility], now: start + 1) && tour.locked)
-        answers.states[.accessibility] = .denied
-        #expect(!tour.look(permissions, dialogs: [], now: start + 1.5) && !tour.locked && tour.asking)
-        answers.states[.accessibility] = .granted
-        #expect(tour.look(permissions, dialogs: [], now: start + 9))
-    }
-
     @Test("A question that never came doesn't hold the tour up for good")
     func neverAsked() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
@@ -135,16 +111,16 @@ struct OnboardingTourTests {
     @Test("A dialog behind another app's window never locks the tour: Continue brings it back, then goes on")
     func hiddenDialog() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
-        var hidden = Self.accessibility
+        var hidden = Self.other
         hidden.covered = true
-        tour.arrive(at: .pages, permissions)
+        tour.arrive(at: .sound, permissions)
         tour.goOn(permissions, now: start)
-        _ = tour.look(permissions, dialogs: [Self.accessibility], now: start + 1)
+        _ = tour.look(permissions, dialogs: [Self.other], now: start + 1)
         #expect(tour.locked && tour.fetch() == nil)
         _ = tour.look(permissions, dialogs: [hidden], now: start + 2)
         #expect(!tour.locked && tour.fetch() == hidden)
         // Back in sight, it's waited for again.
-        _ = tour.look(permissions, dialogs: [Self.accessibility], now: start + 3)
+        _ = tour.look(permissions, dialogs: [Self.other], now: start + 3)
         #expect(tour.locked)
         _ = tour.look(permissions, dialogs: [hidden], now: start + 4)
         #expect(!tour.locked && tour.fetch() == nil)
@@ -189,15 +165,15 @@ struct OnboardingTourTests {
     func asksOnlyWhatsMissing() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour()
         answers.states = [.audio: .granted, .spotifyControl: .notInstalled]
-        for step in [TourStep.sound, .open, .songs, .close, .lyrics, .drop, .activities, .ready] {
+        for step in [TourStep.sound, .open, .songs, .close, .lyrics, .drop, .pages, .activities, .ready] {
             tour.arrive(at: step, permissions)
             #expect(!tour.asking)
         }
         #expect(tour.access.missing(at: .players, permissions) == [.music])
-        tour.arrive(at: .pages, permissions)
+        tour.arrive(at: .screenshots, permissions)
         #expect(tour.asking && !tour.look(permissions, dialogs: []))
         // Turned on in System Settings meanwhile.
-        answers.states[.accessibility] = .granted
+        answers.states[.captures] = .granted
         #expect(tour.look(permissions, dialogs: []) && answers.asked.isEmpty)
         // One of two: the other's still asked for.
         answers.states = [:]
@@ -225,12 +201,10 @@ struct OnboardingTourTests {
         #expect(Window.level(under: PermissionDialog(number: 1, level: 0, covered: true), asked: true, inSettings: false) == Window.front)
     }
 
-    @Test("Every step that asks says why first, in other words than it teaches with")
+    @Test("Every step that asks says why, and has nothing else to do")
     func reasons() {
         for step in TourStep.allCases where !step.asksFirst.isEmpty {
-            let why = TourWords(step, asking: true)
-            #expect(!why.title.isEmpty && !why.text.isEmpty)
-            #expect(step.hasLesson == (why != TourWords(step)))
+            #expect(!TourWords(step).title.isEmpty && !TourWords(step).text.isEmpty && !step.hasLesson)
         }
     }
 
@@ -272,9 +246,7 @@ struct OnboardingTourTests {
         #expect((NotchGesture.towardNextSong > 0) == (next == "right"))
         #expect(TourWords(.songs).ways.map(\.says) == ["Swipe left or right with two fingers", "Click the player's buttons"])
         let tray = NotchController.pageStep(right) == 1 ? "right" : "left"
-        // Three fingers are only said where they're the notch's, and every other way always is.
         #expect(TourWords(.pages).ways.map(\.says).prefix(2) == ["Swipe \(tray) with three fingers", "Hold Shift and swipe with two fingers"])
-        #expect(TourWords(.pages, allowed: false).ways == Array(TourWords(.pages).ways.dropFirst()))
         // Pushed up, it closes: against the scroll too.
         #expect(TourWords(.close).ways.map(\.says).prefix(2) == ["Swipe \(natural ? "down" : "up") with two fingers", "Click outside it"])
         // With the shortcuts there are, which those that open the player also close it with.

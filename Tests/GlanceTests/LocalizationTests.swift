@@ -81,25 +81,6 @@ struct LocalizationTests {
         }
     }
 
-    /// macOS 27.4 offers two ways to add an app to the list, and only one of them allows it anything (see
-    /// `TourWords`). Checked against macOS's own words for them, where it has them.
-    @Test("The tour names the buttons of macOS's sheet as macOS does, in every language")
-    func buttonsOfTheSheet() throws {
-        let file = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable")
-        let mac = NSDictionary(contentsOf: file) as? [String: [String: Any]] ?? [:]
-        guard mac["en"]?["ACCESSIBILITY_ADD_BYPASS"] != nil else { return }
-        let key = "Click +, then Glance, then Override System Protections, not Choose Apps."
-        let said = try #require(Self.catalog("Localizable")[key]?["localizations"] as? [String: [String: Any]])
-        let names = ["nb": "no", "pt-BR": "pt_BR", "pt-PT": "pt_PT", "zh-Hans": "zh_CN", "zh-Hant": "zh_TW"]
-        for language in Self.languages + ["en"] {
-            let words = language == "en" ? key : Self.values(said[language] ?? [:]).first ?? ""
-            for button in ["ACCESSIBILITY_ADD_BYPASS", "ACCESSIBILITY_ADD_CHOOSE_APPS"] {
-                let name = try #require(mac[names[language] ?? language]?[button] as? String, "\(language) has no \(button)")
-                #expect(words.contains(name), "\(language): \(words) doesn't say \(name)")
-            }
-        }
-    }
-
     @Test("Names stay as they are")
     func names() throws {
         let catalog = try Self.catalog("Localizable")

@@ -169,12 +169,6 @@ final class Permissions: ObservableObject {
         }
     }
 
-    /// Accessibility on its own, for the tray: pasting with a double-click, and three fingers on the
-    /// notch.
-    func requestAccessibility() {
-        askForAccessibility()
-    }
-
     /// Asks for one that only a fresh reading tells, and shows it as it is once it's allowed in its list.
     private func ask(_ list: PermissionList.Kind, isAllowed: @escaping () async -> Bool, by request: () -> Void) {
         // Tests, which have no list to open, still ask as Glance would.

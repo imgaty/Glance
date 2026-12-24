@@ -79,14 +79,6 @@ What needs a permission says why first, then macOS asks. Whatever you answer,
 the tour goes on. To change the permissions later, use
 **Settings > General > Permissions**.
 
-For `Accessibility`, **System Settings** opens at the list of apps allowed,
-which macOS 27.4 calls **System & App Protection Override**. Click **+** under
-it, choose Glance, then **Override System Protections**, and allow what macOS
-asks next. **Choose Apps** would only add Glance to the list, with no access.
-Before macOS 27.4, turn on Glance in the list. **System Settings** then closes
-by itself, unless you already had it open. Without `Accessibility`, holding
-Shift and swiping with two fingers does what three fingers would.
-
 Near the end, Live Activities show in the notch one after another, made up.
 Point at a symbol on the card to see that one, open it as you would any other,
 and try its buttons, which change nothing on your Mac. **Switch to menu bar**
@@ -211,7 +203,7 @@ rests as, and stays in sight. Unlocked, it comes back as it was.
 | Click | Opens the notch, and the player and the tray then stay open until you click anywhere outside the notch, right up to its edge; or extends a device or a Focus showing; click and hold, if a hold time is set |
 | Swipe down with two fingers, or up with `Natural scrolling` off | Closes the notch, and ends what only says how something went, such as `No song found.`; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it; on a live activity's own view, does nothing |
-| Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches (with `Accessibility` allowed) |
+| Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches |
 | Hold Shift and scroll sideways | Goes one page along the notch's pages; a mouse's wheel scrolls a tray with more than fits instead, and, scrolled on past the row's end, goes back a page |
 | Right-click | On an item in the tray, shows the item's menu; the notch itself has no menu |
 | Drag something near the notch and hold it there a moment | Opens the tray, to drop it there |
@@ -226,8 +218,9 @@ for example, the player is the next page and the tray the one after, whatever
 else is going on. To see another live activity, click it beside the camera or in
 its bubble, or press the up or down arrow on the open notch. Swiping sideways
 never puts anything away: only the swipe that closes the notch does. Three
-fingers anywhere else still move between desktops. Switching these pages in
-Settings, or turning the Tray off while it shows, uses the same slide.
+fingers anywhere else still move between desktops, and need no permission on the
+notch. Switching these pages in Settings, or turning the Tray off while it
+shows, uses the same slide.
 
 Swipes and scrolling go along these pages, change songs and close the notch the
 way your Mac scrolls, natural or not, with a trackpad or a mouse. With
@@ -1427,6 +1420,10 @@ asking for it may open it, so macOS can ask.
 macOS asks for each of these the first time Glance needs it. Where your version
 of macOS doesn't ask for one you turn on, or for one a button you press needs,
 its list opens in **System Settings** and closes by itself once Glance is allowed.
+For `Accessibility` on macOS 27.4 that's **System & App Protection Override**:
+click **+** under it, choose Glance, then **Override System Protections**, and
+allow what macOS asks next. **Choose Apps** would only add Glance to the list,
+with no access.
 Review them in **Settings > General > Permissions**, or in
 **System Settings > Privacy & Security**.
 
@@ -1438,7 +1435,7 @@ Review them in **Settings > General > Permissions**, or in
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
-| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; three-finger swipes on the notch; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; answering the keys for the volume and the brightness, the monitor in focus included; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
+| `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; answering the keys for the volume and the brightness, the monitor in focus included; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
 | `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and, where the menu bar has a background, its pill while another app shares the screen or uses the microphone, and Clock's while the notch shows its timer or stopwatch. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |

@@ -164,10 +164,7 @@ struct TourCard: View {
         return stride(from: 236, to: 340, by: 4).first { width in width >= least && said.allSatisfy { TourText.height(of: $0, width: width) <= most } } ?? max(least.rounded(.up), 340)
     }
 
-    private var allowed: Bool { progress.access.read(lessons.permissions, .accessibility) == .granted }
-    private var words: TourWords {
-        TourWords(progress.step, asking: progress.asking, asked: progress.asked, allowed: allowed, inMenuBar: activities == .menuBar)
-    }
+    private var words: TourWords { TourWords(progress.step, inMenuBar: activities == .menuBar) }
 
     var body: some View {
         // Under Live Activities one after another it's clear of the tallest all along: pointed at, none slips
@@ -247,9 +244,8 @@ struct TourCard: View {
 
     @ViewBuilder private var picture: some View {
         switch progress.step {
-        // Theirs are of each way, but for while Accessibility is asked for.
-        case .open, .songs, .close: EmptyView()
-        case .pages: TourTrackpad(gesture: .tools)
+        // Theirs are of each way.
+        case .open, .songs, .close, .pages: EmptyView()
         case .sound: TourBars(allowed: !lessons.song.isUnheard, song: lessons.song)
         case .lyrics: TourLyrics(song: lessons.song)
         case .players: TourPlayers()

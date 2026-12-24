@@ -28,8 +28,8 @@ struct TourWay: Hashable {
         }
     }
 
-    /// Only those that work on this Mac, with the shortcuts it has. `allowed`: three fingers are the notch's.
-    @MainActor static func all(for step: TourStep, allowed: Bool) -> [TourWay] {
+    /// Only those that work on this Mac, with the shortcuts it has.
+    @MainActor static func all(for step: TourStep) -> [TourWay] {
         let player = combo(.music), tray = combo(.tray)
         switch step {
         case .open:
@@ -51,7 +51,7 @@ struct TourWay: Hashable {
         case .pages:
             let swipe = NotchGesture.towardTray > 0 ? String(localized: "Swipe right with three fingers") : String(localized: "Swipe left with three fingers")
             return [
-                allowed ? TourWay(says: swipe, shows: .swipe(.tools, held: false)) : nil,
+                TourWay(says: swipe, shows: .swipe(.tools, held: false)),
                 TourWay(says: String(localized: "Hold Shift and swipe with two fingers"), shows: .swipe(.tools, held: true)),
                 tray.map { tray in
                     let says = player.map { String(localized: "Press \(tray.symbols), and \($0.symbols) to go back") } ?? String(localized: "Press \(tray.symbols)")

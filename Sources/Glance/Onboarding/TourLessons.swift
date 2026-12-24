@@ -194,7 +194,7 @@ final class TourLessons {
         case .close where !isOpen: did()
         case .pages where isOpen: turned()
         // Closed before the lesson was done in it.
-        case .songs where !isOpen, .lyrics where !isOpen, .pages where !isOpen && !progress.asking:
+        case .songs where !isOpen, .lyrics where !isOpen, .pages where !isOpen:
             if !progress.done { open(after: 0.25) }
         default: break
         }
@@ -202,7 +202,7 @@ final class TourLessons {
 
     /// To the tray, with fingers, the keyboard or something dragged there: the tour itself only opens the player.
     private func turned() {
-        guard progress.step == .pages, !progress.asking, let model = notch?.model, model.state == .open, model.page == .tray else { return }
+        guard progress.step == .pages, let model = notch?.model, model.state == .open, model.page == .tray else { return }
         did()
     }
 
@@ -214,7 +214,7 @@ final class TourLessons {
 
     /// Fingers went across somewhere else than on the notch, or between desktops.
     func missed() {
-        guard [.songs, .close, .pages].contains(progress.step), !progress.asking, !progress.done, !progress.missed else { return }
+        guard [.songs, .close, .pages].contains(progress.step), !progress.done, !progress.missed else { return }
         progress.missed = true
         notch?.hop()
         Task {
@@ -246,10 +246,6 @@ final class TourLessons {
         guard !progress.asking else { return }
         let step = progress.step
         song.isUnheard = progress.access.read(permissions, .audio) != .granted
-        guard !step.hasLesson else {
-            ready()
-            return say()
-        }
         // Turned down, there's nothing to show for it.
         guard step.asksFirst.contains(where: { progress.access.read(permissions, $0) == .granted }) else { return goOn() }
         progress.done = true
@@ -258,9 +254,7 @@ final class TourLessons {
 
     /// Read out by VoiceOver, which stays wherever it was.
     private func say() {
-        let words = TourWords(
-            progress.step, asking: progress.asking, allowed: progress.access.read(permissions, .accessibility) == .granted,
-            inMenuBar: LiveActivityPlace.current() == .menuBar)
+        let words = TourWords(progress.step, inMenuBar: LiveActivityPlace.current() == .menuBar)
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: "\(words.title). \(words.text)", .priority: NSAccessibilityPriorityLevel.high.rawValue])

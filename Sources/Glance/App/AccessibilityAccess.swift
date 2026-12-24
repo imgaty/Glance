@@ -8,9 +8,7 @@
 import AppKit
 
 /// Starts what's always going with Accessibility as soon as that's allowed. Each looked for itself only as
-/// something else happened, the swipes as the notch opened: allowed while it was open already, as in the
-/// welcome tour, three fingers still moved between desktops till it was closed and opened again, and macOS's
-/// banners went unseen by Glance for a minute (the user, 2026-12-23).
+/// something else happened: macOS's banners went unseen by Glance for a minute (the user, 2026-12-23).
 @MainActor
 final class AccessibilityAccess: NSObject {
     static let shared = AccessibilityAccess()

@@ -6,16 +6,18 @@
 //
 
 import AppKit
+import os
 
 /// Three fingers sideways on the open notch turn its page, instead of moving to another desktop.
-/// macOS keeps that swipe for itself and gives apps no word of it, so it's caught on its way to the
-/// Dock: a tap on the session's events sees the Dock's swipe events go by, and keeps back the ones
-/// of a swipe that starts on the open notch. Anywhere else, every swipe goes through untouched.
-/// It needs Accessibility, as any tap that holds events back does; without it, Shift and a scroll
-/// still turn the page.
+/// macOS keeps that swipe for itself and gives apps no word of it, so while the pointer is on a notch
+/// the fingers are read from the trackpad itself, and macOS's own swipes are held back from when three
+/// of them land there until they've all lifted (see `Trackpads`). It takes no permission.
 ///
-/// The tap sees every trackpad gesture on the Mac, so it runs on a thread of its own: whatever
-/// Glance is doing, no swipe or scroll anywhere waits for it.
+/// Where Accessibility is allowed, it's caught on its way to the Dock instead: a tap on the session's
+/// events sees the Dock's swipe events go by, and keeps back the ones of a swipe that starts on the
+/// open notch. Anywhere else, every swipe goes through untouched. The tap sees every trackpad gesture on
+/// the Mac, so it runs on a thread of its own: whatever Glance is doing, no swipe or scroll anywhere
+/// waits for it.
 ///
 /// The Dock's swipe events and their fields aren't documented; their numbers are those macOS 26
 /// and 27 use, as the open source iss (github.com/joshuarli/iss) found them.
@@ -48,6 +50,22 @@ final class NotchSwipes: @unchecked Sendable {
     private var progress = 0.0
     /// Whose region the swipe under way began in.
     private var owner: ObjectIdentifier?
+
+    /// The fingers the notch has on a trackpad, from three of them landing with the pointer on it until
+    /// they've all lifted.
+    private struct Hand {
+        let swipes: MacSwipes
+        let owner: ObjectIdentifier
+        var fingers = 0
+        var swipe: FingerSwipe
+    }
+
+    /// Each trackpad tells on a thread of its own: one hand at a time.
+    private let hand = OSAllocatedUnfairLock<Hand?>(uncheckedState: nil)
+    /// The pointer is on a notch, so the trackpads are read.
+    @MainActor private var reads = false
+    /// The scroll under way is of three fingers the notch has, or glides on from them.
+    @MainActor private var scrollsAlong = false
     /// Who takes swipes on their own region themselves, rather than the notches.
     @MainActor private var takers: [ObjectIdentifier: (Motion) -> Void] = [:]
 
@@ -89,6 +107,9 @@ final class NotchSwipes: @unchecked Sendable {
         thread.qualityOfService = .userInteractive
         self.thread = thread
         thread.start()
+        guard reads else { return }
+        reads = false
+        Trackpads.shared.listen(false)
     }
 
     /// Where a notch takes swipes while it's open, in AppKit's screen points; nil once it closes.
@@ -97,10 +118,58 @@ final class NotchSwipes: @unchecked Sendable {
         takers[ObjectIdentifier(owner)] = zone == nil ? nil : take
         let height = NSScreen.screens.first?.frame.height ?? 0
         let region = zone.map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height) }
+        let pointer = NSEvent.mouseLocation
         lock.lock()
         regions[ObjectIdentifier(owner)] = region
+        let on = thread == nil && regions.values.contains { $0.contains(CGPoint(x: pointer.x, y: height - pointer.y)) }
         lock.unlock()
+        guard Self.isGlance, on != reads else { return }
+        reads = on
+        Trackpads.shared.listen(on)
     }
+
+    // MARK: The trackpads
+
+    /// Before Glance quits, and as it opens, should it have been stopped halfway: macOS has its swipes.
+    @MainActor func watch() {
+        guard Self.isGlance else { return }
+        DispatchQueue.global(qos: .userInitiated).async { MacSwipes.putBack() }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            Trackpads.shared.quit()
+        }
+    }
+
+    /// The fingers on a trackpad, on its own thread. A hand is the notch's by where the pointer is as the
+    /// third finger lands, once and for all of it.
+    func touched(_ fingers: [Trackpads.Finger], at time: Double, on pad: Trackpads.Pad) {
+        let least = pad.swipes.least
+        hand.withLockUnchecked { hand in
+            if hand == nil, FingerSwipe.together(fingers).count >= least, let owner = CGEvent(source: nil).flatMap({ claimant(of: $0.location) }) {
+                hand = Hand(swipes: pad.swipes, owner: owner, swipe: FingerSwipe(least: least))
+            }
+            guard var now = hand, now.swipes === pad.swipes else { return }
+            if fingers.count > now.fingers, now.fingers < 4 {
+                now.fingers = fingers.count
+                Trackpads.shared.hold(pad, fingers: now.fingers)
+            }
+            for motion in now.swipe.read(fingers, at: time) { tell(motion, to: now.owner) }
+            hand = fingers.isEmpty ? nil : now
+            if fingers.isEmpty { Trackpads.shared.giveBack() }
+        }
+    }
+
+    /// With its swipes held back, macOS has three fingers scroll what's under them. The notch goes by the
+    /// fingers themselves, so that scroll is none of its own, nor what it glides on for.
+    @MainActor func isTheirs(_ scroll: NSEvent) -> Bool {
+        if hand.withLockUnchecked({ $0 != nil }) {
+            scrollsAlong = true
+        } else if scroll.momentumPhase.isEmpty, scroll.phase == .began || scroll.phase == .mayBegin || scroll.phase.isEmpty {
+            scrollsAlong = false
+        }
+        return scrollsAlong
+    }
+
+    // MARK: The tap
 
     private func run() {
         let mask = CGEventMask(1 << Self.gestureType) | CGEventMask(1 << Self.dockType)
@@ -136,8 +205,7 @@ final class NotchSwipes: @unchecked Sendable {
         isTwentySeven ? value < 0 : value > 0
     }
 
-    private func tell(_ motion: Motion) {
-        let owner = owner
+    private func tell(_ motion: Motion, to owner: ObjectIdentifier?) {
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 let swipes = NotchSwipes.shared
@@ -167,7 +235,7 @@ final class NotchSwipes: @unchecked Sendable {
                 owner = CGEvent(source: nil).flatMap { claimant(of: $0.location) }
                 tracking = owner != nil
                 progress = 0
-                if tracking { tell(.began) }
+                if tracking { tell(.began, to: owner) }
                 // Anywhere else, sideways, it's about to slide the desktops.
                 if !tracking, sideways { DispatchQueue.main.async { MainActor.assumeIsolated { NotchSpace.mayStartSwitching(surely: true) } } }
                 return tracking ? nil : event
@@ -177,11 +245,11 @@ final class NotchSwipes: @unchecked Sendable {
                 progress = now
                 // Up has the sign of right.
                 let toward = CGFloat(Self.isRight(moved) ? abs(moved) : -abs(moved))
-                if moved != 0 { tell(sideways ? .moved(toward) : .movedDown(-toward)) }
+                if moved != 0 { tell(sideways ? .moved(toward) : .movedDown(-toward), to: owner) }
                 return nil
             case Self.ended where tracking:
                 let velocity = event.getDoubleValueField(Self.velocityXField)
-                tell(.ended(flick: velocity == 0 || !sideways ? nil : Self.isRight(velocity)))
+                tell(.ended(flick: velocity == 0 || !sideways ? nil : Self.isRight(velocity)), to: owner)
                 tracking = false
                 guard Self.isTwentySeven else { return nil }
                 // Its end, made still, so the Dock closes the swipe without moving anywhere.
@@ -190,7 +258,7 @@ final class NotchSwipes: @unchecked Sendable {
                 event.setDoubleValueField(Self.progressField, value: 0)
                 return event
             case Self.cancelled where tracking:
-                tell(.ended(flick: nil))
+                tell(.ended(flick: nil), to: owner)
                 tracking = false
                 return nil
             default:

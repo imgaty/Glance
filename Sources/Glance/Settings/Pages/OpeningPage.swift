@@ -73,42 +73,28 @@ struct OpeningPage: View {
 struct GestureRows: View {
     let trayOn: Bool
     private var gestures = GesturesSwitch()
-    @ObservedObject private var permissions = Permissions.shared
 
     init(trayOn: Bool) { self.trayOn = trayOn }
 
     var body: some View {
-        let needsAccess = trayOn && permissions.accessibility != .granted
         Section {
             Toggle("Gestures", isOn: gestures.isOn)
                 .showsInPreview(.opening(.gestures))
             ForEach(NotchGesture.all(tray: trayOn), id: \.self) { gesture in
-                GestureRow(gesture: gesture, needsAccess: gesture == .tools && needsAccess)
+                GestureRow(gesture: gesture)
                     .grayedOut(!gestures.isOn.wrappedValue)
                     .showsInPreview(.gesture(gesture))
             }
-        } footer: {
-            if needsAccess { GestureRow.reason }
         }
     }
 }
 
-/// One of the swipes: what it does and how it's made. macOS gives three fingers to no app without
-/// Accessibility: until Glance has it, the row has the button to ask, rather than show a swipe that does
-/// nothing, and the reason is under it (the user, 2026-12-22: "why do i need permission for 3 finger
-/// slide?").
+/// One of the swipes: what it does and how it's made.
 struct GestureRow: View {
     let gesture: NotchGesture
-    var needsAccess = false
-
-    static var reason: Text { Text("macOS uses three fingers to change desktops, so Glance needs access.") }
 
     var body: some View {
         LabeledContent {
-            if needsAccess {
-                Button("Allow Access") { Permissions.shared.allow(.accessibility) }
-                    .help("Needs Accessibility")
-            }
         } label: {
             Text(gesture.title)
             Text(gesture.how)

@@ -29,7 +29,7 @@ enum TourStep: CaseIterable {
     case drop
     /// Screenshots going into the tray by themselves: the folder macOS saves them in.
     case screenshots
-    /// Three fingers, from the player to that photo: Accessibility.
+    /// Three fingers, from the player to that photo.
     case pages
     /// What comes to the notch by itself, there one after another (the user, 2026-12-23: "a page on the
     /// onboarding dedicated to live activities"), and whether it does or stays in the menu bar.
@@ -74,8 +74,7 @@ enum TourStep: CaseIterable {
         // Control alone: Repeat One's Accessibility has a step of its own.
         case .players: [.music, .spotifyControl]
         case .screenshots: [.captures]
-        case .pages: [.accessibility]
-        case .open, .songs, .close, .lyrics, .drop, .activities, .ready: []
+        case .open, .songs, .close, .lyrics, .drop, .pages, .activities, .ready: []
         }
     }
 
@@ -110,16 +109,15 @@ struct TourWords: Hashable {
     let text: String
     /// Said one under the other in place of that, each with a picture of its own.
     let ways: [TourWay]
-    /// Beside the title, the button out of the tour altogether: but for while macOS has something to ask, as
-    /// only its answer leads on.
+    /// Beside the title, the button out of the tour altogether: but for where macOS has something to ask, as only
+    /// its answer leads on.
     let closes: Bool
 
-    /// `asked`: macOS is asking now. `allowed`: Accessibility is, so three fingers are the notch's. `inMenuBar`:
-    /// Live Activities are, and not in the notch.
+    /// `inMenuBar`: Live Activities are, and not in the notch.
     @MainActor
-    init(_ step: TourStep, asking: Bool = false, asked: Bool = false, allowed: Bool = true, inMenuBar: Bool = false) {
-        closes = step.hasLesson && !asking && step != .ready
-        ways = asking ? [] : TourWay.all(for: step, allowed: allowed)
+    init(_ step: TourStep, inMenuBar: Bool = false) {
+        closes = step.hasLesson && step != .ready
+        ways = TourWay.all(for: step)
         switch step {
         case .open:
             title = String(localized: "Open the player")
@@ -146,13 +144,6 @@ struct TourWords: Hashable {
         case .screenshots:
             title = String(localized: "Keep your screenshots")
             text = String(localized: "To put them in the tray, Glance has to see your \(CaptureFolder.current.title) folder.")
-        case .pages where asking:
-            title = String(localized: "Swipe to your files")
-            text =
-                asked
-                ? PermissionList.addsApps
-                    ? String(localized: "Click +, then Glance, then Override System Protections, not Choose Apps.") : String(localized: "Turn on Glance in Accessibility, then come back here.")
-                : String(localized: "Three fingers normally switch desktops. Accessibility lets Glance use them when you point at the notch.")
         case .pages:
             title = String(localized: "Find the photo")
             text = Self.said(ways)
@@ -177,12 +168,7 @@ struct TourWords: Hashable {
 
     /// Everything the steps can say on this Mac.
     @MainActor static var steps: [TourWords] {
-        let said = TourStep.allCases.flatMap { step in
-            [
-                TourWords(step), TourWords(step, inMenuBar: true), TourWords(step, allowed: false), TourWords(step, asking: true, allowed: false),
-                TourWords(step, asking: true, asked: true, allowed: false),
-            ]
-        }
+        let said = TourStep.allCases.flatMap { [TourWords($0), TourWords($0, inMenuBar: true)] }
         return said + said.map(TourWords.init(missed:))
     }
 
@@ -247,10 +233,6 @@ struct PermissionDialog: Equatable {
 @MainActor
 struct TourAccess {
     var dialogs: () -> [PermissionDialog] = PermissionDialog.shown
-    /// For three fingers, which macOS would otherwise take for a swipe between desktops. Asked for on macOS 27.4 too,
-    /// where it means adding Glance by hand past macOS's warnings, as without it nothing says why they do nothing
-    /// (the user, 2026-12-24: "onboarding didnt ask me for 3 finger slide permission").
-    var asksForAccessibility = true
     /// Another question for the same is up, or on its way: Music asks twice, the second just after the first.
     var asksAgain: (Permissions.Permission) -> Bool = { $0 == .music && MusicLibraryAccess.isAsking }
     var read: (Permissions, Permissions.Permission) -> Permissions.State
@@ -272,7 +254,7 @@ struct TourAccess {
 
     /// What a step still has to ask for, an app that isn't on this Mac aside.
     func missing(at step: TourStep, _ permissions: Permissions) -> [Permissions.Permission] {
-        step.asksFirst.filter { ![.granted, .notInstalled].contains(read(permissions, $0)) && ($0 != .accessibility || asksForAccessibility) }
+        step.asksFirst.filter { ![.granted, .notInstalled].contains(read(permissions, $0)) }
     }
 }
 
@@ -354,8 +336,8 @@ final class TourProgress: ObservableObject {
     /// Looks again at whether macOS is still asking, and what was answered. Whether to go on by itself.
     func look(_ permissions: Permissions, dialogs: [PermissionDialog], now: Date = .now) -> Bool {
         guard asking, let permission = left.first else { return false }
-        // Another's, as the microphone's for a call that's on, isn't this one's.
-        let mine = dialogs.first { $0.accessibility == (permission == .accessibility) }
+        // Accessibility's, for something else, isn't this one's.
+        let mine = dialogs.first { !$0.accessibility }
         let dialog = mine != nil
         if dialogUp != dialog { dialogUp = dialog }
         let hidden = mine?.covered == true ? mine : nil
@@ -365,24 +347,22 @@ final class TourProgress: ObservableObject {
         guard asked else { return access.missing(at: step, permissions).isEmpty }
         guard !dialog else {
             (seen, clear) = (true, now)
-            // Turned on in System Settings, its dialog may still be there.
-            return permission == .accessibility && state == .granted
+            return false
         }
         let quiet = now.timeIntervalSince(clear)
         let answer =
             switch state {
             case .granted, .notInstalled: true
-            // Turned down before, that's forgotten first, which takes a moment. And opening System Settings from
-            // Accessibility's dialog says denied too, until it's turned on there.
-            // And with no question seen, its list may be about to open (see `PermissionList`).
-            case .denied: permission != .accessibility && seen
+            // Turned down before, that's forgotten first, which takes a moment. And with no question seen, its list
+            // may be about to open (see `PermissionList`).
+            case .denied: seen
             case .notDetermined: false
             }
         // The next question comes as soon as this one's gone (the user, 2026-12-24: "the spotify prompt takes more
         // time to show than the others").
         guard !answer else { return quiet > (access.asksAgain(permission) ? 3 : 0.2) }
         // A question that never came, as with an app that doesn't open, isn't waited for forever.
-        if !acknowledged, quiet > (seen ? (permission == .accessibility ? 0.2 : 3) : 8) { acknowledged = true }
+        if !acknowledged, quiet > (seen ? 3 : 8) { acknowledged = true }
         return false
     }
 }

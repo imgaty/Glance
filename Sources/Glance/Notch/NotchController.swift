@@ -226,8 +226,7 @@ final class NotchController {
     /// nothing chosen, as a question typed in its Ask Siri field closes it.
     private var menuChose = false
     /// Escape, heard while the notch stays open from a click without taking the keyboard: only
-    /// that key is looked at, and only until it closes. It needs Accessibility, as three-finger
-    /// swipes do.
+    /// that key is looked at, and only until it closes. It needs Accessibility.
     private var escapeWatch: Any?
     /// Opened from the keyboard, it takes the keyboard too, as Spotlight's window does, until it
     /// closes or the keyboard goes elsewhere: Escape, the arrows, Space, Return, a few ⌘ keys and
@@ -2182,7 +2181,7 @@ final class NotchController {
         if touring, !rehearses { holds.insert(.tour) }
         openMerging()
         startPolling()
-        // Accessibility may have been allowed since: three fingers can turn the page now.
+        // Accessibility may have been allowed since.
         NotchSwipes.shared.start()
     }
 
@@ -2917,7 +2916,7 @@ final class NotchController {
     // MARK: Scroll: pull down to open, push up to dismiss, swipe sideways to skip
 
     private func scrolled(_ event: NSEvent) {
-        guard !model.activityControlsHidden, !locked else {
+        guard !model.activityControlsHidden, !locked, !NotchSwipes.shared.isTheirs(event) else {
             if event.phase == .ended || event.phase == .cancelled { swipeEnded() }
             return
         }
