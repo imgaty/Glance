@@ -78,6 +78,11 @@ What needs a permission says why first, then macOS asks. Whatever you answer,
 the tour goes on. To change the permissions later, use
 **Settings > General > Permissions**.
 
+For `Accessibility`, **System Settings** opens at the list of apps allowed,
+which macOS 27.4 calls **System & App Protection Override**. Click **+** under
+it, choose Glance and allow it; before macOS 27.4, turn on Glance in the list.
+**System Settings** then closes by itself, unless you already had it open.
+
 Near the end, choose whether Live Activities show in the notch or in the menu
 bar. **Skip** goes past a step, or past the whole tour from its first page.
 
@@ -1460,8 +1465,7 @@ and a value it can't read goes back to its default.
    **System Settings > Privacy & Security > Automation > Glance**.
 
 4. **Repeat one doesn't work in Spotify.** Update Spotify or, to keep an older
-   one, turn on Glance under
-   **System Settings > Privacy & Security > Accessibility**.
+   one, allow `Accessibility` in **Settings > General > Permissions**.
 
 5. **A song has no lyrics.** LRCLIB has no timed lyrics that match it, and
    Glance shows none rather than another song's. In `Music` or `Spotify`, the

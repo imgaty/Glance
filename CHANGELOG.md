@@ -1065,6 +1065,9 @@
 - Fixed Spotify coming forward as macOS asks whether Glance may control it, and
   the question showing on Spotify's display. Spotify now stays where it is, and
   is opened out of sight if it wasn't open.
+- Fixed nothing opening as Glance asked for `Accessibility` on macOS 27.4, which
+  no longer shows a question for it. **System Settings** opens where Glance can
+  be allowed, the welcome tour says how, and it closes by itself once done.
 - Fixed Glance staying closed after **Quit & Reopen**, which macOS offers as
   `Screen Recording` is allowed, when System Settings was closed straight after.
   Glance now opens again by itself.

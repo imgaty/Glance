@@ -176,10 +176,10 @@ final class Permissions: ObservableObject {
         }
     }
 
-    /// macOS shows its prompt only once; after that, Settings is the way.
+    /// macOS shows its prompt only once, or none at all since 27.4; after that, Settings is the way.
     private func askForAccessibility() {
         guard accessibility == .notDetermined else { return }
-        SpotifyMenu.askForPermission()
+        AccessibilityList.shared.ask()
     }
 
     /// Asks to control an app. macOS can only ask while the app runs, so one that doesn't is opened first,
