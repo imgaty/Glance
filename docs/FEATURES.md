@@ -66,6 +66,8 @@ The brightness keys change the monitor in focus, when it takes its brightness
 over its cable, rather than always the MacBook's own display.
 Song searches started from Control Center or Siri, and shortcuts started from
 the Shortcuts app or anywhere else, show beside the camera too.
+On macOS 27.4, an app that starts to control your Mac, or to read your keyboard
+and mouse, shows there as well, in place of macOS's notice in the menu bar.
 See the [User Manual](USER-MANUAL.md#live-activities).
 
 ### Timed lyrics
