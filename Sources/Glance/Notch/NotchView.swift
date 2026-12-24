@@ -1190,13 +1190,15 @@ extension NotchModel {
     /// What the notch shows alone grows straight open out of its compact, as the Mac's island does.
     /// With another activity detached, or over an announcement, everything first folds into the
     /// housing, and only what was chosen grows out of it (see `opensStraight`).
-    func open(onCollapse: (() -> Void)? = nil) {
+    /// `ending` what's announced ends it in the same fold, rather than closing on it first.
+    func open(ending: Bool = false, onCollapse: (() -> Void)? = nil) {
         guard !entering else { return }
         if expanded == nil {
-            openTools(onOpen: onCollapse)
+            openTools(ending: ending, onOpen: onCollapse)
             return
         }
         changeActivityPresentation(animation: Self.activityExpansionMotion, opensDirectly: opensStraight, onCollapse: onCollapse) {
+            if ending { alert = nil }
             change(\.state, to: .open)
             change(\.pressed, to: false)
             change(\.bubblePressed, to: false)

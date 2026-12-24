@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 23 December 2026`
+`Created: 11 October 2026` | `Last updated: 24 December 2026`
 
 <br>
 
@@ -10,6 +10,9 @@
 
 ### Live Activities
 
+- Changed the open notch to close for the volume and the brightness as you
+  press their keys, show the level, and open again right after to what it
+  showed. Click the level to go back at once.
 - Changed the notch to show only the latest thing: something new ends what was
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer

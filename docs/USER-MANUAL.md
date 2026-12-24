@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 23 December 2026`
+`Created: 11 October 2026` | `Last updated: 24 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -765,6 +765,14 @@ in focus, so it's covered there, while the level shows on the display in focus.
 macOS can show its other banners on any display, and moves one as you go from
 one display to another, so with more than one display, each is covered on all
 of them while it's up.
+
+With the notch open, it closes to show the level, then opens again right after
+to what it showed: the player, the tray, or a live activity. Click the level to
+go back at once. Swipe up on it, press Escape or click anywhere else, and the
+notch stays closed. It doesn't open again if you opened it by hovering and the
+pointer has left it, or if what it showed has ended. With a menu open from the
+notch, or while you drag something to it or it listens for Siri, it stays open
+and the level doesn't show.
 
 With a monitor in focus, the brightness keys change that monitor, where macOS
 changes the MacBook's own display whichever is in focus. Glance sets it over the

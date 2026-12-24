@@ -135,6 +135,8 @@ final class Activities: ObservableObject {
     @Published private(set) var alert: NotchAlert?
     /// What a level took the notch from, until it's back: on the other displays it never went.
     @Published private var interrupted: (alert: NotchAlert, by: String)?
+    /// What still goes on behind a level, as a call coming in: next, with no rest between them.
+    private var cutShort: NotchAlert.ID?
     /// Where what's announced now shows.
     private let place: @MainActor () -> String?
     private(set) var waiting: [NotchAlert] = []
@@ -276,6 +278,7 @@ final class Activities: ObservableObject {
         let kept = self.alert.flatMap { keepsPlace($0) ? $0 : nil }
         let shown = kept ?? (self.alert == nil ? interrupted?.alert : nil)
         if let kept { waiting.insert(kept, at: 0) }
+        cutShort = kept?.id
         resting = false
         var alert = alert
         alert.display = place()
@@ -373,6 +376,7 @@ final class Activities: ObservableObject {
     /// The next in line, after a moment with the notch at rest between them.
     private func next() {
         shownTask?.cancel()
+        if alert?.kind == .level, let cutShort, waiting.first?.id == cutShort { return show(waiting.removeFirst()) }
         alert = nil
         guard !waiting.isEmpty else { return interrupted = nil }
         resting = true

@@ -182,7 +182,7 @@ extension NotchModel {
     /// The player and the tray open on the island's spring. With only music beside the camera, or
     /// nothing, they grow straight out of it; with another activity detached, or over what isn't
     /// music, everything first folds into the housing, and only they grow out of it.
-    func openTools(onOpen: (() -> Void)? = nil) {
+    func openTools(ending: Bool = false, onOpen: (() -> Void)? = nil) {
         guard state != .open || activityControlsHidden else { return }
         let reduced = activityMotionReduced
         let origin = openedFromBubble
@@ -197,10 +197,12 @@ extension NotchModel {
         onOpen?()
         guard activityTransitionID == request else { return }
         guard folds else {
+            if ending { alert = nil }
             revealTools(reduced: reduced)
             return
         }
         withAnimation(NotchMotion.fold) {
+            if ending { alert = nil }
             change(\.activityFolded, to: true)
             change(\.bubbleMerged, to: true)
             change(\.pressed, to: false)
