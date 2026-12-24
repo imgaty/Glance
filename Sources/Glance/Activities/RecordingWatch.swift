@@ -16,7 +16,10 @@ struct RecordingAccess {
 
     static let system = RecordingAccess(
         isGranted: { AXIsProcessTrusted() },
-        request: { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
+        request: {
+            MainActor.assumeIsolated { PermissionList.shared.askForAccessibility() }
+            return AXIsProcessTrusted()
+        }
     )
 }
 

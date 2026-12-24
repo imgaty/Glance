@@ -1,5 +1,5 @@
 //
-//  AccessibilityListTests.swift
+//  PermissionListTests.swift
 //  Glance
 //
 //  Created by Gaty on 24/12/2026.
@@ -7,10 +7,11 @@
 
 import AppKit
 import Testing
+
 @testable import Glance
 
 @MainActor
-struct AccessibilityListTests {
+struct PermissionListTests {
     /// A System Settings of the test's own: this Mac's is never opened or quit, and nothing is asked of it.
     private final class Mac {
         var allowed = false, asking = false
@@ -18,11 +19,15 @@ struct AccessibilityListTests {
         var asked = 0, shown = 0
         var quit: [pid_t] = []
 
-        @MainActor func settings() -> AccessibilityList {
-            AccessibilityList(
-                system: AccessibilityList.System(
-                    ask: { self.asked += 1 }, isAllowed: { self.allowed }, isAsking: { self.asking }, open: { self.open },
+        var places: [URL] = []
+        var glance = true
+
+        @MainActor func settings() -> PermissionList {
+            PermissionList(
+                system: PermissionList.System(
+                    isGlance: { self.glance }, isAsking: { _ in self.asking }, open: { self.open },
                     show: {
+                        self.places.append($0)
                         self.shown += 1
                         if self.open.isEmpty { self.open = [7] }
                     },
@@ -31,12 +36,16 @@ struct AccessibilityListTests {
                         self.open.remove($0)
                     }, pauses: (.milliseconds(60), .milliseconds(10), .milliseconds(20))))
         }
+
+        @MainActor func ask(_ settings: PermissionList, _ kind: PermissionList.Kind = .accessibility, allowed: @escaping () -> Void = {}) {
+            settings.ask(kind, isAllowed: { self.allowed }, by: { self.asked += 1 }, allowed: allowed)
+        }
     }
 
     @Test("With no question from macOS, its list opens in System Settings, which quits once Glance is on in it")
     func opensAndQuits() async throws {
         let mac = Mac(), settings = mac.settings()
-        settings.ask()
+        mac.ask(settings)
         #expect(mac.asked == 1 && mac.shown == 0)
         try await settle("Never opened") { mac.shown == 1 }
         try await Task.sleep(for: .milliseconds(100))
@@ -50,7 +59,7 @@ struct AccessibilityListTests {
     func leavesTheQuestion() async throws {
         let mac = Mac(), settings = mac.settings()
         mac.asking = true
-        settings.ask()
+        mac.ask(settings)
         try await Task.sleep(for: .milliseconds(150))
         #expect(mac.shown == 0)
         (mac.asking, mac.open) = (false, [9])
@@ -64,7 +73,7 @@ struct AccessibilityListTests {
     func keepsTheUsers() async throws {
         let mac = Mac(), settings = mac.settings()
         mac.open = [3]
-        settings.ask()
+        mac.ask(settings)
         try await settle("Never opened") { mac.shown == 1 }
         mac.allowed = true
         await settings.following?.value
@@ -74,11 +83,11 @@ struct AccessibilityListTests {
     @Test("Asked again, it opens again, and is followed once")
     func asksAgain() async throws {
         let mac = Mac(), settings = mac.settings()
-        settings.ask()
+        mac.ask(settings)
         try await settle("Never opened") { mac.shown == 1 }
         // Closed without turning it on.
         mac.open = []
-        settings.ask()
+        mac.ask(settings)
         try await settle("Never opened again") { mac.shown == 2 }
         try await Task.sleep(for: .milliseconds(50))
         mac.allowed = true
@@ -89,18 +98,68 @@ struct AccessibilityListTests {
     @Test("Asked again with the list still open from the last time, it still quits once Glance is allowed")
     func asksWhileOpen() async throws {
         let mac = Mac(), settings = mac.settings()
-        settings.ask()
+        mac.ask(settings)
         try await settle("Never opened") { mac.shown == 1 }
         try await Task.sleep(for: .milliseconds(50))
-        settings.ask()
+        mac.ask(settings)
         try await settle("Never came back to it") { mac.shown == 2 }
         mac.allowed = true
         await settings.following?.value
         #expect(mac.quit == [7])
     }
 
-    @Test("It opens at Accessibility's list")
-    func place() {
-        #expect(AccessibilityList.place.scheme == "x-apple.systempreferences" && AccessibilityList.place.query == "Privacy_Accessibility")
+    @Test("Every permission's own list opens where macOS doesn't ask, and what waited for it goes on", arguments: PermissionList.Kind.allCases)
+    func everyList(_ kind: PermissionList.Kind) async throws {
+        let mac = Mac(), settings = mac.settings()
+        var went = 0
+        mac.ask(settings, kind) { went += 1 }
+        try await settle("Never opened") { mac.shown == 1 }
+        #expect(mac.places == [kind.place] && kind.place.query == kind.rawValue)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(went == 0)
+        mac.allowed = true
+        await settings.following?.value
+        #expect(went == 1 && mac.quit == [7])
+    }
+
+    @Test("A question turned down opens nothing", arguments: PermissionList.Kind.allCases)
+    func turnedDown(_ kind: PermissionList.Kind) async throws {
+        let mac = Mac(), settings = mac.settings()
+        mac.asking = true
+        mac.ask(settings, kind)
+        try await Task.sleep(for: .milliseconds(40))
+        mac.asking = false
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(mac.shown == 0 && mac.quit.isEmpty)
+        settings.following?.cancel()
+    }
+
+    @Test("Allowed before the wait is over, nothing opens")
+    func allowedAlready() async throws {
+        let mac = Mac(), settings = mac.settings()
+        mac.allowed = true
+        mac.ask(settings)
+        await settings.following?.value
+        #expect(mac.shown == 0 && mac.quit.isEmpty)
+    }
+
+    @Test("While there's no telling whether it's allowed, as with an app still opening, nothing opens")
+    func waitsToKnow() async throws {
+        let mac = Mac(), settings = mac.settings()
+        var answer: Bool?
+        settings.ask(.automation, isAllowed: { answer }, by: {})
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(mac.shown == 0)
+        answer = false
+        try await settle("Never opened") { mac.shown == 1 }
+        settings.following?.cancel()
+    }
+
+    @Test("Tests ask this Mac for nothing")
+    func neverFromTests() {
+        let mac = Mac(), settings = mac.settings()
+        mac.glance = false
+        mac.ask(settings)
+        #expect(mac.asked == 0 && settings.following == nil && !PermissionList.System().isGlance())
     }
 }

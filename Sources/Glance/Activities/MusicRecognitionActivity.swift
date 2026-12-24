@@ -135,10 +135,7 @@ final class MusicRecognitionActivity: ObservableObject {
                 requestPermission: { await AVCaptureDevice.requestAccess(for: .audio) },
                 makeSession: Native.session,
                 openURL: { NSWorkspace.shared.open($0) },
-                openMicrophoneSettings: {
-                    guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") else { return false }
-                    return NSWorkspace.shared.open(url)
-                }, foundSince: { await ShazamHistory.waitForSong(since: $0) },
+                openMicrophoneSettings: { NSWorkspace.shared.open(PermissionList.Kind.microphone.place) }, foundSince: { await ShazamHistory.waitForSong(since: $0) },
                 loadCover: { url in
                     var request = URLRequest(url: url, timeoutInterval: 3)
                     request.cachePolicy = .returnCacheDataElseLoad

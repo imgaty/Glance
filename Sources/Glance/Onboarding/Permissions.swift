@@ -143,13 +143,21 @@ final class Permissions: ObservableObject {
     /// macOS asks the first time an app starts listening through an audio tap, so this starts one
     /// briefly, then watches for the answer.
     func requestAudio() {
-        AudioLevels.shared.requestPermission { [weak self] in self?.refresh() }
+        ask(.audio, isAllowed: { await Self.recheck().audio == .granted }) {
+            AudioLevels.shared.requestPermission { [weak self] in self?.refresh() }
+        }
     }
 
     /// Music's row asks for both: control first, then the words of its songs, which it keeps.
     func requestMusic() {
         requestControl(of: PlayerScripting.music) { [weak self] in
-            if self?.musicControl == .granted { MusicLibraryAccess.request() }
+            guard let self, musicControl == .granted, !MusicLibraryAccess.isAllowed else { return }
+            ask(
+                .media,
+                isAllowed: {
+                    _ = await Self.recheck()
+                    return MusicLibraryAccess.isAllowed
+                }, by: MusicLibraryAccess.request)
         }
     }
 
@@ -167,8 +175,23 @@ final class Permissions: ObservableObject {
         askForAccessibility()
     }
 
+    /// Asks for one that only a fresh reading tells, and shows it as it is once it's allowed in its list.
+    private func ask(_ list: PermissionList.Kind, isAllowed: @escaping () async -> Bool, by request: () -> Void) {
+        // Tests, which have no list to open, still ask as Glance would.
+        guard Bundle.main.bundleIdentifier == "dev.vibe.Glance" else { return request() }
+        PermissionList.shared.ask(list, isAllowed: isAllowed, by: request) { [weak self] in self?.refresh() }
+    }
+
+    private func requestScreen() {
+        ask(.screen, isAllowed: { await Self.recheck().screen == .granted }, by: ScreenCapture.request)
+    }
+
     /// macOS asks as the folder is first read, which waits for the answer.
     private func requestCaptures() {
+        ask(.files, isAllowed: { await Self.recheck().captures == .granted }, by: readCaptures)
+    }
+
+    private func readCaptures() {
         let folder = CaptureFolder.current.url.path
         DispatchQueue.global().async {
             let read = (try? FileManager.default.contentsOfDirectory(atPath: folder)) != nil
@@ -179,14 +202,26 @@ final class Permissions: ObservableObject {
     /// macOS shows its prompt only once, or none at all since 27.4; after that, Settings is the way.
     private func askForAccessibility() {
         guard accessibility == .notDetermined else { return }
-        AccessibilityList.shared.ask()
+        PermissionList.shared.askForAccessibility()
     }
 
     /// Asks to control an app. macOS can only ask while the app runs, so one that doesn't is opened first,
     /// out of sight; just opened, it answers once it's ready.
     func requestControl(of app: String, then answered: (() -> Void)? = nil) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return }
+        // Its list, with no question from macOS, once the app was asked: just opened, it takes a while to be.
+        let follow: @MainActor () -> Void = { [weak self] in
+            PermissionList.shared.ask(
+                .automation,
+                isAllowed: { await Task.detached { Self.automation(app, ask: false).map { $0 == .granted } }.value }, by: {}
+            ) {
+                self?.automationReads[app, default: 0] += 1
+                self?.set(.granted, for: app)
+                answered?()
+            }
+        }
         let ask: @Sendable () -> Void = {
+            DispatchQueue.main.async { MainActor.assumeIsolated(follow) }
             let state = Self.automation(app, ask: true)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -247,7 +282,7 @@ final class Permissions: ObservableObject {
             case .spotifyControl: requestControl(of: PlayerScripting.spotify)
             case .accessibility: askForAccessibility()
             case .captures: requestCaptures()
-            case .screen: ScreenCapture.request()
+            case .screen: requestScreen()
             }
         }
         var turnedDown: [String] = []

@@ -1404,8 +1404,10 @@ answer while that player is closed. It checks again when the player runs or
 Glance comes forward. A player is never opened just to read its permission; only
 asking for it may open it, so macOS can ask.
 
-macOS asks for each of these the first time Glance needs it. Review them in
-**Settings > General > Permissions**, or in
+macOS asks for each of these the first time Glance needs it. Where your version
+of macOS doesn't ask for one you turn on, or for one a button you press needs,
+its list opens in **System Settings** and closes by itself once Glance is allowed.
+Review them in **Settings > General > Permissions**, or in
 **System Settings > Privacy & Security**.
 
 | Permission | Why |
@@ -1485,8 +1487,8 @@ and a value it can't read goes back to its default.
    other apps, allow Glance under
    **System Settings > Privacy & Security > Paste from Other Apps**.
 
-9. **Double-clicking an item copies it but doesn't paste it.** Turn on Glance
-   under **System Settings > Privacy & Security > Accessibility**.
+9. **Double-clicking an item copies it but doesn't paste it.** Turn on
+   `Accessibility` in **Settings > General > Permissions**.
 
 10. **Send to Glance Tray isn't in the Services menu.** Turn it on under
     **System Settings > Keyboard > Keyboard Shortcuts > Services**. The

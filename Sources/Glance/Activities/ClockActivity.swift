@@ -529,7 +529,8 @@ final class ClockActivity: ObservableObject {
 
     private func allowed() -> Bool {
         if benched { return true }
-        let allowed = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+        let allowed = AXIsProcessTrusted()
+        if !allowed { PermissionList.shared.askForAccessibility() }
         if allowed != canControl { canControl = allowed }
         return allowed
     }

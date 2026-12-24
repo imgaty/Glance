@@ -143,7 +143,7 @@ struct TourWords: Hashable {
             title = String(localized: "Swipe to your files")
             text =
                 asked
-                ? AccessibilityList.addsApps
+                ? PermissionList.addsApps
                     ? String(localized: "Click +, then choose Glance and allow it.")
                     : String(localized: "Turn on Glance in Accessibility, then come back here.")
                 : String(localized: "Three fingers normally switch desktops. Accessibility lets Glance use them when you point at the notch.")
@@ -295,7 +295,6 @@ final class TourProgress: ObservableObject {
     /// Steps whose question was answered, either way: they aren't asked again.
     private(set) var settled: Set<TourStep> = []
     private var seen = false
-    private var wasDenied = false
     /// Since when no dialog has been up, the asking itself at the latest.
     private var clear = Date.distantPast
 
@@ -318,7 +317,6 @@ final class TourProgress: ObservableObject {
         asked = true
         (acknowledged, seen, clear) = (false, false, now)
         (dialogUp, covered, fetched) = (false, nil, false)
-        wasDenied = access.read(permissions, first) == .denied
         access.ask(permissions, first)
     }
 
@@ -366,7 +364,8 @@ final class TourProgress: ObservableObject {
             case .granted, .notInstalled: true
             // Turned down before, that's forgotten first, which takes a moment. And opening System Settings from
             // Accessibility's dialog says denied too, until it's turned on there.
-            case .denied: permission != .accessibility && (seen || !wasDenied)
+            // And with no question seen, its list may be about to open (see `PermissionList`).
+            case .denied: permission != .accessibility && seen
             case .notDetermined: false
             }
         // Music asks twice, the second just after the first.

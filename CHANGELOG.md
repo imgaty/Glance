@@ -16,6 +16,13 @@
 - Changed the keys for the volume and the display's brightness to be answered by
   Glance while a notch is in sight, so macOS's banner no longer shows beside the
   notch, or a second time. It needs `Accessibility`.
+- Changed every permission you turn on to be asked for the same way on any
+  version of macOS: with macOS's own question or, where it doesn't ask, with the
+  permission's list open in **System Settings**, which closes by itself once
+  Glance is allowed.
+- Fixed stopping a recording, or controlling Clock's timer and stopwatch, doing
+  nothing on macOS 27.4 without `Accessibility`. The list to allow Glance in now
+  opens.
 - Changed the bubble off the notch's end to show only the activity's icon: a
   call shows its phone, without the time. Opening either of the two folds both
   into the camera first, and then the one you chose grows out of it.

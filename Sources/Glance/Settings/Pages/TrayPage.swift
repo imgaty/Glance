@@ -65,7 +65,7 @@ struct TrayPage: View {
                         Text("Allow it in Privacy & Security, under Paste from Other Apps.")
                     } trailing: {
                         Button("Open Privacy & Security…") {
-                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard")!)
+                            NSWorkspace.shared.open(PermissionList.Kind.pasteboard.place)
                         }
                     }
                 }
