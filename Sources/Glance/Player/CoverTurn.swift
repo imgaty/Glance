@@ -79,12 +79,13 @@ struct CoverTurn: ViewModifier, Animatable {
         return reached ? next : nil
     }
 
-    /// The new cover's blur as it goes on, for its side, and how it clears.
-    static func blur(side: CGFloat) -> CGFloat { side * 0.078 }
-    static var unblur: Animation { .linear(duration: 0.55).paced }
-    /// The light on the new cover as it goes on, and how it fades.
-    static let light = 0.19
-    static var unlight: Animation { .linear(duration: 0.24).delay(0.17).paced }
+    /// The new cover goes on blurred and lit, and both clear together, as in macOS's own Now Playing
+    /// activity (FlippingArtworkView in NowPlayingUI): a 15-point blur, whatever the cover's size, and
+    /// white at 30% laid on in plus lighter, cleared by one 0.15-second ease out.
+    static let blur: CGFloat = 15
+    static let light = 0.3
+    static var unblur: Animation { .easeOut(duration: 0.15).paced }
+    static var unlight: Animation { unblur }
 
     /// How long the last cover waits for a new song's. Players send a new song's title first and
     /// its cover a moment later, with none in between, as the iPhone's island shows the title before

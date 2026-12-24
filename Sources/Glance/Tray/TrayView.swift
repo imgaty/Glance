@@ -554,8 +554,9 @@ enum AirDropSymbol {
     private static let icon = NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
 }
 
-/// One of the two places something dragged in from another app can go, lit while it's over it.
-private struct DropZone<Glyph: View>: View {
+/// One of the two places something dragged in from another app can go, lit while it's over it, or the one
+/// Glance itself is dragged to as it's installed.
+struct DropZone<Glyph: View>: View {
     let title: String
     let lit: Bool
     let radius: CGFloat
@@ -591,18 +592,25 @@ private struct EdgeFade: View {
     static let width: CGFloat = 40
 
     var body: some View {
-        HStack(spacing: 0) {
-            ZStack {
-                Self.ramp(startPoint: .leading, endPoint: .trailing)
-                Color.black.opacity(start ? 0 : 1)
-            }
-            .frame(width: Self.width)
+        ZStack {
+            // Solid between the fades, and a point under each, where it's all but solid already:
+            // side by side, their edges met between pixels wherever the row was drawn smaller, as
+            // in Settings' picture, and neither covered the pixel, which showed as a thin line.
             Color.black
-            ZStack {
-                Self.ramp(startPoint: .trailing, endPoint: .leading)
-                Color.black.opacity(end ? 0 : 1)
+                .padding(.horizontal, Self.width - 1)
+            HStack(spacing: 0) {
+                ZStack {
+                    Self.ramp(startPoint: .leading, endPoint: .trailing)
+                    Color.black.opacity(start ? 0 : 1)
+                }
+                .frame(width: Self.width)
+                Spacer(minLength: 0)
+                ZStack {
+                    Self.ramp(startPoint: .trailing, endPoint: .leading)
+                    Color.black.opacity(end ? 0 : 1)
+                }
+                .frame(width: Self.width)
             }
-            .frame(width: Self.width)
         }
         .animation(.easeOut(duration: 0.18), value: start)
         .animation(.easeOut(duration: 0.18), value: end)

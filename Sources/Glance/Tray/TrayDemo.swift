@@ -13,7 +13,11 @@ extension Tray {
     /// A made-up tray for the welcome tour and the pictures of Glance: a photo and a document
     /// dropped on the notch, a note and a link copied. Its files are made once, in Glance's caches;
     /// it never watches the clipboard.
-    static let demo: Tray = {
+    static var demo: Tray { made.tray }
+    /// All it has, whatever a picture has taken out of it for now.
+    static var demoItems: [TrayItem] { made.items }
+
+    private static let made: (tray: Tray, items: [TrayItem]) = {
         let folder = URL.cachesDirectory.appending(path: "dev.vibe.Glance/Tour Tray")
         let files = folder.appending(path: "Downloads")
         try? FileManager.default.removeItem(at: folder)
@@ -51,12 +55,12 @@ extension Tray {
 
         // Oldest first, so the newest ends up at the front.
         for capture in captures.reversed() { tray.add(capture) }
-        return tray
+        return (tray, tray.items)
     }()
 
     /// A photo from macOS's own desktop pictures, the Big Sur coast, from their thumbnails: a real
     /// place, as a photo kept in the tray would be, rather than one of the abstract ones.
-    private static func photo(in folder: URL) -> URL? {
+    static func photo(in folder: URL) -> URL? {
         let pictures = URL(fileURLWithPath: "/System/Library/Desktop Pictures")
         let photos = [".thumbnails/Big Sur Coastline.heic", ".thumbnails/Big Sur Aerial.heic", ".thumbnails/Catalina Coast.heic"]
         guard

@@ -32,8 +32,8 @@ struct ContrastTests {
         #expect(contrast(blue.readableOnBlack()) < 5)
     }
 
-    @Test("The side buttons keep 3 to 1 on the lightest backgrounds measured behind them")
-    func sideButtons() {
+    @Test("The player's buttons keep 3 to 1 on the lightest backgrounds measured behind them")
+    func playerButtons() {
         func contrast(_ color: Color, onGray gray: Double) -> Double {
             func luminance(_ value: Double) -> Double { value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
             let rgb = NSColor(color).usingColorSpace(.sRGB)!
@@ -43,8 +43,7 @@ struct ContrastTests {
         }
         // Behind the buttons: a white cover's colors, and Clear glass over a white window.
         for gray in [136.0, 139.0, 145.0] {
-            #expect(contrast(PlayerLayout.sideButton(onLight: true), onGray: gray / 255) >= 3)
-            #expect(contrast(PlayerLayout.sideButtonOff(onLight: true), onGray: gray / 255) >= 3)
+            #expect(contrast(TransportGlyph.color, onGray: gray / 255) >= 3)
         }
     }
 

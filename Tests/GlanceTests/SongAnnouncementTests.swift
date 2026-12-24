@@ -109,7 +109,7 @@ struct SongAnnouncementTests {
         #expect(model.songAnnouncedAhead)
     }
 
-    @Test("Opening the player over a song announced ahead of its place goes through the housing, the notch's own activity beside it")
+    @Test("Opening the player over a song announced ahead of its place goes through the housing, and the notch's own activity waits in it")
     func openOverAnnouncement() async throws {
         let model = model()
         defer { model.cancelActivityTransition() }
@@ -126,10 +126,10 @@ struct SongAnnouncementTests {
         model.open()
         #expect(model.activityFolded && model.bubbleMerged)
         try await finishTransition(model)
-        // The announcement is over: the song back in its place, its player open, the timer beside it.
+        // The announcement is over: the song back in its place, its player open, and nothing beside it.
         #expect(model.state == .open && !model.pop)
         #expect(model.activities == [.timer, .music])
-        #expect(model.bubbleRests && !model.bubbleMerged)
+        #expect(model.bubbleMerged && !model.bubbleRests)
 
         model.close()
         #expect(model.activityFolded)

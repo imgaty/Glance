@@ -147,73 +147,14 @@ struct InfoButton: View {
 
 /// What macOS asks before Glance's features work, each with why, in a group as System Settings
 /// lists apps' permissions: each with its icon and a switch, on while it's allowed. Turning one on
-/// asks for it; turning it off takes it back. Music's and Spotify's are only there with the app on
-/// the Mac. Then whether Glance opens at login.
+/// asks for it; turning it off takes it back.
 struct PermissionsSubpage: View {
     @ObservedObject private var permissions = Permissions.shared
-
-    private func installed(_ app: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) != nil }
 
     var body: some View {
         Form {
             Section {
-                PermissionSetting(
-                    title: String(localized: "Audio from apps"),
-                    detail: String(localized: "For the waveform and the volume slider. Nothing is recorded or leaves your Mac."),
-                    isOn: permissions.audio == .granted,
-                    turnOn: { permissions.allow(.audio) }, turnOff: { permissions.remove(.audio) }
-                ) {
-                    SystemSettingsIcon(name: "Sound", size: SubpageMetrics.icon, symbol: "waveform", color: .red)
-                }
-                if installed(PlayerScripting.music) {
-                    PermissionSetting(
-                        title: String(localized: "Control Music"),
-                        detail: String(localized: "For the shuffle, repeat, favorite and volume controls."),
-                        isOn: permissions.musicControl == .granted,
-                        turnOn: { permissions.allow(.music) }, turnOff: { permissions.remove(.music) }
-                    ) {
-                        InstalledAppIcon(bundleID: PlayerScripting.music)
-                    }
-                }
-                if installed(PlayerScripting.spotify) {
-                    PermissionSetting(
-                        title: String(localized: "Control Spotify"),
-                        detail: String(localized: "For the shuffle, repeat and volume controls. Repeating one song also takes Accessibility."),
-                        isOn: permissions.spotify == .granted,
-                        turnOn: { permissions.allow(.spotify) }, turnOff: { permissions.remove(.spotify) }
-                    ) {
-                        InstalledAppIcon(bundleID: PlayerScripting.spotify)
-                    }
-                }
-                PermissionSetting(
-                    title: String(localized: "Accessibility"),
-                    detail: String(
-                        localized: "To paste from the tray, swipe to it, press Clock's and AirDrop's buttons, find the tab a song plays in, and hide macOS's own banners and timer."),
-                    isOn: permissions.accessibility == .granted,
-                    turnOn: { permissions.allow(.accessibility) }, turnOff: { permissions.remove(.accessibility) }
-                ) {
-                    SystemSettingsIcon(name: "AccessibilitySettingsExtension", size: SubpageMetrics.icon, symbol: "accessibility", color: .blue)
-                }
-                PermissionSetting(
-                    title: String(localized: "Power control"),
-                    detail: String(localized: "One-time approval for the battery button. Changes only Low Power Mode."),
-                    isOn: permissions.powerControl == .granted,
-                    turnOn: {
-                        PowerModeSettings.requestAuthorization()
-                        permissions.refresh()
-                    },
-                    turnOff: PowerModeSettings.removeAuthorization
-                ) {
-                    SettingsIcon(symbol: "battery.100percent", color: .green, size: SubpageMetrics.icon)
-                }
-            }
-            Section {
-                HStack(spacing: SubpageMetrics.spacing) {
-                    SystemSettingsIcon(name: "LoginItems", size: SubpageMetrics.icon, symbol: "person.badge.clock.fill", color: .gray)
-                    LaunchAtLoginToggle()
-                }
-                .padding(.leading, SubpageMetrics.leading)
-                .frame(minHeight: SubpageMetrics.height)
+                ForEach(PermissionChoice.all(permissions)) { PermissionSetting(choice: $0) }
             }
         }
         // Already read, as Glance started: read again in case, keeping what shows meanwhile.
@@ -221,42 +162,116 @@ struct PermissionsSubpage: View {
     }
 }
 
+/// One of the permissions, as Settings lists them, each with its switch.
+@MainActor
+struct PermissionChoice: Identifiable {
+    enum Kind { case audio, music, spotify, captures, accessibility, screen, power }
+    let kind: Kind
+    let title: String
+    let detail: String?
+    /// What macOS says: the switch stays off until macOS has allowed it.
+    let isOn: Bool
+    let turnOn: () -> Void
+    let turnOff: () -> Void
+    let icon: AnyView
+    nonisolated var id: String { title }
+
+    var setting: Binding<Bool> { Binding(get: { isOn }, set: { $0 ? turnOn() : turnOff() }) }
+
+    /// Music's and Spotify's are only there with the app on the Mac.
+    static func all(_ permissions: Permissions, icon side: CGFloat = SubpageMetrics.icon) -> [PermissionChoice] {
+        func installed(_ app: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) != nil }
+        var all = [
+            PermissionChoice(
+                kind: .audio, title: String(localized: "Audio from apps"),
+                detail: String(localized: "For the waveform and the volume slider."),
+                isOn: permissions.audio == .granted,
+                turnOn: { permissions.allow(.audio) }, turnOff: { permissions.remove(.audio) },
+                icon: AnyView(SystemSettingsIcon(name: "Sound", size: side, symbol: "waveform", color: .red)))
+        ]
+        if installed(PlayerScripting.music) {
+            all.append(
+                PermissionChoice(
+                    kind: .music, title: String(localized: "Control Music"),
+                    detail: String(localized: "For its controls and its songs' lyrics."),
+                    isOn: permissions.musicControl == .granted,
+                    turnOn: { permissions.allow(.music) }, turnOff: { permissions.remove(.music) },
+                    icon: AnyView(InstalledAppIcon(bundleID: PlayerScripting.music, side: side))))
+        }
+        if installed(PlayerScripting.spotify) {
+            all.append(
+                PermissionChoice(
+                    kind: .spotify, title: String(localized: "Control Spotify"),
+                    detail: String(localized: "For the shuffle, repeat and volume controls."),
+                    isOn: permissions.spotify == .granted,
+                    turnOn: { permissions.allow(.spotify) }, turnOff: { permissions.remove(.spotify) },
+                    icon: AnyView(InstalledAppIcon(bundleID: PlayerScripting.spotify, side: side))))
+        }
+        all += [
+            PermissionChoice(
+                kind: .captures, title: CaptureFolder.current.title,
+                detail: String(localized: "For keeping screenshots and screen recordings in the tray."),
+                isOn: permissions.captures == .granted,
+                turnOn: { permissions.allow(.captures) }, turnOff: { permissions.remove(.captures) },
+                icon: AnyView(InstalledAppIcon(bundleID: "com.apple.finder", side: side))),
+            PermissionChoice(
+                kind: .accessibility, title: String(localized: "Accessibility"),
+                detail: String(localized: "For the tray, the gestures and hiding macOS's own banners."),
+                isOn: permissions.accessibility == .granted,
+                turnOn: { permissions.allow(.accessibility) }, turnOff: { permissions.remove(.accessibility) },
+                icon: AnyView(
+                    SystemSettingsIcon(name: "AccessibilitySettingsExtension", size: side, symbol: "accessibility", color: .blue))),
+            PermissionChoice(
+                kind: .screen, title: String(localized: "Screen Recording"),
+                detail: String(localized: "For hiding macOS's own banners and indicators."),
+                isOn: permissions.screen == .granted,
+                turnOn: { permissions.allow(.screen) }, turnOff: { permissions.remove(.screen) },
+                icon: AnyView(
+                    SystemSettingsIcon(name: "com.apple.graphic-icon.screen-recording", size: side, symbol: "record.circle", color: .red))),
+            PermissionChoice(
+                kind: .power, title: String(localized: "Power control"),
+                detail: String(localized: "For the battery button's Low Power Mode."),
+                isOn: permissions.powerControl == .granted,
+                turnOn: {
+                    PowerModeSettings.requestAuthorization()
+                    permissions.refresh()
+                },
+                turnOff: PowerModeSettings.removeAuthorization,
+                icon: AnyView(SettingsIcon(symbol: "battery.100percent", color: .green, size: side))),
+        ]
+        return all
+    }
+}
+
 /// An installed app's own icon, as macOS draws it, at a row's icon size.
 private struct InstalledAppIcon: View {
     let bundleID: String
+    let side: CGFloat
 
     var body: some View {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             // An app's picture has room around its square: the square is four fifths of it.
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path(percentEncoded: false)))
                 .resizable()
-                .frame(width: SubpageMetrics.icon / 0.8, height: SubpageMetrics.icon / 0.8)
-                .frame(width: SubpageMetrics.icon, height: SubpageMetrics.icon)
+                .frame(width: side / 0.8, height: side / 0.8)
+                .frame(width: side, height: side)
         }
     }
 }
 
-/// A permission's row: its icon, its name with why it's asked under it, and its switch. The switch
-/// shows what macOS says, so it stays off until macOS has allowed it.
-private struct PermissionSetting<Icon: View>: View {
-    let title: String
-    let detail: String
-    let isOn: Bool
-    let turnOn: () -> Void
-    let turnOff: () -> Void
-    @ViewBuilder let icon: Icon
+/// A permission's row: its icon, its name with why it's asked under it, and its switch.
+struct PermissionSetting: View {
+    let choice: PermissionChoice
 
     var body: some View {
-        HStack(spacing: SubpageMetrics.spacing) {
-            icon
-                .accessibilityHidden(true)
-            Toggle(isOn: Binding(get: { isOn }, set: { $0 ? turnOn() : turnOff() })) {
-                Text(title)
-                Text(detail)
+        IconRow {
+            choice.icon
+        } content: {
+            Toggle(isOn: choice.setting) {
+                Text(choice.title)
+                if let detail = choice.detail { Text(detail) }
             }
         }
-        .padding(.leading, SubpageMetrics.leading)
-        .frame(minHeight: SubpageMetrics.height)
     }
 }
 

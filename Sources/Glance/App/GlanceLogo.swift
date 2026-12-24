@@ -94,8 +94,6 @@ struct GlanceMark {
 /// The mark without the icon's tile, drawn to any size.
 @MainActor
 enum GlanceLogo {
-    /// The welcome tour's: the icon's frame and gap, and its panel's fade.
-    static let image = make(width: 64)
     /// 16 points tall, its frame 1.5 and its gap 1, as heavy as the symbols beside it.
     static let menuBar = make(width: 16 * GlanceMark.width / GlanceMark.height, mark: .lines(height: 16, frame: 1.5, gap: 1))
 

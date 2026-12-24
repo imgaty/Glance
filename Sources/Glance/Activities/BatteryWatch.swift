@@ -117,7 +117,7 @@ final class BatteryWatch {
     static let lowShows = 5.6
 
     /// The Mac's own battery, if it has one.
-    static func read() -> Reading? {
+    nonisolated static func read() -> Reading? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
             let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
         else { return nil }

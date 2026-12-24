@@ -15,7 +15,10 @@ import Testing
 struct ScreenSharingTests {
     static let discord = ScreenSharing.App(name: "Discord", bundle: "com.hnc.Discord")
     static let zoom = ScreenSharing.App(name: "zoom.us", bundle: "us.zoom.xos")
-    static let ignored: Set<String> = ["dev.vibe.Glance", "com.apple.screencaptureui"]
+    static let glance = "dev.vibe.Glance"
+
+    /// The apps in a list of Control Center's, as Glance reads it.
+    static func apps(_ list: String) -> [ScreenSharing.App]? { ScreenSharingWatch.apps(in: SensorAttributions.prefix + list) }
 
     /// A line as Control Center wrote it on 2026-12-09, Discord sharing the screen in a call while
     /// Glance covered a banner.
@@ -48,31 +51,44 @@ struct ScreenSharingTests {
         let line = "Sorted active attributions from SystemStatus update: [[scr] drawn (), [mic] Claude (com.anthropic.claudefordesktop)]"
         let attributions = try #require(SensorAttributions.parse(line))
         #expect(attributions == [.init(kind: "scr", name: "drawn", bundle: ""), .init(kind: "mic", name: "Claude", bundle: "com.anthropic.claudefordesktop")])
-        let shared = "Sorted active attributions from SystemStatus update: [[scr] hold (), [scr] Discord (com.hnc.Discord)]"
-        #expect(SensorAttributions.sharing(in: shared, ignoring: Self.ignored) == [Self.discord])
-        #expect(SensorAttributions.sharing(in: "Sorted active attributions from SystemStatus update: [[scr] hold ()]", ignoring: Self.ignored) == [])
+        #expect(Self.apps("[[scr] hold (), [scr] Discord (com.hnc.Discord)]") == [Self.discord])
+        #expect(Self.apps("[[scr] hold ()]") == [])
     }
 
-    @Test("Only the screen counts, once an app, never Glance's own pictures or macOS's screen recording")
-    func sharingApps() {
-        #expect(SensorAttributions.sharing(in: Self.line, ignoring: Self.ignored) == [Self.discord])
-        let doubled = "Sorted active attributions from SystemStatus update: [[scr] Discord (com.hnc.Discord), [scr] Discord (com.hnc.Discord), "
-            + "[scr] Screenshot (com.apple.screencaptureui)]"
-        #expect(SensorAttributions.sharing(in: doubled, ignoring: Self.ignored) == [Self.discord])
+    @Test("Listed are the apps using the screen, the camera or the microphone, once each with all they use, as macOS's own panel lists them")
+    func listed() {
+        // Glance's own picture of the screen, and what it hears, aren't; Discord's three uses are one app.
+        #expect(ScreenSharingWatch.apps(in: Self.line) == [.init(name: "Discord", bundle: "com.hnc.Discord", uses: [.screen, .microphone])])
+        // As the user's panel had it on 2026-12-23: Glance listening for the call's waveform too.
+        #expect(
+            Self.apps("[[mic] Discord (com.hnc.Discord), [mic] Glance (dev.vibe.Glance), [aud] Glance (dev.vibe.Glance), [scr] Discord (com.hnc.Discord)]") == [
+                .init(name: "Discord", bundle: "com.hnc.Discord", uses: [.screen, .microphone]), .init(name: "Glance", bundle: Self.glance, uses: [.microphone]),
+            ])
+        #expect(Self.apps("[[cam] FaceTime (com.apple.FaceTime), [mic] FaceTime (com.apple.FaceTime)]") == [.init(name: "FaceTime", bundle: "com.apple.FaceTime", uses: [.camera, .microphone])])
+        // Sound heard, or the location, alone.
+        #expect(Self.apps("[[aud] Discord (com.hnc.Discord), [loc] Maps (com.apple.Maps)]") == [])
+        #expect(Self.apps("[[scr] Discord (com.hnc.Discord), [scr] Discord (com.hnc.Discord)]") == [Self.discord])
+        #expect(ScreenSharingWatch.apps(in: "Removing charging banner.") == nil)
+    }
+
+    @Test("Left out are Glance's own pictures of the screen and macOS's screen recording, whatever it uses")
+    func leftOut() {
+        #expect(Self.apps("[[scr] Glance (dev.vibe.Glance)]") == [])
+        #expect(Self.apps("[[scr] Screenshot (com.apple.screencaptureui)]") == [])
         // As macOS 27.3 has its own recorder, with Shift-Command-5 (2026-12-13).
-        let recording = "Sorted active attributions from SystemStatus update: [[scr] Screenshot (com.apple.systemuiserver)]"
-        #expect(SensorAttributions.sharing(in: recording, ignoring: ScreenSharingWatch.ignored) == [])
-        let both = "Sorted active attributions from SystemStatus update: [[scr] Screenshot (com.apple.systemuiserver), [scr] Discord (com.hnc.Discord)]"
-        #expect(SensorAttributions.sharing(in: both, ignoring: ScreenSharingWatch.ignored) == [Self.discord])
-        let microphone = "Sorted active attributions from SystemStatus update: [[mic] Discord (com.hnc.Discord)]"
-        #expect(SensorAttributions.sharing(in: microphone, ignoring: Self.ignored) == [])
-        #expect(SensorAttributions.sharing(in: "Removing charging banner.", ignoring: Self.ignored) == nil)
+        #expect(Self.apps("[[scr] Screenshot (com.apple.systemuiserver), [mic] Screenshot (com.apple.systemuiserver)]") == [])
+        #expect(Self.apps("[[scr] Screenshot (com.apple.systemuiserver), [scr] Discord (com.hnc.Discord)]") == [Self.discord])
     }
 
-    @Test("Glance leaves out its own pictures and macOS's screen recording, whatever it's built as")
-    func ignoresItself() {
-        #expect(ScreenSharingWatch.ignored.contains("dev.vibe.Glance"))
-        #expect(ScreenSharingWatch.ignored.contains("com.apple.screencaptureui"))
+    @Test("An app is told by the most telling thing it uses, in macOS's words")
+    func doing() {
+        func app(_ uses: Set<ScreenSharing.App.Use>) -> ScreenSharing.App { .init(name: "App", bundle: "app", uses: uses) }
+        #expect(app([.screen, .camera, .microphone]).use == .screen && app([.screen, .microphone]).doing == "Currently Sharing")
+        #expect(app([.camera, .microphone]).use == .camera && app([.camera, .microphone]).doing == "Camera & Microphone")
+        #expect(app([.camera]).doing == "Camera")
+        #expect(app([.microphone]).use == .microphone && app([.microphone]).doing == "Microphone")
+        #expect(RecordingLook.symbol(.microphone).name == SharingPillCover.microphoneSymbol)
+        #expect(RecordingLook.symbol(.screen).name == SharingPillCover.screenSymbol)
     }
 
     @Test("log's times are read to the microsecond")
@@ -89,6 +105,7 @@ struct ScreenSharingTests {
     func predicate() {
         #expect(ScreenSharingWatch.predicate.contains(#"process == "ControlCenter""#))
         #expect(ScreenSharingWatch.predicate.contains(SensorAttributions.prefix))
+        #expect(SensorAttributions.screen == "scr" && SharingPillCover.microphoneKind == ScreenSharing.App.Use.microphone.rawValue)
     }
 
     // MARK: When it starts and ends
@@ -140,6 +157,47 @@ struct ScreenSharingTests {
         #expect(tracker.settle(at: start + 5) == ScreenSharing(apps: [Self.discord]))
     }
 
+    @Test("The camera or the microphone alone shows nothing; with the screen shared, their apps come after those sharing it")
+    func others() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let listening = ScreenSharing.App(name: "Glance", bundle: Self.glance, uses: [.microphone])
+        let calling = ScreenSharing.App(name: "Discord", bundle: "com.hnc.Discord", uses: [.microphone])
+        let sharing = ScreenSharing.App(name: "Discord", bundle: "com.hnc.Discord", uses: [.microphone, .screen])
+        var tracker = SharingTracker()
+        tracker.heard([listening, calling], at: start)
+        #expect(tracker.settle(at: start + 60) == nil)
+        // A picture of the screen by an app in a call, as when it shows what could be shared, is no share.
+        tracker.heard([listening, sharing], at: start + 61)
+        tracker.heard([listening, calling], at: start + 61.2)
+        #expect(tracker.settle(at: start + 64) == nil)
+        tracker.heard([listening, sharing], at: start + 70)
+        #expect(tracker.settle(at: start + 71) == ScreenSharing(apps: [sharing, listening]))
+        // Muting and speaking again, which drops the microphone for a moment, changes nothing.
+        tracker.heard([listening, .init(name: "Discord", bundle: "com.hnc.Discord")], at: start + 80)
+        #expect(tracker.settle(at: start + 81) == ScreenSharing(apps: [sharing, listening]))
+        #expect(tracker.settle(at: start + 82) == ScreenSharing(apps: [.init(name: "Discord", bundle: "com.hnc.Discord"), listening]))
+        // The share over, so is all of it.
+        tracker.heard([listening, calling], at: start + 90)
+        #expect(tracker.settle(at: start + 92) == nil)
+    }
+
+    @Test("It shows in one place: the notch while macOS's pill can be covered, or else the pill alone")
+    func onePlace() {
+        let sharing = ScreenSharing(apps: [Self.discord])
+        #expect(ScreenSharingWatch.shown(sharing, covers: true) == sharing)
+        #expect(ScreenSharingWatch.shown(sharing, covers: false) == nil)
+        #expect(ScreenSharingWatch.shown(nil, covers: true) == nil)
+    }
+
+    @Test("The app chosen shows while it's listed, or else the first")
+    func chosen() {
+        let sharing = ScreenSharing(apps: [Self.discord, .init(name: "Glance", bundle: Self.glance, uses: [.microphone])])
+        #expect(sharing.app(nil)?.name == "Discord")
+        #expect(sharing.app(Self.glance)?.name == "Glance")
+        #expect(sharing.app("gone")?.name == "Discord")
+        #expect(ScreenSharing(apps: []).app(nil) == nil)
+    }
+
     @Test("The last hour's lines, read in order as Glance starts, say what's shared now")
     func history() {
         let now = Date.now
@@ -153,7 +211,7 @@ struct ScreenSharingTests {
             (-599, "Sorted active attributions from SystemStatus update: [[scr] Discord (com.hnc.Discord)]"),
         ]
         for (offset, line) in lines {
-            tracker.heard(SensorAttributions.sharing(in: line, ignoring: Self.ignored) ?? [], at: now + offset)
+            tracker.heard(ScreenSharingWatch.apps(in: line) ?? [], at: now + offset)
         }
         #expect(tracker.settle(at: now) == ScreenSharing(apps: [Self.discord]))
 
@@ -163,8 +221,9 @@ struct ScreenSharingTests {
         #expect(ended.settle(at: now) == nil)
     }
 
-    @Test("Several apps' names read as one line")
+    @Test("The names of those sharing read as one line, without who's only listening")
     func names() {
+        #expect(ScreenSharing(apps: [Self.discord, .init(name: "Glance", bundle: Self.glance, uses: [.microphone])]).names == "Discord")
         #expect(ScreenSharing(apps: [Self.discord]).names == "Discord")
         #expect(ScreenSharing(apps: [Self.discord, Self.zoom]).names.contains("Discord"))
         #expect(ScreenSharing(apps: [Self.discord, Self.zoom]).names.contains("zoom.us"))
@@ -366,19 +425,39 @@ struct ScreenSharingTests {
         #expect(model.activities == [.call])
     }
 
-    @Test("Beside the camera, its symbol alone; opened, wide enough for the names, up to a limit")
+    @Test("Beside the camera, its symbol alone; opened, wide enough for the longest name, up to a limit")
     func widths() {
         let h: CGFloat = 32
         let wing = RecordingLook.wing(for: .sharing(ScreenSharing(apps: [Self.discord])), restingHeight: h)
         let ink = RecordingLook.shareInk(h).ink
         #expect(ink.width > ink.height)
         #expect(wing > ink.width && wing < h * 1.5)
-        let short = RecordingLook.sharingWidth(restingHeight: h, camera: 185, names: "Zoom")
-        let long = RecordingLook.sharingWidth(restingHeight: h, camera: 185, names: String(repeating: "Very Long App Name ", count: 10))
-        #expect(short >= 185 + 2 * (TimerLayout.content(h) + TimerLayout.buttonEdge(h)))
-        #expect(long > short)
-        #expect(long <= 185 + 2 * (TimerLayout.buttonEdge(h) + RecordingLook.openShareInk.ink.width + NotchType.size * RecordingLook.openDotGap
+        func width(_ names: String...) -> CGFloat {
+            RecordingLook.sharingWidth(restingHeight: h, camera: 185, apps: names.map { ScreenSharing.App(name: $0, bundle: $0) })
+        }
+        let long = String(repeating: "Very Long App Name ", count: 10)
+        #expect(width("Zoom") >= 185 + 2 * (TimerLayout.content(h) + TimerLayout.buttonEdge(h)))
+        #expect(width(long) > width("Zoom"))
+        #expect(width(long) <= 185 + 2 * (TimerLayout.buttonEdge(h) + RecordingLook.openShareInk.ink.width + NotchType.size * RecordingLook.openDotGap
             + RecordingLook.shareNamesMost + LiveActivityView.cameraGap) + 1)
+        // Switching between them never moves the notch.
+        #expect(width("Zoom", "A Longer Name") == width("A Longer Name", "Zoom") && width("Zoom", "A Longer Name") == width("A Longer Name"))
+    }
+
+    /// The user, 2026-12-23, of their names in a row of their own: "too much wasted space".
+    @Test("With more than one app listed it opens no taller, their icons side by side beside the camera, and the keyboard reaches them")
+    func apps() {
+        let h: CGFloat = 32
+        func sharing(_ count: Int) -> ScreenSharing { ScreenSharing(apps: (0..<count).map { .init(name: "App \($0)", bundle: "\($0)", uses: $0 == 0 ? [.screen] : [.microphone]) }) }
+        func width(_ count: Int) -> CGFloat { RecordingLook.sharingWidth(restingHeight: h, camera: 185, apps: sharing(count).apps) }
+        for count in 1...9 { #expect(RecordingLook.openHeight(.sharing(sharing(count)), restingHeight: h) == TimerLayout.rowHeight(h)) }
+        // Room for every icon beside the camera, up to three; any more scroll in the same room.
+        #expect(width(2) >= 185 + 2 * (TimerLayout.content(h) * 2 + TimerLayout.buttonEdge(h)))
+        #expect(width(1) <= width(2) && width(2) < width(3) && width(3) == width(9))
+        #expect(SharingApps.controls(for: nil).isEmpty)
+        #expect(SharingApps.controls(for: sharing(1)) == [.activityFirst])
+        #expect(SharingApps.controls(for: sharing(2)) == [.activityFirst, .activitySecond])
+        #expect(SharingApps.controls(for: sharing(9)).count == 4)
     }
 
     @Test("Said as Apple's Audio and Video Live Activity says it")
@@ -456,6 +535,6 @@ struct ScreenSharingTests {
         let recording = ActivityBench.Scene.groups.first { $0.label == "Recording" }?.scenes ?? []
         #expect(recording.contains(.screenSharing))
         #expect(recording.contains(.screenSharingTwo))
-        #expect(ActivityBench.sharingTwoFixture.apps.count == 2)
+        #expect(ActivityBench.sharingTwoFixture.apps.map(\.shares) == [true, false])
     }
 }

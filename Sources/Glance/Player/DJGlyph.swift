@@ -20,19 +20,21 @@ enum DJLook {
 /// Spotify's DJ, in the left button's place while it chooses the music. Clicked, it gets different
 /// picks.
 struct DJButton: View {
-    let color: Color
-    /// The music plays.
-    let moving: Bool
-    /// The DJ is talking, as VoiceOver says: only then does it move, with his voice.
+    /// The DJ is talking, as VoiceOver says.
     let talking: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            DJGlyph(color: color, moving: moving && talking)
-                .frame(width: PlayerLayout.optionGlyph * 1.2, height: PlayerLayout.optionGlyph * 1.2)
+            // In two tones, as the other buttons at the ends.
+            DJGlyph()
+                .overlay { DJGlyph(crescentOnly: true).opacity(ControlTones.second) }
+                .foregroundStyle(.white)
+                .compositingGroup()
+                .opacity(TransportGlyph.sideStrength)
+                .frame(width: PlayerLayout.optionGlyph * 1.1, height: PlayerLayout.optionGlyph * 1.1)
         }
-        .buttonStyle(IslandPress())
+        .buttonStyle(IslandPress(transport: true))
         .notchControl()
         .help(String(localized: "Get different DJ picks"))
         .accessibilityLabel("DJ")
@@ -41,59 +43,65 @@ struct DJButton: View {
     }
 }
 
-/// The DJ drawn as Spotify draws it: a ring with its top right pressed in, and two fainter rings
-/// trailing behind that corner, the nearer pressed in less, the farther bowed out. While the DJ
-/// talks, its corner comes out as his voice falls and presses back in as it rises, as the cover's
-/// does, and the trailing rings follow it a moment later. Otherwise, music playing or not, it's
-/// still: Spotify's symbol, as at its loudest, as Spotify's own button is.
-struct DJGlyph: View {
-    let color: Color
-    /// The DJ is talking and the sound plays.
-    let moving: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// The DJ as Spotify's own button for different picks draws it, from the outline it's drawn with, on
+/// a 16 point square: a ring with its top right pressed in, and a crescent behind that corner.
+struct DJGlyph: Shape {
+    /// What's inside the crescent's outline, for its own tone.
+    var crescentOnly = false
+    /// The same way round in every language, as Spotify's is.
+    var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
 
-    /// Front to back: how far each ring's corner is pressed in at rest and at its loudest, as a share
-    /// of its radius (bowed out below zero), how far out it comes when quiet, and how strongly it
-    /// shows.
-    private static let rings: [(dent: Double, reach: Double, opacity: Double)] = [
-        (0.3, 0.16, 1), (0.12, 0.1, 0.6), (-0.08, 0.05, 0.35),
-    ]
-    /// How far behind the ring in front each one follows, in seconds.
-    private static let trail = 0.06
-
-    var body: some View {
-        let animates = moving && !reduceMotion
-        Beating(every: 1.0 / 30, paused: !animates) { now in
-            let t = now.timeIntervalSinceReferenceDate
-            let strength = animates ? Self.strength() : 0
-            GeometryReader { proxy in
-                let side = min(proxy.size.width, proxy.size.height)
-                let line = side * 0.1
-                ZStack {
-                    ForEach(Self.rings.indices.reversed(), id: \.self) { index in
-                        let ring = Self.rings[index]
-                        let out = animates ? 1 - strength * Self.flap(at: t - Double(index) * Self.trail) : 0
-                        DJRing(dent: ring.dent - ring.reach * out, inset: line / 2)
-                            .stroke(color.opacity(ring.opacity), style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
-                    }
-                }
-                .frame(width: side, height: side)
-                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-            }
-        }
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        return (crescentOnly ? Self.crescent : Self.outline).applying(
+            CGAffineTransform(translationX: rect.midX - side / 2, y: rect.midY - side / 2).scaledBy(x: side / 16, y: side / 16))
     }
 
+    private static let outline = Path { path in
+        func curve(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ x: CGFloat, _ y: CGFloat) {
+            path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: x1, y: y1), control2: CGPoint(x: x2, y: y2))
+        }
+        path.move(to: CGPoint(x: 7.813, y: 14.497))
+        curve(4.304, 14.396, 1.509, 11.527, 1.500, 8.016)
+        curve(1.508, 4.463, 4.210, 2.272, 6.543, 1.938)
+        curve(7.393, 1.817, 7.831, 1.975, 8.107, 2.184)
+        curve(8.419, 2.422, 8.660, 2.823, 8.929, 3.460)
+        curve(9.006, 3.645, 9.085, 3.845, 9.168, 4.062)
+        curve(9.619, 5.229, 10.218, 6.779, 11.673, 7.872)
+        curve(12.683, 8.632, 13.133, 9.401, 13.265, 10.081)
+        curve(13.395, 10.760, 13.228, 11.456, 12.797, 12.111)
+        curve(11.917, 13.451, 10.004, 14.499, 7.953, 14.499)
+        path.closeSubpath()
+        path.move(to: CGPoint(x: 7.776, y: 15.997))
+        curve(11.034, 16.088, 14.021, 14.194, 15.328, 11.209)
+        curve(16.635, 8.223, 16.001, 4.744, 13.724, 2.412)
+        curve(11.448, 0.080, 7.984, -0.638, 4.968, 0.597)
+        curve(1.952, 1.832, -0.013, 4.773, 0.000, 8.032)
+        curve(0.000, 12.372, 3.464, 15.902, 7.776, 15.997)
+        path.addPath(crescent)
+    }
+
+    private static let crescent = Path { path in
+        func curve(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ x: CGFloat, _ y: CGFloat) {
+            path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: x1, y: y1), control2: CGPoint(x: x2, y: y2))
+        }
+        path.move(to: CGPoint(x: 14.442, y: 8.873))
+        curve(14.084, 8.085, 13.463, 7.341, 12.574, 6.673)
+        curve(11.492, 5.860, 11.064, 4.773, 10.607, 3.613)
+        curve(10.511, 3.366, 10.413, 3.121, 10.311, 2.877)
+        curve(10.150, 2.473, 9.947, 2.088, 9.706, 1.726)
+        curve(11.728, 2.280, 13.361, 3.772, 14.096, 5.736)
+        curve(14.467, 6.737, 14.586, 7.815, 14.442, 8.873)
+        path.closeSubpath()
+    }
+}
+
+/// A made-up voice, for where the sound itself can't be heard.
+enum MadeUpVoice {
     /// A speaking voice's rise and fall, about four syllables a second, from 0 (at rest) to 1.
-    static func flap(at t: Double) -> Double {
+    static func level(at t: Double) -> Double {
         let wave = 0.55 * sin(t * 2 * .pi * 4.1) + 0.3 * sin(t * 2 * .pi * 6.7 + 1.3) + 0.25 * sin(t * 2 * .pi * 2.3 + 0.4)
         return min(max(0.35 + 0.6 * wave, 0), 1)
-    }
-
-    /// How far in it goes: never still while it animates, and further the louder the sound.
-    private static func strength() -> Double {
-        guard Permissions.audioCapture == .granted else { return 0.8 }
-        let levels = AudioLevels.shared.levels
-        return max(min(Double(levels.reduce(0, +)) / Double(levels.count) * 2.2, 1), 0.5)
     }
 }
 
@@ -127,7 +135,7 @@ struct DJCover: View {
     private static func heard(at date: Date) -> DJHeard {
         guard Permissions.audioCapture == .granted else {
             let t = date.timeIntervalSinceReferenceDate
-            return DJHeard(all: 0.8 * DJGlyph.flap(at: t), low: 0.8 * DJGlyph.flap(at: t - 0.06), high: 0.8 * DJGlyph.flap(at: t - 0.12))
+            return DJHeard(all: 0.8 * MadeUpVoice.level(at: t), low: 0.8 * MadeUpVoice.level(at: t - 0.06), high: 0.8 * MadeUpVoice.level(at: t - 0.12))
         }
         return DJHeard(levels: AudioLevels.shared.levels)
     }

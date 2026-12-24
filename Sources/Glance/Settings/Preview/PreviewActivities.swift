@@ -49,11 +49,46 @@ enum PreviewActivity: CaseIterable {
     }
 }
 
+/// One activity's turn in the picture, and where it shows: the notch, or the menu bar, as macOS shows
+/// its own there.
+struct PreviewTurn: Equatable {
+    let activity: PreviewActivity
+    let inMenuBar: Bool
+
+    /// The turns of a round: those chosen, each where its kind shows, or else all there are, where
+    /// they show. The notch's come first, so the picture goes over to the menu bar once a round.
+    /// Charging has none in the menu bar: how macOS says it there isn't known.
+    static func round(of chosen: [PreviewActivity]? = nil, in defaults: UserDefaults = .standard, hasBattery: Bool) -> [PreviewTurn] {
+        let inNotch = PreviewActivity.turnedOn(in: defaults, hasBattery: true)
+        let place = LiveActivityPlace.current(in: defaults)
+        func showsInMenuBar(_ activity: PreviewActivity) -> Bool {
+            guard place != .notch else { return false }
+            // What's playing shows where its kind does, whether or not a new song's name does.
+            guard activity == .announcement else { return !inNotch.contains(activity) }
+            return place == .menuBar || defaults.object(forKey: Preferences.liveActivity) as? Bool == false
+        }
+        let all = (chosen ?? PreviewActivity.allCases.filter { hasBattery || ![.charging, .lowBattery].contains($0) })
+        let notch = all.filter { !showsInMenuBar($0) && (chosen != nil || inNotch.contains($0)) }
+        var menuBar: [PreviewActivity] = []
+        for activity in all.filter(showsInMenuBar) {
+            let shown = activity == .charging ? .lowBattery : activity
+            if !menuBar.contains(shown) { menuBar.append(shown) }
+        }
+        return notch.map { PreviewTurn(activity: $0, inMenuBar: false) } + menuBar.map { PreviewTurn(activity: $0, inMenuBar: true) }
+    }
+}
+
 extension SettingsPreview {
-    /// How long the picture rests between one and the next.
-    private static let between = 1.6
-    /// How long what stays by itself on screen, like a timer, shows here.
-    private static let held = 4.0
+    /// The picture moves along the screen from the notch to the menu bar's end, and back.
+    func turnPicture(toMenuBar shown: Bool) {
+        guard showsMenuBar != shown else { return }
+        withAnimation(Self.menuBarSlide) { showsMenuBar = shown }
+    }
+
+    /// As long as a page takes to slide in, without a bounce.
+    private static let menuBarSlide = Animation.spring(response: 0.65, dampingFraction: 1)
+
+    private static let menuBarFade = Animation.easeInOut(duration: 0.25)
 
     /// Round after round until it's cancelled, starting with the one given, or only those a row
     /// chose. While the notch is open under the pointer, it waits. Nothing here touches anything real.
@@ -61,32 +96,89 @@ extension SettingsPreview {
         let hasBattery = BatteryWatch.hasBattery
         var next = chosen == nil ? first : nil
         while !Task.isCancelled {
-            let round = chosen ?? PreviewActivity.turnedOn(hasBattery: hasBattery)
+            let round = PreviewTurn.round(of: chosen, hasBattery: hasBattery)
             if round.isEmpty { await pause(1) }
-            let start = next.flatMap(round.firstIndex(of:)) ?? 0
+            let start = next.flatMap { first in round.firstIndex { $0.activity == first } } ?? 0
             next = nil
-            for activity in round.dropFirst(start) {
-                while model.state != .closed, !Task.isCancelled { await pause(0.3) }
+            for turn in round.dropFirst(start) {
+                // Moved or turned off while its turn came; one chosen shows whether it's on or not.
+                guard PreviewTurn.round(of: chosen, hasBattery: hasBattery).contains(turn) else { continue }
+                turnPicture(toMenuBar: turn.inMenuBar)
+                while !turn.inMenuBar, model.state != .closed, !Task.isCancelled { await pause(0.3) }
                 guard !Task.isCancelled else { return }
-                // Turned off while its turn came; one chosen shows whether it's on or not.
-                guard chosen != nil || PreviewActivity.turnedOn(hasBattery: hasBattery).contains(activity) else { continue }
-                await show(activity, song: song)
-                await pause(Self.between)
+                if turn.inMenuBar { await showInMenuBar(turn.activity) } else { await turns.show(turn.activity, song: song) }
+                await pause(restsBetween)
                 guard !Task.isCancelled else { return }
             }
         }
     }
 
-    /// Back to what's playing, as the picture rests.
-    func clearActivities() {
+    /// Back to what's playing, as the picture rests; in the notch, `atOnce` while it's out of the picture.
+    func clearActivities(atOnce: Bool = false) {
+        if menuBarActivity != nil { withAnimation(Self.menuBarFade) { menuBarActivity = nil } }
+        turns.clear(atOnce: atOnce)
+    }
+
+    private var turns: ActivityTurns { ActivityTurns(model: model, rests: restsBetween, holds: showsFor, width: screenShown) }
+
+    private func pause(_ seconds: Double) async {
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    /// As macOS shows it, for a few seconds: it fades in beside what's playing, which is there all
+    /// along, or under the menu bar.
+    private func showInMenuBar(_ activity: PreviewActivity) async {
+        guard activity != .announcement else { return await pause(showsFor) }
+        var presses: Task<Void, Never>?
+        if activity == .level {
+            // The display made brighter a few steps, as its key does.
+            let level = LevelActivity.preview
+            level.set(LevelShown(kind: .display, value: 6.0 / 16))
+            presses = Task {
+                for step in 7...10 {
+                    try? await Task.sleep(for: .seconds(0.4))
+                    guard !Task.isCancelled else { return }
+                    level.set(level.shown.changed(to: .display, value: Double(step) / 16, showing: true))
+                }
+            }
+        }
+        withAnimation(Self.menuBarFade) { menuBarActivity = activity }
+        await pause(showsFor)
+        presses?.cancel()
+        guard !Task.isCancelled else { return }
+        withAnimation(Self.menuBarFade) { menuBarActivity = nil }
+    }
+
+}
+
+/// Live Activities made up on a notch, one at a time: on the picture's in Settings, and on the real one in
+/// the welcome tour (see `TourRound`). Nothing here touches anything real.
+@MainActor
+struct ActivityTurns {
+    let model: NotchModel
+    /// How long the notch rests between one and the next, and how long what stays by itself on screen,
+    /// like a timer, shows.
+    var rests = 1.6
+    var holds = 4.0
+    /// How much of the screen's width there is for it.
+    var width = CGFloat.infinity
+    /// The Focus turned on, or Work.
+    var focus: NotchAlert?
+
+    private func pause(_ seconds: Double) async {
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    /// None of them, whichever shows; but for `alert`, an announcement that isn't made up.
+    func clear(atOnce: Bool = false, alert: Bool = true) {
         let model = model
         guard
-            model.alert != nil || model.pop || model.airdrop != nil
+            alert && model.alert != nil || model.pop || model.airdrop != nil
                 || model.timer != nil || model.stopwatch != nil || model.screenRecording != nil || model.screenSharing != nil || model.voiceMemo != nil
                 || model.call != nil || model.recognition != nil || model.alarm != nil || model.shortcut != nil
         else { return }
-        model.changeActivityPresentation(animation: IslandMotion.fold) {
-            model.alert = nil
+        model.changeActivityPresentation(animation: atOnce ? nil : IslandMotion.fold) {
+            if alert { model.alert = nil }
             model.pop = false
             model.airdrop = nil
             model.call = nil
@@ -102,14 +194,10 @@ extension SettingsPreview {
         }
     }
 
-    private func pause(_ seconds: Double) async {
-        try? await Task.sleep(for: .seconds(seconds))
-    }
-
-    private func show(_ activity: PreviewActivity, song: NowPlaying) async {
+    func show(_ activity: PreviewActivity, song: NowPlaying) async {
         switch activity {
         case .focus:
-            await say(ActivityBench.focus())
+            await say(focus ?? ActivityBench.focus())
         case .level:
             // The sound turned up a few steps, as its key does.
             let level = LevelActivity.preview
@@ -182,10 +270,10 @@ extension SettingsPreview {
         defer { if !wasShown { model.changeActivityPresentation(animation: IslandMotion.fold) { model.activity = false } } }
         if !wasShown {
             model.changeActivityPresentation { model.activity = true }
-            await pause(Self.between)
+            await pause(rests)
             guard !Task.isCancelled else { return }
         }
-        let room = (PreviewHeader.width / NotchPreview.scale(for: PreviewHeader.width, model: model) - model.closedSize.width) / 2 - 12
+        let room = (width - model.closedSize.width) / 2 - 12
         let wing = LiveActivityView.popWing(title: song.title, artist: song.artist, restingHeight: model.closedSize.height)
         model.changeActivityPresentation {
             model.popWing = min(wing, room)
@@ -194,7 +282,7 @@ extension SettingsPreview {
         await pause(3.5)
         guard !Task.isCancelled else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) { model.pop = false }
-        if !wasShown { await pause(Self.between) }
+        if !wasShown { await pause(rests) }
     }
 
     /// Something the Mac announces, as the notch says it: what's beside the camera folds first, and
@@ -209,7 +297,7 @@ extension SettingsPreview {
             model.alert = alert
             if let extended { model.alertExtendedWing = extended } else { model.alertExtended = false }
         }
-        var left = alert.stays ? Self.held : alert.seconds
+        var left = alert.stays ? holds : alert.seconds
         var wasExtended = false, wasLeft = false
         while left > 0, !Task.isCancelled {
             await pause(0.1)
@@ -234,7 +322,7 @@ extension SettingsPreview {
     private func hold<Value>(_ activity: ReferenceWritableKeyPath<NotchModel, Value?>, _ value: Value) async {
         let model = model
         model.changeActivityPresentation { model[keyPath: activity] = value }
-        await pause(Self.held)
+        await pause(holds)
         while model.state != .closed, !Task.isCancelled { await pause(0.3) }
         guard !Task.isCancelled else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) { model[keyPath: activity] = nil }

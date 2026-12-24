@@ -197,8 +197,9 @@ struct ShazamDisc: View {
     }
 }
 
-/// The mark still, for a Mac without Apple's files: `shazam.logo`, its ink `side` tall.
-private struct ShazamGlyph: View {
+/// The mark still, on the welcome tour's card and for a Mac without Apple's files: `shazam.logo` without its
+/// ring, its ink `side` tall.
+struct ShazamGlyph: View {
     let side: CGFloat
     let tint: Color
 

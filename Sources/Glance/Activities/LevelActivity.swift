@@ -123,8 +123,10 @@ final class LevelActivity: ObservableObject {
     }
 }
 
-/// Follows Control Center's banners for the sound and the brightness through the lines it writes in
-/// the system log, one for every press of a key, held ones too (every 83 ms, seen 2026-12-09):
+/// Shows the levels in the notch: those Glance changes itself as their keys are pressed (see
+/// `LevelChange`), and those macOS changes, with a banner of its own, as when AirPods are swiped. These it
+/// follows through the lines Control Center writes in the system log, one for every press of a key left to
+/// it, held ones too (every 83 ms, seen 2026-12-09):
 /// `Did present banner of type VolumeSystemBannerContent: true`, and as a banner starts,
 /// `Did activate assertion for VolumeSystemBannerContent(value: 0.625, range: 0.0...1.0, isEnabled: true)`.
 /// Each level is then read from macOS itself, as the line that says it changed doesn't always say to
@@ -164,6 +166,10 @@ final class LevelWatch {
     nonisolated static func shows(defaults: UserDefaults = .standard, atBench: Bool = ActivityBench.scene != nil) -> Bool {
         defaults.bool(forKey: Preferences.notchEnabled) && defaults.bool(forKey: Preferences.activityLevels) && !atBench
     }
+
+    /// Whether any notch is in sight to show them: with each hidden under a full-screen app, they're left
+    /// to macOS and its banner. Said by `NotchManager`, for the keys' own thread too.
+    nonisolated static let inSight = OSAllocatedUnfairLock(initialState: true)
 
     private func update() {
         if Self.shows() { launch() } else { end() }
@@ -218,23 +224,40 @@ final class LevelWatch {
         return nil
     }
 
+    /// A level macOS changed, with a banner of its own.
     private func took(_ line: (kind: LevelKind, value: Double?)) {
-        guard Self.shows(), let value = Self.read(line.kind) ?? line.value else {
+        guard Self.shows(), Self.inSight.withLock({ $0 }), let value = Self.read(line.kind) ?? line.value else {
             Self.log.notice("\(line.kind.rawValue, privacy: .public) changed: not read")
             return
         }
-        Self.log.notice("\(line.kind.rawValue, privacy: .public) at \(value, privacy: .public)")
-        LevelActivity.shared.changed(line.kind, to: value)
-        // Read again once the change has settled, should the first read have come before it.
+        // Said in one place only: where the banner can't be covered, it's there (the user, 2026-12-24).
+        guard BannerCover.shared.canCover else {
+            Self.log.notice("\(line.kind.rawValue, privacy: .public) at \(value, privacy: .public): left to its banner")
+            return
+        }
+        show(line.kind, at: value)
+    }
+
+    private func show(_ kind: LevelKind, at value: Double) {
+        Self.log.notice("\(kind.rawValue, privacy: .public) at \(value, privacy: .public)")
+        LevelActivity.shared.changed(kind, to: value)
+        // Read again once the change has settled, should the first read have come before it, or the level
+        // not have been taken. What an output rounds is no change.
         settle?.cancel()
-        settle = Task { [kind = line.kind] in
+        settle = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled, Activities.shared.alert?.kind == .level, LevelActivity.shared.shown.kind == kind,
-                let settled = Self.read(kind), settled != LevelActivity.shared.shown.value
+                let settled = Self.read(kind), abs(settled - LevelActivity.shared.shown.value) > 1.0 / 128
             else { return }
             Self.log.notice("\(kind.rawValue, privacy: .public) settled at \(settled, privacy: .public)")
             LevelActivity.shared.changed(kind, to: settled)
         }
+    }
+
+    /// A level Glance changed itself as its key was pressed (see `LevelChange`), which has no banner.
+    func changed(_ kind: LevelKind, to value: Double) {
+        guard Self.shows() else { return }
+        show(kind, at: value)
     }
 
     /// The brightness of a monitor Glance changed itself (see `MonitorBrightness`), of which Control
@@ -269,35 +292,17 @@ final class LevelWatch {
             return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &result) == noErr ? result : nil
         }
         if value(kAudioDevicePropertyMute, channel: kAudioObjectPropertyElementMain, UInt32(0)) == 1 { return 0 }
-        // The level macOS's own slider and keys set, across the channels.
-        let virtualMain: AudioObjectPropertySelector = 0x766D_7663  // 'vmvc'
-        if let level = value(virtualMain, channel: kAudioObjectPropertyElementMain, Float32(0)) { return Double(level) }
+        if let level = value(SoundOutput.mainLevel, channel: kAudioObjectPropertyElementMain, Float32(0)) { return Double(level) }
         if let level = value(kAudioDevicePropertyVolumeScalar, channel: kAudioObjectPropertyElementMain, Float32(0)) { return Double(level) }
         let channels = [1, 2].compactMap { value(kAudioDevicePropertyVolumeScalar, channel: $0, Float32(0)) }
         return channels.isEmpty ? nil : Double(channels.reduce(0, +)) / Double(channels.count)
     }
 
-    private typealias GetBrightness = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
-    nonisolated private static let getBrightness: GetBrightness? = {
-        guard let framework = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY),
-            let symbol = dlsym(framework, "DisplayServicesGetBrightness")
-        else { return nil }
-        return unsafeBitCast(symbol, to: GetBrightness.self)
-    }()
-
     /// The brightness of the display the keys change: the Mac's own, or the main display's.
     nonisolated static func displayBrightness() -> Double? {
-        guard let getBrightness else { return nil }
-        var count: UInt32 = 0
-        CGGetActiveDisplayList(0, nil, &count)
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        CGGetActiveDisplayList(count, &ids, &count)
         let main = CGMainDisplayID()
-        for id in ids.sorted(by: { (CGDisplayIsBuiltin($0) != 0 ? 0 : $0 == main ? 1 : 2) < (CGDisplayIsBuiltin($1) != 0 ? 0 : $1 == main ? 1 : 2) }) {
-            var brightness: Float = 0
-            if getBrightness(id, &brightness) == 0 { return Double(brightness) }
-        }
-        return nil
+        func place(_ display: CGDirectDisplayID) -> Int { CGDisplayIsBuiltin(display) != 0 ? 0 : display == main ? 1 : 2 }
+        return DisplayServices.displays().sorted { place($0) < place($1) }.lazy.compactMap(DisplayServices.brightness).first
     }
 
     private typealias BrightnessForKeyboard = @convention(c) (AnyObject, Selector, UInt64) -> Float

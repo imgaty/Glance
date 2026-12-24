@@ -143,6 +143,15 @@ final class Tray: ObservableObject {
         screenshots = query
     }
 
+    /// Spotlight answers for what Glance could see as it was asked, so it's asked again once Glance may
+    /// see more.
+    func lookAgain() {
+        guard let query = screenshots else { return }
+        query.stop()
+        screenshots = nil
+        followScreenshots()
+    }
+
     private func addScreenshot(at path: String) {
         let url = URL(fileURLWithPath: path)
         guard let bookmark = try? url.bookmarkData() else { return }
@@ -415,6 +424,12 @@ final class Tray: ObservableObject {
         items = []
         selection = []
         store()
+    }
+
+    /// What a made-up tray has in it, at some point of what a picture shows; nothing it keeps goes.
+    func picture(_ shown: [TrayItem]) {
+        selection = []
+        items = shown
     }
 
     /// What the tray kept for items no longer in it, as when Glance quit within a minute of one

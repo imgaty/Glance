@@ -27,6 +27,8 @@ final class NotchSwipes: @unchecked Sendable {
         case began
         /// How far since last told, as a share of a whole swipe, toward the page on the right.
         case moved(CGFloat)
+        /// The same, down.
+        case movedDown(CGFloat)
         /// Let go, flicked toward the page on the right, or the left, or not at all.
         case ended(flick: Bool?)
     }
@@ -39,10 +41,15 @@ final class NotchSwipes: @unchecked Sendable {
     private var regions: [ObjectIdentifier: CGRect] = [:]
     private var thread: Thread?
     private var tap: CFMachPort?
+    private var loop: CFRunLoop?
     /// On the tap's thread only: a swipe on the notch is under way, and how far it had come when
     /// last told.
     private var tracking = false
     private var progress = 0.0
+    /// Whose region the swipe under way began in.
+    private var owner: ObjectIdentifier?
+    /// Who takes swipes on their own region themselves, rather than the notches.
+    @MainActor private var takers: [ObjectIdentifier: (Motion) -> Void] = [:]
 
     private static let typeField = CGEventField(rawValue: 55)!
     private static let hidTypeField = CGEventField(rawValue: 110)!
@@ -54,18 +61,25 @@ final class NotchSwipes: @unchecked Sendable {
     private static let gestureType: Int64 = 29
     private static let dockType: Int64 = 30
     private static let dockSwipe: Int64 = 23
-    private static let horizontal: Int64 = 1
+    private static let horizontal: Int64 = 1, vertical: Int64 = 2
     private static let began: Int64 = 1, changed: Int64 = 2, ended: Int64 = 4, cancelled: Int64 = 8
     /// macOS 27 reports a swipe's direction the other way round from 26, and wants the Dock to see
     /// the end of every swipe.
     private static let isTwentySeven = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
 
-    /// Taps once Accessibility is allowed; asked again each time the notch opens, so allowing it
-    /// takes effect without a restart.
+    /// Taps once Accessibility is allowed; asked again as soon as it is (see `AccessibilityAccess`),
+    /// and each time the notch opens. Taken away and allowed again, the old tap stays off, so a new
+    /// one takes its place.
     @MainActor func start() {
+        guard AXIsProcessTrusted() else { return }
         lock.lock()
         defer { lock.unlock() }
-        guard thread == nil, AXIsProcessTrusted() else { return }
+        if let tap, !CGEvent.tapIsEnabled(tap: tap) {
+            CFMachPortInvalidate(tap)
+            if let loop { CFRunLoopStop(loop) }
+            (self.tap, loop, thread) = (nil, nil, nil)
+        }
+        guard thread == nil else { return }
         let thread = Thread { [self] in run() }
         thread.name = "Glance notch swipes"
         thread.qualityOfService = .userInteractive
@@ -74,7 +88,9 @@ final class NotchSwipes: @unchecked Sendable {
     }
 
     /// Where a notch takes swipes while it's open, in AppKit's screen points; nil once it closes.
-    @MainActor func set(_ zone: CGRect?, for owner: AnyObject) {
+    /// `take` hears the swipes that begin there, in place of `onSwipe`.
+    @MainActor func set(_ zone: CGRect?, for owner: AnyObject, take: ((Motion) -> Void)? = nil) {
+        takers[ObjectIdentifier(owner)] = zone == nil ? nil : take
         let height = NSScreen.screens.first?.frame.height ?? 0
         let region = zone.map { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height) }
         lock.lock()
@@ -95,18 +111,20 @@ final class NotchSwipes: @unchecked Sendable {
             lock.unlock()
             return
         }
-        lock.lock()
-        self.tap = tap
-        lock.unlock()
         CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
+        // Kept once it's on, so `start` never takes a new one for one turned off.
+        lock.lock()
+        self.tap = tap
+        loop = CFRunLoopGetCurrent()
+        lock.unlock()
         CFRunLoopRun()
     }
 
-    private func claims(_ point: CGPoint) -> Bool {
+    private func claimant(of point: CGPoint) -> ObjectIdentifier? {
         lock.lock()
         defer { lock.unlock() }
-        return regions.values.contains { $0.contains(point) }
+        return regions.first { $0.value.contains(point) }?.key
     }
 
     /// Whether a swipe goes toward the desktop, or page, on the right.
@@ -115,7 +133,13 @@ final class NotchSwipes: @unchecked Sendable {
     }
 
     private func tell(_ motion: Motion) {
-        DispatchQueue.main.async { MainActor.assumeIsolated { NotchSwipes.shared.onSwipe?(motion) } }
+        let owner = owner
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let swipes = NotchSwipes.shared
+                (owner.flatMap { swipes.takers[$0] } ?? swipes.onSwipe)?(motion)
+            }
+        }
     }
 
     fileprivate func handle(_ type: CGEventType, _ event: CGEvent) -> CGEvent? {
@@ -130,26 +154,30 @@ final class NotchSwipes: @unchecked Sendable {
         }
         let kind = event.getIntegerValueField(Self.typeField)
         if kind == Self.dockType, event.getIntegerValueField(Self.hidTypeField) == Self.dockSwipe,
-            event.getIntegerValueField(Self.motionField) == Self.horizontal
+            case let motion = event.getIntegerValueField(Self.motionField), motion == Self.horizontal || motion == Self.vertical
         {
+            let sideways = motion == Self.horizontal
             switch event.getIntegerValueField(Self.phaseField) {
             case Self.began:
                 // Decided once, where the swipe starts: on the open notch, it's the notch's.
-                tracking = CGEvent(source: nil).map { claims($0.location) } ?? false
+                owner = CGEvent(source: nil).flatMap { claimant(of: $0.location) }
+                tracking = owner != nil
                 progress = 0
                 if tracking { tell(.began) }
-                // Anywhere else, it's about to slide the desktops.
-                if !tracking { DispatchQueue.main.async { MainActor.assumeIsolated { NotchSpace.mayStartSwitching(surely: true) } } }
+                // Anywhere else, sideways, it's about to slide the desktops.
+                if !tracking, sideways { DispatchQueue.main.async { MainActor.assumeIsolated { NotchSpace.mayStartSwitching(surely: true) } } }
                 return tracking ? nil : event
             case Self.changed where tracking:
                 let now = event.getDoubleValueField(Self.progressField)
                 let moved = now - progress
                 progress = now
-                if moved != 0 { tell(.moved(CGFloat(Self.isRight(moved) ? abs(moved) : -abs(moved)))) }
+                // Up has the sign of right.
+                let toward = CGFloat(Self.isRight(moved) ? abs(moved) : -abs(moved))
+                if moved != 0 { tell(sideways ? .moved(toward) : .movedDown(-toward)) }
                 return nil
             case Self.ended where tracking:
                 let velocity = event.getDoubleValueField(Self.velocityXField)
-                tell(.ended(flick: velocity == 0 ? nil : Self.isRight(velocity)))
+                tell(.ended(flick: velocity == 0 || !sideways ? nil : Self.isRight(velocity)))
                 tracking = false
                 guard Self.isTwentySeven else { return nil }
                 // Its end, made still, so the Dock closes the swipe without moving anywhere.

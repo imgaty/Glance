@@ -92,12 +92,32 @@ enum MusicApps {
         return url.pathExtension != "app" || url.path.contains(".app/Contents/")
     }
 
+    /// An app that opens web links, or a helper playing for one (see `isHelper`).
+    static func isBrowser(_ app: String?) -> Bool {
+        guard let app else { return false }
+        if isHelper(app) { return true }
+        if browsers == nil {
+            let links = NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://www.apple.com")!)
+            browsers = Set(links.compactMap { Bundle(url: $0)?.bundleIdentifier })
+        }
+        return browsers?.contains(app) ?? false
+    }
+
+    /// Read once: the apps that open web links.
+    nonisolated(unsafe) private static var browsers: Set<String>?
+
     private static func list(_ key: String) -> [String] {
         (defaults.string(forKey: key) ?? "").split(separator: ",").map(String.init)
     }
 
     /// On unless turned off, even before the app's defaults are registered.
     static var showsNewApps: Bool { defaults.object(forKey: Preferences.musicShowsNewApps) as? Bool ?? true }
+
+    /// One of macOS's own that hasn't played yet, for the picture of an app that starts to.
+    static var unseen: String {
+        let apps = ["com.apple.podcasts", "com.apple.TV", "com.apple.QuickTimePlayerX"], known = seen
+        return apps.first { !known.contains($0) } ?? apps[0]
+    }
 
     /// Changes whenever the choice of apps does.
     static var signature: String { hidden.sorted().joined(separator: ",") }
@@ -167,6 +187,8 @@ enum PlayerScripting {
     static let djAddress = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq"
 
     private static let queue = DispatchQueue(label: "Glance.PlayerScripting")
+    /// macOS answers for the app, rather than asking the user, where Glance isn't allowed yet.
+    static let quietly = NSAppleEventDescriptor.SendOptions(rawValue: UInt(kAEDoNotPromptForUserConsent))
 
     /// `dj` is whether the DJ chooses the music, where that's known some other way: Spotify 1.3.8
     /// says shuffle isn't offered on an album too, since its scripting gives `shuffling enabled`
@@ -225,19 +247,20 @@ enum PlayerScripting {
         return await withCheckedContinuation { continuation in
             queue.async {
                 guard isRunning(music) else { return continuation.resume(returning: nil) }
-                continuation.resume(returning: answer(to: event(kAEGetData, rawData, of: first(trackCover, of: playingTrack), for: music))?.data)
+                continuation.resume(returning: answer(to: event(kAEGetData, rawData, of: first(trackCover, of: playingTrack), for: music), asking: false)?.data)
             }
         }
     }
 
     /// Asks Music or Spotify, off the main thread and one request at a time, only while it's running:
     /// sent to its process, an event never opens it. The answer, or nil if it couldn't do it (see
-    /// `PlayerEvents`).
+    /// `PlayerEvents`). Only what was clicked may have macOS ask for permission: what Glance reads by
+    /// itself never does, as at its first launch, before the welcome tour could say why.
     static func ask(_ request: PlayerRequest, of app: String) async -> String? {
         await withCheckedContinuation { continuation in
             queue.async {
                 guard isRunning(app) else { return continuation.resume(returning: nil) }
-                continuation.resume(returning: PlayerEvents(app: app, send: answer).answer(to: request))
+                continuation.resume(returning: PlayerEvents(app: app) { answer(to: $0, asking: request.isClicked) }.answer(to: request))
             }
         }
     }
@@ -245,8 +268,8 @@ enum PlayerScripting {
     /// Sends an event and waits for its answer, as long as a script does: Music takes seconds to look
     /// through a big library or to save a song. What it answers, or null when that's nothing; nil if it
     /// couldn't do it.
-    private static func answer(to event: NSAppleEventDescriptor) -> NSAppleEventDescriptor? {
-        guard let reply = try? event.sendEvent(options: [.waitForReply, .canInteract], timeout: 120),
+    private static func answer(to event: NSAppleEventDescriptor, asking: Bool) -> NSAppleEventDescriptor? {
+        guard let reply = try? event.sendEvent(options: asking ? [.waitForReply, .canInteract] : [.waitForReply, quietly], timeout: 120),
             (reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value ?? 0) == 0
         else { return nil }
         return reply.paramDescriptor(forKeyword: keyDirectObject) ?? .null()
@@ -273,7 +296,7 @@ enum PlayerScripting {
         await withCheckedContinuation { continuation in
             volumeQueue.async {
                 guard isRunning(app) else { return continuation.resume(returning: false) }
-                let reply = try? volumeEvent(volume, for: app).sendEvent(options: [.waitForReply], timeout: 2)
+                let reply = try? volumeEvent(volume, for: app).sendEvent(options: [.waitForReply, quietly], timeout: 2)
                 continuation.resume(returning: reply != nil && reply?.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil)
             }
         }
@@ -287,7 +310,7 @@ enum PlayerScripting {
         await withCheckedContinuation { continuation in
             volumeQueue.async {
                 guard isRunning(app) else { return continuation.resume(returning: nil) }
-                let reply = try? volumeEvent(nil, for: app).sendEvent(options: [.waitForReply], timeout: 2)
+                let reply = try? volumeEvent(nil, for: app).sendEvent(options: [.waitForReply, quietly], timeout: 2)
                 guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil,
                     let value = reply.paramDescriptor(forKeyword: keyDirectObject)
                 else { return continuation.resume(returning: nil) }
@@ -306,7 +329,7 @@ enum PlayerScripting {
             positionQueue.async {
                 guard isRunning(app) else { return continuation.resume(returning: nil) }
                 let asked = Date.now
-                let reply = try? positionEvent(for: app).sendEvent(options: [.waitForReply], timeout: 2)
+                let reply = try? positionEvent(for: app).sendEvent(options: [.waitForReply, quietly], timeout: 2)
                 let took = Date.now.timeIntervalSince(asked)
                 guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil,
                     let value = reply.paramDescriptor(forKeyword: keyDirectObject)?.coerce(toDescriptorType: DescType(typeIEEE64BitFloatingPoint))
@@ -327,7 +350,6 @@ enum PlayerScripting {
         await withCheckedContinuation { continuation in
             libraryQueue.async {
                 func ask(_ question: NSAppleEventDescriptor) -> NSAppleEventDescriptor? {
-                    let quietly = NSAppleEventDescriptor.SendOptions(rawValue: UInt(kAEDoNotPromptForUserConsent))
                     let reply = try? question.sendEvent(options: [.waitForReply, quietly], timeout: 2)
                     guard let reply, reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber)) == nil else { return nil }
                     return reply.paramDescriptor(forKeyword: keyDirectObject)

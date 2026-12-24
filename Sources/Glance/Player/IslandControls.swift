@@ -10,13 +10,10 @@ import SwiftUI
 
 /// A borderless symbol button. Every one has the same contact area.
 struct IslandButton: View {
-    let symbol: String
+    /// Its symbol, how far a variable one is drawn, and whether it's struck through: the slash draws
+    /// across, and back, as it changes.
+    let look: ControlLook
     let size: CGFloat
-    /// A variable symbol keeps its full canvas while its layers draw to the new value.
-    var symbolValue: Double? = nil
-    var color: Color = .white
-    /// Struck through, for an option that's off; the slash draws across, and back, as it changes.
-    var slashed = false
     /// Counts saves: each new value plays the save effect once.
     var burst = 0
     /// Only the side currently assigned Favorite plays the shared save count.
@@ -26,13 +23,7 @@ struct IslandButton: View {
     /// what it does.
     var label: String? = nil
     var value: String? = nil
-    /// For a button that opens a menu: what a pointer's press does as it goes down, as a pull-down
-    /// menu's button opens it; the same click going up then does nothing more. The keys and
-    /// VoiceOver still use `action`.
-    var onPress: (() -> Void)? = nil
-    /// Lit as when pressed while the menu it opened is open, as the Dock dims an icon while its
-    /// menu shows.
-    var held = false
+    /// As every other button in the player, Sound's included, it acts as the click comes up.
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -40,16 +31,10 @@ struct IslandButton: View {
         let glyph = size, glowColor = burstColor
         let drawBurst = burstEnabled, scaleBurst = burstEnabled && !reduceMotion
         Button {
-            if onPress != nil, PressedClick.releasesHandled() { return }
             action()
         } label: {
-            VariableControlSymbol(symbol: symbol, value: symbolValue ?? 1)
-                .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(color)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: symbol)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: symbolValue)
-                .modifier(Slashed(progress: slashed ? 1 : 0, color: color, weight: size * 0.075))
-                .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.9), value: slashed)
+            ControlGlyph(look: look, size: size)
+                .foregroundStyle(.white)
                 // Saving: the star swells once, slowly and smoothly, with a soft glow in the accent
                 // color behind it, then settles back with no overshoot. With Reduce Motion on, only
                 // the glow.
@@ -76,7 +61,7 @@ struct IslandButton: View {
                     }
                 }
         }
-        .buttonStyle(IslandPress(held: held, onPress: PressedClick.handling(onPress)))
+        .buttonStyle(IslandPress(transport: true))
         .notchControl()
         .modifier(SpokenAs(label: label, value: value))
     }
@@ -95,8 +80,12 @@ struct VariableControlSymbol: View, Animatable {
 
     var body: some View {
         Image(systemName: symbol, variableValue: value)
+            // Apple's own two tones, or one, filled in, whose part gets its tone from `SecondTone`.
+            .symbolRenderingMode(ControlPart(symbol) == nil ? .hierarchical : .palette)
+            .foregroundStyle(.primary, .primary, .primary)
             .symbolVariableValueMode(.draw)
             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.magic(fallback: .replace)))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: symbol)
     }
 }
 
@@ -115,10 +104,9 @@ struct SpokenAs: ViewModifier {
 }
 
 /// A slash across a symbol, from its top left toward its bottom right, as far as `progress` says,
-/// with a gap cut along it, as SF Symbols' slashed symbols have.
-private struct Slashed: ViewModifier, Animatable {
+/// with a gap cut along it, as SF Symbols' slashed symbols have, in the symbol's own color.
+struct Slashed: ViewModifier, Animatable {
     var progress: CGFloat
-    let color: Color
     let weight: CGFloat
 
     var animatableData: CGFloat {
@@ -130,7 +118,8 @@ private struct Slashed: ViewModifier, Animatable {
         content
             .mask {
                 ZStack {
-                    Rectangle()
+                    // Past the symbol's own frame: the one it replaces can be wider.
+                    Rectangle().padding(-20 * weight)
                     SlashLine(progress: progress)
                         .stroke(style: StrokeStyle(lineWidth: weight * 2.8, lineCap: .round))
                         .blendMode(.destinationOut)
@@ -139,7 +128,7 @@ private struct Slashed: ViewModifier, Animatable {
             }
             .overlay {
                 SlashLine(progress: progress)
-                    .stroke(color, style: StrokeStyle(lineWidth: weight, lineCap: .round))
+                    .stroke(.foreground, style: StrokeStyle(lineWidth: weight, lineCap: .round))
             }
     }
 }
@@ -171,19 +160,20 @@ struct IslandPress: ButtonStyle {
     var highlight = true
     /// nil keeps the label's own size, for the app badge.
     var contactSize: CGFloat? = NowPlayingView.hitbox
-    /// Lit as when pressed, without shrinking, while what it opened is open.
-    var held = false
-    /// Pressed as the buttons in macOS's own Now Playing activity are, for play, pause and skip.
+    /// Pressed as the buttons in macOS's own Now Playing activity are: all five of the player's.
     var transport = false
     /// Called as a press goes down.
     var onPress: (() -> Void)? = nil
+    /// Called as a press goes down, true, and comes up, false.
+    var onPressChange: ((Bool) -> Void)? = nil
 
     func makeBody(configuration: Configuration) -> some View {
         IslandPressBody(
-            label: configuration.label, pressed: configuration.isPressed, highlight: highlight, contactSize: contactSize, held: held, transport: transport
+            label: configuration.label, pressed: configuration.isPressed, highlight: highlight, contactSize: contactSize, transport: transport
         )
         .onChange(of: configuration.isPressed) { _, down in
             if down { onPress?() }
+            onPressChange?(down)
         }
     }
 }
@@ -226,15 +216,15 @@ private struct IslandPressBody<Label: View>: View {
     let pressed: Bool
     let highlight: Bool
     let contactSize: CGFloat?
-    let held: Bool
     let transport: Bool
     @State private var hovered = false
     @State private var pointed = false
     @Environment(\.demoPointer) private var demoPointer
+    @Environment(\.demoPressing) private var demoPressing
 
     var body: some View {
         IslandPressFeedback(
-            label: label, pressed: pressed, hovered: hovered || pointed, highlight: highlight, contactSize: contactSize, held: held,
+            label: label, pressed: pressed || pointed && demoPressing, hovered: hovered || pointed, highlight: highlight, contactSize: contactSize,
             transport: transport
         )
         .onHover { hovered = $0 }
@@ -244,10 +234,12 @@ private struct IslandPressBody<Label: View>: View {
 
 /// How a button in macOS's own Now Playing activity answers a press, read from its code: the glyph
 /// shrinks to 0.8 as a faint circle closes in around it from 1.75 times its size to 1.5, evenly in
-/// 0.2 seconds; let go, both spring back without bouncing and the circle fades as it spreads.
+/// 0.2 seconds; let go, both spring back without bouncing and the circle fades as it spreads. One
+/// that can't be used shows at half strength.
 enum TransportPress {
     static let size: CGFloat = 0.8
     static let light = 0.1
+    static let disabled = 0.5
     /// The circle let go, as a share of itself pressed, which is the button's contact area.
     static let spread: CGFloat = 1.75 / 1.5
 
@@ -264,19 +256,19 @@ struct IslandPressFeedback<Label: View>: View {
     let hovered: Bool
     var highlight = true
     var contactSize: CGFloat? = NowPlayingView.hitbox
-    /// Lit as when pressed, without shrinking.
-    var held = false
     var transport = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let down = enabled && pressed
-        let over = enabled && hovered
-        let lit = !transport && (down || (enabled && held))
+        // No button in macOS's own Now Playing activity answers the pointer passing over it.
+        let over = enabled && hovered && !transport
+        let lit = down && !transport
         label
             .scaleEffect(down && !reduceMotion ? (transport ? TransportPress.size : 0.85) : 1)
             .opacity(down && !highlight ? 0.75 : 1)
+            .opacity(transport && !enabled ? TransportPress.disabled : 1)
             .animation(reduceMotion ? nil : transport ? TransportPress.motion(down: down) : NotchMotion.spring(response: 0.3, dampingFraction: 0.7), value: down)
             .frame(width: contactSize, height: contactSize)
             .background {
@@ -308,48 +300,33 @@ struct BarPart: Shape {
     }
 }
 
-/// A progress bar you can drag to seek. It thickens a little under the pointer.
+/// The player's progress bar, as macOS's own Now Playing activity draws it: a 10 point capsule, the
+/// played part in secondary text's gray over the rest in quaternary's, lit to primary's while held. It
+/// never answers the pointer passing over it. It's dragged by its whole row (see `TimelineDrag`).
 struct Scrubber: View {
     let fraction: Double
+    /// The played part's color, and the rest's.
     let color: Color
+    var rest = Color.white.opacity(TimelineLook.rest)
     /// Where the song is, in words, and how far one step of VoiceOver's adjusting moves it.
     var spoken = ""
     var step = 0.05
-    let onScrub: (Double) -> Void
     let onCommit: (Double) -> Void
-    @State private var hovering = false
-    @Environment(\.demoPointer) private var demoPointer
 
     var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let clamp = { (x: CGFloat) in Double(min(max(x / max(width, 1), 0), 1)) }
-            let pointed = proxy.frame(in: .named(NotchView.bodySpace)).holds(demoPointer)
-            // One bar, its played part and the rest side by side within its shape, rather than a second
-            // bar laid over the first: the played part ends in a straight edge, however short, and the
-            // gray never shows through it.
-            // Drawn as shapes, not laid out, so the played part's end moves by fractions of a pixel,
-            // where a frame's width is rounded to whole ones.
-            let played = min(max(fraction, 0), 1)
-            ZStack {
-                BarPart(from: 0, to: played).fill(color)
-                BarPart(from: played, to: 1).fill(.white.opacity(0.2))
-            }
-            .frame(height: 6)
-            .clipShape(Capsule())
-            // Thickened as a whole rather than laid out again, so it grows evenly.
-            .scaleEffect(x: 1, y: hovering || pointed ? 1.35 : 1)
-            .animation(.easeOut(duration: 0.18), value: pointed)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { onScrub(clamp($0.location.x)) }
-                    .onEnded { onCommit(clamp($0.location.x)) })
+        // One bar, its played part and the rest side by side within its shape, rather than a second bar
+        // laid over the first: the played part ends in a straight edge, however short, and the gray
+        // never shows through it.
+        // Drawn as shapes, not laid out, so the played part's end moves by fractions of a pixel, where
+        // a frame's width is rounded to whole ones.
+        let played = min(max(fraction, 0), 1)
+        ZStack {
+            BarPart(from: 0, to: played).fill(color)
+            BarPart(from: played, to: 1).fill(rest)
         }
-        .animation(.easeOut(duration: 0.18), value: hovering)
-        .onHover { hovering = $0 }
-        .notchControl()
+        .frame(height: TimelineLook.thickness)
+        .clipShape(Capsule())
+        .frame(maxHeight: .infinity)
         // To VoiceOver, a slider, said as one: where the song is, and a step back or ahead. Drawn its
         // own way, with only an adjustable action, it had no role, and VoiceOver didn't say it moves.
         .accessibilityRepresentation {
@@ -359,5 +336,95 @@ struct Scrubber: View {
             .accessibilityValue(spoken)
             .disabled(step <= 0)
         }
+    }
+}
+
+/// The player's timeline in macOS's own Now Playing activity (NowPlayingUI's TimelineControl in its
+/// nowPlayingActivity style), read from its code and drawn for real beside Glance's.
+enum TimelineLook {
+    static let thickness: CGFloat = 10
+    /// Between the times and the bar, each time as wide as its own digits.
+    static let besideBar: CGFloat = 8
+    /// On its dark glass: secondary text for the played part and the times, primary while held, and
+    /// quaternary for the rest of the bar (140, 216 and 25 on black).
+    static let played = 0.549
+    static let held = 0.847
+    static let rest = 0.098
+    /// Lighting up when pressed, and going back when let go.
+    static let lightUp = Animation.spring(Spring(mass: 1, stiffness: 288, damping: 26.5))
+    static let lightDown = Animation.spring(Spring(mass: 2, stiffness: 500, damping: 40))
+}
+
+/// How the timeline stretches when dragged past either end: by at most 4% of its width, held back the
+/// further it goes (a resistance of 2 for each whole width dragged), and 20% thinner at the most, from
+/// the end it's dragged away from. Let go, it springs back.
+enum TimelineStretch {
+    static let most = 0.04
+    static let resistance = 2.0
+    static let thinning = 0.2
+    static let back = Animation.spring(response: 0.4, dampingFraction: 0.8)
+
+    /// Where a drag has taken the bar, as a fraction of it, with any part past an end held back.
+    static func held(_ reached: Double) -> Double {
+        if reached < 0 { return -most * (1 - 1 / (-reached * resistance + 1)) }
+        if reached > 1 { return 1 + most * (1 - 1 / ((reached - 1) * resistance + 1)) }
+        return reached
+    }
+
+    /// The row's width and height for a place returned by `held`: as much wider as it's past the end.
+    static func scale(_ place: Double) -> CGSize {
+        let past = place < 0 ? -place : max(place - 1, 0)
+        return CGSize(width: 1 + past, height: 1 - thinning * past / most)
+    }
+}
+
+/// Dragging the timeline as macOS's own Now Playing activity is dragged: anywhere on its row, the
+/// times included. Pressing lights it and moves nothing; then the song moves by as much of its length
+/// as the pointer moves of the row's whole width, and seeks only when let go. Past either end the row
+/// stretches (see `TimelineStretch`).
+struct TimelineDrag: ViewModifier {
+    /// Where the song is now, as a fraction of it.
+    let now: () -> Double
+    let enabled: Bool
+    /// Where it's dragged to while held, as a fraction of the song, and nil once it's let go: pressed
+    /// and let go, it lights up and goes back on the activity's springs.
+    let onScrub: (Double?) -> Void
+    /// Let go after a drag: where to seek to. Only pressed, it seeks nowhere.
+    let onSeek: (Double) -> Void
+    @State private var width: CGFloat = 1
+    @State private var start: Double?
+    @State private var place = 0.5
+
+    func body(content: Content) -> some View {
+        let scale = TimelineStretch.scale(place)
+        content
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = max($0, 1) }
+            .scaleEffect(x: scale.width, y: scale.height, anchor: place >= 1 ? .leading : .trailing)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        guard enabled else { return }
+                        let pressed = start == nil
+                        let from = start ?? now()
+                        start = from
+                        let reached = from + drag.translation.width / width
+                        place = TimelineStretch.held(reached)
+                        let fraction = min(max(reached, 0), 1)
+                        if pressed {
+                            withAnimation(TimelineLook.lightUp) { onScrub(fraction) }
+                        } else {
+                            onScrub(fraction)
+                        }
+                    }
+                    .onEnded { drag in
+                        guard let from = start else { return }
+                        start = nil
+                        withAnimation(TimelineStretch.back) { place = min(max(place, 0), 1) }
+                        if drag.translation.width != 0 {
+                            onSeek(min(max(from + drag.translation.width / width, 0), 1))
+                        }
+                        withAnimation(TimelineLook.lightDown) { onScrub(nil) }
+                    })
     }
 }

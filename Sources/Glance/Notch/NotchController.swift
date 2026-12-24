@@ -78,6 +78,11 @@ final class NotchController {
     }
     let model: NotchModel
     private let nowPlaying: NowPlaying
+    /// The welcome tour's own (see `NotchManager.tour`): it shows only the tour's song, whatever else is going
+    /// on, and stays open until it's swiped closed or the tour closes it.
+    let touring: Bool
+    /// Told each gesture made on it, for the tour that teaches them.
+    var made: ((NotchGesture) -> Void)?
     private let panel: NotchPanel
     private let eventView = NotchEventView()
     private var tornDown = false
@@ -89,7 +94,7 @@ final class NotchController {
     private let touchView = NotchEventView()
     private var touchWatch: AnyCancellable?
     private var activationWatch: AnyCancellable?
-    private let centerX: CGFloat
+    let centerX: CGFloat
     private let topY: CGFloat
 
     private var openTask: Task<Void, Never>?
@@ -108,6 +113,12 @@ final class NotchController {
     /// swipe goes.
     private var across: CGFloat = 0
     private var pullFired = false
+    /// The button held on the notch itself: where it was when last told, and once it's gone far
+    /// enough to be a drag rather than a click, how fast it's going across.
+    private var dragFrom: CGPoint?
+    private var dragging = false
+    private var dragSpeed: CGFloat = 0
+    private var dragTold = Date.distantPast
     /// Music's wings were swiped away, until the next song or until it plays again.
     private var musicDismissed = false
     private var playingWatch: AnyCancellable?
@@ -184,6 +195,9 @@ final class NotchController {
         /// Siri, asked from one of its menus, is looking at it: it stays open while Siri's panel is
         /// up, and a click on that panel isn't outside it (see `SiriPanel`).
         case siri
+        /// The welcome tour's lesson is going on in it: neither the pointer leaving nor a click
+        /// anywhere else closes it.
+        case tour
     }
 
     private var holds: Set<Hold> = []
@@ -328,7 +342,7 @@ final class NotchController {
     }
 
     /// Returns nil for an external display unless `onExternal` is set; the Mac's own always has one.
-    init?(screen: NSScreen, onExternal: Bool, nowPlaying: NowPlaying) {
+    init?(screen: NSScreen, onExternal: Bool, nowPlaying: NowPlaying, touring: Bool = false) {
         let frame = screen.frame
         let resting = Self.resting(on: screen)
         guard screen.isBuiltIn || onExternal else { return nil }
@@ -337,6 +351,7 @@ final class NotchController {
         self.screen = screen
         displayConfiguration = Self.configuration(on: screen)
         self.nowPlaying = nowPlaying
+        self.touring = touring
         topY = frame.maxY
         // Open, the player fills the notch; its artwork sits up beside the camera.
         model = NotchModel(closedSize: closedSize, layout: PlayerLayout.current, hasCamera: resting.camera)
@@ -382,6 +397,7 @@ final class NotchController {
         }
         for view in [eventView, touchView] {
             view.onMouseDown = { [weak self] p in self?.press(at: p) }
+            view.onMouseDragged = { [weak self] p in self?.dragged(to: p) }
             view.onMouseUp = { [weak self] p in self?.release(at: p) }
             view.onScroll = { [weak self] event in self?.scrolled(event) }
             view.onMouseMoved = { [weak self] move in self?.pointerMoved(to: NSEvent.mouseLocation, move: move) }
@@ -695,6 +711,60 @@ final class NotchController {
         placeTouchTarget()
     }
 
+    /// In place at once, at rest, where the notch before it was or the tour's card has just gone up to,
+    /// then out to what it shows.
+    func land() {
+        entryTask?.cancel()
+        model.entering = true
+        model.vanish = 0
+        panel.alphaValue = 1
+        panel.orderFrontRegardless()
+        entryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(90))
+            guard let self, !Task.isCancelled else { return }
+            let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            withAnimation(reduced ? nil : NotchMotion.arriveWide) { self.model.entering = false }
+            self.placeTouchTarget()
+        }
+    }
+
+    // MARK: The welcome tour
+
+    /// Opened, or turned to a page, for a lesson.
+    func open(forLesson page: NotchPage) {
+        model.state == .open ? turn(to: page) : open(on: page)
+    }
+
+    /// Closed again, with the pointer on it or not.
+    func closeAfterLesson() {
+        if model.state == .open { close(holdUntilExit: true) }
+    }
+
+    /// Whether a point is on it, open or closed.
+    func covers(_ p: CGPoint) -> Bool { interactiveZone.contains(p) }
+
+    /// For the tour's Live Activities, made up: its song leaves the notch to them, their buttons do nothing,
+    /// and it opens and closes as it will after the tour.
+    var rehearses: Bool {
+        get { model.rehearses }
+        set {
+            guard newValue != model.rehearses else { return }
+            model.rehearses = newValue
+            popTask?.cancel()
+            showActivity(nowPlaying.isPlaying, immediately: true)
+        }
+    }
+
+    /// A little hop, to be noticed.
+    func hop() {
+        if model.state == .closed { model.settleArrival(from: model.openSize.height, at: .now) }
+    }
+
+    /// Folds back to rest, for another to take its place.
+    func fold() {
+        withAnimation(NotchMotion.fold) { model.entering = true }
+    }
+
     /// Taken off screen: softly, or, as the notch is turned off, into the camera housing on a display
     /// that has one, or up into the top edge on one that doesn't.
     func tearDown(collapsing: Bool = false) {
@@ -766,11 +836,12 @@ final class NotchController {
             if !reduced && !self.model.hasCamera {
                 try? await Task.sleep(for: .milliseconds(60))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.26)) { self.model.vanish = 0 }
-                try? await Task.sleep(for: .milliseconds(280))
+                withAnimation(NotchMotion.arrive) { self.model.vanish = 0 }
+                // Out to what it shows as it lands, while it still springs back from its stretch.
+                try? await Task.sleep(for: .milliseconds(200))
             }
             guard !Task.isCancelled else { return }
-            withAnimation(reduced ? nil : IslandMotion.open) { self.model.entering = false }
+            withAnimation(reduced ? nil : NotchMotion.arriveWide) { self.model.entering = false }
             self.placeTouchTarget()
         }
     }
@@ -826,9 +897,8 @@ final class NotchController {
     private func showActivity(_ playing: Bool, immediately: Bool = false) {
         let immediately = immediately || (!playing && musicSourceQuit)
         activityTask?.cancel()
-        let shown =
-            playing && UserDefaults.standard.bool(forKey: Preferences.liveActivity) && LiveActivityPlace.allows(Preferences.liveActivity)
-            && !musicDismissed
+        let wanted = touring ? !rehearses : UserDefaults.standard.bool(forKey: Preferences.liveActivity) && LiveActivityPlace.allows(Preferences.liveActivity)
+        let shown = playing && wanted && !musicDismissed
         activityTask = Task { [weak self] in
             guard !Task.isCancelled else { return }
             // A pause folds it away after a moment; turning it off in Settings, at once.
@@ -864,7 +934,9 @@ final class NotchController {
 
     /// Announcements use the same housing midpoint as activity opens and switches. Their data is
     /// set immediately; the shared transition chooses when the new presentation becomes visible.
-    private func show(_ alert: NotchAlert?) {
+    private func show(_ new: NotchAlert?) {
+        let alert = touring && new?.kind.showsInTour == false ? nil : new
+        if touring, alert == nil, model.alert == nil { return }
         // The one showing, changed: in place, its wings sliding to what it now says.
         if let alert, let shown = model.alert, shown.id == alert.id {
             withAnimation(IslandMotion.resize) {
@@ -880,9 +952,7 @@ final class NotchController {
             close(holdUntilExit: true)
         }
         if model.state == .peek, alert != nil { openTask?.cancel() }
-        let straight = handsOverStraight(from: model.alert, to: alert)
-        if straight, alert != nil { model.coverBubble() }
-        model.changeActivityPresentation(opensDirectly: straight) {
+        model.changeActivityPresentation(opensDirectly: handsOverStraight(from: model.alert, to: alert)) {
             model.switching = false
             if alert != nil { model.pop = false }
             model.alert = alert
@@ -941,12 +1011,13 @@ final class NotchController {
     /// An announcement that goes on from the activity the notch shows grows straight out of it, as
     /// opening an activity does, and once answered goes straight back to it, rather than folding to
     /// the housing first (the user, 2026-12-14: "most live activities expand straight away, but
-    /// some collapse the leading and trailing parts before expanding"). Between anything else it
-    /// passes through the housing, as the island's activities hand over.
+    /// some collapse the leading and trailing parts before expanding"). With another activity detached
+    /// beside it, or between anything else, it passes through the housing first, as opening does (see
+    /// `NotchModel.opensStraight`).
     private func handsOverStraight(from old: NotchAlert?, to new: NotchAlert?) -> Bool {
         guard model.state != .open, !model.collapsed, !model.entering else { return false }
         if let new {
-            guard old == nil, let own = Self.activity(of: new.kind) else { return false }
+            guard old == nil, model.second == nil, let own = Self.activity(of: new.kind) else { return false }
             if model.activities.first == own { return true }
             return own == .timer && model.activities.first == nil && Date.now.timeIntervalSince(timerLeftNotch) < 0.5
         }
@@ -957,6 +1028,7 @@ final class NotchController {
     /// The timer or the stopwatch started, paused or ended: its wings come, or go. Opened to it,
     /// ended, cancelled or reset, the notch closes, for what it's done to show.
     private func show(timer: NotchTimer.State?, stopwatch: Stopwatch?) {
+        guard !touring else { return }
         if timer == nil, model.timer != nil, model.activities.first == .timer { timerLeftNotch = .now }
         let ending = (timer == nil && model.timer != nil) || (stopwatch == nil && model.stopwatch != nil)
         model.changeActivityPresentation(animation: ending ? IslandMotion.fold : IslandMotion.open) {
@@ -976,6 +1048,7 @@ final class NotchController {
     /// go. Opened to it as it goes, the notch closes. One asking to be accepted opens the notch by
     /// itself, to Decline and Accept, until it's answered.
     private func show(airdrop transfer: AirDropShown?) {
+        guard !touring else { return }
         let wasAsking = model.airdrop?.asking == true, was = model.airdrop?.id
         defer {
             let asking = model.airdrop?.asking == true
@@ -998,6 +1071,7 @@ final class NotchController {
     }
 
     private func show(recognition state: MusicRecognitionActivity.State, identity: UUID?) {
+        guard !touring else { return }
         let shown = state == .idle ? nil : state
         let wasPresent = model.recognition != nil
         // No song found, the microphone off or recognition not working opens the notch by itself to
@@ -1062,6 +1136,7 @@ final class NotchController {
     /// A shortcut started, went on or ended: its wings come, change or go. One that couldn't finish
     /// opens the notch by itself to say so, until it's done (the user, 2026-12-14).
     private func show(shortcut shown: ShortcutShown?) {
+        guard !touring else { return }
         let wasFailed = model.shortcut?.run.state == .failed, was = model.shortcut?.run.id
         defer {
             let failed = shown?.run.state == .failed
@@ -1084,6 +1159,7 @@ final class NotchController {
     }
 
     private func show(alarm shown: AlarmShown?) {
+        guard !touring else { return }
         if shown?.alarm.id == model.alarm?.alarm.id {
             model.alarm = shown
         } else {
@@ -1101,6 +1177,7 @@ final class NotchController {
     /// live activity with a closed view does (the user, 2026-11-28). Saved, or not, it opens by itself
     /// to say so, as an alert does (the user, 2026-12-14: "bring attention to the user").
     private func show(screen started: ScreenRecording?, memo: VoiceMemo?) {
+        guard !touring else { return }
         let was = model.screenRecording
         defer {
             if started == nil, was != nil {
@@ -1151,6 +1228,7 @@ final class NotchController {
 
     /// Another app started or stopped sharing the screen: its wings come or go.
     private func show(sharing: ScreenSharing?) {
+        guard !touring else { return }
         model.changeActivityPresentation(animation: sharing == nil ? IslandMotion.fold : IslandMotion.open) {
             if (sharing == nil) != (model.screenSharing == nil) { model.dismissed.remove(.screenSharing) }
             model.screenSharing = sharing
@@ -1193,7 +1271,6 @@ final class NotchController {
             withTransaction(still) {
                 model.switching = false
                 model.openedFromBubble = model.detached == activity
-                model.bubbleReach = 0
                 model.bubbleHovered = false
                 model.expanded = activity == .music ? nil : activity
                 model.page = .player
@@ -1229,6 +1306,7 @@ final class NotchController {
 
     /// A call came in, connected or ended: its wings come, change, or go.
     private func show(call: CallShown?) {
+        guard !touring else { return }
         model.changeActivityPresentation(animation: call == nil ? IslandMotion.fold : IslandMotion.open) {
             if call?.isConnected != model.call?.isConnected || call == nil { model.dismissed.remove(.call) }
             model.call = call
@@ -1285,7 +1363,7 @@ final class NotchController {
     /// `NotchModel.announcedFirst`).
     private func announceTrack() {
         let defaults = UserDefaults.standard
-        guard Date.now.timeIntervalSince(createdAt) > 2, defaults.bool(forKey: Preferences.liveActivity),
+        guard Date.now.timeIntervalSince(createdAt) > 2, !rehearses, defaults.bool(forKey: Preferences.liveActivity),
             defaults.bool(forKey: Preferences.musicTrackPop), LiveActivityPlace.allows(Preferences.musicTrackPop, in: defaults)
         else { return }
         popTask?.cancel()
@@ -1441,8 +1519,14 @@ final class NotchController {
             panel.ignoresMouseEvents = true
             return
         }
-        // Where three fingers turn the page: the open notch, kept up to date as it opens and closes.
+        // Where three fingers are the notch's, kept up to date as it opens and closes.
         NotchSwipes.shared.set(swipeZone, for: self)
+        // Dragged, it stays as the drag has it, wherever the pointer goes.
+        if dragging {
+            closeTask?.cancel()
+            closeTask = nil
+            return
+        }
         // Locked with no camera, it's up out of sight, and stays there (see `locked`).
         if locked, !model.hasCamera {
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
@@ -1480,16 +1564,14 @@ final class NotchController {
                 if model.state == .peek { settle(at: p) }
             }
         case .open:
-            // The open notch takes no notice of the pointer; the bubble beside it, opened from the
-            // bubble, swells as it does beside the compact.
+            // The open notch takes no notice of the pointer.
             model.hover(at: nil)
-            let besideBubble = besideBubbleZone?.contains(p) == true
-            model.hoverBubble(at: besideBubble ? besideBubbleZone.map { IslandSwell.place(of: p, in: $0, rightToLeft: Self.readsRightToLeft) } : nil)
+            model.hoverBubble(at: nil)
             pageTurnZone = pageTurnZone.flatMap { Self.pageNavigationZone(from: $0, to: openZone, pointer: p) }
             // Once the pointer has been on it, it closes as usual when the pointer leaves.
             if openZone.contains(p) { holds.subtract([.keyboard, .touch, .presented]) }
             // Share's picker over it holds it open too, as a menu from it does.
-            if Tray.shared.sharing || openZone.contains(p) || besideBubble || pageTurnZone != nil {
+            if Tray.shared.sharing || openZone.contains(p) || pageTurnZone != nil {
                 closeTask?.cancel()
                 closeTask = nil
             } else if let wait = closesAfter {
@@ -1505,7 +1587,6 @@ final class NotchController {
             let capture =
                 (model.state == .open ? interactiveZone.contains(p) : touch.notch || touch.bubble)
                 || (model.state == .open && holds.contains(.touch))
-                || (model.state == .open && besideBubbleZone?.contains(p) == true)
             if panel.ignoresMouseEvents == capture { panel.ignoresMouseEvents = !capture }
         }
         // With the pointer on the tray, new copies wait, so its row doesn't move under it.
@@ -1537,20 +1618,13 @@ final class NotchController {
     }
 
     func clicked(outsideAt p: CGPoint) {
-        guard !holds.contains(.sound) else { return }
+        guard holds.isDisjoint(with: [.sound, .tour]) else { return }
         // On Siri's panel, the click is Siri's; anywhere else, Siri's turn is over too.
         if holds.contains(.siri) {
             if SiriPanel.frame?.contains(p) == true { return }
             siriDone(closing: false)
         }
-        if model.state == .open, Self.closes(onClickAt: p, notch: rect(for: .open), bubble: besideBubbleZone) { close(holdUntilExit: false) }
-    }
-
-    /// Whether a click closes the open notch: anywhere on the screen but the notch itself and the
-    /// bubble beside it (the user, 2026-11-29). The margin the pointer is allowed past its edge
-    /// before it has left (see `openZone`) doesn't count: the notch doesn't take clicks there.
-    nonisolated static func closes(onClickAt p: CGPoint, notch: CGRect, bubble: CGRect?) -> Bool {
-        !notch.contains(p) && bubble?.contains(p) != true
+        if model.state == .open, !rect(for: .open).contains(p) { close(holdUntilExit: false) }
     }
 
     /// A click in one of Glance's own windows, such as Settings, at a point on the screen, which
@@ -1576,9 +1650,8 @@ final class NotchController {
     }
 
     /// Pressing the closed notch gives back its swell's width, and letting go opens it, at a point on
-    /// the screen. A click outside the open notch closes it; one on the bubble beside it opens what
-    /// the bubble shows. A tap in its window's margin, which takes them while a finger holds it open,
-    /// closes it, as one anywhere else does.
+    /// the screen. A click outside the open notch closes it, and so does a tap in its window's margin,
+    /// which takes them while a finger holds it open.
     private func press(at p: CGPoint) {
         guard !holds.contains(.sound), !model.activityControlsHidden else {
             Self.clicks.notice("Press ignored: Sound open \(self.holds.contains(.sound), privacy: .public), folding \(self.model.activityFolded, privacy: .public), opening \(self.model.activityOpening, privacy: .public)")
@@ -1589,11 +1662,9 @@ final class NotchController {
         model.pressedAlertButton = alertPress.highlight(over: alertButton(at: p), alert: model.alert?.id)
         if alertPress.isActive { return }
         pressBeganClosed = model.state != .open
-        if !pressBeganClosed, besideBubbleZone?.contains(p) == true {
-            model.pressBubble(true)
-            return
-        }
         if !pressBeganClosed, !openZone.contains(p) { return close(holdUntilExit: false) }
+        // From here it may turn into a drag. A bubble has only its click.
+        if !model.bubbleHovered { dragFrom = p }
         // A click on the tray, off its items, lets go of any chosen ones, as in Finder.
         if !pressBeganClosed, model.page == .tray { Tray.shared.deselect() }
         guard pressBeganClosed else { return }
@@ -1614,7 +1685,48 @@ final class NotchController {
         }
     }
 
+    /// The button held on the notch itself and moved, with a mouse or the trackpad clicked: as a
+    /// finger dragged on it (see `panned`), no longer a click.
+    private func dragged(to p: CGPoint) {
+        guard let from = dragFrom, !model.activityControlsHidden, !locked else { return }
+        let defaults = UserDefaults.standard
+        if !dragging {
+            guard hypot(p.x - from.x, p.y - from.y) > Self.dragSlop,
+                defaults.bool(forKey: Preferences.swipeToOpen) || defaults.bool(forKey: Preferences.swipeToSkip)
+            else { return }
+            dragging = true
+            dragSpeed = 0
+            openTask?.cancel()
+            model.press(false)
+            swipeBegan()
+        }
+        dragFrom = p
+        // Sideways the way the page reads, as with a scroll; down is positive.
+        let across = Self.readsRightToLeft ? from.x - p.x : p.x - from.x
+        let down = from.y - p.y
+        let passed = max(Date.now.timeIntervalSince(dragTold), 1 / 240)
+        dragTold = .now
+        if passed < 0.1 { dragSpeed += (across / passed - dragSpeed) * 0.5 }
+        swipeMoved(down: down, right: across, scroll: CGPoint(x: across, y: down), turnsPages: false)
+    }
+
+    /// How far the button goes before it's dragging, as AppKit's own drags start.
+    private static let dragSlop: CGFloat = 3
+
+    /// The drag let go of; whether there was one.
+    private func endDrag() -> Bool {
+        defer { (dragFrom, dragging, pressBeganClosed) = (nil, false, dragging ? false : pressBeganClosed) }
+        guard dragging else { return false }
+        if model.state == .open, model.page == .tray, scrollAxis == .horizontal, trayReach > 0 {
+            // Held still before it's let go, the row stays where it is.
+            glideTray(at: Date.now.timeIntervalSince(dragTold) < 0.08 ? dragSpeed : 0)
+        }
+        swipeEnded()
+        return true
+    }
+
     private func release(at p: CGPoint) {
+        if endDrag() { return }
         guard !model.activityControlsHidden else {
             openTask?.cancel()
             openingZone = nil
@@ -1629,15 +1741,6 @@ final class NotchController {
             let button = alertPress.end(over: alertButton(at: p), alert: model.alert?.id)
             model.pressedAlertButton = nil
             if let button { perform(button) }
-            return
-        }
-        if !pressBeganClosed, model.state == .open, model.bubblePressed {
-            // The bubble beside the open notch: what it shows opens, through the housing.
-            model.pressBubble(false)
-            if besideBubbleZone?.contains(p) == true, let first = model.activities.first {
-                model.selectActivity(first, onCollapse: { Opening.openingTap() })
-                stayOpen()
-            }
             return
         }
         guard pressBeganClosed else { return }
@@ -1696,9 +1799,8 @@ final class NotchController {
 
     /// A finger dragged on the notch, as two fingers on the trackpad: pushed up, it closes, or its
     /// live activity goes; sideways, the song changes, or the tray's row scrolls, gliding on as it's
-    /// let go; pulled down, nothing, as the Mac's own island doesn't open that way. Two fingers
-    /// sideways on the open notch turn the page, as three do on the trackpad, where three on the
-    /// display are the system's.
+    /// let go; pulled down, it opens. Two fingers sideways on the open notch turn the page, as three
+    /// do on the trackpad, where three on the display are the system's.
     private func panned(_ pan: NSPanGestureRecognizer) {
         guard !model.activityControlsHidden, !locked else {
             if pan.state == .ended || pan.state == .cancelled { swipeEnded() }
@@ -1750,6 +1852,7 @@ final class NotchController {
 
     private func peek() {
         model.peek()
+        NotchSwipes.shared.start()
         Self.arrivalTap()
         startPolling()
         let opening = Opening.current
@@ -1942,10 +2045,8 @@ final class NotchController {
             }
             model.change(\.alertExtended, to: false)
             // A new song announced ahead of its place opens its player as the bubble it goes back to
-            // would, through the housing, the notch's own activity budding off beside it.
+            // would.
             model.change(\.openedFromBubble, to: (model.bubbleHovered && model.detached != nil) || (page == .player && expansion == nil && model.songAnnouncedAhead))
-            // Keep the resting footprint until the shared collapse begins.
-            model.change(\.bubbleReach, to: 0)
             model.change(\.bubbleHovered, to: false)
             model.change(\.expanded, to: page == .player && !forDrop && !holds.contains(.keyboard) ? expansion : nil)
             model.change(\.page, to: page)
@@ -1959,6 +2060,7 @@ final class NotchController {
         // Mac's island does (see `closesAfter`).
         openedByHover = byHover
         if byClick { stayOpen() }
+        if touring, !rehearses { holds.insert(.tour) }
         openMerging()
         startPolling()
         // Accessibility may have been allowed since: three fingers can turn the page now.
@@ -2003,9 +2105,34 @@ final class NotchController {
 
     /// A page's shortcut: opens the notch on that page, switches to it if the notch is open on the
     /// other, or closes the notch if it's already showing it. With nothing for the player to show,
-    /// its shortcut does nothing.
+    /// its shortcut does nothing. While something announced has buttons, as a call ringing or a timer
+    /// that's done, the player's shortcut goes to them first; pressed again, it opens the player.
     func toggleFromKeyboard(_ page: NotchPage) {
         guard page == .player || Tray.isOn, ActivityBench.scene == nil else { return }
+        if page == .player, model.focusedAlertButton == nil, !tucked, !locked, let first = announcedButtons.first {
+            focus(on: Self.readsRightToLeft ? announcedButtons.last ?? first : first)
+            takeKeys()
+            return
+        }
+        if model.focusedAlertButton != nil {
+            model.focusedAlertButton = nil
+            // The keys stay with what opens now; with nothing to open, they go back.
+            if page == .player, playerEmpty { return giveBackKeys() }
+        }
+        turnFromKeyboard(to: page)
+    }
+
+    /// Shortcuts' Open Player and Open Tray: as the page's keyboard shortcut, but for a notch already
+    /// showing it, which stays open.
+    func openForShortcuts(_ page: NotchPage) throws(GlanceActionError) {
+        guard page == .player || Tray.isOn else { throw .trayOff }
+        guard !tucked, !locked, ActivityBench.scene == nil else { throw .notchAway }
+        if model.state == .open, model.page == page { return }
+        guard page == .tray || !playerEmpty else { throw .playerEmpty }
+        turnFromKeyboard(to: page)
+    }
+
+    private func turnFromKeyboard(to page: NotchPage) {
         if page == .player, playerEmpty, !(model.state == .open && model.page == .player) { return }
         if model.state == .open {
             guard model.page != page else { return close(holdUntilExit: false) }
@@ -2019,20 +2146,48 @@ final class NotchController {
         takeKeys()
     }
 
-    /// Shortcuts' Open Player and Open Tray: as the page's keyboard shortcut, but for a notch already
-    /// showing it, which stays open.
-    func openForShortcuts(_ page: NotchPage) throws(GlanceActionError) {
-        guard page == .player || Tray.isOn else { throw .trayOff }
-        guard !tucked, !locked, ActivityBench.scene == nil else { throw .notchAway }
-        if model.state == .open, model.page == page { return }
-        guard page == .tray || !playerEmpty else { throw .playerEmpty }
-        toggleFromKeyboard(page)
-    }
-
     // MARK: The keyboard
 
     private var lookWatch: AnyCancellable?
+    private var focusWatch: AnyCancellable?
     private var soundTurned = Date.distantPast
+
+    /// The buttons of what's announced in the closed notch, from left to right, while it can be
+    /// pressed.
+    private var announcedButtons: [AlertButton] {
+        guard !model.activityControlsHidden, model.alert?.tall == true, model.state != .open else { return [] }
+        return model.alertButtons.sorted { $0.value.minX < $1.value.minX }.map(\.key)
+    }
+
+    /// The ring goes to a button of what's announced, its name said to VoiceOver.
+    private func focus(on button: AlertButton) {
+        model.focusedAlertButton = button
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: button.spoken, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        // Over, or pressed, it takes the ring with it, and the keyboard goes back where it was.
+        focusWatch = model.$focusedAlertButton.dropFirst().filter { $0 == nil }.receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.model.focusedAlertButton == nil, self.model.state != .open else { return }
+                    self.giveBackKeys()
+                }
+            }
+    }
+
+    /// A key typed with the ring on an announcement's buttons.
+    private func typed(_ event: NSEvent, on button: AlertButton) -> Bool {
+        let shift = event.modifierFlags.contains(.shift)
+        switch AlertButton.typed(
+            key: Int(event.keyCode), shift: shift, on: button, among: announcedButtons, rightToLeft: Self.readsRightToLeft)
+        {
+        case .moved(let next): focus(on: next)
+        case .pressed: perform(button)
+        case .left: giveBackKeys()
+        case .none: return false
+        }
+        return true
+    }
 
     /// The notch takes the keyboard, and every key typed comes to it, ahead of Glance's menus, so
     /// ⌘Q or ⌘H can't quit or hide it from there. Never on the lock screen, whose password field
@@ -2064,6 +2219,8 @@ final class NotchController {
         guard hasKeys else { return }
         hasKeys = false
         model.keys.clear()
+        focusWatch = nil
+        if model.focusedAlertButton != nil { model.focusedAlertButton = nil }
         if let keyWatch { NSEvent.removeMonitor(keyWatch) }
         keyWatch = nil
         lookWatch = nil
@@ -2128,6 +2285,7 @@ final class NotchController {
     /// them, and ⌘Z brings back what was last removed. Returns whether the notch had a use for the
     /// key.
     private func typed(_ event: NSEvent) -> Bool {
+        if let button = model.focusedAlertButton { return typed(event, on: button) }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let command = flags.contains(.command), shift = flags.contains(.shift)
         let code = Int(event.keyCode)
@@ -2209,7 +2367,8 @@ final class NotchController {
         case .alarm: model.alarm.map(AlarmActivityView.controls(for:)) ?? []
         case .recognition: model.recognition.map(MusicRecognitionActivityView.controls(for:)) ?? []
         case .shortcut: model.shortcut.map(ShortcutRunView.controls(for:)) ?? []
-        case .voiceMemo, .screenSharing: [.activityFirst]
+        case .voiceMemo: [.activityFirst]
+        case .screenSharing: SharingApps.controls(for: model.screenSharing)
         // Saving, never saved and unavailable saved files have no action to focus.
         case .screenRecording:
             {
@@ -2310,7 +2469,7 @@ final class NotchController {
         cameFrom = nil
         giveBackKeys()
         // A menu's hold lasts until the menu is gone (see `menuClosed`).
-        holds.subtract([.keyboard, .touch, .drag, .clicked])
+        holds.subtract([.keyboard, .touch, .drag, .clicked, .tour])
         siriDone(closing: false)
         watchEscape(false)
         // The places to drop stay as the notch closes, rather than the tray showing on its way
@@ -2630,7 +2789,7 @@ final class NotchController {
         return (pasteboard.readObjects(forClasses: [NSString.self]) as? [String]) ?? []
     }
 
-    // MARK: Scroll: push up to dismiss, swipe sideways to skip
+    // MARK: Scroll: pull down to open, push up to dismiss, swipe sideways to skip
 
     private func scrolled(_ event: NSEvent) {
         guard !model.activityControlsHidden, !locked else {
@@ -2692,9 +2851,11 @@ final class NotchController {
         }
 
         if event.phase.isEmpty {
-            // A wheel mouse: each click is a decisive flick, up only, as a pull down opens nothing.
+            // A wheel mouse: each click is a decisive flick. Where the notch has nowhere to go, it
+            // gives and bounces back.
             guard UserDefaults.standard.bool(forKey: Preferences.swipeToOpen) else { return }
-            if down < 0 { pushedUp() }
+            let went = down > 0 ? pulledDown() : down < 0 && pushedUp()
+            if !went { flicked(down: down, right: right) }
             return
         }
 
@@ -2766,7 +2927,8 @@ final class NotchController {
         let defaults = UserDefaults.standard
         if scrollAxis == .horizontal {
             // The row scrolls the way everything else does on this Mac, rather than the notch leaning.
-            if model.state == .open, model.page == .tray {
+            // With nothing more to scroll to, it has nowhere to go, and leans.
+            if model.state == .open, model.page == .tray, trayReach > 0 {
                 stretch(sideways: false)
                 return scrollTray(by: scroll.x)
             }
@@ -2778,36 +2940,65 @@ final class NotchController {
         }
         guard defaults.bool(forKey: Preferences.swipeToOpen) else { return }
         // Pushing up on the closed notch, it waits to open on hover: it's being swiped away. Pulled
-        // down, it doesn't open, as the Mac's own island doesn't (the user, 2026-12-07: "there is no
-        // drag to expand the notch so remove that").
+        // down, it opens, as pushing it up closes it (the user, 2026-12-18: "the same way i can close
+        // by sliding my fingers, allow me open with that movement too"; taken out on 2026-12-07).
         if model.state != .open, pull < 0 { openTask?.cancel() }
-        if !pullFired, pull < (model.state == .open ? -48 : -30) {
-            pullFired = true
-            pushedUp()
-            return
+        if !pullFired, model.state != .open, pull > 40 {
+            pullFired = pulledDown()
+            // Pulled on from here, it's what opened that's pulled.
+            if pullFired { pull = 0 }
+        } else if !pullFired, pull < (model.state == .open ? -48 : -30) {
+            pullFired = pushedUp()
+            if pullFired { return }
         }
+        // Closed by this very push, it folds away without a squeeze from what's left of it.
+        if pullFired, model.state != .open, pull < 0 { return }
         stretch(sideways: true)
     }
 
-    /// The notch, and what's in it a little less, stretches after the fingers: pushed up, only once
-    /// it's open, never past its closed size, and never down, as a pull down opens nothing; across,
-    /// either way, alike on both sides, as it stays centered.
-    private func stretch(sideways: Bool) {
-        guard !model.activityControlsHidden else { return }
-        let open = model.state == .open
-        withAnimation(model.interactingWithTools ? ToolMotion.tracking : NotchMotion.feedback) {
-            if open { model.stretch = Self.rubberBand(min(pull, 0)) }
-            if sideways { model.lean = Self.sideBand(across) }
+    /// Pulled down while it's closed: it opens, and stays open as from a click. Whether it did: with
+    /// nothing to open to, or open already, it has nowhere to go.
+    private func pulledDown() -> Bool {
+        guard model.state != .open else { return false }
+        let extended = model.alertExtended
+        open(byClick: true)
+        return model.state == .open || model.alertExtended != extended
+    }
+
+    /// One flick of a wheel with nowhere to go: the notch gives that way, and bounces back.
+    private func flicked(down: CGFloat, right: CGFloat) {
+        swipeBegan()
+        pull = down == 0 ? 0 : down > 0 ? 60 : -60
+        across = right == 0 ? 0 : right > 0 ? 60 : -60
+        stretch(sideways: true)
+        flickTask?.cancel()
+        flickTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(110))
+            guard !Task.isCancelled else { return }
+            self?.swipeEnded()
         }
     }
 
-    /// The fingers let go: whatever leaned along with them eases back to rest.
+    /// The notch, and what's in it a little less, stretches after the fingers, more and more slowly:
+    /// down; up, only once it's open, as closed it's against the screen's edge already, and spreads
+    /// along it; across, either way, alike on both sides, as it stays centered.
+    private func stretch(sideways: Bool) {
+        guard !model.activityControlsHidden else { return }
+        let open = model.state == .open
+        let spread = open ? 0 : -Self.rubberBand(min(pull, 0))
+        withAnimation(ToolMotion.tracking) {
+            model.stretch = Self.rubberBand(open ? pull : max(pull, 0))
+            if sideways { model.lean = Self.sideBand(across) + (across < 0 ? -spread : spread) }
+        }
+    }
+
+    /// The fingers let go: whatever stretched along with them bounces back to rest.
     private func swipeEnded() {
         pull = 0
         swipe = 0
         scrollAxis = nil
         across = 0
-        withAnimation(model.interactingWithTools ? ToolMotion.release : NotchMotion.feedback) {
+        withAnimation(ToolMotion.release) {
             model.stretch = 0
             model.lean = 0
             model.nudge = 0
@@ -2821,12 +3012,17 @@ final class NotchController {
     /// closes back to it beside the camera; closed, it steps away for a moment, unless it's a call or a
     /// recording, which stay for as long as they last (the user, 2026-12-14: "if its just an alarm,
     /// terminate the activity", and hide what's "actively still running").
-    private func pushedUp() {
+    /// Whether it did anything: with nothing there to go, the notch has nowhere to go either.
+    @discardableResult
+    private func pushedUp() -> Bool {
         if model.state == .open {
             if case .activity(let shown) = model.spot, Self.isOver(shown, in: model) { end(shown) }
             if model.state == .open { close(holdUntilExit: true) }
-            return
+            made?(.close)
+            return true
         }
+        // The tour's song stays in sight, for what it teaches next.
+        guard !touring else { return false }
         if let alert = model.alert {
             if alert.kind == .timerDone { ClockActivity.shared.dismissRing() } else { Activities.shared.dismiss(alert.kind) }
         } else if let first = model.activities.first, Self.isOver(first, in: model) {
@@ -2834,10 +3030,11 @@ final class NotchController {
         } else if let first = model.activities.first, Self.stepsAway(first) {
             dismiss(first)
         } else {
-            return
+            return false
         }
         // It stays closed until the pointer leaves it and comes back.
         close(holdUntilExit: true)
+        return true
     }
 
     /// Whether a swipe up on the closed notch puts it away for a moment: not a call, a recording or the
@@ -2868,9 +3065,9 @@ final class NotchController {
         }
     }
 
-    /// The pointer's on an announcement, which waits for it while it has a button.
+    /// The pointer's on an announcement, or the keyboard, which waits for it while it has a button.
     var holdsAlert: Bool {
-        model.alert != nil && (model.hoveredButton != nil || interactiveZone.contains(NSEvent.mouseLocation))
+        model.alert != nil && (model.hoveredButton != nil || model.focusedAlertButton != nil || interactiveZone.contains(NSEvent.mouseLocation))
     }
 
     /// A live activity swiped away, for a moment: still going, it comes back by itself after
@@ -2912,6 +3109,7 @@ final class NotchController {
     /// How long a swiped away live activity stays away while it's still going.
     static let swipedAway: Duration = .seconds(2)
     private var returns: [NotchModel.Activity: Task<Void, Never>] = [:]
+    private var flickTask: Task<Void, Never>?
 
     // MARK: The player and the tray
 
@@ -2921,19 +3119,21 @@ final class NotchController {
         min(Shelf.peekWidth, screen.frame.width - 200)
     }
 
-    /// Whether a three-finger swipe starting here is the notch's: on it, open, with more than one page.
+    /// Whether a swipe with three fingers or more starting here is the notch's: on it, open or closed.
     func takesSwipe(at p: CGPoint) -> Bool {
         swipeZone?.contains(p) ?? false
     }
 
-    /// Where three-finger swipes are the notch's: all of it, while it's open with more than one page.
+    /// Where swipes with three fingers or more are the notch's: all of it, open or closed, but while
+    /// it's put away.
     private var swipeZone: CGRect? {
-        guard model.state == .open, !model.activityControlsHidden, pageRow.count > 1, UserDefaults.standard.bool(forKey: Preferences.swipeToSwitch) else { return nil }
-        return pageTurnZone ?? openZone
+        guard !model.activityControlsHidden, !tucked, !locked, UserDefaults.standard.bool(forKey: Preferences.swipeToSwitch) else { return nil }
+        return model.state == .open ? pageTurnZone ?? openZone : interactiveZone
     }
 
-    /// Three fingers on the open notch: the page follows them, and turns to the next one along the
-    /// row past a point on the way; let go, it eases back into place.
+    /// Three fingers or more on the notch. Sideways on the open one, the page follows them, and turns
+    /// to the next one along the row past a point on the way; with no other page, or closed, it only
+    /// leans. Up and down, it's as with two. Let go, it bounces back into place.
     func swipe(_ motion: NotchSwipes.Motion) {
         guard !model.activityControlsHidden else {
             if case .ended = motion { swipeEnded() }
@@ -2945,10 +3145,18 @@ final class NotchController {
         case .moved(let share):
             // Toward the page on the right counts down, as with a scroll.
             let points = Self.scrolled(share) * Self.swipeTravel
-            swipedPage(by: Self.readsRightToLeft ? points : -points)
+            let right = Self.readsRightToLeft ? points : -points
+            guard model.state == .open, pageRow.count > 1 else {
+                across += right
+                return stretch(sideways: true)
+            }
+            swipedPage(by: right)
+        case .movedDown(let share):
+            scrollAxis = .vertical
+            swipeMoved(down: Self.scrolled(share) * Self.swipeTravel, right: 0, scroll: .zero, turnsPages: false)
         case .ended(let flick):
             // Flicked, without getting that far.
-            if !pullFired, let flick, turnPage(by: Self.flickStep(flick, natural: Self.scrollsNaturally, rightToLeft: Self.readsRightToLeft)) {
+            if !pullFired, model.state == .open, let flick, turnPage(by: Self.flickStep(flick, natural: Self.scrollsNaturally, rightToLeft: Self.readsRightToLeft)) {
                 Opening.tap(.alignment)
             }
             swipeEnded()
@@ -2956,7 +3164,7 @@ final class NotchController {
     }
 
     /// How many points a whole three-finger swipe is, on the scale of a scroll's.
-    private static let swipeTravel: CGFloat = 520
+    static let swipeTravel: CGFloat = 520
 
     /// Three fingers go between the pages as two do (the user, 2026-12-05): toward the page on the
     /// right with the fingers going left when scrolling is natural, as a page follows them, going
@@ -2989,7 +3197,7 @@ final class NotchController {
     }
 
     /// How far a swipe goes before the page turns.
-    private static let pageTurn: CGFloat = 56
+    static let pageTurn: CGFloat = 56
 
     /// How far the notch has stretched sideways, more and more slowly, up to a limit, as it stretches
     /// when pulled down.
@@ -3027,6 +3235,7 @@ final class NotchController {
         guard let next = NotchModel.spot(after: model.spot, by: step, in: pageRow) else { return false }
         if case .activity(let shown) = model.spot { cameFrom = shown }
         go(to: next)
+        made?(.tools)
         return true
     }
 
@@ -3100,6 +3309,7 @@ final class NotchController {
         if abs(swipe) > 56 {
             pullFired = true
             if Self.bringsNextSong(swipe, rightToLeft: Self.readsRightToLeft) { nowPlaying.next() } else { nowPlaying.previous() }
+            made?(.songs)
             Opening.tap()
             withAnimation(NotchMotion.spring(response: 0.4, dampingFraction: 0.6)) { model.nudge = 0 }
             return
@@ -3161,15 +3371,19 @@ final class NotchController {
         guard model.detached != nil else { return nil }
         let h = model.closedSize.height
         let m = model.metrics(for: .closed)
-        let w = model.bubbleWidth
         let out = m.bodyWidth / 2 - m.fold + h * IslandBubble.gap
         // Beside the notch's far end, as people read: to its left, right to left.
-        let left = Self.readsRightToLeft ? centerX - out - w : centerX + out
-        return CGRect(x: left - 4, y: topY - h - 4, width: w + 8, height: h + 6)
+        let left = Self.readsRightToLeft ? centerX - out - h : centerX + out
+        return CGRect(x: left - 4, y: topY - h - 4, width: h + 8, height: h + 6)
     }
 
-    /// A little forgiving margin before an open notch decides the pointer has left.
-    private var openZone: CGRect { rect(for: .open).insetBy(dx: -8, dy: -8) }
+    /// Where the pointer is on the open notch: its body, and nothing round it, neither its shadow
+    /// nor the width its top corners flare out to (the user, 2026-12-20: "only hovering the body of
+    /// the notch should keep it open"). Up past the top edge, which the pointer can't cross.
+    private var openZone: CGRect {
+        let open = rect(for: .open), flare = model.metrics(for: .open).flare
+        return CGRect(x: open.minX + flare, y: open.minY, width: max(open.width - flare * 2, 0), height: open.height + 8)
+    }
 
     /// What the pointer shrinks into, as they're drawn: the closed notch, swell and all, and the
     /// bubble beside it. Never the open notch, whose buttons it's needed for (see `PointerShrink`), nor
@@ -3215,18 +3429,6 @@ final class NotchController {
         guard let targets = pointerTargets else { return (false, false) }
         let bubble = targets.bubble.map { pointerShrink.touches(p, [$0]) } ?? false
         return (!bubble && pointerShrink.touches(p, [targets.notch]), bubble)
-    }
-
-    /// Where the notch's own activity is, budded off beside a view opened from the bubble, on the
-    /// compact's row (see `NotchView.bubble`).
-    private var besideBubbleZone: CGRect? {
-        guard model.state == .open, model.openedFromBubble, !model.activityControlsHidden, !model.bubbleMerged, model.second != nil else { return nil }
-        let h = model.closedSize.height
-        let m = model.metrics(for: .open)
-        let w = model.bubbleWidth(for: model.activities.first)
-        let out = m.bodyWidth / 2 + IslandBubble.clearance(flare: m.flare, height: h)
-        let left = Self.readsRightToLeft ? centerX - out - w : centerX + out
-        return CGRect(x: left - 4, y: topY - h - 4, width: w + 8, height: h + 6)
     }
 
     // MARK: Helpers
@@ -3336,6 +3538,7 @@ final class NotchEventView: NSView {
     /// Whether a point (top-left origin, like SwiftUI) is on a control.
     var passesThrough: (@MainActor (CGPoint) -> Bool)?
     var onMouseDown: (@MainActor (CGPoint) -> Void)?
+    var onMouseDragged: (@MainActor (CGPoint) -> Void)?
     var onMouseUp: (@MainActor (CGPoint) -> Void)?
     var onScroll: (@MainActor (NSEvent) -> Void)?
     /// With the move's time, or none for the pointer leaving. A move comes twice: from this view's own
@@ -3399,6 +3602,7 @@ final class NotchEventView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) { onMouseDown?(screenPoint(event.locationInWindow)) }
+    override func mouseDragged(with event: NSEvent) { onMouseDragged?(screenPoint(event.locationInWindow)) }
     override func mouseUp(with event: NSEvent) { onMouseUp?(screenPoint(event.locationInWindow)) }
     override func scrollWheel(with event: NSEvent) { onScroll?(event) }
     override func mouseMoved(with event: NSEvent) { onMouseMoved?(event.timestamp) }
@@ -3444,7 +3648,7 @@ final class NotchEventView: NSView {
 
     private func moved(_ sender: NSDraggingInfo) -> NSDragOperation {
         dragOperation =
-            onDragMoved?(sender.draggingPasteboard, convert(sender.draggingLocation, from: nil), sender.draggingSource != nil) ?? []
+            onDragMoved?(sender.draggingPasteboard, convert(sender.draggingLocation, from: nil), sender.draggingSource is TileInteractionView) ?? []
         return dragOperation
     }
 
@@ -3456,7 +3660,7 @@ final class NotchEventView: NSView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard !dragOperation.isEmpty else { return false }
         dragOperation = []
-        return onDrop?(sender.draggingPasteboard, convert(sender.draggingLocation, from: nil), sender.draggingSource != nil) ?? false
+        return onDrop?(sender.draggingPasteboard, convert(sender.draggingLocation, from: nil), sender.draggingSource is TileInteractionView) ?? false
     }
 
     override func draggingEnded(_ sender: NSDraggingInfo) {

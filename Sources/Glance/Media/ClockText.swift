@@ -36,17 +36,21 @@ enum ClockText {
     private static let minuses = OSAllocatedUnfairLock<[String: String]>(initialState: [:])
 
     /// The time left, with the language's own minus, which also says which side of the digits it goes:
-    /// their right with Arabic digits, their left with Hebrew's Latin ones.
+    /// their right with Arabic digits, their left with Hebrew's Latin ones. Its hyphen is drawn as the
+    /// long minus sign (U+2212), as macOS's own Now Playing activity writes "−0:00".
     static func left(_ seconds: Int, locale: Locale = .current) -> String {
         let minus =
             minuses.withLock { $0[locale.identifier] }
             ?? {
                 let number = NumberFormatter()
                 number.locale = locale
-                let minus = number.minusSign ?? "-"
+                let minus = (number.minusSign ?? "-").replacingOccurrences(of: "-", with: minusSign)
                 minuses.withLock { $0[locale.identifier] = minus }
                 return minus
             }()
         return minus + of(seconds, locale: locale)
     }
+
+    /// The long minus sign.
+    static let minusSign = "\u{2212}"
 }

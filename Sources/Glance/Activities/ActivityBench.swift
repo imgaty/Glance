@@ -103,7 +103,7 @@ final class ActivityBench {
             case .screenSavedToTray: "Saved to the Tray"
             case .screenNotSaved: "Not Saved"
             case .screenSharing: "Screen Sharing"
-            case .screenSharingTwo: "Screen Shared by Two Apps"
+            case .screenSharingTwo: "Screen Sharing, Two Apps Listed"
             case .voiceMemo: "Voice Memo"
             case .voiceMemoPaused: "Voice Memo, Paused"
             case .airdrop: "Coming In"
@@ -485,9 +485,11 @@ final class ActivityBench {
         }
     }
 
-    /// FaceTime sharing the screen, as macOS's own call app; and another with it.
+    /// FaceTime sharing the screen, as macOS's own call app; and Glance listening with it, as it does to
+    /// draw a call's waveform.
     static let sharingFixture = ScreenSharing(apps: [ScreenSharing.App(name: "FaceTime", bundle: "com.apple.FaceTime")])
-    static let sharingTwoFixture = ScreenSharing(apps: sharingFixture.apps + [ScreenSharing.App(name: "Safari", bundle: "com.apple.Safari")])
+    static let sharingTwoFixture = ScreenSharing(
+        apps: sharingFixture.apps + [ScreenSharing.App(name: "Glance", bundle: "dev.vibe.Glance", uses: [.microphone])])
 
     /// Saved, with one of macOS's own pictures for its first frame.
     private static func saved(length: TimeInterval = 11, folder: String? = nil) -> ScreenRecording {

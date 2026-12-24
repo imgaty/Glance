@@ -510,6 +510,17 @@ struct AppLyricsTests {
         #expect(MusicLyrics.content(ofReply: reply, key: Self.request(7), songID: nil, title: "Lotion", artist: "Deftones", duration: 313) == nil)
     }
 
+    @Test("A pictured song's words stay after Music lets go of them, and no other song's stand in")
+    func keepsPicturedWords() throws {
+        let kept = try folder().appending(path: "Kept")
+        let music = try musicCache([(Self.request(7), Self.reply(id: 7, name: "Headup", artist: "Deftones", length: 313_027), true)])
+        let gone = try folder()
+        #expect(MusicLyrics.pictured(title: "Headup", artist: "Deftones", duration: 313, keptIn: kept, in: gone) == nil)
+        #expect(MusicLyrics.pictured(title: "Lotion", artist: "Deftones", duration: 313, keptIn: kept, in: music) == nil)
+        _ = try timed(MusicLyrics.pictured(title: "Headup", artist: "Deftones", duration: 313, keptIn: kept, in: music))
+        _ = try timed(MusicLyrics.pictured(title: "Headup", artist: "Deftones", duration: 313, keptIn: kept, in: gone))
+    }
+
     /// A URL cache laid out as Music's: replies in `Cache.db`, or in files under `fsCachedData` that
     /// `Cache.db` names.
     private func musicCache(_ replies: [(key: String, body: Data, inFile: Bool)]) throws -> URL {

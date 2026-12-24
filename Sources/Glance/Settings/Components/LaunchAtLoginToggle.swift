@@ -10,14 +10,14 @@ import Combine
 import ServiceManagement
 import SwiftUI
 
-/// Starts Glance when you log in, through macOS's own login items, so it also shows (and can be
+/// Starts Glance when the Mac starts up and you log in, through macOS's own login items, so it also shows (and can be
 /// turned off) in System Settings ▸ General ▸ Login Items & Extensions.
 struct LaunchAtLoginToggle: View {
     @ObservedObject private var item = LoginItem.shared
 
     var body: some View {
         Toggle(isOn: Binding(get: { item.status == .enabled }, set: item.set)) {
-            Text("Open at login")
+            Text("Open at startup")
             if item.status == .requiresApproval {
                 Text("Requires approval in Login Items & Extensions settings.")
             }

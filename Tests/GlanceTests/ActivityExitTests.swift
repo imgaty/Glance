@@ -22,7 +22,6 @@ struct ActivityExitTests {
         await model.activityTransitionTask?.value
         #expect(model.state == .open)
         #expect(model.openedFromBubble)
-        #expect(model.bubbleReach == 0)
     }
 
     @Test("Every test scene folds to the camera before leaving", arguments: [false, true])
@@ -38,7 +37,6 @@ struct ActivityExitTests {
             }
             model.expanded = .voiceMemo
             model.state = .open
-            model.bubbleReach = model.bubbleSpan
             model.stretch = 12
             model.lean = 8
             model.pressed = true
@@ -48,7 +46,6 @@ struct ActivityExitTests {
             #expect(model.metrics.height == 32)
             #expect(model.detached == nil)
             #expect(!model.restingTall)
-            #expect(model.bubbleReach == 0)
             // Retained until the view finishes fading, never removed mid-transition.
             #expect(model.voiceMemo != nil)
             #expect(model.expanded == .voiceMemo)

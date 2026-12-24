@@ -6,66 +6,372 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
 
-/// The welcome tour's window: Glance's features one at a time, then the permissions. Shown on first
-/// launch.
+/// Whose notch the welcome tour teaches on: the main display's (see `NotchManager`), or a test's own.
+@MainActor
+protocol TourNotches: AnyObject {
+    var tour: NotchController? { get }
+    /// Told of the tour's notch, and of the one after it should the display change.
+    var tourLanded: ((NotchController) -> Void)? { get set }
+    func beginTour()
+    func landTour(playing song: NowPlaying)
+    func endTour()
+    func pointerMoved(_ move: TimeInterval?)
+}
+
+/// The welcome tour, shown on first launch: a card in the middle of the main display goes up and becomes the
+/// notch, and a smaller one hanging from it teaches one thing at a time (see `TourLessons`).
 @MainActor
 final class OnboardingWindowController {
-    private var window: NSWindow?
     private let permissions = Permissions.shared
+    private let access: TourAccess
+    /// Where a test that films it has each of its windows instead: behind the desktop. There, they never take
+    /// the pointer or the keyboard either.
+    private let pictured: ((NSWindow.Level) -> NSWindow.Level)?
+    private weak var notches: TourNotches?
+    private(set) var lessons: TourLessons?
+    private(set) var hello: TourPanel?
+    private(set) var guide: TourPanel?
+    private let card = TourCardPlace()
+    private var watching: Task<Void, Never>?
+    private var flight: Task<Void, Never>?
+    private var way: Task<Void, Never>?
+    private var monitors: [Any] = []
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var switches: AnyCancellable?
+    /// The app in use before the tour took the keyboard, or since.
+    private var inUse: NSRunningApplication?
 
-    func show() {
-        let view = OnboardingView(permissions: permissions) { [weak self] in self?.window?.performClose(nil) }
-        // Always the same size, whichever page shows.
-        let controller = NSHostingController(rootView: view)
-        controller.sizingOptions = []
-        if let window {
-            // Asked again: the tour begins anew.
-            window.contentViewController = controller
-            window.setContentSize(OnboardingView.size)
-        } else {
-            let window = NSWindow(
-                contentRect: NSRect(origin: .zero, size: OnboardingView.size), styleMask: [.titled, .closable, .fullSizeContentView],
-                backing: .buffered, defer: false)
-            window.title = String(localized: "Welcome to Glance")
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.isReleasedWhenClosed = false
-            // In front of every other window until it's closed or finished.
-            window.level = .floating
-            // Only a way to close it, as Apple's own welcome windows have.
-            window.standardWindowButton(.miniaturizeButton)?.isHidden = true
-            window.standardWindowButton(.zoomButton)?.isHidden = true
-            window.contentViewController = controller
-            window.setContentSize(OnboardingView.size)
-            window.center()
-            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
-                MainActor.assumeIsolated {
-                    // Seen and closed: later launches skip it.
-                    UserDefaults.standard.set(true, forKey: Preferences.onboardingDone)
-                    AppWindows.didClose(window)
-                    // A closed window is only hidden: its pictures and song would play on unseen.
-                    // Once it's gone, they go too; showing it again builds them anew.
-                    DispatchQueue.main.async { if !window.isVisible { window.contentViewController = nil } }
-                }
-            }
-            // Coming back from System Settings, show what changed there.
-            NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.permissions.refresh() }
-            }
-            // Except under System Settings, opened from the permissions, which it would cover.
-            NSWorkspace.shared.notificationCenter.addObserver(
-                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-            ) { [weak window] note in
-                let app = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
-                MainActor.assumeIsolated { window?.level = app == "com.apple.systempreferences" ? .normal : .floating }
-            }
-            self.window = window
-        }
-        permissions.refresh()
-        if let window { AppWindows.bringForward(window) }
+    init(access: TourAccess? = nil, pictured: ((NSWindow.Level) -> NSWindow.Level)? = nil) {
+        self.access = access ?? .real
+        self.pictured = pictured
     }
+
+    /// While it's open, Glance asks for nothing the tour doesn't, as the microphone for a call that's on: it
+    /// waits for the next.
+    static private(set) var isOpen = false
+
+    // MARK: From the middle of the display up to the notch
+
+    func show(at notches: TourNotches) {
+        // Asked again, it begins anew.
+        if Self.isOpen { leave() }
+        flight?.cancel()
+        hello?.orderOut(nil)
+        guard let screen = NSScreen.screens.first else { return }
+        Self.isOpen = true
+        self.notches = notches
+        if let front = NSWorkspace.shared.frontmostApplication, front != .current { inUse = front }
+        notches.beginTour()
+        permissions.refresh()
+        // macOS asks on the display of the window in use: the tour's, whatever app was used meanwhile.
+        var asking = access
+        asking.ask = { [weak self, access] permissions, permission in
+            self?.takeKeyboard()
+            access.ask(permissions, permission)
+        }
+        let lessons = TourLessons(permissions: permissions, access: asking) { [weak self] in
+            self?.notches?.pointerMoved(nil)
+            self?.takeClicks()
+        } ended: { [weak self] in
+            self?.finish()
+        }
+        self.lessons = lessons
+        notches.tourLanded = { [weak self] in self?.hang(from: $0) }
+
+        let resting = NotchController.resting(on: screen), place = TourHelloPlace()
+        let view = TourHello(place: place, resting: resting.size, center: resting.centerX - screen.frame.minX, screen: screen.frame.size) { [weak self] in
+            self?.goUp(place) {
+                self?.notches?.landTour(playing: lessons.song)
+                lessons.start()
+            }
+        } skip: { [weak self] in
+            self?.goUp(place) { self?.leave() }
+        }
+        let hello = TourPanel(frame: screen.frame, content: NotchHostingView(rootView: view))
+        self.hello = hello
+        // The lessons' card measures all it says: before anything moves, not as the welcome lands in the notch.
+        _ = TourCard.width
+        present(hello)
+        DispatchQueue.main.async { place.phase = .here }
+        watch()
+    }
+
+    /// The card goes up, and the notch is where it ends.
+    private func goUp(_ place: TourHelloPlace, then landed: @escaping () -> Void) {
+        guard place.phase == .here else { return }
+        place.phase = .gone
+        flight = Task {
+            try? await Task.sleep(for: .seconds(TourHello.flight))
+            guard !Task.isCancelled else { return }
+            landed()
+            // The notch is there under it by the time it goes.
+            try? await Task.sleep(for: .milliseconds(120))
+            hello?.orderOut(nil)
+            hello = nil
+        }
+    }
+
+    /// The lessons' card, out of the notch once that's out to what it shows.
+    private func hang(from notch: NotchController) {
+        guard let lessons else { return }
+        lessons.take(notch)
+        let size = TourCard.window, screen = notch.screenFrame
+        let frame = CGRect(x: notch.centerX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height)
+        let host = NotchHostingView(rootView: TourCard(progress: lessons.progress, model: notch.model, place: card, lessons: lessons))
+        host.sizingOptions = []
+        // The display changed under it: already out.
+        if let guide {
+            guide.contentView = host
+            return guide.setFrame(frame, display: true)
+        }
+        let guide = TourPanel(frame: frame, content: host)
+        self.guide = guide
+        card.moved = { [weak self] in self?.takeClicks() }
+        // macOS's dialogs and System Settings take the keyboard before these.
+        switches = lessons.progress.$step.filter(\.takesKeyboard).sink { [weak self] _ in
+            if self?.pictured == nil { self?.guide?.makeKey() }
+        }
+        way = Task {
+            try? await Task.sleep(for: .seconds(0.55))
+            guard !Task.isCancelled else { return }
+            present(guide)
+            guide.level = level(Self.behindNotch)
+            withAnimation(TourCard.motion) { card.out = true }
+            listen()
+            try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled else { return }
+            isHung = true
+            keepUnder(access.dialogs())
+        }
+    }
+
+    /// Out of the notch and at rest under it: in front of it from then on, as the shadow the open notch casts
+    /// also blurs a little what's behind.
+    private var isHung = false
+
+    // MARK: And back
+
+    /// Over, however it ended: the card goes back into the notch, which goes back to what it shows.
+    private func finish() {
+        guard Self.isOpen else { return }
+        watching?.cancel()
+        way?.cancel()
+        isHung = false
+        let isShut = notches?.tour?.model.state != .open
+        notches?.tour?.closeAfterLesson()
+        way = Task {
+            // The notch shuts first, the card going up with it: only then is there room behind it.
+            if !isShut { try? await Task.sleep(for: .seconds(0.25)) }
+            guard !Task.isCancelled else { return }
+            guide?.level = level(Self.behindNotch)
+            withAnimation(TourCard.motion) { card.out = false }
+            try? await Task.sleep(for: .seconds(0.3))
+            guard !Task.isCancelled else { return }
+            notches?.tour?.fold()
+            try? await Task.sleep(for: .seconds(0.3))
+            guard !Task.isCancelled else { return }
+            leave()
+        }
+    }
+
+    private func leave() {
+        // Seen and closed: later launches skip it.
+        if pictured == nil { UserDefaults.standard.set(true, forKey: Preferences.onboardingDone) }
+        watching?.cancel()
+        way?.cancel()
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        for (center, observer) in observers { center.removeObserver(observer) }
+        observers = []
+        lessons?.tidy()
+        (lessons, switches) = (nil, nil)
+        (card.out, isHung) = (false, false)
+        guide?.orderOut(nil)
+        guide = nil
+        notches?.tourLanded = nil
+        notches?.endTour()
+        Self.isOpen = false
+        giveKeyboardBack()
+    }
+
+    // MARK: Its windows among the others
+
+    /// Over the menu bar and the notch, on every desktop and full-screen app.
+    static let over = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)
+    /// Under the notch it comes out of.
+    private static let behindNotch = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 1)
+    /// Over everything but what macOS asks with: its dialogs are at the level of modal panels, or lower (see
+    /// `keepUnder`).
+    static let front = NSWindow.Level(rawValue: NSWindow.Level.modalPanel.rawValue - 1)
+    private var inSettings = false
+    private var window: NSWindow? { hello ?? guide }
+
+    private func present(_ window: TourPanel) {
+        window.level = level(Self.over)
+        window.ignoresMouseEvents = pictured != nil || window === guide
+        window.orderFrontRegardless()
+        // Return and Escape are its own from the start, whatever app was in use.
+        takeKeyboard()
+    }
+
+    private func takeKeyboard() {
+        guard pictured == nil else { return }
+        AppWindows.comeForward()
+        window?.makeKey()
+    }
+
+    /// With no window left, Glance would stay the app in use with nothing but its menus to show for it.
+    private func giveKeyboardBack() {
+        guard pictured == nil, NSApp.isActive, let inUse, !inUse.isTerminated,
+            !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) })
+        else { return }
+        Self.handOver(to: inUse)
+    }
+
+    private func level(_ level: NSWindow.Level) -> NSWindow.Level { pictured?(level) ?? level }
+
+    /// For as long as the tour is open. While something's asked for, the answer is read every couple of
+    /// seconds: macOS doesn't tell of one.
+    private func watch() {
+        watching = Task {
+            var looks = 0
+            while !Task.isCancelled {
+                let dialogs = access.dialogs()
+                keepUnder(dialogs)
+                lessons?.look(dialogs)
+                looks += 1
+                if lessons?.progress.asked == true, looks % 6 == 0 { permissions.refresh() }
+                takeClicks()
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    }
+
+    /// Accessibility's dialog is a window like any app's, which the tour in front would hide: while it's up, the
+    /// tour goes right under it, and back under should a click raise it. With another app's window over it, the
+    /// tour stays in front, never hidden along with it, and the dialog is brought back as soon as the tour is
+    /// the window in use.
+    private func keepUnder(_ dialogs: [PermissionDialog]) {
+        guard let window, window.isVisible, hello != nil || isHung else { return }
+        let low = dialogs.first { $0.level < Self.front.rawValue }
+        let asked = lessons?.progress.asked == true
+        let level = level(Self.level(under: low ?? dialogs.first, asked: asked, inSettings: inSettings))
+        if window.level != level { window.level = level }
+        guard let low else { return fetchedAt = .distantPast }
+        if low.covered {
+            guard NSApp.isActive, !inSettings, fetchedAt.timeIntervalSinceNow < -2 else { return }
+            fetchedAt = .now
+            Self.bringForward(low)
+        } else if level.rawValue == low.level, !inSettings {
+            window.order(.below, relativeTo: low.number)
+        }
+    }
+
+    private var fetchedAt = Date.distantPast
+
+    /// `inSettings`: System Settings is the app in use, to turn on what was asked for, and isn't covered.
+    static func level(under dialog: PermissionDialog?, asked: Bool, inSettings: Bool) -> NSWindow.Level {
+        guard asked || dialog != nil else { return over }
+        let level = asked && inSettings ? .normal : front
+        guard let dialog, !dialog.covered, dialog.level < level.rawValue else { return level }
+        return NSWindow.Level(rawValue: dialog.level)
+    }
+
+    /// Only the app that shows a window can put it in front of the others.
+    static func bringForward(_ dialog: PermissionDialog) {
+        guard let app = NSRunningApplication(processIdentifier: dialog.pid) else { return }
+        handOver(to: app)
+    }
+
+    private static func handOver(to app: NSRunningApplication) {
+        NSApp.yieldActivation(to: app)
+        app.activate(from: .current, options: [])
+    }
+
+    // MARK: The pointer
+
+    /// The card's window is larger than the card: what's under the rest of it, the notch first, has the clicks
+    /// and drops made there.
+    private func takeClicks() {
+        guard let guide, pictured == nil else { return }
+        let pointer = NSEvent.mouseLocation, frame = card.frame
+        let on = frame.contains(CGPoint(x: pointer.x - guide.frame.minX, y: guide.frame.maxY - pointer.y))
+        if guide.ignoresMouseEvents == on { guide.ignoresMouseEvents = !on }
+    }
+
+    private func listen() {
+        guard monitors.isEmpty, pictured == nil else { return }
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .scrollWheel]
+        monitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] event in MainActor.assumeIsolated { self?.heard(event) } },
+            NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
+                MainActor.assumeIsolated { self?.heard(event) }
+                return event
+            },
+        ].compactMap { $0 }
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers = [
+            (
+                workspace,
+                workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        self.inSettings = app?.bundleIdentifier == "com.apple.systempreferences"
+                        // One with a place in the Dock, so none of macOS's own that ask.
+                        if let app, app != .current, app.activationPolicy == .regular, !self.inSettings { self.inUse = app }
+                        self.keepUnder(self.access.dialogs())
+                    }
+                }
+            ),
+            // Three fingers off the notch go to another desktop.
+            (
+                workspace,
+                workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { if self?.lessons?.progress.step == .pages { self?.lessons?.missed() } }
+                }
+            ),
+        ]
+    }
+
+    /// How far fingers have gone in one swipe.
+    private var swiped: CGFloat = 0
+
+    private func heard(_ event: NSEvent) {
+        guard event.type == .scrollWheel else { return takeClicks() }
+        guard event.momentumPhase.isEmpty, !event.phase.isEmpty else { return }
+        if event.phase == .began { swiped = 0 }
+        swiped += abs(event.scrollingDeltaX) + abs(event.scrollingDeltaY)
+        if swiped > 40, lessons?.covers(NSEvent.mouseLocation) == false { lessons?.missed() }
+    }
+}
+
+/// One of the tour's windows: clear but for the card in it, and with the keyboard without Glance having to be
+/// the app in use.
+final class TourPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+
+    init(frame: CGRect, content: NSView) {
+        super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        title = String(localized: "Welcome to Glance")
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        animationBehavior = .none
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        contentView = content
+    }
+
+    /// Its buttons are as bright as in the window in use, even with macOS's dialog, or another app, in use.
+    @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
+
+    /// Up over the menu bar too.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 /// Settings and onboarding bring in the Dock icon and menu bar, which leave with the last of them.
@@ -76,6 +382,9 @@ enum AppWindows {
     /// second or more to let it come forward, the window drawn behind meanwhile, gray: asked for by
     /// the user, it comes forward at once.
     static func bringForward(_ window: NSWindow) {
+        // Said outright, every click on the window is the window's, whatever is drawn there. Left to
+        // macOS, one on a cover in a picture could go through to the app behind, and Glance lost its place.
+        window.ignoresMouseEvents = false
         NSApp.setActivationPolicy(.regular)
         window.orderFrontRegardless()
         window.makeKey()

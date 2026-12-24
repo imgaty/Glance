@@ -56,13 +56,21 @@ final class NowPlaying: ObservableObject {
     @NotchValue private(set) var favoritesSwitchedTo = 0
     /// The playing app, when it's one the user chose to show.
     @NotchValue private(set) var appBundleID: String?
+    /// What the playing app lets the skip buttons do.
+    @NotchValue private(set) var remote = RemoteControls()
+    /// Whether the song can be moved to a position from here: always in Music and Spotify, which are
+    /// told by script; elsewhere when the app lets the system's remote move it.
+    var canSeek: Bool { directApp != nil || remote.seeks }
     /// The latest report and artwork, kept so they can be shown again when the chosen sources change.
     private var latest: [String: Any] = [:]
     private var latestArtwork: String?
     private var shownArtwork: String?
     private var shownSources = ""
     /// Music or Spotify, read directly while the system's Now Playing belongs to an app that's off.
-    private var directApp: String?
+    private var directApp: String? {
+        // Whether the song can be moved follows it.
+        didSet { if directApp != oldValue { objectWillChange.send() } }
+    }
     private var directPoll: Task<Void, Never>?
     private var directArtwork: (track: String, base64: String?)?
     /// The song whose artwork Spotify was last asked for.
@@ -117,7 +125,8 @@ final class NowPlaying: ObservableObject {
     private var demoLookup: Task<Void, Never>?
 
     private var helper: Process?
-    private var commands: FileHandle?
+    /// Where the helper reads what it's asked, and `receive` what it answers.
+    var commands: FileHandle?
     private var buffer = Data()
 
     /// Presentation fixtures can apply reports without polling real players or following their audio.
@@ -141,9 +150,11 @@ final class NowPlaying: ObservableObject {
     }
 
     /// Seed only made-up players; a live player's options always come from its source app.
-    func setDemoOptions(_ options: PlaybackOptions) {
+    /// `saved`: the song has just been, for the star to say so.
+    func setDemoOptions(_ options: PlaybackOptions, saved: Bool = false) {
         guard isDemo else { return }
         self.options = options
+        if saved { favoritesSwitchedTo += 1 }
     }
 
     /// Returns true when this request belongs to the demo and must not reach a real player.
@@ -239,6 +250,82 @@ final class NowPlaying: ObservableObject {
         wentBackAt = .now
         guard !recordDemo(.previous) else { return }
         command("previous", .previous)
+    }
+
+    /// Held down: fast forwards or rewinds from now until it's let go. The app does it when it says
+    /// it can, all but Spotify, which says so and does nothing. Anywhere else the song is moved on in
+    /// steps, as Music moves its own when its player can't scan (see `HeldScan`).
+    func hold(forward: Bool, down: Bool) {
+        guard !isDemo else { return }
+        scanning?.cancel()
+        scanning = nil
+        if down { appHolds = remote.holds(forward: forward) && appBundleID != PlayerScripting.spotify }
+        if appHolds { return send((forward ? "fastForward" : "rewind") + (down ? "" : " end")) }
+        guard down, duration > 0 else { return }
+        scanning = Task { @MainActor [weak self] in
+            var scan = HeldScan(forward: forward, from: .now)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(HeldScan.tick))
+                guard !Task.isCancelled, let self else { return }
+                let position = self.position(at: .now)
+                guard let step = scan.step(at: .now, from: position, duration: self.duration) else { continue }
+                self.seek(to: step.position)
+                if step.ends { return }
+            }
+        }
+    }
+
+    /// The hold under way is the app's own.
+    private var appHolds = false
+    /// The hold under way, stepped here.
+    private var scanning: Task<Void, Never>?
+
+    /// Ahead, or back for less than nothing, by a number of seconds: the app's own skip, or, for a
+    /// video in an app without one, moving the position.
+    func skip(by seconds: Double) {
+        guard !isDemo else { return }
+        let moved = max(position(at: .now) + seconds, 0)
+        if remote.movesPosition { return seek(to: duration > 0 ? min(moved, duration) : moved) }
+        if MusicApps.isBrowser(appBundleID) { skipPage(by: seconds) } else { send("skip \(seconds)") }
+        elapsed = duration > 0 ? min(moved, duration) : moved
+        reportedAt = .now
+        soughtAt = .now
+    }
+
+    /// The first skip under way in a browser's page, and how far one goes there, at the speed it plays.
+    private var pageSkip: PageSkip?
+    private var pageStep: (track: String, rate: Double, seconds: Double)?
+
+    private func skipPage(by seconds: Double) {
+        if let pageStep, pageStep.track == track, pageStep.rate == rate {
+            return sendSkips(PageSkip.count(seconds, step: pageStep.seconds))
+        }
+        if pageSkip?.waits(at: .now) == true {
+            pageSkip?.by += seconds
+        } else {
+            pageSkip = PageSkip(by: seconds, from: position(at: .now), began: .now)
+            sendSkips(seconds > 0 ? 1 : -1)
+        }
+    }
+
+    private func sendSkips(_ count: Int) {
+        for _ in 0..<abs(count) { send("skip \(count > 0 ? RemoteControls.videoSkip : -RemoteControls.videoSkip)") }
+    }
+
+    /// The browser says where its page got to: skipped again for what's left, the bar staying where
+    /// it's going meanwhile.
+    private func finishPageSkip(sameSong: Bool) {
+        guard let skip = pageSkip else { return }
+        guard sameSong, skip.waits(at: .now) else { return pageSkip = nil }
+        let playing = isPlaying ? rate : 0
+        guard let got = skip.got(to: position(at: .now), at: .now, rate: playing) else { return }
+        pageSkip = nil
+        pageStep = (track, rate, got.step)
+        guard got.more != 0 else { return }
+        sendSkips(got.more)
+        let there = max(skip.from + skip.by + Date.now.timeIntervalSince(skip.began) * playing, 0)
+        elapsed = duration > 0 ? min(there, duration) : there
+        reportedAt = .now
     }
 
     /// When previous was last pressed here: a new cover in the next few seconds is a song brought
@@ -503,6 +590,8 @@ final class NowPlaying: ObservableObject {
 
     func seek(to seconds: Double) {
         if !recordDemo(.seek(seconds)) { command("seek \(seconds)", .seek(seconds)) }
+        // A picture's waveform and colors go by where it is in its song.
+        if isDemo { objectWillChange.send() }
         elapsed = seconds
         reportedAt = .now
         soughtAt = .now
@@ -514,66 +603,41 @@ final class NowPlaying: ObservableObject {
         PlayingSource.open(app: appBundleID, title: title)
     }
 
-    // MARK: The welcome tour's song
+    // MARK: The pictures' songs
 
-    /// The song Settings' pictures of the notch play while nothing else is playing.
-    static let fallback = NowPlaying.demo(.tour)
+    /// The songs Settings' pictures of the notch play while nothing else is playing.
+    static let fallback = NowPlaying.playlist(FeaturedSong.playlist)
 
-    /// A song for the welcome tour's pictures, always playing, round and round its first verse: the
-    /// tour's song, whose cover and words come from Apple Music and LRCLIB as any song's do. If
-    /// either can't be had, offline say, it becomes the made-up song.
+    /// A player for the bench and for tests, always playing one song, round and round: as Apple
+    /// Music and LRCLIB have it, or made up, with nothing fetched.
     static func demo(_ song: FeaturedSong, looksUpSong: Bool = true, madeUp: DemoSong = DemoSong()) -> NowPlaying {
+        guard !looksUpSong else { return playlist([song]) }
         let player = NowPlaying(followsPlayers: false)
-        player.isSong = true
-        player.isPlaying = true
-        // The pictured source and its options belong to the same made-up Music player. The
-        // controls require that identity, even though their requests never leave the demo.
-        player.appBundleID = PlayerScripting.music
-        // At the bench nothing can be saved, so the star says so.
-        player.options = PlaybackOptions(shuffle: false, repeatMode: .off, favorite: ActivityBench.scene == nil ? false : nil)
-        player.appIcon = NSWorkspace.shared.icon(forApp: PlayerScripting.music)
-        player.title = song.title
-        player.artist = song.artist
-        player.album = song.album
-        player.duration = song.length
-        player.lyricsStore = LyricsStore()
-        // A local test scene can exercise the actual demo without fetching artwork or lyrics.
-        guard looksUpSong else {
-            player.playMadeUp(madeUp)
-            return player
-        }
-        player.loop(verse(from: song.firstLine))
-        player.demoLookup = Task { [weak player] in
-            guard let found = await song.lookUp() else {
-                player?.playMadeUp()
-                return
-            }
-            guard let player else { return }
-            player.duration = found.duration
-            // The cover fades in, and the colors with it, rather than popping in.
-            withAnimation(.easeInOut(duration: 0.5)) { player.show(artwork: found.artwork, encoded: nil) }
-            guard let lyrics = await player.demoLyrics() else { return player.playMadeUp() }
-            // Round the first verse, if the words put it elsewhere than expected.
-            if let first = lyrics.firstLineStart, abs(first - song.firstLine) > 1 { player.loop(verse(from: first)) }
-        }
+        player.plays(listed: false)
+        player.playMadeUp(madeUp)
         return player
     }
 
-    /// A copy of this song, playing on from where it is, for a picture of its own whose song can
-    /// change, as Settings' picture of changing songs changes it, while what the Mac plays stays as
-    /// it is.
-    func pictured() -> NowPlaying {
-        let copy = NowPlaying(followsPlayers: false)
-        copy.copy(from: self)
-        return copy
+    /// Playing, as Music would: the controls need the app a song is from, though nothing they ask
+    /// leaves the picture.
+    private func plays(listed: Bool) {
+        isSong = true
+        isPlaying = true
+        appBundleID = PlayerScripting.music
+        // At the bench nothing can be saved, so the star says so.
+        options = PlaybackOptions(shuffle: false, repeatMode: .off, favorite: listed || ActivityBench.scene == nil ? false : nil)
+        appIcon = NSWorkspace.shared.icon(forApp: PlayerScripting.music)
+        lyricsStore = LyricsStore()
     }
 
-    /// Made up, it takes on `source` as it is now: its song, cover and place in it. For a copy made
-    /// before its song had come from Apple, once it has. With `source` playing the made-up song, as
-    /// the pictures do when the tour's song can't be had, offline say, it stays the tour's song, so
+    /// Made up, it takes on `source` as it is now: its song, cover and place in it, playing on from
+    /// there, for a picture whose song can change, as Settings' picture of changing songs changes it,
+    /// while what the Mac plays stays as it is. With `source` playing the made-up song, as
+    /// the pictures do when their own songs can't be had, offline say, it's the first of those, so
     /// changing songs still goes through its album, with its cover kept from the last time, if any.
     func copy(from source: NowPlaying) {
         guard isDemo else { return }
+        explicit = source.explicit
         isSong = source.isSong
         isPlaying = true
         appBundleID = source.appBundleID
@@ -587,8 +651,10 @@ final class NowPlaying: ObservableObject {
         accent = source.accent
         elapsed = source.position(at: .now)
         reportedAt = .now
+        sound = source.sound
+        hearsMusic = !source.isDemo && source.isPlaying && Permissions.audioCapture == .granted
         let tour = FeaturedSong.tour
-        guard !tour.albumSongs.contains(where: { $0.title == source.title }) else { return }
+        guard source.isDemo, !(tour.albumSongs.map(\.title) + FeaturedSong.playlist.map(\.title)).contains(source.title) else { return }
         title = tour.title
         artist = tour.artist
         album = tour.album
@@ -596,28 +662,154 @@ final class NowPlaying: ObservableObject {
         if let cover = tour.keptCover { show(artwork: cover, encoded: nil) }
     }
 
-    /// Another song from the same album comes on, from its start, with the same cover, as one does
-    /// changing songs. Only a made-up player's: what the Mac plays never changes here.
-    func playPictured(_ song: FeaturedSong.AlbumSong) {
-        guard isDemo else { return }
+    /// A picture's player: it goes round `songs`, each played through, from its start to its end, and
+    /// then the next (the user, 2026-12-20), with its cover, and its sound for the waveform, from
+    /// Apple's catalog, and, `words` wanted, its words from LRCLIB. If those can't be had, offline
+    /// say, it plays the made-up song. Its buttons work: play and pause, the star, shuffle, repeat
+    /// and seeking change it as they would a real one, and skipping goes to the next song or the one
+    /// before. Nothing it's asked reaches the Mac's players (the user, 2026-12-17).
+    static func playlist(_ songs: [FeaturedSong], words: Bool = true) -> NowPlaying {
+        let told = Told()
+        let player = NowPlaying(followsPlayers: false) { command in told.player?.skip(command) }
+        told.player = player
+        player.playlist = songs
+        player.wantsWords = words
+        player.plays(listed: true)
+        player.play(listed: 0)
+        return player
+    }
+
+    /// Where a picture's player's commands go, made before the player is.
+    private final class Told {
+        weak var player: NowPlaying?
+    }
+
+    /// The songs a picture's player goes round, and which one plays.
+    private var playlist: [FeaturedSong] = []
+    private(set) var listed = 0
+    private var wantsWords = true
+    /// What the song of a picture's player sounds like, once it's known.
+    @NotchValue private(set) var sound: SongSound?
+    private var demoSound: Task<Void, Never>?
+    /// The picture's a copy of what the Mac plays, which is there to be heard: its waveform is the
+    /// music's.
+    private var hearsMusic = false
+
+    /// Glance can't hear it yet, as the welcome tour's song until audio from apps is allowed: its bars
+    /// and its colors keep still.
+    @NotchValue var isUnheard = false
+
+    /// What moves a picture's waveform and colors; nil where the music itself does.
+    var picturedSound: PicturedSound? {
+        isDemo && !hearsMusic
+            ? PicturedSound(sound: sound, start: reportedAt.timeIntervalSinceReferenceDate - elapsed, isSilent: isUnheard) : nil
+    }
+
+    private func skip(_ command: DemoCommand) {
+        switch command {
+        case .next: play(listed: listed + 1)
+        case .previous: play(listed: listed - 1)
+        default: break
+        }
+    }
+
+    /// One of the playlist's songs, round from the last to the first and back, on to the next as
+    /// it ends.
+    func play(listed index: Int) {
+        guard isDemo, !playlist.isEmpty else { return }
+        let count = playlist.count
+        listed = (index % count + count) % count
+        let song = playlist[listed]
         title = song.title
+        artist = song.artist
+        album = song.album
         duration = song.length
         elapsed = 0
         reportedAt = .now
+        let kept = song.keptCover
+        if let kept { show(artwork: kept, encoded: nil) }
+        hear(song)
+        demoLoop?.cancel()
+        demoLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                let left = self.map { $0.isPlaying ? $0.duration - $0.position(at: .now) : 0.5 } ?? 0
+                try? await Task.sleep(for: .seconds(min(max(left, 0.01), 0.5)))
+                guard let self, !Task.isCancelled else { return }
+                if isPlaying, duration > 0, position(at: .now) >= duration - 0.01 { return play(listed: listed + 1) }
+            }
+        }
+        demoLookup?.cancel()
+        demoLookup = Task { [weak self] in
+            let found = await song.lookUp()
+            guard let self, !Task.isCancelled, title == song.title else { return }
+            if let found {
+                duration = found.duration
+                // The cover fades in, and the colors with it, rather than popping in.
+                if kept == nil { withAnimation(.easeInOut(duration: 0.5)) { self.show(artwork: found.artwork, encoded: nil) } }
+            }
+            if wantsWords {
+                let words = found == nil && kept == nil ? nil : await demoLyrics()
+                guard !Task.isCancelled, title == song.title else { return }
+                guard words != nil else { return playMadeUp() }
+            }
+            // The others' covers and sounds, ready for when they come on.
+            for other in playlist where other.title != song.title && !Task.isCancelled {
+                _ = await other.lookUp()
+                _ = await other.sound()
+            }
+        }
     }
 
-    /// From just before the first line, for most of a verse.
-    private static func verse(from firstLine: Double) -> ClosedRange<Double> {
-        max(firstLine - 2, 0)...(firstLine + 38)
+    /// Finds out what `song` sounds like; until then, its waveform moves to a made-up beat.
+    private func hear(_ song: FeaturedSong?) {
+        sound = nil
+        demoSound?.cancel()
+        guard let song else { return }
+        demoSound = Task { [weak self] in
+            let sound = await song.sound()
+            guard let self, !Task.isCancelled, title == song.title else { return }
+            self.sound = sound
+        }
     }
 
-    /// The tour's song's timed words from LRCLIB, asked for again a couple of times if they don't
-    /// come, as when LRCLIB is too busy to answer, before giving up on them.
+    /// Another song comes on, from its start, its cover turning in if it's another, as one does
+    /// changing songs; `back`, the way one gone back to does. Only a made-up player's: what the Mac
+    /// plays never changes here.
+    func playPictured(_ song: PicturedSong, back: Bool = false) {
+        guard isDemo else { return }
+        wentBackAt = back ? .now : nil
+        title = song.title
+        artist = song.artist
+        album = song.album
+        explicit = song.explicit
+        duration = song.duration
+        elapsed = 0
+        reportedAt = .now
+        hear(FeaturedSong.playlist.first { $0.title == song.title })
+        if song.artwork !== artwork { show(artwork: song.artwork, encoded: nil) }
+    }
+
+    /// The song as this app would play it, or, for an app kept out of the notch, nothing playing. Only a
+    /// made-up player's, too.
+    func playPictured(from app: String?) {
+        guard isDemo else { return }
+        appBundleID = app
+        appIcon = app.flatMap(NSWorkspace.shared.icon(forApp:))
+        guard app == nil else { return }
+        (title, artist, album) = ("", "", "")
+        (explicit, isSong, isPlaying) = (false, false, false)
+        (duration, elapsed) = (0, 0)
+        show(artwork: nil, encoded: nil)
+    }
+
+    /// The song's timed words, sung word by word if Music keeps them for it, or else from LRCLIB,
+    /// asked for again a couple of times if they don't come, as when LRCLIB is too busy to answer,
+    /// before giving up on them.
     private func demoLyrics() async -> TimedLyrics? {
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
             guard !Task.isCancelled else { return nil }
-            lyricsStore.load(title: title, artist: artist, album: album, duration: duration, composer: "", app: nil)
+            await lyricsStore.loadPictured(title: title, artist: artist, album: album, duration: duration)
             answer: for await content in lyricsStore.$content.values {
                 switch content {
                 case .none, .loading: continue
@@ -631,12 +823,14 @@ final class NowPlaying: ObservableObject {
         return nil
     }
 
-    /// The song made up for the tour, drawn and written here, for when the real one can't be fetched.
+    /// The song made up for the pictures, drawn and written here, for when the real ones can't be
+    /// fetched.
     private func playMadeUp(_ song: DemoSong = DemoSong()) {
         title = song.title
         artist = song.artist
         album = song.album
         duration = song.duration
+        hear(nil)
         show(artwork: song.artwork, encoded: nil)
         lyricsStore = LyricsStore(demo: song.lyrics, credits: LyricsStore.Credits(writers: song.artist))
         loop(song.loop)
@@ -705,12 +899,59 @@ final class NowPlaying: ObservableObject {
         try? commands?.write(contentsOf: Data((command + "\n").utf8))
     }
 
-    private func receive(_ data: Data) {
+    /// The requests for the queue not answered yet, by number.
+    private var queueAsked: [Int: CheckedContinuation<[[String: Any]], Never>] = [:]
+    private var queueAsks = 0
+    /// The song before this one, as it was shown, and the app that played it; none after going back,
+    /// when that's the one up next.
+    private var before: (song: PicturedSong, app: String?)?
+
+    private func answerQueue(_ songs: [[String: Any]]) {
+        let asked = queueAsked.values
+        queueAsked = [:]
+        asked.forEach { $0.resume(returning: songs) }
+    }
+
+    /// The song playing and those up next in its app's queue, with the one that played before it, if
+    /// Glance saw it, at the front; and which of them is playing. Nothing if the app showing isn't the
+    /// one macOS would answer for, and the song alone from an app that keeps its queue to itself.
+    func queue() async -> (songs: [PicturedSong], playing: Int) {
+        guard hasMedia else { return ([], 0) }
+        var songs = [pictured(of: self)]
+        if directPoll == nil, commands != nil, let said = latest["title"] as? String {
+            queueAsks += 1
+            let ask = queueAsks
+            let answer = await withCheckedContinuation { asked in
+                queueAsked[ask] = asked
+                send("queue")
+                // A helper on its way back never answers.
+                Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    queueAsked.removeValue(forKey: ask)?.resume(returning: [])
+                }
+            }
+            songs += PicturedSong.upNext(in: answer, after: said, cover: artwork)
+        }
+        guard let before, before.app == appBundleID, !songs.contains(where: { $0.title == before.song.title }) else { return (songs, 0) }
+        return ([before.song] + songs, 1)
+    }
+
+    private func pictured(of player: NowPlaying) -> PicturedSong {
+        PicturedSong(
+            title: player.title, artist: player.artist, album: player.album, duration: player.duration, explicit: player.explicit, artwork: player.artwork)
+    }
+
+    func receive(_ data: Data) {
         buffer.append(data)
         while let newline = buffer.firstIndex(of: 0x0A) {
             let line = buffer[buffer.startIndex..<newline]
             buffer.removeSubrange(buffer.startIndex...newline)
             if var report = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
+                // What's up next, asked for by Settings' pictures.
+                if let songs = report["queue"] as? [[String: Any]] {
+                    answerQueue(songs)
+                    continue
+                }
                 report["app"] = Self.app(of: report)
                 if let id = (report["libraryID"] as? NSNumber)?.int64Value { report["libraryID"] = LibrarySong.id(from: id) }
                 if let artwork = report["artwork"] as? String { latestArtwork = artwork }
@@ -821,7 +1062,9 @@ final class NowPlaying: ObservableObject {
         let own = (report["libraryID"] as? String).flatMap { id in library.flatMap { $0.id == id ? $0 : nil } }
         func first(_ own: String?, _ said: String) -> String { own.flatMap { $0.isEmpty ? nil : $0 } ?? said }
         reported = own == nil ? nil : said
-        title = first(own?.title, said.title)
+        let newTitle = first(own?.title, said.title)
+        if newTitle != title, !said.title.isEmpty { before = isSong && hasMedia && !cameBack ? (pictured(of: self), appBundleID) : nil }
+        title = newTitle
         artist = first(own?.artist, said.artist)
         album = first(own?.album, said.album)
         albumID = (report["albumID"] as? NSNumber)?.intValue
@@ -859,6 +1102,7 @@ final class NowPlaying: ObservableObject {
             elapsed = Self.pausedPosition(reported: reported, movedOn: movedOn, shown: shown)
             reportedAt = .now
         }
+        finishPageSkip(sameSong: sameSong)
         let app = report["app"] as? String
         if app != appBundleID {
             appBundleID = app
@@ -893,6 +1137,14 @@ final class NowPlaying: ObservableObject {
         // And it takes an artist: without one, its lyrics can't be told from another song's.
         // Nor is what Spotify's DJ says a song, though it comes with an artist and an album.
         isSong = !title.isEmpty && !artist.isEmpty && !other && looksLikeMusic && duration <= 20 * 60 && !djTalking
+        // A video: the app says so, or a browser plays it with a picture wider than tall, as a
+        // video's still is. Its skip buttons go by seconds.
+        let wideArtwork = artwork.map { $0.size.width > $0.size.height * 1.25 } ?? false
+        let video = kind.contains("video") || (kind.isEmpty && MusicApps.isBrowser(app) && wideArtwork)
+        let seeks = report["seeks"] as? Bool
+        remote = RemoteControls(
+            report["controls"] as? [String: Any], video: video, seeks: seeks ?? true, page: seeks == true && MusicApps.isBrowser(app),
+            dj: djPlaying)
         // The waveforms listen to the process making the sound while it plays, and the volume
         // slider turns it up and down.
         guard followsPlayers else { return }

@@ -32,12 +32,12 @@ struct ClockTextTests {
         #expect(ClockText.of(126, locale: israeli) == "2:06")
     }
 
-    @Test("The time left has its language's own minus, even at the end of a song")
+    @Test("The time left has its language's own minus, drawn long, even at the end of a song")
     func minus() {
-        #expect(ClockText.left(126, locale: english) == "-2:06")
-        #expect(ClockText.left(0, locale: english) == "-0:00")
+        #expect(ClockText.left(126, locale: english) == "\u{2212}2:06")
+        #expect(ClockText.left(0, locale: english) == "\u{2212}0:00")
         // A letter mark before the minus says which way it reads: Arabic's, or left to right.
-        #expect(ClockText.left(126, locale: saudi) == "\u{61C}-\u{662}:\u{660}\u{666}")
-        #expect(ClockText.left(126, locale: israeli) == "\u{200E}-2:06")
+        #expect(ClockText.left(126, locale: saudi) == "\u{61C}\u{2212}\u{662}:\u{660}\u{666}")
+        #expect(ClockText.left(126, locale: israeli) == "\u{200E}\u{2212}2:06")
     }
 }

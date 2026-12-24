@@ -7,8 +7,8 @@
 
 import AppKit
 
-/// The made-up song for the welcome tour's pictures, for when the tour's song can't be fetched: its
-/// own drawn cover and words written for it.
+/// The made-up song for the pictures, for when their own songs can't be fetched: its own drawn
+/// cover and words written for it.
 struct DemoSong {
     let title = "Lights Over Water"
     let artist = "The Meridians"

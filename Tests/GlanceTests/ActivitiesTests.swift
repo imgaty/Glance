@@ -659,14 +659,11 @@ struct ActivitiesTests {
         model.timer = .running(until: .now + 300, total: 300)
         model.timerWing = 60
         #expect(model.detached == .timer)
-        // From the notch's end to the bubble's far side.
-        #expect(abs(model.bubbleSpan - 32 * (1 + IslandBubble.gap)) < 0.001)
         // Clicked, the detached origin folds into the hardware before opening to its own size.
         model.openedFromBubble = true
         model.expanded = .timer
-        model.bubbleReach = model.bubbleSpan
         model.open()
-        #expect(model.bubbleReach == 0 && model.state == .open)
+        #expect(model.state == .open)
         #expect(model.activityFolded && model.detached == nil)
         #expect(model.metrics.bodyWidth == 185 && model.metrics.height == 32)
         let opening = try #require(model.activityTransitionTask)
@@ -674,18 +671,13 @@ struct ActivitiesTests {
         #expect(!model.activityFolded && model.openedFromBubble)
         // Closing uses the same midpoint before the detached activity returns.
         model.close()
-        #expect(model.activityFolded && model.bubbleReach == 0 && model.openedFromBubble)
+        #expect(model.activityFolded && model.openedFromBubble)
         #expect(model.metrics.bodyWidth == 185 && model.metrics.height == 32)
         #expect(model.detached == nil)
         let closing = try #require(model.activityTransitionTask)
         await closing.value
-        #expect(model.bubbleReach == 0 && !model.openedFromBubble)
+        #expect(!model.openedFromBubble)
         #expect(!model.activityFolded && model.detached == .timer)
-        // Opened from the notch, it never reaches out.
-        model.expanded = nil
-        model.open()
-        model.close()
-        #expect(model.bubbleReach == 0)
     }
 
     @Test("With more than one, the first keeps the leading side and the second is detached, two at most")
@@ -1478,24 +1470,39 @@ struct SystemBannersTests {
         #expect(CallLook.accept(.standard) == CallLook.accept)
     }
 
-    @Test("A call in the bubble shows its phone and time as beside the camera, in a pill as wide as they need")
-    @MainActor func callBubble() {
-        let since = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        let call = CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: .connected(since: since))
-        let short = CallBubbleMark.width(for: call, restingHeight: 32, at: since + 5)
-        let long = CallBubbleMark.width(for: call, restingHeight: 32, at: since + 754)
-        let hour = CallBubbleMark.width(for: call, restingHeight: 32, at: since + 3753)
-        // Wider than the circle, and wider still as the time gains digits.
-        #expect(short > 32 && long > short && hour > long)
-        // Ringing or going out, the phone alone, in a circle.
-        var ringing = call
-        ringing.phase = .ringing
-        #expect(CallBubbleMark.width(for: ringing, restingHeight: 32) == 32)
-        // Detached, the bubble takes that width; anything else in it is a circle.
-        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
-        #expect(model.bubbleWidth(for: .timer) == 32)
-        model.call = call
-        #expect(model.bubbleWidth(for: .call) >= CallBubbleMark.width(for: call, restingHeight: 32))
+    @Test("A call in the bubble is its phone alone, going on as much as coming in")
+    @MainActor func callBubble() async throws {
+        let h: CGFloat = 32
+        /// How far across its green reaches, in points: its icon's ink, and any words beside it.
+        func green(_ phase: CallShown.Phase) async throws -> ClosedRange<CGFloat> {
+            let call = CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: phase)
+            let bubble = IslandBubble(shown: true, clock: nil, call: call, name: "", open: {}, restingHeight: h, notchEnd: 0, hidden: false)
+            let view = NSHostingView(rootView: bubble.frame(width: 200, height: h))
+            view.frame = CGRect(x: 0, y: 0, width: 200, height: h)
+            var found: ClosedRange<CGFloat>?
+            try await settle("No green in the bubble") {
+                view.layoutSubtreeIfNeeded()
+                guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+                view.cacheDisplay(in: view.bounds, to: picture)
+                let scale = CGFloat(picture.pixelsWide) / 200
+                let columns = (0..<picture.pixelsWide).filter { x in
+                    (0..<picture.pixelsHigh).contains { y in
+                        guard let color = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.5 else { return false }
+                        return color.greenComponent > 0.5 && color.redComponent < 0.65
+                    }
+                }
+                guard let first = columns.first, let last = columns.last else { return false }
+                found = CGFloat(first) / scale...CGFloat(last + 1) / scale
+                return true
+            }
+            return try #require(found)
+        }
+        let ringing = try await green(.ringing), connected = try await green(.connected(since: .now - 754))
+        #expect(connected == ringing)
+        // In the circle's middle, its gap off the notch's end, and well inside it.
+        let middle = 100 + h * IslandBubble.gap + h / 2
+        #expect(abs((connected.lowerBound + connected.upperBound) / 2 - middle) <= 1.5)
+        #expect(connected.upperBound - connected.lowerBound < h * 0.6)
     }
 
     @Test("The stopwatch's hundredths are never under the Mac's smallest text")

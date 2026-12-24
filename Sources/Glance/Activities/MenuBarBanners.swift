@@ -60,13 +60,15 @@ final class MenuBarBanners: @unchecked Sendable {
     /// and its live activity on. At the bench, devices, a low battery and Focus are off, but what's
     /// tried isn't to be talked over, so their banners stay out of sight too (the user, 2026-12-14,
     /// of a Focus banner seen while trying a live activity: "it should have been hidden").
-    static func hides(_ banner: Banner, defaults: UserDefaults = .standard, atBench: Bool = ActivityBench.scene != nil) -> Bool {
+    static func hides(
+        _ banner: Banner, defaults: UserDefaults = .standard, atBench: Bool = ActivityBench.scene != nil, inSight: Bool = LevelWatch.inSight.withLock { $0 }
+    ) -> Bool {
         guard defaults.bool(forKey: Preferences.notchEnabled) else { return false }
         switch banner {
         case .device: return defaults.bool(forKey: Preferences.activityDevices) || atBench
         case .lowBattery: return defaults.bool(forKey: Preferences.activityLowBattery) || atBench
         case .focus: return defaults.bool(forKey: Preferences.activityFocus) || atBench
-        case .level: return LevelWatch.shows(defaults: defaults, atBench: atBench)
+        case .level: return inSight && LevelWatch.shows(defaults: defaults, atBench: atBench)
         }
     }
 

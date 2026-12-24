@@ -194,7 +194,7 @@ final class ClockPillCover {
     /// Whether the menu bar's Live Activities are hidden at all, as the other apps' are.
     private static var hides: Bool {
         MenuBarLiveActivities.shared.active() && UserDefaults.standard.bool(forKey: Preferences.hideMenuBarLiveActivities)
-            && AXIsProcessTrusted() && CGPreflightScreenCaptureAccess()
+            && AXIsProcessTrusted() && ScreenCapture.isAllowed
     }
 
     /// Looks for the pills while the notch shows something of Clock's or a cover's up: as they come,

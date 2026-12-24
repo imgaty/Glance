@@ -35,7 +35,7 @@ struct HeroWaveform: View {
                     color: nowPlaying.accent(from: accentSource),
                     flow: nowPlaying.flow(from: accentSource),
                     isPlaying: nowPlaying.isPlaying && !paused,
-                    folded: button && (hovering || pointed), filled: lyricsShown, demo: nowPlaying.isDemo
+                    folded: button && (hovering || pointed), filled: lyricsShown, demo: nowPlaying.picturedSound
                 )
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
@@ -76,8 +76,8 @@ struct WaveformGlyph: View {
     var folded = false
     /// The lyrics are open: the bubble is filled, as Apple's is when lyrics show.
     var filled = false
-    /// The welcome tour's made-up song, which moves the bars by itself.
-    var demo = false
+    /// What a picture's own song sounds like, which moves the bars by itself.
+    var demo: PicturedSound?
     @Environment(\.notchOnScreen) private var onScreen
     @Environment(\.livesBars) private var livesBars
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -96,10 +96,10 @@ struct WaveformGlyph: View {
             .animation(reduceMotion ? nil : (isPlaying ? Self.readingCurve : Self.settling), value: isPlaying)
         } else if reduceMotion {
             glyph(levels: Self.motionless)
-        } else if demo {
+        } else if let demo {
             // As often as music's levels come.
             Beating(every: 1.0 / Self.demoRate, paused: !isPlaying) { now in
-                glyph(levels: Self.demoLevels(at: now.timeIntervalSinceReferenceDate))
+                glyph(levels: demo.levels(at: now.timeIntervalSinceReferenceDate))
             }
         } else {
             HeardLevels { glyph(levels: $0) }
@@ -288,8 +288,8 @@ private struct LiveBars: NSViewRepresentable {
     let color: NSColor
     let flow: ArtworkFlow?
     let isPlaying: Bool
-    /// The made-up song's levels rather than the music's.
-    var demo = false
+    /// A picture's own song's levels rather than the music's.
+    var demo: PicturedSound?
     var reduceMotion = false
 
     func makeNSView(context: Context) -> LiveBarsView { LiveBarsView() }
@@ -336,10 +336,10 @@ final class LiveBarsView: NSView {
         }
     }
 
-    /// The made-up song's levels, made up here, rather than the music's.
-    var demo = false {
+    /// A picture's own song's levels, rather than the music's.
+    var demo: PicturedSound? {
         didSet {
-            if demo != oldValue { listen() }
+            if (demo == nil) != (oldValue == nil) { listen() }
         }
     }
 
@@ -419,7 +419,7 @@ final class LiveBarsView: NSView {
         frames?.invalidate()
         frames = nil
         guard window != nil else { return }
-        if demo {
+        if demo != nil {
             // Read by the screen's frames, so each reading shows on the first frame due after it.
             let link = displayLink(target: self, selector: #selector(nextFrame(_:)))
             link.isPaused = reduceMotion || !isPlaying
@@ -440,14 +440,15 @@ final class LiveBarsView: NSView {
         if isPlaying && !reduceMotion { redraw(over: WaveformGlyph.readingIn) }
     }
 
-    /// The made-up song as it is when this frame shows, by the same clock as the colors behind
+    /// The picture's own song as it is when this frame shows, by the same clock as the colors behind
     /// the player, drawn only when a new reading is due, as music's are.
     @objc private func nextFrame(_ link: CADisplayLink) {
         let t = Date.now.timeIntervalSinceReferenceDate + link.targetTimestamp - CACurrentMediaTime()
-        let now = (t * WaveformGlyph.demoRate).rounded(.down)
-        guard now != reading else { return }
+        // Counted from the song's start, as its readings are.
+        let now = ((t - (demo?.start ?? 0)) * WaveformGlyph.demoRate).rounded(.down)
+        guard now != reading, let demo else { return }
         reading = now
-        levels = WaveformGlyph.demoLevels(at: t)
+        levels = demo.levels(at: t)
         redraw(over: WaveformGlyph.readingIn)
     }
 

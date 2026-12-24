@@ -189,7 +189,7 @@ final class BannerCover {
     }
 
     fileprivate func fetchContent() {
-        guard wanted, CGPreflightScreenCaptureAccess() else { return }
+        guard wanted, ScreenCapture.isAllowed else { return }
         Task {
             let fetched = try? await Self.askContent()
             guard self.wanted else { return }
@@ -313,6 +313,9 @@ final class BannerCover {
         }
     }
 
+    /// Whether a banner can be covered at all.
+    var canCover: Bool { AXIsProcessTrusted() && (content != nil || ScreenCapture.isAllowed) }
+
     private func said(_ kind: MenuBarBanners.Banner?, _ name: String) {
         guard Self.covers(kind) else {
             // It takes the place of the one covered, and is to be seen.
@@ -324,7 +327,7 @@ final class BannerCover {
             return
         }
         // What ScreenCaptureKit knows is only had with Screen Recording: asking again takes 17 ms.
-        guard content != nil || CGPreflightScreenCaptureAccess() else {
+        guard content != nil || ScreenCapture.isAllowed else {
             Self.log.notice("Banner for \(name, privacy: .public) not covered: no Screen Recording")
             return
         }

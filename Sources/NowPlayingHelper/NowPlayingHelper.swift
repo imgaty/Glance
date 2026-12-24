@@ -24,6 +24,22 @@ private typealias ClientString = @convention(c) (AnyObject) -> NSString?
 private typealias Register = @convention(c) (DispatchQueue) -> Void
 private typealias SendCommand = @convention(c) (Int32, NSDictionary?) -> Bool
 private typealias SetElapsed = @convention(c) (Double) -> Void
+private typealias CommandsCallback = @convention(block) (NSArray?) -> Void
+private typealias CopyCommands = @convention(c) (DispatchQueue, @escaping CommandsCallback) -> Void
+private typealias CommandOf = @convention(c) (AnyObject) -> Int32
+private typealias EnabledOf = @convention(c) (AnyObject) -> Bool
+private typealias ValueOf = @convention(c) (AnyObject, NSString) -> AnyObject?
+private typealias CreateQueueRequest = @convention(c) (CFIndex, CFIndex) -> Unmanaged<AnyObject>?
+private typealias SetIncluded = @convention(c) (AnyObject, Bool) -> Void
+private typealias SetArtworkSize = @convention(c) (AnyObject, Double, Double) -> Void
+private typealias QueueCallback = @convention(block) (AnyObject?, AnyObject?) -> Void
+/// The request, the player and the origin, both as they are when left out, and who to tell.
+private typealias RequestQueue = @convention(c) (AnyObject, AnyObject?, AnyObject?, DispatchQueue, @escaping QueueCallback) -> Void
+private typealias QueueRange = @convention(c) (AnyObject) -> CFRange
+private typealias CopyItems = @convention(c) (AnyObject) -> Unmanaged<NSArray>?
+private typealias ItemString = @convention(c) (AnyObject) -> Unmanaged<NSString>?
+private typealias ItemData = @convention(c) (AnyObject) -> Unmanaged<NSData>?
+private typealias ItemNumber = @convention(c) (AnyObject) -> Double
 
 private let mediaRemote = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY)
 
@@ -51,12 +67,57 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
     let parentOf = load("MRNowPlayingClientGetParentAppBundleIdentifier", ClientString.self)
     // The process actually making the sound, which the app taps to move the waveform.
     let getPID = load("MRMediaRemoteGetNowPlayingApplicationPID", GetPID.self)
+    // What the playing app lets other apps do, which picks the player's skip buttons as macOS's own
+    // Now Playing activity picks its own.
+    let copyCommands = load("MRMediaRemoteCopySupportedCommands", CopyCommands.self)
+    let commandOf = load("MRMediaRemoteCommandInfoGetCommand", CommandOf.self)
+    let enabledOf = load("MRMediaRemoteCommandInfoGetEnabled", EnabledOf.self)
+    let valueOf = load("MRMediaRemoteCommandInfoCopyValueForKey", ValueOf.self)
+    let intervalsKey = mediaRemote.flatMap { dlsym($0, "kMRMediaRemoteCommandInfoPreferredIntervalsKey") }
+        .map { $0.assumingMemoryBound(to: NSString.self).pointee }
+
+    /// Next and previous, holding to fast forward and rewind, and skipping by seconds, each when the
+    /// app turns it on, with the first of the skip lengths it would rather have, or ten seconds when it
+    /// gives none, as macOS's own media service (mediaremoted) does. Safari gives none for its videos.
+    func controls(_ commands: NSArray?) -> [String: Any]? {
+        guard let commands, let commandOf, let enabledOf else { return nil }
+        // A Swift array: on the NSArray itself, `contains { }` is NSArray's own contains(_:), which
+        // looks for the closure as an element and never finds it.
+        let infos = commands.map { $0 as AnyObject }
+        // An app that lists none of them says nothing about them: previous and next stay, as before.
+        let listed = infos.contains { [4, 5, 17, 18].contains(commandOf($0)) }
+        guard listed else { return nil }
+        var on: [String: Any] = [:]
+        for info in infos {
+            guard enabledOf(info) else { continue }
+            switch commandOf(info) {
+            case 4: on["next"] = true
+            case 5: on["previous"] = true
+            case 8: on["fastForward"] = true
+            case 10: on["rewind"] = true
+            case 17, 18:
+                let lengths = intervalsKey.flatMap { valueOf?(info, $0) as? [NSNumber] } ?? []
+                let first = lengths.first?.doubleValue ?? 10
+                on[commandOf(info) == 17 ? "skipForward" : "skipBackward"] = first > 0 ? first : 10
+            default: break
+            }
+        }
+        return on
+    }
+
+    /// Whether the app lets other apps move it to a position (command 24, which the system's own
+    /// MRMediaRemoteSetElapsedTime sends), nil when it lists no commands at all. A page in Safari
+    /// that doesn't allow it answers each move with a failure, and its video stays where it is.
+    func seeks(_ commands: NSArray?) -> Bool? {
+        guard let commands, commands.count > 0, let commandOf, let enabledOf else { return nil }
+        return commands.map { $0 as AnyObject }.contains { commandOf($0) == 24 && enabledOf($0) }
+    }
 
     var lastArtwork: Data?
     var lastTrack = ""
     var pending = false
 
-    func emit(_ info: NSDictionary?, playing: Bool, app: String?, pid: Int32) {
+    func emit(_ info: NSDictionary?, playing: Bool, app: String?, pid: Int32, controls: [String: Any]?, seeks: Bool? = nil) {
         let info = info as? [String: Any] ?? [:]
         func number(_ key: String) -> Double? { (info["kMRMediaRemoteNowPlayingInfo" + key] as? NSNumber)?.doubleValue }
         var report: [String: Any] = ["playing": playing]
@@ -82,6 +143,8 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
         report["timestamp"] = (info["kMRMediaRemoteNowPlayingInfoTimestamp"] as? Date)?.timeIntervalSince1970
         report["app"] = app
         if pid > 0 { report["pid"] = pid }
+        report["controls"] = controls
+        report["seeks"] = seeks
         // Artwork is large, so it's only sent when it changes; "" clears it. Around play and pause
         // some apps briefly report a track without its artwork; keep it until the track changes.
         let track = [report["title"], report["artist"]].map { $0 as? String ?? "" }.joined(separator: "\u{1F}")
@@ -104,8 +167,14 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
             getInfo(.main) { info in
                 getPlaying(.main) { playing in
                     let finish = { (app: String?) in
-                        guard let getPID else { return emit(info, playing: playing, app: app, pid: 0) }
-                        getPID(.main) { pid in emit(info, playing: playing, app: app, pid: pid) }
+                        let withControls = { (pid: Int32) in
+                            guard let copyCommands else { return emit(info, playing: playing, app: app, pid: pid, controls: nil) }
+                            copyCommands(.main) { commands in
+                                emit(info, playing: playing, app: app, pid: pid, controls: controls(commands), seeks: seeks(commands))
+                            }
+                        }
+                        guard let getPID else { return withControls(0) }
+                        getPID(.main) { pid in withControls(pid) }
                     }
                     guard let getClient else { return finish(nil) }
                     getClient(.main) { client in
@@ -116,11 +185,51 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
         }
     }
 
+    /// The playing app's queue, from the song playing on, as far as the app gives it: Music gives the
+    /// songs up next, with their covers; an app that keeps its queue to itself, the one playing. Asked
+    /// for only, it changes nothing about what plays.
+    func reportQueue() {
+        func answer(_ songs: [[String: Any]]) {
+            guard let line = try? JSONSerialization.data(withJSONObject: ["queue": songs]) else { return }
+            FileHandle.standardOutput.write(line + Data("\n".utf8))
+        }
+        guard let create = load("MRPlaybackQueueRequestCreate", CreateQueueRequest.self),
+            let request = load("MRMediaRemoteRequestNowPlayingPlaybackQueue", RequestQueue.self),
+            let includeMetadata = load("MRPlaybackQueueRequestSetIncludeMetadata", SetIncluded.self),
+            let includeArtwork = load("MRPlaybackQueueRequestSetIncludeArtwork", SetArtworkSize.self),
+            let rangeOf = load("MRPlaybackQueueGetRange", QueueRange.self),
+            let copyItems = load("MRPlaybackQueueCopyContentItems", CopyItems.self),
+            let titleOf = load("MRContentItemGetTitle", ItemString.self),
+            let artistOf = load("MRContentItemGetTrackArtistName", ItemString.self),
+            let albumOf = load("MRContentItemGetAlbumName", ItemString.self),
+            let durationOf = load("MRContentItemGetDuration", ItemNumber.self),
+            let artworkOf = load("MRContentItemGetArtworkData", ItemData.self),
+            let wanted = create(0, 3)?.takeRetainedValue()
+        else { return answer([]) }
+        includeMetadata(wanted, true)
+        includeArtwork(wanted, 300, 300)
+        request(wanted, nil, nil, .main) { queue, _ in
+            guard let queue, let items = copyItems(queue)?.takeRetainedValue() else { return answer([]) }
+            let first = rangeOf(queue).location
+            answer(
+                items.enumerated().map { index, item in
+                    let item = item as AnyObject
+                    var song: [String: Any] = ["place": first + index, "duration": durationOf(item)]
+                    song["title"] = titleOf(item)?.takeUnretainedValue() as String?
+                    song["artist"] = artistOf(item)?.takeUnretainedValue() as String?
+                    song["album"] = albumOf(item)?.takeUnretainedValue() as String?
+                    song["artwork"] = (artworkOf(item)?.takeUnretainedValue() as Data?)?.base64EncodedString()
+                    return song
+                })
+        }
+    }
+
     register(.main)
     for name in [
         "kMRMediaRemoteNowPlayingInfoDidChangeNotification",
         "kMRMediaRemoteNowPlayingApplicationDidChangeNotification",
         "kMRMediaRemoteNowPlayingApplicationIsPlayingDidChangeNotification",
+        "kMRMediaRemoteSupportedCommandsDidChangeNotification",
     ] {
         NotificationCenter.default.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { _ in report() }
     }
@@ -133,8 +242,17 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
                 let words = line.split(separator: " ")
                 switch words.first {
                 case "toggle": _ = send(2, nil)
+                case "queue": reportQueue()
                 case "next": _ = send(4, nil)
                 case "previous": _ = send(5, nil)
+                // Held: fast forward or rewind from the press until it's let go.
+                case "fastForward": _ = send(words.dropFirst().first == "end" ? 9 : 8, nil)
+                case "rewind": _ = send(words.dropFirst().first == "end" ? 11 : 10, nil)
+                // By the seconds given, ahead or back.
+                case "skip":
+                    if words.count > 1, let seconds = Double(words[1]), seconds != 0 {
+                        _ = send(seconds > 0 ? 17 : 18, ["kMRMediaRemoteOptionSkipInterval": NSNumber(value: abs(seconds))])
+                    }
                 // Repeat (off 1, one 2, all 3) and shuffle (off 1, songs 3), the way the system's
                 // own remote sets them.
                 case "repeat", "shuffle":

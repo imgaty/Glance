@@ -18,6 +18,7 @@ struct TrayPage: View {
     @AppStorage(Preferences.trayScreenshots) private var keepsScreenshots = true
     @AppStorage(Preferences.trayIgnoredApps) private var ignoredApps = ""
     @ObservedObject private var tray = Tray.shared
+    @ObservedObject private var permissions = Permissions.shared
     @State private var confirmingClear = false
     /// Glance Tray is on in the Share menu, as last looked.
     @State private var shareOn = true
@@ -30,20 +31,34 @@ struct TrayPage: View {
                         .toggleStyle(.switch)
                         .labelsHidden()
                 }
+                .showsInPreview(.tray(.drop))
             }
             Section {
                 Toggle(isOn: $keepsCopies) {
                     Text("Keep what you copy")
                     Text("Skips copies marked private and copies from known password managers.")
                 }
+                .showsInPreview(.tray(.copies))
                 Toggle("Keep screenshots and screen recordings", isOn: $keepsScreenshots)
+                    .showsInPreview(.tray(.screenshots))
+                    .onChange(of: keepsScreenshots) { if keepsScreenshots, permissions.captures != .granted { permissions.allow(.captures) } }
+                if keepsScreenshots, permissions.captures != .granted {
+                    CenteredRow {
+                        Text("Glance can't see your screenshots")
+                        Text(CaptureFolder.current.title)
+                    } trailing: {
+                        Button("Allow Access") { permissions.allow(.captures) }
+                    }
+                }
                 Picker("Keep them for", selection: $keep) {
                     ForEach(ClipboardKeep.allCases) { Text($0.title).tag($0) }
                 }
                 .disabled(!keepsCopies && !keepsScreenshots)
+                .showsInPreview(.tray(.keepTime))
                 Picker("When dragged out", selection: $dragOut) {
                     ForEach(TrayDragOut.allCases) { Text($0.title).tag($0) }
                 }
+                .showsInPreview(.tray(.dragOut))
                 if keepsCopies, tray.pasteBlocked {
                     CenteredRow {
                         Text("Glance can't see what you copy")
@@ -61,7 +76,7 @@ struct TrayPage: View {
                 AppList(
                     title: String(localized: "Never keep copies from"), detail: String(localized: "What you copy in these apps doesn't join the tray."),
                     prompt: "Choose apps whose copies the tray never keeps.",
-                    apps: ignored, add: TrayApps.add, remove: TrayApps.remove
+                    apps: ignored, add: TrayApps.add, remove: TrayApps.remove, shows: { .tray(.ignored($0)) }
                 ) { app in
                     Button("Remove") { TrayApps.remove(app) }
                         .accessibilityLabel("Remove \(MusicApps.name(of: app))")
@@ -78,6 +93,7 @@ struct TrayPage: View {
                     } trailing: {
                         Button("Open Login Items & Extensions…") { NSWorkspace.shared.open(TrayService.extensionsSettings) }
                     }
+                    .showsInPreview(.tray(.share))
                 }
                 .disabled(!trayOn)
             }
@@ -94,6 +110,7 @@ struct TrayPage: View {
                         .foregroundStyle(.red)
                         .disabled(tray.items.isEmpty)
                 }
+                .showsInPreview(.tray(.clear))
             }
         }
         // Looked at again on coming back from System Settings.

@@ -25,11 +25,14 @@ struct NowPlayingView: View {
     @Environment(\.soundMenuChanged) private var soundMenuChanged
     @Environment(\.playerLayout) private var layout
     private let accentSource = AccentSource.artwork
-    @AppStorage(Preferences.musicAccentTimeline) private var accentTimeline = false
+    @AppStorage(Preferences.musicAccentTimeline) private var tintsProgress = false
+    @Environment(\.picturedSettings) private var picturedSettings
+    private var accentTimeline: Bool { picturedSettings.tintsProgress ?? tintsProgress }
     @Environment(\.closedNotch) private var closedNotch
-    @AppStorage(Preferences.musicLeftButton) private var leftSlot = PlayerSlot.favorite
-    @AppStorage(Preferences.musicRightButton) private var rightSlot = PlayerSlot.output
-    @Environment(\.controlPlaces) private var places
+    @AppStorage(Preferences.musicLeftButton) private var chosenLeft = ControlPlace.left.standard
+    @AppStorage(Preferences.musicRightButton) private var chosenRight = ControlPlace.right.standard
+    @Environment(\.picturedButtons) private var pictured
+    @Environment(\.picturedOutput) private var picturedOutput
     @Environment(\.lyricsControl) private var lyricsControl
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.playerOnLight) private var onLight
@@ -51,6 +54,8 @@ struct NowPlayingView: View {
     @State private var favoriteBursts = 0
     @State private var skipsBack = 0
     @State private var skipsForward = 0
+    /// Moving the arrows on, a step at a time, while a skip button is held.
+    @State private var heldArrows: Task<Void, Never>?
     /// Repeat's slash, which waits, after repeating one song, for the 1 to go first.
     @State private var repeatSlashed = true
 
@@ -99,19 +104,17 @@ struct NowPlayingView: View {
         let rowWidth = layout == .top ? width : column
         ZStack(alignment: .topLeading) {
             artwork
-            waveformPlace(top: headerTop)
+            waveformPlace(headerTop: headerTop)
             // These remain the same views in both layouts. Their frames and positions follow the
             // notch's spring, preserving the scrubber, scrolling titles and control focus mid-move.
             header
                 .frame(width: column, height: PlayerLayout.headerHeight, alignment: .topLeading)
                 .padding(.leading, beside)
                 .padding(.top, headerTop)
-                .allowsHitTesting(places == nil)
             timeline
                 .frame(width: rowWidth, height: PlayerLayout.timelineHeight)
                 .padding(.leading, rowLeading)
                 .padding(.top, timelineTop)
-                .allowsHitTesting(places == nil)
             controls
                 .frame(width: rowWidth, height: Self.hitbox)
                 .padding(.leading, rowLeading)
@@ -184,20 +187,24 @@ struct NowPlayingView: View {
                     .foregroundStyle(NotchType.detailColor)
             }
             Color.clear
-                .frame(width: PlayerLayout.waveform.width + PlayerLayout.waveformInset, height: PlayerLayout.waveform.height)
+                .frame(width: PlayerLayout.waveform.width + waveformInset, height: PlayerLayout.waveform.height)
         }
     }
 
-    /// Where the waveform lands: at the end of the title's line, `top` below the artwork's top,
-    /// centered over the time left.
-    private func waveformPlace(top: CGFloat) -> some View {
+    /// Where the waveform lands. On top, as in macOS's own Now Playing activity, whose top row is the
+    /// cover, the title and artist, a spacer and the waveform: at the row's end, centered on the cover.
+    /// Beside the cover, at the end of the title's line, centered over the time left.
+    private func waveformPlace(headerTop: CGFloat) -> some View {
         Color.clear
             .frame(width: PlayerLayout.waveform.width, height: PlayerLayout.waveform.height)
             .matchedGeometryEffect(id: Hero.openWaveform, in: hero)
-            .padding(.top, top)
-            .padding(.trailing, PlayerLayout.waveformInset)
+            .padding(.top, layout == .top ? (layout.artwork - PlayerLayout.waveform.height) / 2 : headerTop)
+            .padding(.trailing, waveformInset)
             .frame(maxWidth: .infinity, alignment: .topTrailing)
     }
+
+    /// How far in from the edge the waveform's place ends.
+    private var waveformInset: CGFloat { layout == .top ? 0 : PlayerLayout.waveformInset }
 
     /// Where the artwork lands. The notch draws it, and its spotlight, there.
     private var artwork: some View {
@@ -224,38 +231,50 @@ struct NowPlayingView: View {
             let playing = nowPlaying.hasMedia
             // A stream or a DJ segment without a known length has neither times nor seeking.
             let timed = hasTimeline
+            // Nor does an app that won't be moved, such as a page in Safari that doesn't allow it:
+            // as macOS's own bar, it shows where the song is and can't be dragged.
+            let movable = timed && nowPlaying.canSeek
             let duration = timed ? nowPlaying.duration : 0
             let position = scrub.map { $0 * duration } ?? (playing ? nowPlaying.position(at: now) : 0)
             // Said on the times' half second, not on each of the bar's moves: writing a time out is
             // slow enough to show (profiled 2026-11-30).
             let spoken = timed ? String(localized: "\(Self.time(position)) of \(Self.time(duration))") : ""
-            HStack(spacing: 10) {
+            let lit = scrub != nil
+            // Each time as wide as its own digits, as macOS's own Now Playing activity sets them.
+            HStack(spacing: TimelineLook.besideBar) {
                 Text(timed ? Self.time(position) : "--:--")
-                    .frame(minWidth: 26, alignment: .leading)
                 // The bar on a clock of its own, every frame: on the times' half second, it moved a
                 // pixel or more at a time, in jerks (the user, 2026-11-30).
                 Beating(every: Self.barTick(duration: duration), paused: !(isVisible && nowPlaying.isPlaying) || scrub != nil) { now in
                     let shown = scrub.map { $0 * duration } ?? (playing ? nowPlaying.position(at: now) : 0)
                     Scrubber(
                         fraction: duration > 0 ? shown / duration : 0,
-                        color: accentTimeline ? accent : .white.opacity(0.7),
+                        color: accentTimeline ? accent : barGray(lit: lit),
+                        rest: .white.opacity(onLightBackground ? 0.2 : TimelineLook.rest),
                         spoken: spoken,
                         // Ten seconds at a time.
                         step: duration > 0 ? min(10 / duration, 1) : 0
-                    ) {
-                        scrub = $0
-                    } onCommit: { fraction in
+                    ) { fraction in
                         nowPlaying.seek(to: fraction * duration)
-                        scrub = nil
                     }
                 }
-                .disabled(!timed)
+                .disabled(!movable)
                 .keyRing(.position, in: Capsule(), outset: CGSize(width: 6, height: 0))
                 Text(timed ? ClockText.left(Int(max(duration - position, 0).rounded())) : "--:--")
-                    .frame(minWidth: 30, alignment: .trailing)
             }
             .font(NotchType.timeline)
-            .foregroundStyle(buttonGray)
+            .foregroundStyle(lit ? timeLit : buttonGray)
+            .modifier(
+                TimelineDrag(
+                    now: { duration > 0 ? nowPlaying.position(at: .now) / duration : 0 },
+                    enabled: movable
+                ) {
+                    scrub = $0
+                } onSeek: { fraction in
+                    nowPlaying.seek(to: fraction * duration)
+                }
+            )
+            .notchControl()
             .environment(\.layoutDirection, .leftToRight)
         }
         .frame(height: PlayerLayout.timelineHeight)
@@ -267,12 +286,9 @@ struct NowPlayingView: View {
     private var controls: some View {
         EvenRow(leading: PlayerLayout.controlsInset, trailing: PlayerLayout.controlsInset) {
             // (Its places, in order: one side, the three transport controls, the other side.)
-            if let places {
-                ControlMark(place: .left, control: leftSlot, symbol: symbol(for: leftSlot), places: places)
-                    .environment(\.layoutDirection, reading)
-            } else if showsDJ {
+            if showsDJ {
                 // As Spotify puts its DJ where shuffle was, while the DJ chooses the music.
-                DJButton(color: sideGray, moving: isVisible && nowPlaying.isPlaying, talking: nowPlaying.djTalking && nowPlaying.isPlaying) {
+                DJButton(talking: nowPlaying.djTalking && nowPlaying.isPlaying) {
                     nowPlaying.differentDJPicks()
                 }
                 .keyRing(.left)
@@ -283,11 +299,12 @@ struct NowPlayingView: View {
                     .keyRing(.left)
             }
             Group {
-                GlyphButton(label: String(localized: "Previous")) {
+                GlyphButton(label: skipLabel(nowPlaying.remote.back, forward: false), hold: holding(forward: false)) {
                     press(.previous)
                 } glyph: {
-                    SkipSymbol(forward: false, skips: skipsBack)
+                    skipGlyph(nowPlaying.remote.back, forward: false)
                 }
+                .disabled(nowPlaying.remote.back == .none)
                 .keyRing(.previous)
                 GlyphButton(label: nowPlaying.isPlaying ? String(localized: "Pause") : String(localized: "Play")) {
                     press(.playPause)
@@ -296,24 +313,20 @@ struct NowPlayingView: View {
                 }
                 .help(nowPlaying.isPlaying ? String(localized: "Pause") : String(localized: "Play"))
                 .keyRing(.playPause)
-                GlyphButton(label: String(localized: "Next")) {
+                GlyphButton(label: skipLabel(nowPlaying.remote.ahead, forward: true), hold: holding(forward: true)) {
                     press(.next)
                 } glyph: {
-                    SkipSymbol(forward: true, skips: skipsForward)
+                    skipGlyph(nowPlaying.remote.ahead, forward: true)
                 }
+                .disabled(nowPlaying.remote.ahead == .none)
                 .keyRing(.next)
             }
+            .foregroundStyle(TransportGlyph.color)
+            // At half strength, as macOS's own are, with nothing to play.
             .disabled(!nowPlaying.hasMedia)
-            .opacity(nowPlaying.hasMedia ? 1 : 0.4)
-            .allowsHitTesting(places == nil)
-            if let places {
-                ControlMark(place: .right, control: rightSlot, symbol: symbol(for: rightSlot), places: places)
-                    .environment(\.layoutDirection, reading)
-            } else {
-                slot(rightSlot, at: .right)
-                    .environment(\.layoutDirection, reading)
-                    .keyRing(.right)
-            }
+            slot(rightSlot, at: .right)
+                .environment(\.layoutDirection, reading)
+                .keyRing(.right)
         }
         .environment(\.layoutDirection, .leftToRight)
         .frame(height: Self.hitbox)
@@ -328,29 +341,29 @@ struct NowPlayingView: View {
         }
     }
 
-    private func symbol(for slot: PlayerSlot) -> String {
-        let options = nowPlaying.options
-        return switch slot {
-        case .favorite: options.favorite == true ? "star.fill" : "star"
-        case .shuffle: "shuffle"
-        case .repeatMode: options.repeatMode == .one ? "repeat.1" : "repeat"
-        case .output: output.symbol
-        case .lyrics: lyricsControl.shown ? "quote.bubble.fill" : "quote.bubble"
-        case .empty: slot.symbol
-        }
+    /// The two buttons as chosen, or as a picture has them.
+    private var sides: ControlSides { pictured?.sides ?? ControlSides(left: chosenLeft, right: chosenRight) }
+    private var leftSlot: PlayerSlot { sides.left }
+    private var rightSlot: PlayerSlot { sides.right }
+
+    /// As the options are, but for Repeat's slash, which comes a moment after the 1 goes.
+    private func look(of slot: PlayerSlot) -> ControlLook {
+        if slot == .output, let picturedOutput { return picturedOutput }
+        var look = slot.look(options: nowPlaying.options, lyricsShown: lyricsControl.shown, output: output)
+        if slot == .repeatMode { look.slashed = repeatSlashed }
+        return look
     }
 
     @ViewBuilder private func slot(_ slot: PlayerSlot, at place: PlayerControl) -> some View {
         let options = nowPlaying.options
-        let state: (color: Color, slashed: Bool, disabled: Bool, value: String?) =
+        // What the app doesn't offer is at half strength (see `TransportPress.disabled`).
+        let state: (disabled: Bool, value: String?) =
             switch slot {
-            case .favorite: (optionColor(options.favorite), false, options.favorite == nil, Self.spoken(options.favorite))
-            case .shuffle: (switchColor(options.shuffle), options.shuffle != true, options.shuffle == nil, Self.spoken(options.shuffle))
-            case .repeatMode:
-                (switchColor(options.repeatMode.map { $0 != .off }), repeatSlashed, options.repeatMode == nil, options.repeatMode?.rawValue.capitalized)
-            case .lyrics:
-                (optionColor(lyricsControl.available ? lyricsControl.shown : nil), false, !lyricsControl.available, Self.spoken(lyricsControl.available ? lyricsControl.shown : nil))
-            case .output, .empty: (sideGray, false, false, nil)
+            case .favorite: (options.favorite == nil, Self.spoken(options.favorite))
+            case .shuffle: (options.shuffle == nil, Self.spoken(options.shuffle))
+            case .repeatMode: (options.repeatMode == nil, options.repeatMode?.rawValue.capitalized)
+            case .lyrics: (!lyricsControl.available, Self.spoken(lyricsControl.available ? lyricsControl.shown : nil))
+            case .output, .empty: (false, nil)
             }
         if slot == .empty {
             Color.clear.frame(width: Self.hitbox, height: Self.hitbox)
@@ -358,13 +371,9 @@ struct NowPlayingView: View {
             // One button keeps its symbol identity when the assigned control changes, so the
             // system can transition between its old and new symbols.
             IslandButton(
-                symbol: slot == .output ? output.buttonSymbol : symbol(for: slot), size: PlayerLayout.optionGlyph,
-                symbolValue: slot == .output ? output.speakerLevel : nil, color: state.color, slashed: state.slashed,
+                look: look(of: slot), size: PlayerLayout.optionGlyph,
                 burst: favoriteBursts, burstEnabled: slot == .favorite, burstColor: accent,
-                label: slot.title, value: state.value,
-                // Sound opens as a pull-down menu does, as the press goes down.
-                onPress: slot == .output ? { use(slot, at: place) } : nil,
-                held: slot == .output && soundPlace == place
+                label: slot.title, value: state.value
             ) {
                 use(slot, at: place)
             }
@@ -394,12 +403,12 @@ struct NowPlayingView: View {
 
     // MARK: The keyboard
 
-    /// Spotify's DJ has the left button, unless it's turned off in Customize Controls.
-    private var showsDJ: Bool { djButton && nowPlaying.djPlaying }
+    /// Spotify's DJ has the left button while it plays, unless it's turned off in Settings.
+    private var showsDJ: Bool { pictured?.showsDJ ?? (djButton && nowPlaying.djPlaying) }
 
     /// The player stays mounted behind other activities and in previews. Only the visible,
     /// enabled page owns its keyboard actions and announcements.
-    private var acceptsControls: Bool { isVisible && pageShown && enabled && !preview && places == nil }
+    private var acceptsControls: Bool { isVisible && pageShown && enabled && !preview }
 
     /// Which of the sides is Sound Output, for the arrows to turn the sound up and down there.
     private var soundControl: PlayerControl? {
@@ -426,7 +435,7 @@ struct NowPlayingView: View {
         if media { controls.append(.cover) }
         if lyricsControl.available { controls.append(.lyrics) }
         if keys?.hasLines == true { controls.append(.line) }
-        if hasTimeline { controls.append(.position) }
+        if hasTimeline, nowPlaying.canSeek { controls.append(.position) }
         if showsDJ || usable(leftSlot) { controls.append(.left) }
         if media { controls += [.previous, .playPause, .next] }
         if usable(rightSlot) { controls.append(.right) }
@@ -443,13 +452,53 @@ struct NowPlayingView: View {
         case .left:
             if showsDJ { nowPlaying.differentDJPicks() } else { use(leftSlot, fromKeys: fromKeys) }
         case .previous:
+            if case .skip(let seconds) = nowPlaying.remote.back { return nowPlaying.skip(by: seconds) }
             skipsBack += 1
             nowPlaying.previous()
         case .playPause: nowPlaying.togglePlayPause()
         case .next:
+            if case .skip(let seconds) = nowPlaying.remote.ahead { return nowPlaying.skip(by: seconds) }
             skipsForward += 1
             nowPlaying.next()
         case .right: use(rightSlot, fromKeys: fromKeys)
+        }
+    }
+
+    /// The arrows for a song before or after, or the circled arrow for seconds back or ahead.
+    @ViewBuilder
+    private func skipGlyph(_ action: RemoteControls.Action, forward: Bool) -> some View {
+        if case .skip(let seconds) = action {
+            SecondsSkipSymbol(seconds: seconds)
+        } else {
+            SkipSymbol(forward: forward, skips: forward ? skipsForward : skipsBack)
+        }
+    }
+
+    private func skipLabel(_ action: RemoteControls.Action, forward: Bool) -> String {
+        guard case .skip(let seconds) = action else { return forward ? String(localized: "Next") : String(localized: "Previous") }
+        let whole = Int(abs(seconds).rounded())
+        return seconds < 0 ? String(localized: "Skip Back \(whole) Seconds") : String(localized: "Skip Forward \(whole) Seconds")
+    }
+
+    /// Held, the arrows keep moving on as if fast forwarding or rewinding, in every app, while the
+    /// song fast forwards or rewinds (see `NowPlaying.hold`). The circled seconds hold only where the
+    /// app itself fast forwards.
+    private func holding(forward: Bool) -> ((Bool) -> Void)? {
+        let action = forward ? nowPlaying.remote.ahead : nowPlaying.remote.back
+        // The DJ's words have no length to wind on through: a long press skips them like any other.
+        guard !nowPlaying.djTalking, action == .track || nowPlaying.remote.holds(forward: forward) else { return nil }
+        return { down in
+            nowPlaying.hold(forward: forward, down: down)
+            guard action == .track else { return }
+            heldArrows?.cancel()
+            heldArrows = nil
+            guard down else { return }
+            heldArrows = Task { @MainActor in
+                while !Task.isCancelled {
+                    if forward { skipsForward += 1 } else { skipsBack += 1 }
+                    try? await Task.sleep(for: .seconds(TransportHold.step))
+                }
+            }
         }
     }
 
@@ -509,92 +558,30 @@ struct NowPlayingView: View {
         }
     }
 
-    /// Shuffle and repeat: the side buttons' color, on or off (off, they're struck through); faint
-    /// when the app doesn't offer them.
-    private func switchColor(_ on: Bool?) -> Color {
-        on == nil ? sideGray.opacity(0.4) : sideGray
-    }
-
-    /// The side buttons' color when on, so only play and the skip buttons are white on a dark
-    /// background; a step dimmer when off, faint when the app doesn't offer it.
-    private func optionColor(_ on: Bool?) -> Color {
-        switch on {
-        case true?: sideGray
-        case false?: PlayerLayout.sideButtonOff(onLight: onLightBackground)
-        case nil: sideGray.opacity(0.4)
-        }
-    }
-
     /// In light mode the glass at the bottom of the notch shows light windows through it, and a light
     /// cover's colors are light too.
     private var onLightBackground: Bool { colorScheme == .light || onLight }
 
-    /// The artist's gray would vanish into a light background, so the times are lighter there.
+    /// The times' gray: macOS's own Now Playing activity sets them in secondary text, which on its dark
+    /// glass is white at 55%. A light background would swallow it, so they're lighter there.
     private var buttonGray: Color {
-        onLightBackground ? Color(white: 0.88) : PlayerLayout.secondary
+        onLightBackground ? Color(white: 0.88) : PlayerLayout.timeGray
     }
 
-    private var sideGray: Color { PlayerLayout.sideButton(onLight: onLightBackground) }
+    /// The times while the timeline is held: primary text, white at 85% on its dark glass.
+    private var timeLit: Color {
+        onLightBackground ? .white : Color(white: TimelineLook.held)
+    }
+
+    /// The bar's played part: secondary text's gray, primary's while held; on a light background, the
+    /// lighter gray it had before, so it doesn't fade into it.
+    private func barGray(lit: Bool) -> Color {
+        if onLightBackground { return lit ? .white : .white.opacity(0.7) }
+        return .white.opacity(lit ? TimelineLook.held : TimelineLook.played)
+    }
 
     private static func time(_ seconds: Double) -> String {
         ClockText.of(Int(max(seconds, 0).rounded()))
-    }
-}
-
-/// Where each of the player's controls can go, in Settings' picture of the player, for the menus
-/// beside them.
-@MainActor
-@Observable
-final class ControlPlaces {
-    nonisolated static let space = "controlPlaces"
-    var frames: [ControlPlace: CGRect] = [:]
-    /// While a control is dragged: which, the place it was taken from, and the place it's over.
-    var dragging: PlayerSlot?
-    var lifted: ControlPlace?
-    var target: ControlPlace?
-}
-
-/// A place for a control, in Settings' picture of the player, as it's being chosen: what's there on
-/// a faint disc, or, with nothing there, a dashed ring with a plus. It says where it is, so the
-/// sheet can put its ring, its − and its click there.
-struct ControlMark: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let place: ControlPlace
-    let control: PlayerSlot
-    /// What the control shows now, as the player draws it.
-    let symbol: String
-    let places: ControlPlaces
-
-    var body: some View {
-        let targeted = places.target == place
-        let shown: PlayerSlot? = targeted ? places.dragging : places.lifted == place || control == .empty ? nil : control
-        ZStack {
-            Circle()
-                .fill(.white.opacity(targeted ? 0.28 : shown == nil ? 0 : 0.14))
-            if let shown {
-                Group {
-                    if shown == control { Image(systemName: symbol) } else { ControlSymbol(control: shown) }
-                }
-                .font(.system(size: PlayerLayout.optionGlyph, weight: .medium))
-                .foregroundStyle(.white)
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
-            } else {
-                Circle()
-                    .strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [3, 2.5]))
-                Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
-            }
-        }
-        .frame(width: NowPlayingView.hitbox, height: NowPlayingView.hitbox)
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named(ControlPlaces.space))
-        } action: {
-            places.frames[place] = $0
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: control)
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: targeted)
     }
 }
 
@@ -610,14 +597,73 @@ private struct ClockFollowed: Hashable {
 private struct GlyphButton<Glyph: View>: View {
     /// A drawn glyph has no name of its own: what VoiceOver and Voice Control call it.
     let label: String
+    /// Held past `TransportHold.delay`: called with true, then with false as it's let go, in place of
+    /// the press.
+    var hold: ((Bool) -> Void)? = nil
     let action: () -> Void
     @ViewBuilder let glyph: Glyph
+    @State private var waiting: Task<Void, Never>?
+    /// Holding, until let go.
+    @State private var holding = false
+    /// The press that held, which then does nothing as it's let go.
+    @State private var swallowsRelease = false
 
     var body: some View {
-        Button(action: action) { glyph }
-            .buttonStyle(IslandPress(transport: true))
-            .notchControl()
-            .accessibilityLabel(label)
+        Button {
+            if swallowsRelease { swallowsRelease = false } else { action() }
+        } label: {
+            glyph
+        }
+        .buttonStyle(IslandPress(transport: true, onPressChange: hold == nil ? nil : pressChanged))
+        .notchControl()
+        .accessibilityLabel(label)
+        .onDisappear { pressChanged(false) }
+    }
+
+    /// As macOS's own button does: a press held long enough begins the hold, and letting go ends it.
+    private func pressChanged(_ down: Bool) {
+        waiting?.cancel()
+        waiting = nil
+        if down {
+            swallowsRelease = false
+            waiting = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(TransportHold.delay))
+                guard !Task.isCancelled else { return }
+                holding = true
+                swallowsRelease = true
+                hold?(true)
+            }
+        } else if holding {
+            holding = false
+            hold?(false)
+        }
+    }
+}
+
+/// Holding a skip button, as in macOS's own Now Playing activity: its button (LongPressingButton in
+/// NowPlayingUI) waits a minimum time from the press, then rewinds or fast forwards until let go.
+enum TransportHold {
+    /// The minimum the play controls give their LongPressingButton in NowPlayingUI.
+    static let delay: TimeInterval = 1
+    /// How often the arrows move on while held: about as long as one press's move takes to settle.
+    static let step: TimeInterval = 0.4
+}
+
+/// Skipping back or ahead by a number of seconds, as macOS's own button for it shows: the system's
+/// circled arrow with the number, where it has one, at the size of the row's arrows.
+struct SecondsSkipSymbol: View {
+    let seconds: Double
+
+    var body: some View {
+        Image(systemName: Self.symbol(seconds))
+            .font(.system(size: 24))
+    }
+
+    static func symbol(_ seconds: Double) -> String {
+        let turn = seconds < 0 ? "counterclockwise" : "clockwise"
+        let whole = Int(abs(seconds).rounded())
+        let numbered = "\(whole).arrow.trianglehead.\(turn)"
+        return NSImage(systemSymbolName: numbered, accessibilityDescription: nil) != nil ? numbered : "arrow.trianglehead.\(turn)"
     }
 }
 

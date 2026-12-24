@@ -51,7 +51,7 @@ struct ArtworkFlowTests {
 
     /// The engine's first drawn frame of `flow`, as a wide picture asks for it.
     static func rendered(_ flow: ArtworkFlow, engine: BackdropEngine? = nil) async throws -> CGImage {
-        let engine = engine ?? BackdropEngine(demo: false)
+        let engine = engine ?? BackdropEngine()
         for step in 0..<150 {
             if let frame = engine.frame(for: flow, at: 100 + Double(step) / 30, aspect: 3, reduceMotion: false, frozen: false), frame !== flow.bars {
                 return frame
@@ -64,7 +64,7 @@ struct ArtworkFlowTests {
     @Test("A soft first frame is immediate and the rendered background arrives asynchronously")
     func firstFrame() async throws {
         let flow = try #require(ArtworkFlow.of(Self.cover()))
-        let engine = BackdropEngine(demo: false)
+        let engine = BackdropEngine()
         var ready = false
         let subscription = engine.objectWillChange.sink { ready = true }
         defer { subscription.cancel() }
@@ -280,7 +280,7 @@ struct ArtworkFlowTests {
     @Test("A moment later than the last is drawn away from the main thread, and shows when it's ready")
     func moves() async throws {
         let flow = try #require(ArtworkFlow.of(Self.cover()))
-        let engine = BackdropEngine(demo: false)
+        let engine = BackdropEngine()
         let first = try await Self.rendered(flow, engine: engine)
         let time = engine.motion.time
         var later = first
@@ -294,7 +294,7 @@ struct ArtworkFlowTests {
 
     @Test("A new cover fades in over the last as the colors keep moving, rather than starting over")
     func newCoverFades() async throws {
-        let engine = BackdropEngine(demo: false)
+        let engine = BackdropEngine()
         let red = try #require(ArtworkFlow.of(Self.cover()))
         _ = try await Self.rendered(red, engine: engine)
         let time = engine.motion.time

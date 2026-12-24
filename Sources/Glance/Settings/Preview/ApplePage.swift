@@ -18,8 +18,6 @@ import SwiftUI
 struct ApplePage: View {
     /// Held still where it is, on pages without the preview.
     var scrolls = true
-    /// How large it shows, which it's drawn for, so it's never drawn larger than it's seen.
-    var scale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -28,19 +26,18 @@ struct ApplePage: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let pixels = displayScale * scale
-            let travel = max(CGFloat(drawn?.height ?? 0) / pixels - proxy.size.height, 0)
+            let travel = max(CGFloat(drawn?.height ?? 0) / displayScale - proxy.size.height, 0)
             Group {
                 if let drawn {
-                    ScrollingPage(picture: drawn, scale: pixels, travel: travel, clock: preview.scrollClock, scrolls: scrolls && !reduceMotion)
+                    ScrollingPage(picture: drawn, scale: displayScale, travel: travel, clock: preview.scrollClock, scrolls: scrolls && !reduceMotion)
                 } else {
                     // Until it's drawn, the page itself, still, which looks the same.
                     Self.article(width: proxy.size.width)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-            .task(id: "\(colorScheme) \(proxy.size.width) \(pixels)") {
-                drawn = Self.picture(width: proxy.size.width, pixels: pixels, colorScheme: colorScheme)
+            .task(id: "\(colorScheme) \(proxy.size.width) \(displayScale)") {
+                drawn = Self.picture(width: proxy.size.width, pixels: displayScale, colorScheme: colorScheme)
             }
         }
         .clipped()
@@ -66,8 +63,7 @@ struct ApplePage: View {
         }
     }
 
-    /// The whole page, drawn once for each width, size and look it's shown in: Settings' preview
-    /// and the welcome tour's share it.
+    /// The whole page, drawn once for each width, size and look it's shown in.
     private static var pictures: [String: CGImage] = [:]
 
     /// With no window left to show the page, its pictures go; they're made again when one opens.

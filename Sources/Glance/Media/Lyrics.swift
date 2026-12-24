@@ -569,6 +569,13 @@ final class LyricsStore: ObservableObject {
         case unavailable
         /// LRCLIB couldn't be reached, which says nothing of the song; it's asked again in a moment.
         case unreachable
+
+        var hasWords: Bool {
+            switch self {
+            case .timed, .plain: true
+            case .none, .loading, .instrumental, .unavailable, .unreachable: false
+            }
+        }
     }
 
     /// Who wrote the song, shown after the last line.
@@ -670,6 +677,20 @@ final class LyricsStore: ObservableObject {
         guard let found else { return }
         content = found
         cache[track] = found
+    }
+
+    /// A picture's song: the words Music keeps for it, timed by the word as Music sings them, once
+    /// it's played the song here, from then on (the user, 2026-12-20); LRCLIB's otherwise, as `load` finds them.
+    /// Music itself is never asked: only what it has kept is read, and kept here.
+    func loadPictured(title: String, artist: String, album: String, duration: Double) async {
+        load(title: title, artist: artist, album: album, duration: duration, composer: "", app: nil)
+        let track = self.track
+        let kept = await Task.detached(priority: .utility) { MusicLyrics.pictured(title: title, artist: artist, duration: duration, keptIn: FeaturedSong.kept) }.value
+        guard !Task.isCancelled, self.track == track, case .timed = kept, let kept else { return }
+        task?.cancel()
+        unanswered = nil
+        cache[track] = kept
+        content = kept
     }
 
     private func loadCredits(title: String, artist: String, album: String, composer: String, identifiable: Bool) {
@@ -989,7 +1010,7 @@ struct LyricsView: View {
 }
 
 extension NowPlaying {
-    /// The welcome tour's song loads its own, once its length is known: asked for sooner, with the
+    /// A picture's song loads its own, once its length is known: asked for sooner, with the
     /// wrong length, the words wouldn't match it.
     func loadLyrics() {
         guard !isDemo else { return }

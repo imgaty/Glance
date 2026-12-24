@@ -13,9 +13,6 @@ struct OpeningPage: View {
     @AppStorage(Preferences.hoverDelay) private var hoverDelay = 0.2
     @AppStorage(Preferences.clickDelay) private var clickDelay = 0.0
     @AppStorage(Preferences.haptics) private var haptics = false
-    @AppStorage(Preferences.swipeToOpen) private var swipeToOpen = true
-    @AppStorage(Preferences.swipeToSkip) private var swipeToSkip = true
-    @AppStorage(Preferences.swipeToSwitch) private var swipeToSwitch = true
     @AppStorage(Preferences.tray) private var trayOn = true
     @EnvironmentObject private var preview: SettingsPreview
 
@@ -25,49 +22,29 @@ struct OpeningPage: View {
                 Picker("Open with", selection: $openTrigger.animation(.easeInOut(duration: 0.25))) {
                     ForEach(OpenTrigger.allCases) { Text($0.title).tag($0) }
                 }
+                .showsInPreview(.opening(.trigger))
                 if openTrigger != .click {
                     delaySlider($hoverDelay, String(localized: "Hover delay"))
+                        .showsInPreview(.opening(.hoverDelay))
                 }
                 if openTrigger != .hover {
                     delaySlider($clickDelay, String(localized: "Click and hold"))
+                        .showsInPreview(.opening(.hold))
                 }
                 Toggle("Haptic feedback", isOn: $haptics)
+                    .showsInPreview(.opening(.haptics))
             }
-            // One switch for every swipe, on the trackpad and on a display with Touch, and under it
-            // each swipe, what it does and how it's made, played in the picture above while the
-            // pointer is over it, as Trackpad settings shows its gestures.
-            Section {
-                Toggle("Gestures", isOn: gestures)
-                ForEach(NotchGesture.all(tray: trayOn), id: \.self) { gesture in
-                    LabeledContent {
-                        EmptyView()
-                    } label: {
-                        Text(gesture.title)
-                        Text(gesture.how)
-                    }
-                    .grayedOut(!gestures.wrappedValue)
-                    .showsInPreview(.gesture(gesture))
-                }
-            }
+            GestureRows(trayOn: trayOn)
             Section {
                 ShortcutRow(action: .music)
+                    .showsInPreview(.opening(.shortcut(.music)))
                 ShortcutRow(action: .tray)
                     .disabled(!trayOn)
+                    .showsInPreview(.opening(.shortcut(.tray)))
             }
         }
         // With the tray off, going between tools is gone, and the picture with it.
         .onChange(of: trayOn) { if !trayOn, preview.choice == .gesture(.tools) { preview.choice = nil } }
-    }
-
-    /// On while any swipe is, turning them all on or off.
-    private var gestures: Binding<Bool> {
-        Binding(
-            get: { swipeToOpen || swipeToSkip || swipeToSwitch },
-            set: {
-                swipeToOpen = $0
-                swipeToSkip = $0
-                swipeToSwitch = $0
-            })
     }
 
     /// As System Settings' notched sliders, like Key Repeat: no wait to a second, with a notch every
@@ -87,5 +64,65 @@ struct OpeningPage: View {
             .labelsHidden()
             .frame(width: 260)
         }
+    }
+}
+
+/// One switch for every swipe, on the trackpad and on a display with Touch, and under it each swipe,
+/// what it does and how it's made, played in the picture above while the pointer is over it, as
+/// Trackpad settings shows its gestures.
+struct GestureRows: View {
+    let trayOn: Bool
+    private var gestures = GesturesSwitch()
+    @ObservedObject private var permissions = Permissions.shared
+
+    init(trayOn: Bool) { self.trayOn = trayOn }
+
+    var body: some View {
+        let needsAccess = trayOn && permissions.accessibility != .granted
+        Section {
+            Toggle("Gestures", isOn: gestures.isOn)
+                .showsInPreview(.opening(.gestures))
+            ForEach(NotchGesture.all(tray: trayOn), id: \.self) { gesture in
+                GestureRow(gesture: gesture, needsAccess: gesture == .tools && needsAccess)
+                    .grayedOut(!gestures.isOn.wrappedValue)
+                    .showsInPreview(.gesture(gesture))
+            }
+        } footer: {
+            if needsAccess { GestureRow.reason }
+        }
+    }
+}
+
+/// One of the swipes: what it does and how it's made. macOS gives three fingers to no app without
+/// Accessibility: until Glance has it, the row has the button to ask, rather than show a swipe that does
+/// nothing, and the reason is under it (the user, 2026-12-22: "why do i need permission for 3 finger
+/// slide?").
+struct GestureRow: View {
+    let gesture: NotchGesture
+    var needsAccess = false
+
+    static var reason: Text { Text("macOS uses three fingers to change desktops, so Glance needs access.") }
+
+    var body: some View {
+        LabeledContent {
+            if needsAccess {
+                Button("Allow Access") { Permissions.shared.allow(.accessibility) }
+                    .help("Needs Accessibility")
+            }
+        } label: {
+            Text(gesture.title)
+            Text(gesture.how)
+        }
+    }
+}
+
+/// One switch for every swipe: on while any of them is, turning them all on or off.
+struct GesturesSwitch: DynamicProperty {
+    @AppStorage(Preferences.swipeToOpen) private var open = true
+    @AppStorage(Preferences.swipeToSkip) private var skip = true
+    @AppStorage(Preferences.swipeToSwitch) private var turn = true
+
+    var isOn: Binding<Bool> {
+        Binding(get: { open || skip || turn }, set: { (open, skip, turn) = ($0, $0, $0) })
     }
 }

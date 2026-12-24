@@ -72,12 +72,16 @@ enum FadingGlass {
     static let glass: Glass? = {
         let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
         let parts = ["$s7SwiftUI6_GlassV4siriACvgZ", "$s7SwiftUI6_GlassV10subvariantyACSSSgF", "$s7SwiftUI6_GlassV21forceActiveAppearanceyACSbF"]
-        guard parts.allSatisfy({ dlsym(all, $0) != nil }), let type = dlsym(all, "$s7SwiftUI6_GlassVMa") else { return nil }
-        // `_Glass` is laid out as `Glass` is; checked, since one of another size would corrupt memory.
+        guard parts.allSatisfy({ dlsym(all, $0) != nil }), laidOutAsGlass else { return nil }
+        return Glass.privateSiri().privateSubvariant("spotlightField").privateForceActive(true)
+    }()
+
+    /// `_Glass` is laid out as `Glass` is; checked, since one of another size would corrupt memory.
+    static let laidOutAsGlass: Bool = {
+        guard let type = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s7SwiftUI6_GlassVMa") else { return false }
         let metadata = unsafeBitCast(type, to: (@convention(c) (Int) -> UnsafeRawPointer).self)(0)
         let witnesses = metadata.load(fromByteOffset: -8, as: UnsafeRawPointer.self)
-        guard witnesses.load(fromByteOffset: 8 * 8, as: Int.self) == MemoryLayout<Glass>.size else { return nil }
-        return Glass.privateSiri().privateSubvariant("spotlightField").privateForceActive(true)
+        return witnesses.load(fromByteOffset: 8 * 8, as: Int.self) == MemoryLayout<Glass>.size
     }()
 
     /// The black layer's opacity at the top and at the bottom, as DesignLibrary sets it.
@@ -185,6 +189,27 @@ struct DrawnPlace: GeometryEffect {
     }
 }
 
+/// The notch slid up through the display's top edge by `vanish` of `height`, as it's turned on and
+/// off. Carried past where it rests by a spring's overshoot, it stretches down from the edge
+/// instead, as a drop does on landing, and never comes away from it.
+struct Arriving: GeometryEffect {
+    var vanish: CGFloat
+    let height: CGFloat
+    /// How much taller for each of `height` past its rest: on `NotchMotion.arrive`, about a tenth
+    /// past, so about a seventh taller.
+    static let give: CGFloat = 1.4
+
+    var animatableData: CGFloat {
+        get { vanish }
+        set { vanish = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        guard vanish < 0 else { return ProjectionTransform(CGAffineTransform(translationX: 0, y: -vanish * height)) }
+        return ProjectionTransform(CGAffineTransform(scaleX: 1, y: 1 - vanish * Self.give))
+    }
+}
+
 struct NotchMetrics {
     var bodyWidth: CGFloat
     var height: CGFloat
@@ -233,7 +258,7 @@ final class NotchModel: ObservableObject {
     @NotchValue private(set) var chosenLayout: PlayerLayout
     var corners: NotchCorners { NotchCorners(restingHeight: closedSize.height, radius: TimerLayout.tallHeight(closedSize.height) / 2) }
     /// Added to the open notch's width while the lyrics show beside the player.
-    @NotchValue var lyricsWidth: CGFloat = 250
+    let lyricsWidth: CGFloat = 250
     /// The widest a wing gets while a new song is announced; longer titles scroll.
     static let maxPopWing: CGFloat = 150
 
@@ -248,29 +273,12 @@ final class NotchModel: ObservableObject {
     }
     @NotchValue var opened = false
     private var peeking = false
-    /// Opened by a click on the detached bubble, so it opens out of the bubble, and closes back into it.
+    /// Opened to the detached activity rather than the notch's own, so it closes through the housing,
+    /// for the notch's own to come back.
     @NotchValue var openedFromBubble = false
-    /// The bubble ran back into the notch's end as the notch opened from the notch, as the iPhone's
-    /// does, and buds off again once it has closed.
+    /// The bubble ran back into the notch's end as the notch opened, and buds off again once it has
+    /// closed.
     @NotchValue var bubbleMerged = false
-    /// How far past its trailing end the notch reaches toward the bubble: as far as the bubble's far
-    /// side as it opens out of it, or closes back into it, and nothing otherwise. One outline grows
-    /// from there, so the notch and the bubble are one shape, not two.
-    @NotchValue var bubbleReach: CGFloat = 0
-    /// From the notch's trailing end to the bubble's far side.
-    var bubbleSpan: CGFloat { closedSize.height * IslandBubble.gap + bubbleWidth }
-    /// The detached activity's bubble: a circle as wide as the notch is tall, or a pill as wide as
-    /// what it shows needs (see `bubbleWidth(for:)`).
-    var bubbleWidth: CGFloat { bubbleWidth(for: detached) }
-
-    /// A bubble showing this activity: a call going on shows its phone and time as beside the camera,
-    /// in a pill as wide as they need, made room for a moment before the time gains a digit; anything
-    /// else, a circle.
-    func bubbleWidth(for activity: Activity?) -> CGFloat {
-        let h = closedSize.height
-        if activity == .call, let call { return ahead { CallBubbleMark.width(for: call, restingHeight: h, at: $0) } }
-        return h
-    }
     /// A presentation change passes through the hardware housing before its new content opens.
     @NotchValue var activityFolded = false
     /// Geometry has begun opening, but its controls are still fading into view.
@@ -331,7 +339,11 @@ final class NotchModel: ObservableObject {
     /// What the Mac announces (see Activities), and each wing's width for it: for a few seconds the
     /// wings show it, over whatever else they show.
     @NotchValue var alert: NotchAlert? {
-        didSet { if alert?.id != oldValue?.id { pressedAlertButton = nil } }
+        didSet {
+            guard alert?.id != oldValue?.id else { return }
+            pressedAlertButton = nil
+            if focusedAlertButton != nil { focusedAlertButton = nil }
+        }
     }
     @NotchValue var alertWing: CGFloat = 0
     /// With the pointer on a device being announced, it extends, as the iPhone's AirPods do.
@@ -405,6 +417,9 @@ final class NotchModel: ObservableObject {
     }
     /// The welcome tour's pointer, showing how, in the notch's own points (see `demoPointer`).
     @NotchValue var demoPointer: CGPoint?
+    /// The welcome tour's Live Activities are on: made up, their buttons do nothing.
+    @NotchValue var rehearses = false
+    @NotchValue var demoPressing = false
     /// Which page the open notch shows: the player, or the tray.
     @NotchValue var page: NotchPage = .player
     /// Where the keyboard is in the open player.
@@ -476,6 +491,8 @@ final class NotchModel: ObservableObject {
     var alertButtons: [AlertButton: CGRect] = [:]
     @NotchValue var hoveredButton: AlertButton?
     @NotchValue var pressedAlertButton: AlertButton?
+    /// The one with the ring, while the keyboard is on an announcement.
+    @NotchValue var focusedAlertButton: AlertButton?
 
     /// Opened to an activity's own view, as the Dynamic Island expands one, rather than to the
     /// player: AirDrop, the timer, the stopwatch, or an alarm.
@@ -643,8 +660,6 @@ final class NotchModel: ObservableObject {
             keys.clear()
             page = .player
             expanded = activity == .music ? nil : activity
-            // The bubble's activity open, the notch's own buds off beside it; the notch's own open,
-            // the bubble's is taken in.
             openedFromBubble = activity == second
         }
         return true
@@ -668,7 +683,7 @@ final class NotchModel: ObservableObject {
         switch recording {
         case .voiceMemo: RecordingLook.memoWidth(restingHeight: closedSize.height, camera: camera)
         case .screen(let screen): RecordingLook.screenWidth(restingHeight: closedSize.height, camera: camera, length: screen.length())
-        case .sharing(let sharing): RecordingLook.sharingWidth(restingHeight: closedSize.height, camera: camera, names: sharing.names)
+        case .sharing(let sharing): RecordingLook.sharingWidth(restingHeight: closedSize.height, camera: camera, apps: sharing.apps)
         }
     }
 
@@ -1022,6 +1037,13 @@ enum NotchMotion {
     /// under 3% past its end at 0.28, settled by 0.45.
     static let response = 0.38
     static let damping = 0.76
+
+    /// Coming on: down through the display's top edge on a spring that carries it a little past
+    /// where it rests, so it stretches down from the edge as it lands and springs back (see
+    /// `Arriving`), then out to what it shows on a livelier spring than the island's own (the user,
+    /// 2026-12-17: the slide-in was "very flaccid", wanting "more bounce and life").
+    static var arrive: Animation { .spring(response: 0.46, dampingFraction: 0.58).paced }
+    static var arriveWide: Animation { .spring(response: 0.42, dampingFraction: 0.62).paced }
     /// How long the fold to the housing takes before what comes next grows out of it: the next
     /// phase starts while the fold is still at its furthest past the housing, with no hold.
     static let foldDuration = 0.25
@@ -1124,8 +1146,7 @@ extension NotchModel {
         var transaction = Transaction(animation: animated && !reduced ? ToolMotion.open : nil)
         transaction.disablesAnimations = !animated || reduced
         withTransaction(transaction) {
-            // Beside a view opened from the bubble, the notch's own activity buds off: never beside
-            // its own view, or beside the player when it's music.
+            // Gone on to the notch's own view, or the player when that's music, it closes straight back.
             if openedFromBubble, (shown ?? (page == .player ? .music : nil)) == activities.first { openedFromBubble = false }
             if state == .open { cancelActivityTransition() }
             expanded = shown
@@ -1166,18 +1187,16 @@ extension NotchModel {
         }
     }
 
-    /// What the notch shows grows straight open out of its compact, as the Mac's island does when
-    /// its own activity opens; what's opened from the bubble, or over an announcement, changes what
-    /// the notch shows, so it first folds to the housing (see `opensStraight`).
+    /// What the notch shows alone grows straight open out of its compact, as the Mac's island does.
+    /// With another activity detached, or over an announcement, everything first folds into the
+    /// housing, and only what was chosen grows out of it (see `opensStraight`).
     func open(onCollapse: (() -> Void)? = nil) {
         guard !entering else { return }
         if expanded == nil {
             openTools(onOpen: onCollapse)
             return
         }
-        let straight = opensStraight
-        if straight { coverBubble() }
-        changeActivityPresentation(animation: Self.activityExpansionMotion, opensDirectly: straight, onCollapse: onCollapse) {
+        changeActivityPresentation(animation: Self.activityExpansionMotion, opensDirectly: opensStraight, onCollapse: onCollapse) {
             change(\.state, to: .open)
             change(\.pressed, to: false)
             change(\.bubblePressed, to: false)
@@ -1185,17 +1204,18 @@ extension NotchModel {
             change(\.lean, to: 0)
             change(\.pageStretch, to: 0)
             change(\.pop, to: false)
-            change(\.bubbleReach, to: 0)
             change(\.hoverPlace, to: nil)
             change(\.bubbleHoverPlace, to: nil)
         }
     }
 
-    /// Opening grows straight out of the compact only when it opens what the notch already shows: its
-    /// own activity, or the player for music beside the camera, and not from the bubble, over an
-    /// announcement, or in the middle of a change. Anything else passes through the housing.
+    /// Opening grows straight out of the compact only when it opens what the notch already shows, and
+    /// nothing is detached beside it: its own activity, or the player for music beside the camera.
+    /// Beside a detached one, over an announcement or in the middle of a change, it passes through the
+    /// housing. Growing over a detached one at once, as the Mac's island does, the notch jumped out to
+    /// one side first (the user, 2026-12-23: it "should collapse everything and expand the selected").
     var opensStraight: Bool {
-        guard state != .open, alert == nil, !activityFolded, !collapsed, !openedFromBubble else { return false }
+        guard state != .open, alert == nil, second == nil, !activityFolded, !collapsed else { return false }
         if let expanded { return expanded == activities.first }
         return activities.first == nil || activities.first == .music
     }
@@ -1206,18 +1226,6 @@ extension NotchModel {
         guard state == .open, alert == nil, !activityFolded, !collapsed, !openedFromBubble, !expandedGone else { return false }
         if let expanded { return expanded == activities.first }
         return activities.first == nil || activities.first == .music
-    }
-
-    /// Opening straight beside the bubble, the notch's end takes it in at once and grows from there,
-    /// as the Mac's island's does in its first frame: one outline over both.
-    func coverBubble() {
-        guard second != nil, detached != nil, !(activityReducesMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) else { return }
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) {
-            bubbleReach = bubbleSpan
-            bubbleMerged = true
-        }
     }
 
     /// Ends a display or test scene with the same fold, regardless of the activity showing.
@@ -1238,7 +1246,6 @@ extension NotchModel {
             bubbleHovered = false
             bubblePressed = false
             bubbleMerged = false
-            bubbleReach = 0
             hoverPlace = nil
             bubbleHoverPlace = nil
             arrival = 0
@@ -1275,7 +1282,6 @@ extension NotchModel {
             change(\.stretch, to: 0)
             change(\.lean, to: 0)
             change(\.pageStretch, to: 0)
-            change(\.bubbleReach, to: 0)
         }
     }
 
@@ -1307,7 +1313,7 @@ enum Hero: Hashable {
 /// Both preference scopes stay subscribed while the view keeps its animation state.
 private struct DisplayLook: DynamicProperty {
     @AppStorage(Preferences.sameLook) private var shared = false
-    @AppStorage(Preferences.glassDarkness) private var sharedDarkness = 0.0
+    @AppStorage(Preferences.glassDarkness) private var sharedDarkness = Preferences.firstDarkness
     @AppStorage(Preferences.glassBlur) private var sharedBlur = 0.0
     @AppStorage(Preferences.glassFades) private var sharedFades = false
     @AppStorage(Preferences.musicBackground) private var sharedBackground = MusicBackground.none
@@ -1317,7 +1323,7 @@ private struct DisplayLook: DynamicProperty {
     @AppStorage private var ownBackground: MusicBackground
 
     init(display: String) {
-        _ownDarkness = AppStorage(wrappedValue: 0, Preferences.key(Preferences.glassDarkness, for: display))
+        _ownDarkness = AppStorage(wrappedValue: Preferences.firstDarkness, Preferences.key(Preferences.glassDarkness, for: display))
         _ownBlur = AppStorage(wrappedValue: 0, Preferences.key(Preferences.glassBlur, for: display))
         _ownFades = AppStorage(wrappedValue: false, Preferences.key(Preferences.glassFades, for: display))
         _ownBackground = AppStorage(wrappedValue: .none, Preferences.key(Preferences.musicBackground, for: display))
@@ -1335,8 +1341,10 @@ struct NotchView: View {
     @ObservedObject private var accessibility = SystemAccessibility.shared
     // Each display's own look.
     private var look: DisplayLook
-    private var chosenDarkness: Double { look.darkness }
-    private var blur: Double { look.blur }
+    private var chosenDarkness: Double { pictured.look?.darkness ?? look.darkness }
+    private var blur: Double { pictured.look?.blur ?? look.blur }
+    /// What a picture shows in place of what's set.
+    @Environment(\.picturedSettings) private var pictured
     /// Shown instead of the display's own background, for Settings' pictures of each one.
     private let backgroundShown: MusicBackground?
     @State private var lastLitBackground = MusicBackground.tint
@@ -1349,14 +1357,14 @@ struct NotchView: View {
     @State private var gradientTop: Double = 0
     /// How far the notch's shade has gone, as Spotlight's glass brings its own black.
     @State private var shadeGone: Double = 0
-    /// In Settings' picture of the player, nothing in it responds.
-    @Environment(\.controlPlaces) private var places
     /// Settings' pictures on pages not shown hold still.
     @Environment(\.notchPaused) private var paused
     /// Whether there are lyrics at all.
     @AppStorage(Preferences.lyrics) private var lyricsOn = true
     @Environment(\.notchThumbnail) private var thumbnail
-    @Environment(\.activityPreview) private var activityPreview
+    @Environment(\.activityPreview) private var inPicture
+    /// The activities are made up: in a picture in Settings, or on the notch itself for the welcome tour.
+    private var activityPreview: Bool { inPicture || model.rehearses }
     /// With Reduce Motion on, the player and the tray swap with a fade, without sliding.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Preferences.tray) private var trayOn = true
@@ -1370,7 +1378,7 @@ struct NotchView: View {
         self.backgroundShown = background
     }
 
-    private var background: MusicBackground { backgroundShown ?? look.background }
+    private var background: MusicBackground { backgroundShown ?? pictured.background ?? look.background }
     private var playerClosingMotion: Animation {
         model.expanded == nil ? ToolMotion.close : IslandMotion.fold
     }
@@ -1382,7 +1390,7 @@ struct NotchView: View {
     /// Spotlight's black-to-glass in place of the darkness and blur, where this macOS has it. An
     /// opaque notch comes first.
     private var fades: Bool {
-        look.fades && !accessibility.opaque && FadingGlass.glass != nil
+        (pictured.look?.fades ?? look.fades) && !accessibility.opaque && FadingGlass.glass != nil
     }
 
     /// Gradient glass turned on or off, the glass itself turns from the clear glass into Spotlight's,
@@ -1419,7 +1427,6 @@ struct NotchView: View {
     var body: some View {
         let m = model.metrics
         let isOpen = model.state == .open && !model.activityFolded
-        let reach = model.activityFolded ? 0 : model.bubbleReach
         // Open on an activity's own view, which shows instead of the player or the tray.
         let expandedShown = model.expandedShown
         let tall = isOpen ? model.expanded != nil : model.restingTall
@@ -1455,7 +1462,6 @@ struct NotchView: View {
             // ends, as the Dynamic Island's activities do.
             LiveActivityView(restingHeight: closed.height, wing: model.wing, pop: model.pop, swell: swell)
                 .atNotchStep(width: m.bodyWidth, height: m.height)
-                .allowsHitTesting(places == nil)
                 .islandFade(liveShown)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(nowPlaying.hasMedia ? "\(nowPlaying.title), \(nowPlaying.artist)" : String(localized: "Music"))
@@ -1482,6 +1488,8 @@ struct NotchView: View {
                 notch: CGSize(width: m.bodyWidth, height: m.height)
             )
             .environment(\.pressedAlertButton, model.pressedAlertButton)
+            .environment(\.focusedAlertButton, model.focusedAlertButton)
+            .environment(\.activityPreview, activityPreview)
             .atNotchStep(width: m.bodyWidth, height: m.height)
             .allowsHitTesting(false)
             // What grew out of it fades on its own, as the Mac's island's does: gone at once as the
@@ -1516,6 +1524,7 @@ struct NotchView: View {
             // empty: none of the next activity may show through the camera's black shape.
             .islandFade(!model.activityFolded)
             // Preview activities are made up; their controls must never act on real sessions.
+            .environment(\.activityPreview, activityPreview)
             .allowsHitTesting(!activityPreview)
             // Laid out at their open sizes so they never reflow; the growing shape reveals them.
             // With the lyrics, the notch widens both ways: the player takes the left, the lyrics the
@@ -1534,7 +1543,7 @@ struct NotchView: View {
                 // as every opened view does.
                 .animation(Self.fade(in: model.showsLyrics)) { $0.opacity(model.showsLyrics ? 1 : 0).blur(radius: model.showsLyrics ? 0 : 4) }
                 .modifier(IslandReveal(hidden: !heroOpen, closing: playerClosingMotion))
-                .allowsHitTesting(places == nil && lyricsShown)
+                .allowsHitTesting(lyricsShown)
                 .accessibilityElement(children: lyricsShown ? .contain : .ignore)
                 .accessibilityHidden(true, isEnabled: !lyricsShown)
             // The player and the tray side by side, as pages are: going to the tray, the player
@@ -1557,7 +1566,7 @@ struct NotchView: View {
                 .modifier(IslandReveal(hidden: !heroOpen, closing: playerClosingMotion))
                 // The visual fade keeps the page mounted for motion; only its visible controls
                 // belong in the hit-test and accessibility trees.
-                .allowsHitTesting(places == nil && playerShown)
+                .allowsHitTesting(playerShown)
                 .accessibilityElement(children: playerShown ? .contain : .ignore)
                 .accessibilityHidden(true, isEnabled: !playerShown)
             TrayView(
@@ -1569,7 +1578,7 @@ struct NotchView: View {
             .offset(x: onTray ? 0 : pageShift)
             .modifier(PageFade(hidden: !onTray))
             .modifier(IslandReveal(hidden: !heroOpen, closing: playerClosingMotion))
-            .allowsHitTesting(places == nil && trayShown)
+            .allowsHitTesting(trayShown)
             .accessibilityElement(children: trayShown ? .contain : .ignore)
             .accessibilityHidden(true, isEnabled: !trayShown)
             restingPlaces(m, swell: swell)
@@ -1582,7 +1591,7 @@ struct NotchView: View {
                 .islandFade(heroOpen || artworkShown && !expandedShown)
                 .modifier(PageFade(hidden: heroOpen && onTray))
                 .environment(\.notchControls, playerShown)
-                .allowsHitTesting(places == nil && playerShown)
+                .allowsHitTesting(playerShown)
                 .accessibilityElement(children: playerShown ? .contain : .ignore)
                 .accessibilityHidden(true, isEnabled: !playerShown)
                 // Drawn over the pages to fly between them, yet first in the player, as it's seen.
@@ -1597,7 +1606,7 @@ struct NotchView: View {
             .islandFade(heroOpen || waveformShown && !expandedShown)
             .modifier(PageFade(hidden: heroOpen && onTray))
             .environment(\.notchControls, playerShown)
-            .allowsHitTesting(places == nil && playerShown)
+            .allowsHitTesting(playerShown)
             .accessibilityElement(children: playerShown ? .contain : .ignore)
             .accessibilityHidden(true, isEnabled: !playerShown)
         }
@@ -1619,9 +1628,7 @@ struct NotchView: View {
         // the picture, so the glass and the notch's black and outline would part as it changes size
         // (opening, a new layout, the lyrics coming or going). Laid out afresh at every step, the
         // whole notch, glass and all, keeps together.
-        // What's in it stays where it is while the notch reaches out to the bubble.
-        .offset(x: -reach / 2)
-        .modifier(SteppedFrame(width: m.bodyWidth + reach, height: m.height, corners: model.corners, least: model.collapsed ? .zero : model.closedSize))
+        .modifier(SteppedFrame(width: m.bodyWidth, height: m.height, corners: model.corners, least: model.collapsed ? .zero : model.closedSize))
         .coordinateSpace(.named(Self.bodySpace))
         // Swollen under the pointer, the outline reaches past what's in it, which keeps its frame and
         // its place: only what's drawn behind it and where it's cut off reach out with the outline.
@@ -1634,6 +1641,7 @@ struct NotchView: View {
                 .modifier(outline)
         }
         .environment(\.demoPointer, model.demoPointer)
+        .environment(\.demoPressing, model.demoPressing)
         // Stretched sideways, what's in it stretches with it, staying where it is.
         // Pulled down, too, what's in it stretches with it.
         // Less than the notch does, so it gives a little rather than stretching as far.
@@ -1641,7 +1649,7 @@ struct NotchView: View {
         .modifier(ClippedToOutline(shape: shape, outline: outline))
         // The second activity, detached off the notch's trailing end. Behind the notch, so in its
         // end, all of it is hidden there, under what the notch shows.
-        .background(alignment: .top) { bubble(m).offset(x: -reach / 2) }
+        .background(alignment: .top) { bubble(m) }
         .background {
             ZStack {
                 if thumbnail && fades {
@@ -1680,11 +1688,10 @@ struct NotchView: View {
         }
         // Pushed up, the open notch shrinks a little as a whole, so nothing in it is cut off.
         .scaleEffect(model.activityFolded ? 1 : 1 + min(model.stretch, 0) * 0.005, anchor: .top)
-        // The housing travels through the display edge without changing its shape.
-        .offset(y: -model.vanish * (model.closedSize.height + 2))
+        // The housing travels through the display edge without changing its shape, and stretches
+        // as it lands.
+        .modifier(Arriving(vanish: model.vanish, height: model.closedSize.height + 2))
         .modifier(DrawnPlace(width: m.bodyWidth, height: m.height, fold: m.fold, vanish: model.vanish, report: model.drawn))
-        // Reaching out to the bubble, it's that much wider on its trailing side alone.
-        .offset(x: reach / 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .coordinateSpace(.named(ControlFrames.space))
         .onPreferenceChange(ControlFrames.self) { model.controlFrames = $0 }
@@ -1729,7 +1736,9 @@ struct NotchView: View {
             // Down to the bottom of the camera's cutout it's black, as the cutout is,
             // so the cutout can't be told apart from it: Spotlight's glass turns from
             // black from there down, rather than from the top of the screen.
-            FadeStart(top: model.closedSize.height)
+            // The tray, shorter, shows as much of the player's as it reaches, rather than all of it
+            // squeezed into less.
+            FadeStart(top: model.closedSize.height, reach: model.page == .tray ? model.openSize.height / model.trayHeight : 1)
                 .opacity(top)
                 .mask { shape }
         }
@@ -1764,12 +1773,8 @@ struct NotchView: View {
     private var waveformShown: Bool { model.musicShown && !model.pop && !musicAway && model.detached == nil }
 
     private func bubble(_ m: NotchMetrics) -> some View {
-        // Opened from the bubble, the notch's own activity buds off beside the open view, on the
-        // compact's row, as the Mac's island's does; opened from the notch, the bubble stays where it
-        // was, under the notch, which came out over it at once.
-        let beside = model.state == .open && model.openedFromBubble
-        let activity = model.detached ?? (model.state == .open ? (beside ? model.activities.first : model.second) : nil)
-        let restingEnd = model.closedSize.width / 2
+        // Open, it waits in the notch, to bud off its end again as it closes.
+        let activity = model.detached ?? (model.state == .open ? model.second : nil)
         // Swollen and pushed along by the pointer, it alone is drawn again.
         return UnderPointer(pointer: model.pointer) {
             IslandBubble(
@@ -1783,12 +1788,9 @@ struct NotchView: View {
                 music: activity == .music, artwork: activity == .music ? nowPlaying.artwork : nil,
                 paused: activity == .music && nowPlaying.hasMedia && !nowPlaying.isPlaying,
                 name: activity.map(model.name(of:)) ?? String(localized: "Timer"), open: { model.openBubble() },
-                restingHeight: model.closedSize.height, width: model.bubbleWidth(for: activity),
-                // Beside an open view, it comes out of the view's body, under the flare its top corner
-                // reaches out to the screen's edge with, and rests past that flare.
-                notchEnd: model.state != .open ? m.bodyWidth / 2 - m.fold : beside ? m.bodyWidth / 2 : restingEnd,
-                travel: beside ? IslandBubble.clearance(flare: m.flare, height: model.closedSize.height) - model.closedSize.height * IslandBubble.gap : 0,
-                hidden: (model.state == .open && !beside) || model.activityFolded,
+                restingHeight: model.closedSize.height,
+                notchEnd: model.state == .open ? model.closedSize.width / 2 : m.bodyWidth / 2 - m.fold,
+                hidden: model.state == .open || model.activityFolded,
                 swell: model.bubbleOutline, push: model.bubblePush, toolMotion: model.toolPresentation)
         }
     }
@@ -1813,7 +1815,7 @@ struct NotchView: View {
                 )
                 .frame(width: width, height: ExpandedTimerView.height(for: clock, restingHeight: h))
                 .environment(\.notchControls, visible && !activityPreview)
-                .allowsHitTesting(places == nil && visible)
+                .allowsHitTesting(visible)
                 .accessibilityHidden(true, isEnabled: !visible)
                 .transition(IslandMotion.fade)
             }
@@ -1829,7 +1831,7 @@ struct NotchView: View {
                 revealed: visible, closedWidth: grownOrigin(.call)
             )
             .environment(\.notchControls, visible && !activityPreview)
-            .allowsHitTesting(places == nil && visible)
+            .allowsHitTesting(visible)
             .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
@@ -1844,7 +1846,7 @@ struct NotchView: View {
                 revealed: visible, closedWidth: grownOrigin(.airdrop)
             )
             .environment(\.notchControls, visible && !activityPreview)
-            .allowsHitTesting(places == nil && visible)
+            .allowsHitTesting(visible)
             .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
@@ -1865,7 +1867,7 @@ struct NotchView: View {
                 }
             )
             .environment(\.notchControls, visible && !activityPreview)
-            .allowsHitTesting(places == nil && visible)
+            .allowsHitTesting(visible)
             .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
@@ -1881,7 +1883,7 @@ struct NotchView: View {
                 openShortcuts: { if !activityPreview { ShortcutActivity.shared.openShortcuts() } }
             )
             .environment(\.notchControls, visible && !activityPreview)
-            .allowsHitTesting(places == nil && visible)
+            .allowsHitTesting(visible)
             .accessibilityHidden(true, isEnabled: !visible)
             .transition(IslandMotion.fade)
         }
@@ -1897,7 +1899,7 @@ struct NotchView: View {
                 stateOverride: activityPreview || model.recognitionSwapping ? state : nil, held: state, restingHeight: model.closedSize.height,
                 camera: model.camera, revealed: visible && !model.recognitionSwapping)
                 .environment(\.notchControls, visible && !activityPreview)
-                .allowsHitTesting(places == nil && visible)
+                .allowsHitTesting(visible)
                 .accessibilityHidden(true, isEnabled: !visible)
                     .transition(IslandMotion.fade)
         }
@@ -1912,7 +1914,7 @@ struct NotchView: View {
                     revealed: visible, closedWidth: grownOrigin(activity)
                 )
                 .environment(\.notchControls, visible && !activityPreview)
-                .allowsHitTesting(places == nil && visible)
+                .allowsHitTesting(visible)
                 .accessibilityHidden(true, isEnabled: !visible)
                 .transition(IslandMotion.fade)
             }
@@ -2360,10 +2362,12 @@ struct NotchShape: Shape {
         max(0, min(radii(in: rect).flare, rect.width / 4, rect.height / 2))
     }
 
-    /// How far past its radius a bottom corner reaches along its sides, with room for it, as Apple's
-    /// continuous corners do; and a flare, which stays in its square as the camera housing's does.
+    /// How far past its radius a corner reaches along its sides, as Apple's continuous corners do:
+    /// the bottom ones with room for it, and the flares too, within their square, so they ease into
+    /// the top edge and down the side with no point where the bend starts or stops (the user,
+    /// 2026-12-17: at 0.1 the start and end of each top corner showed).
     private static let cornerReach: CGFloat = 1.52866
-    private static let flareSmoothing: CGFloat = 0.1
+    private static let flareSmoothing: CGFloat = cornerReach - 1
 
     /// One outline, the same curve at all four corners, so nothing shows where they meet the sides or
     /// each other at any height. A bottom corner gives up reach as the flare above it takes the side.
@@ -2420,7 +2424,7 @@ extension Path {
 
 /// Lays its content out at a size that changes step by step as it animates, rather than at the new
 /// size at once with only its picture moving there.
-private struct SteppedFrame: ViewModifier, Animatable {
+struct SteppedFrame: ViewModifier, Animatable {
     /// Less its flares, which follow from its height at each step, so its ends move on its spring
     /// alone, whatever the corners are doing.
     var width: CGFloat
@@ -2577,52 +2581,72 @@ struct OpenShadow: View {
     }
 
     var body: some View {
-        let dark = shown ? Self.opacity(height: height, restingHeight: restingHeight) : 0
+        CastShadow(shape: shape, dark: shown ? Self.opacity(height: height, restingHeight: restingHeight) : 0, blurs: blurs)
+            .animation((shown ? Animation.easeOut(duration: 0.2).delay(0.08) : .easeOut(duration: 0.12)).paced, value: shown)
+    }
+}
+
+/// `OpenShadow` as it's drawn, for the notch and for the welcome tour's cards.
+struct CastShadow<Outline: Shape>: View {
+    let shape: Outline
+    /// Up to `OpenShadow.opacity`.
+    let dark: Double
+    let blurs: Bool
+    /// Away from the top of the screen, with as much of it around its top corners as the drop leaves.
+    var stands = false
+
+    var body: some View {
         shape.fill(.black)
-            .offset(y: Self.drop)
-            .blur(radius: Self.blur)
+            .offset(y: OpenShadow.drop)
+            .blur(radius: OpenShadow.blur)
             // Drawn past the notch's frame, where the blur and the drop take it, but never inside it.
             .mask {
-                Rectangle().padding(-Self.room)
+                Rectangle().padding(-OpenShadow.room)
                     .overlay { shape.fill(.black).blendMode(.destinationOut) }
                     .compositingGroup()
             }
             .opacity(dark)
             .background {
-                if blurs { EasedShadowBlur(shape: shape, amount: dark / Self.opacity).padding(-Self.room) }
+                if blurs { EasedShadowBlur(shape: shape, amount: dark / OpenShadow.opacity, stands: stands).padding(-OpenShadow.room) }
             }
-            .animation((shown ? Animation.easeOut(duration: 0.2).delay(0.08) : .easeOut(duration: 0.12)).paced, value: shown)
             .allowsHitTesting(false)
     }
 }
 
 /// `ShadowBlur`, how much it blurs and the notch's outline eased frame by frame.
-private struct EasedShadowBlur: View, Animatable {
-    var shape: NotchShape
+private struct EasedShadowBlur<Outline: Shape>: View, Animatable {
+    var shape: Outline
     var amount: Double
+    let stands: Bool
 
-    var animatableData: AnimatablePair<NotchShape.AnimatableData, Double> {
+    var animatableData: AnimatablePair<Outline.AnimatableData, Double> {
         get { AnimatablePair(shape.animatableData, amount) }
         set { (shape.animatableData, amount) = (newValue.first, newValue.second) }
     }
 
-    var body: some View { ShadowBlur(shape: shape, amount: amount) }
+    var body: some View { ShadowBlur(shape: shape, amount: amount, stands: stands) }
 }
 
 /// What's behind the open notch's shadow, blurred, as much as the shadow is dark there: a backdrop
 /// like the glass's own (see `GlassBlur`), through a blur that varies over it, `amount` of it from 0
 /// to 1. It reaches `OpenShadow.room` past the notch on every side, and shows nothing under the notch
 /// itself.
-private struct ShadowBlur: NSViewRepresentable {
-    let shape: NotchShape
+private struct ShadowBlur<Outline: Shape>: NSViewRepresentable {
+    let shape: Outline
     let amount: Double
+    let stands: Bool
 
     func makeNSView(context: Context) -> ShadowBlurView { ShadowBlurView() }
-    func updateNSView(_ view: ShadowBlurView, context: Context) { view.set(shape: shape, amount: amount) }
+
+    func updateNSView(_ view: ShadowBlurView, context: Context) {
+        // In the notch's own frame, as SwiftUI draws it, then where that is in the larger one it blurs.
+        view.set(amount: amount, stands: stands) { shape.path(in: CGRect(origin: .zero, size: $0.size)).offsetBy(dx: $0.minX, dy: $0.minY).cgPath }
+    }
 }
 
 final class ShadowBlurView: NSView {
-    private var shape: NotchShape?
+    private var shape: ((CGRect) -> CGPath)?
+    private var stands = false
     private var amount = 0.0
     private var drawn: CGPath?
     private let outline = CAShapeLayer()
@@ -2660,9 +2684,8 @@ final class ShadowBlurView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func set(shape: NotchShape, amount: Double) {
-        self.shape = shape
-        self.amount = amount
+    func set(amount: Double, stands: Bool, shape: @escaping (CGRect) -> CGPath) {
+        (self.shape, self.stands, self.amount) = (shape, stands, amount)
         update()
     }
 
@@ -2681,22 +2704,26 @@ final class ShadowBlurView: NSView {
         backdrop.isHidden = amount <= 0.01 || notch.width <= 0 || notch.height <= 0
         guard !backdrop.isHidden else { return }
         backdrop.setValue(OpenShadow.softens * amount, forKeyPath: "filters.\(Self.name).inputRadius")
-        let path = shape.path(in: notch).cgPath
-        guard path != drawn || backdrop.frame != bounds else { return }
+        let path = shape(notch)
+        // No further than it reaches: a card has far more room to move in than it takes up.
+        let reach = path.boundingBoxOfPath.insetBy(dx: -OpenShadow.room, dy: -OpenShadow.room).intersection(bounds)
+        guard path != drawn || backdrop.frame != reach, !reach.isEmpty else { return }
         drawn = path
-        backdrop.frame = bounds
-        outline.frame = bounds
-        let around = CGMutablePath(rect: bounds, transform: nil)
-        around.addPath(path)
+        backdrop.frame = reach
+        outline.frame = backdrop.bounds
+        var there = CGAffineTransform(translationX: -reach.minX, y: -reach.minY)
+        guard let inside = path.copy(using: &there) else { return }
+        let around = CGMutablePath(rect: backdrop.bounds, transform: nil)
+        around.addPath(inside)
         outline.path = around
-        if let picture = Self.picture(around: path, in: bounds.size) {
+        if let picture = Self.picture(around: inside, in: reach.size, stands: stands) {
             backdrop.setValue(picture, forKeyPath: "filters.\(Self.name).inputMaskImage")
         }
     }
 
     /// How much it blurs where, as a picture, white for whole: the shadow itself, whole at the darkest
     /// it gets outside the notch, under its bottom edge, and eased, so neither end of it shows.
-    static func picture(around path: CGPath, in size: CGSize) -> CGImage? {
+    static func picture(around path: CGPath, in size: CGSize, stands: Bool = false) -> CGImage? {
         let width = Int((size.width * detail).rounded(.up)), height = Int((size.height * detail).rounded(.up))
         guard width > 0, height > 0,
             let context = CGContext(
@@ -2715,8 +2742,9 @@ final class ShadowBlurView: NSView {
         // Carried on up past the top of the screen, so the blur keeps its strength up the sides and
         // round the corners there, where the shadow, falling down, thins out (the user, 2026-12-16:
         // "make the blur go around the top corners of the notch too when open").
-        let notch = path.boundingBoxOfPath
-        context.addPath(path.union(CGPath(rect: CGRect(x: notch.minX, y: notch.minY - OpenShadow.room * 2, width: notch.width, height: OpenShadow.room * 2 + 1), transform: nil)))
+        let notch = path.boundingBoxOfPath, past = OpenShadow.room * 2
+        let above = CGPath(rect: CGRect(x: notch.minX, y: notch.minY - past, width: notch.width, height: past + 1), transform: nil)
+        context.addPath(stands ? path : path.union(above))
         context.setFillColor(CGColor(gray: 0, alpha: 1))
         context.fillPath()
         guard let data = context.data else { return nil }
@@ -2785,25 +2813,38 @@ private struct GlassShown<Content: View>: View, Animatable {
 /// Black over Spotlight's glass that moves the start of its fade down to `top`, the bottom of the
 /// camera's cutout. The glass's own black runs evenly from opaque at the top to half at the bottom,
 /// so at `y` of `height` it lets through half of `y / height` of the glass; this keeps back enough
-/// of that to let through half of `(y - top) / (height - top)` instead: opaque down to `top`, then
-/// the glass's own turn from black, over what's left of the notch.
-private struct FadeStart: View {
+/// of that to let through half of `(y - top) / (reach * height - top)` instead: opaque down to `top`,
+/// then the glass's own turn from black, over what's left of a notch `reach` times as tall.
+struct FadeStart: View, Animatable {
     let top: CGFloat
+    /// How tall the fade is, by the notch's height: past it, the notch ends part way through.
+    var reach: CGFloat
     private static let steps = 16
+
+    var animatableData: CGFloat {
+        get { reach }
+        set { reach = newValue }
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            LinearGradient(stops: Self.stops(top: top, height: proxy.size.height), startPoint: .top, endPoint: .bottom)
+            let height = proxy.size.height
+            LinearGradient(
+                stops: height > top + 1
+                    ? [.init(color: .black, location: 0)]
+                        + (0...Self.steps).map { step in
+                            let y = top + (height - top) * CGFloat(step) / CGFloat(Self.steps)
+                            return .init(color: .black.opacity(Self.kept(at: y, top: top, height: height, reach: reach)), location: y / height)
+                        }
+                    : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
+                startPoint: .top, endPoint: .bottom)
         }
     }
 
-    static func stops(top: CGFloat, height: CGFloat) -> [Gradient.Stop] {
-        guard height > top + 1 else { return [.init(color: .black, location: 0), .init(color: .black, location: 1)] }
-        return [.init(color: .black, location: 0)] + (0...steps).map { step in
-            let y = top + (height - top) * CGFloat(step) / CGFloat(steps)
-            let through = (y - top) * height / ((height - top) * y)
-            return .init(color: .black.opacity(1 - through), location: y / height)
-        }
+    /// How black it is at `y`, from the bottom of the cutout down.
+    static func kept(at y: CGFloat, top: CGFloat, height: CGFloat, reach: CGFloat) -> CGFloat {
+        let fade = max(height * reach - top, 1)
+        return 1 - min(max((y - top) * height / (fade * y), 0), 1)
     }
 }
 
@@ -2853,7 +2894,7 @@ private struct EasedGlassBlur: View, Animatable {
     }
 
     var body: some View {
-        GlassBlur(radius: radius * (1 - gradient))
+        GlassBlur(radius: radius * (1 - gradient), glassBlurs: gradient > 0)
     }
 }
 
@@ -2866,17 +2907,25 @@ private struct EasedGlassBlur: View, Animatable {
 /// glass eases into another look: a blur put among the glass's own filters was dropped each time.
 struct GlassBlur: NSViewRepresentable {
     var radius: CGFloat
+    /// Whether the glass over it keeps a blur of its own, as Spotlight's does.
+    var glassBlurs = false
 
     func makeNSView(context: Context) -> GlassBlurView { GlassBlurView() }
 
     func updateNSView(_ view: GlassBlurView, context: Context) {
         view.set(radius: radius)
+        view.glassBlurs = glassBlurs
         view.unblurGlass()
     }
 }
 
 final class GlassBlurView: NSView {
     private(set) var radius: CGFloat = 0
+    /// Spotlight's glass blurs by itself, more the further in from its edge: not at all at the edge,
+    /// and at half strength 60 points in, with a radius of 5 (`inputBlurDistance0` and `1` of its
+    /// `glassBackground` filter, read 2026-12-19). So what's behind it is sharp at the bottom and
+    /// blurs toward the top, and it's left as it is.
+    var glassBlurs = false
 
     /// A blur far from the last eases there.
     func set(radius: CGFloat) {
@@ -2936,9 +2985,10 @@ final class GlassBlurView: NSView {
     private let glass = NSHashTable<CALayer>.weakObjects()
 
     /// The glass's own blur, which it uses in a window that doesn't look active, as Settings' does
-    /// with another app in front: none, so the blur here is all there is either way.
+    /// with another app in front: none, so the blur here is all there is either way. Spotlight's
+    /// keeps its own.
     func unblurGlass() {
-        guard var root = layer, bounds.width > 0 else { return }
+        guard !glassBlurs, var root = layer, bounds.width > 0 else { return }
         // The window's top layer, whichever views it's made of.
         while let parent = root.superlayer { root = parent }
         let kept = glass.allObjects

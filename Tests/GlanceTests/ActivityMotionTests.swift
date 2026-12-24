@@ -39,7 +39,6 @@ struct ActivityMotionTests {
         #expect(model.metrics.bodyWidth == model.closedSize.width)
         #expect(model.metrics.height == model.closedSize.height)
         #expect(model.metrics.fold == 0)
-        #expect(model.bubbleReach == 0)
         #expect(!model.expandedShown)
         #expect(model.detached == nil)
     }
@@ -119,7 +118,7 @@ struct ActivityMotionTests {
         expectHardware(model)
         #expect(model.openedFromBubble && model.bubbleMerged)
         try await finishFold(model)
-        #expect(model.state == .open && model.expanded == nil && !model.bubbleMerged)
+        #expect(model.state == .open && model.expanded == nil && model.bubbleMerged)
         model.close()
         expectHardware(model)
         let closing = try #require(model.activityTransitionTask)
@@ -149,11 +148,10 @@ struct ActivityMotionTests {
         #expect(model.state == .closed && model.activityFolded == (fromBubble && !reduced))
         #expect(!model.activityReturnsInline && model.bubbleMerged == !reduced)
         #expect(model.activityFolded || model.metrics.bodyWidth > model.closedSize.width)
-        #expect(model.bubbleReach == 0)
         await opening?.value
         await closing?.value
         #expect(model.state == .closed && !model.activityControlsHidden)
-        #expect(model.bubbleReach == 0 && !model.openedFromBubble)
+        #expect(!model.openedFromBubble && !model.bubbleMerged)
         #expect(model.activities == order && model.detached == order[1])
         #expect(model.activityTransitionTask == nil)
     }
@@ -190,19 +188,13 @@ struct ActivityMotionTests {
         #expect(model.detached == .timer)
         model.expanded = fromBubble ? .timer : nil
         model.openedFromBubble = fromBubble
-        model.bubbleReach = fromBubble ? model.bubbleSpan : 0
         let order = model.activities
 
         model.open()
-        if fromBubble {
-            expectHardware(model)
-            #expect(model.bubbleMerged)
-            try await finishFold(model)
-        } else {
-            // The notch's own music opens straight, taking the bubble in at once.
-            #expect(!model.activityControlsHidden)
-            #expect(model.state == .open && model.bubbleMerged)
-        }
+        // Whichever is opened, everything folds into the housing first.
+        expectHardware(model)
+        #expect(model.bubbleMerged)
+        try await finishFold(model)
         #expect(model.state == .open && !model.activityFolded)
         #expect(model.openedFromBubble == fromBubble)
         #expect(model.detached == nil)
@@ -213,7 +205,6 @@ struct ActivityMotionTests {
         #expect(model.detached == .timer)
         #expect(!model.bubbleMerged)
         #expect(!model.openedFromBubble)
-        #expect(model.bubbleReach == 0)
         #expect(model.activities == order)
     }
 

@@ -54,4 +54,15 @@ struct PermissionsTests {
         let opening = try #require(Permissions.opening(isRunning: false))
         #expect(!opening.activates && opening.hides)
     }
+
+    @Test("Screenshots are looked for where Screenshot saves them; a folder macOS doesn't guard leaves the Desktop")
+    func captureFolder() {
+        let home = "/Users/someone"
+        #expect(CaptureFolder.guarding(nil, home: home) == .desktop)
+        #expect(CaptureFolder.guarding("~/Downloads/Shots", home: home) == .downloads)
+        #expect(CaptureFolder.guarding(home + "/Documents", home: home) == .documents)
+        #expect(CaptureFolder.guarding(home + "/Documents-old", home: home) == .desktop)
+        #expect(CaptureFolder.guarding(home + "/Library/Caches/Other", home: home) == .desktop)
+        #expect(CaptureFolder.downloads.reset == "SystemPolicyDownloadsFolder")
+    }
 }

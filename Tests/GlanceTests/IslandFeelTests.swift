@@ -134,18 +134,34 @@ struct IslandRouteTests {
         return model
     }
 
-    @Test("The notch's own activity opens straight beside its bubble, the notch's end over the bubble at once")
-    func ownOpensStraight() async throws {
+    /// The user, 2026-12-23: "opening the notch with a detached trailing looks weird, the notch should
+    /// collapse everything and expand the selected live activity or tool".
+    @Test("With one detached, everything folds into the housing before the chosen one grows, and nothing is beside it", arguments: [false, true])
+    func collapsesThenExpands(fromBubble: Bool) async throws {
         let model = twoActivities()
         defer { model.cancelActivityTransition() }
+        model.expanded = fromBubble ? .timer : .screenRecording
+        model.openedFromBubble = fromBubble
+        #expect(!model.opensStraight)
+        model.open()
+        #expect(model.activityFolded && model.bubbleMerged && model.detached == nil)
+        #expect(model.metrics.bodyWidth == model.closedSize.width && model.metrics.height == model.closedSize.height)
+        try await settle { !model.activityFolded }
+        #expect(model.state == .open && model.metrics.height > model.closedSize.height)
+        try await settle { model.activityTransitionTask == nil }
+        #expect(model.expanded == (fromBubble ? .timer : .screenRecording))
+        #expect(model.bubbleMerged && !model.bubbleRests)
+    }
+
+    @Test("With nothing detached, it opens straight out of what it shows")
+    func aloneOpensStraight() {
+        let model = model()
+        defer { model.cancelActivityTransition() }
+        model.screenRecording = .recording(since: .now)
         model.expanded = .screenRecording
         #expect(model.opensStraight)
         model.open()
         #expect(model.state == .open && !model.activityFolded && model.activityOpening)
-        #expect(model.bubbleMerged && model.bubbleReach == 0)
-        try await settle { model.activityTransitionTask == nil }
-        // Open, the bubble's activity is taken in, not beside it.
-        #expect(model.bubbleMerged && !model.bubbleRests)
     }
 
     @Test("It closes straight back, the bubble budding off the shrinking end a moment after")
@@ -165,25 +181,6 @@ struct IslandRouteTests {
         #expect(ContinuousClock.now - started >= .seconds(NotchMotion.budDelay))
         #expect(model.detached == .timer)
         try await settle { model.activityTransitionTask == nil }
-    }
-
-    @Test("The bubble's activity opens through the housing, and the notch's own buds off beside the open view")
-    func bubbleOpensThroughHousing() async throws {
-        let model = twoActivities()
-        defer { model.cancelActivityTransition() }
-        model.expanded = .timer
-        model.openedFromBubble = true
-        #expect(!model.opensStraight)
-        model.open()
-        #expect(model.activityFolded && model.bubbleMerged)
-        #expect(model.metrics.bodyWidth == model.closedSize.width && model.metrics.height == model.closedSize.height)
-        try await settle { !model.activityFolded }
-        let grew = ContinuousClock.now
-        // Grown out of the housing, the screen recording waits in the notch, then buds off beside it.
-        #expect(model.state == .open && model.bubbleRests && model.bubbleMerged)
-        try await settle { !model.bubbleMerged }
-        #expect(ContinuousClock.now - grew >= .seconds(NotchMotion.budDelay * 0.9))
-        #expect(model.state == .open && model.openedFromBubble)
     }
 
     @Test("Closing back into the bubble passes through the housing, the notch's own growing back")
@@ -222,28 +219,29 @@ struct IslandRouteTests {
         #expect(model.detached == .screenRecording)
     }
 
-    @Test("Opened from the notch with music beside the camera, the player opens straight; from the bubble, through the housing")
+    @Test("With only music beside the camera, the player opens straight; with another activity, from either, through the housing")
     func playerRoutes() async throws {
         let straight = model()
         defer { straight.cancelActivityTransition() }
         straight.activity = true
-        straight.timer = .paused(left: 75, total: 120)
         #expect(straight.opensStraight)
         straight.open()
-        #expect(straight.state == .open && !straight.activityFolded && straight.bubbleMerged)
+        #expect(straight.state == .open && !straight.activityFolded)
 
-        let folding = model()
-        defer { folding.cancelActivityTransition() }
-        folding.timer = .paused(left: 75, total: 120)
-        folding.activity = true
-        folding.openedFromBubble = true
-        #expect(!folding.opensStraight)
-        folding.open()
-        #expect(folding.state == .closed && folding.activityFolded)
-        try await settle { folding.state == .open && !folding.activityFolded }
-        // The timer, which has the notch, buds off beside the open player.
-        try await settle { !folding.bubbleMerged }
-        #expect(folding.bubbleRests && folding.activities.first == .timer)
+        for fromBubble in [false, true] {
+            let folding = model()
+            defer { folding.cancelActivityTransition() }
+            if fromBubble { folding.timer = .paused(left: 75, total: 120) }
+            folding.activity = true
+            if !fromBubble { folding.timer = .paused(left: 75, total: 120) }
+            folding.openedFromBubble = fromBubble
+            #expect(!folding.opensStraight)
+            folding.open()
+            #expect(folding.state == .closed && folding.activityFolded && folding.bubbleMerged)
+            try await settle { folding.state == .open && !folding.activityFolded }
+            // The timer waits in the notch, rather than beside the open player.
+            #expect(folding.bubbleMerged && !folding.bubbleRests)
+        }
     }
 
     @Test("Over an announcement, opening changes what the notch shows, so it folds")
@@ -263,8 +261,7 @@ struct IslandRouteTests {
         model.openedFromBubble = true
         model.open()
         #expect(model.state == .open && !model.activityFolded && model.activityTransitionTask == nil)
-        // The notch's own shows beside the open view at once.
-        #expect(!model.bubbleMerged && model.bubbleRests)
+        #expect(model.bubbleMerged && !model.bubbleRests)
     }
 }
 
@@ -287,11 +284,9 @@ struct IslandFeelTests {
         #expect(NotchModel.activityControlDelay <= 0.26)
     }
 
-    @Test("The bubble sits 0.217 of the notch's height off its end, beside the compact and an open view alike")
+    @Test("The bubble sits 0.217 of the notch's height off its end")
     func bubbleGap() {
         #expect(IslandBubble.gap == 0.217)
-        let model = model()
-        #expect(isClose(model.bubbleSpan, 32 * 1.217, tolerance: 1e-6))
     }
 
     @Test("Pressed, the swell gives back its width; the bubble goes back to its resting size")

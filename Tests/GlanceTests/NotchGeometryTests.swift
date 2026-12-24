@@ -226,33 +226,27 @@ struct PlayerLayoutTests {
     @Test("Cover on top, around the usual notch")
     func topSize() {
         // Wide enough to keep the cover clear of the camera: 185 + 2 × (14 + 60 + 8) = 349, made even.
-        // Tall enough for the padding, cover, timeline and controls: 14 + 60 + 12 + 16 + 8 + 40 + 14.
+        // Tall enough for the padding, cover, timeline and controls: 14 + 60 + 13.5 + 16 + 6.5 + 40 + 14.
         #expect(PlayerLayout.top.size(closed: closed) == CGSize(width: 350, height: 164))
     }
 
-    @Test("Around the usual notch, the timeline hangs 16 points under the artist's line in both layouts")
-    func sameGapUnderArtist() {
-        // 16 points between the lines' boxes is 24 between the artist's letters and the bar.
-        for layout in PlayerLayout.allCases {
-            let rows = NowPlayingView.rows(layout, closed: closed)
-            #expect(rows.timeline - (rows.header + PlayerLayout.headerHeight) == 16)
-        }
-    }
-
-    @Test("Cover on top, the title right below the camera and the timeline 12 points under the cover")
+    @Test("Cover on top, the title right below the camera and the bar as far under the cover as play is under it")
     func topRows() {
         let top = NowPlayingView.rows(.top, closed: closed)
         // Clear of the camera: 32 + 4 under the top, less the padding, lower than centered (13).
         #expect(top.header == 22)
-        #expect(top.timeline == PlayerLayout.top.artwork + 12)
-        #expect(top.controls == top.timeline + PlayerLayout.timelineHeight + 8)
+        // The bar is drawn in the middle of its row, and play's glyph in the middle of its hitbox.
+        #expect(top.timeline == PlayerLayout.top.artwork + 13.5)
+        #expect(top.controls == top.timeline + PlayerLayout.timelineHeight + 6.5)
     }
 
     @Test("Cover on the side, the column starts below the camera and ends on the cover's bottom edge")
     func sideRows() {
         let side = NowPlayingView.rows(.side, closed: closed)
         #expect(side.header == 22)
-        #expect(side.controls == side.timeline + PlayerLayout.timelineHeight + 4)
+        // As far under the artist's letters as play is under the bar.
+        #expect(side.timeline == side.header + PlayerLayout.headerHeight + 12)
+        #expect(side.controls == side.timeline + PlayerLayout.timelineHeight + 8)
         #expect(side.controls + NowPlayingView.hitbox == PlayerLayout.side.artwork)
     }
 

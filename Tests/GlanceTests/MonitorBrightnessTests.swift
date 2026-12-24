@@ -51,42 +51,6 @@ struct MonitorBrightnessTests {
         #expect(!MonitorLine.serves(line.replacingOccurrences(of: "dispext0:", with: "dispext01:"), driver: "dispext0"))
     }
 
-    @Test("A press is a sixteenth, a quarter of that with Shift and Option, and stops at the ends")
-    func steps() {
-        #expect(MonitorBrightness.step(from: 1, up: false, fine: false) == 0.9375)
-        #expect(MonitorBrightness.step(from: 0.9375, up: true, fine: false) == 1)
-        #expect(MonitorBrightness.step(from: 1, up: true, fine: false) == 1)
-        #expect(MonitorBrightness.step(from: 0, up: false, fine: false) == 0)
-        #expect(MonitorBrightness.step(from: 0.5, up: true, fine: true) == 0.515625)
-        // From between two steps, on to the next.
-        #expect(MonitorBrightness.step(from: 0.7, up: true, fine: false) == 0.75)
-        #expect(MonitorBrightness.step(from: 0.7, up: false, fine: false) == 0.6875)
-        // Down to nothing and back up takes 16 each way, with no step lost to rounding.
-        var level = 1.0
-        for _ in 0..<16 { level = MonitorBrightness.step(from: level, up: false, fine: false) }
-        #expect(level == 0)
-        for _ in 0..<15 { level = MonitorBrightness.step(from: level, up: true, fine: false) }
-        #expect(level == 0.9375)
-    }
-
-    @Test("Only the display brightness's keys are taken, alone or with Shift and Option")
-    func keys() {
-        let up = BrightnessKey(subtype: 8, data: 2 << 16 | 0xA00, flags: [])
-        #expect(up?.up == true && up?.fine == false && up?.pressed == true)
-        let released = BrightnessKey(subtype: 8, data: 3 << 16 | 0xB00, flags: [])
-        #expect(released?.up == false && released?.pressed == false)
-        // Held, which repeats the press; with Caps Lock and the function key down too.
-        #expect(BrightnessKey(subtype: 8, data: 3 << 16 | 0xA01, flags: [.function, .capsLock])?.pressed == true)
-        #expect(BrightnessKey(subtype: 8, data: 2 << 16 | 0xA00, flags: [.shift, .option])?.fine == true)
-        // macOS's own: Displays in System Settings, mirroring, Apple's monitors.
-        for flags: NSEvent.ModifierFlags in [.option, .command, .control, .shift] {
-            #expect(BrightnessKey(subtype: 8, data: 2 << 16 | 0xA00, flags: flags) == nil)
-        }
-        // The sound's, the keyboard's light's, and another kind of event.
-        for key in [0, 1, 7, 21, 22, 23] { #expect(BrightnessKey(subtype: 8, data: key << 16 | 0xA00, flags: []) == nil) }
-        #expect(BrightnessKey(subtype: 1, data: 2 << 16 | 0xA00, flags: []) == nil)
-    }
-
     @Test("With the notch off, or at the bench, the keys are macOS's")
     func off() throws {
         let name = "dev.vibe.Glance.tests.\(UUID().uuidString)"

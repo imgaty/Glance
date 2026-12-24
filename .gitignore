@@ -13,5 +13,5 @@ DerivedData/
 # build.sh output (Glance.app and rebuild.log)
 build/
 
-# release.sh output (Glance.dmg, uploaded to GitHub Releases)
+# release.sh output (Glance.zip, uploaded to GitHub Releases)
 dist/

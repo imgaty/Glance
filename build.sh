@@ -160,8 +160,13 @@ reset_glance() {
         "$library/WebKit/$id" "$library/Saved Application State/$id.savedState" || true
     # Through macOS's own tool, as settings are kept in memory too.
     defaults delete "$id" >/dev/null 2>&1 || true
-    # Every permission, so macOS asks for each again.
-    tccutil reset All "$id" || true
+    # Every permission, so macOS asks for each again, but the one to the Documents folder: this build
+    # may be in it, and macOS would ask before Glance has even opened, which an installed copy never does.
+    local service
+    for service in Accessibility AddressBook AppleEvents AudioCapture BluetoothAlways ListenEvent MediaLibrary Microphone \
+        PostEvent ScreenCapture SystemPolicyAllFiles SystemPolicyDesktopFolder SystemPolicyDownloadsFolder; do
+        tccutil reset "$service" "$id" >/dev/null 2>&1 || true
+    done
 }
 
 if $RUN; then

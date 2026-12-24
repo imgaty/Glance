@@ -54,7 +54,7 @@ extension NotchModel {
         let before = activityPresentation
         let wasOpen = state == .open
         let openHeight = metrics.height
-        let atHousing = before == .hardware && metrics.bodyWidth == closedSize.width && metrics.height == closedSize.height && bubbleReach == 0
+        let atHousing = before == .hardware && metrics.bodyWidth == closedSize.width && metrics.height == closedSize.height
         let hadActivity = !activities.isEmpty || alert != nil || expanded != nil
         let reduced = activityReducesMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let folds = !opensDirectly && (!atHousing || activityFolded)
@@ -101,11 +101,10 @@ extension NotchModel {
             feedbackAtCommit = !folds
             if activityFolded != folds { activityFolded = folds }
             if activityOpening == folds { activityOpening = !folds }
-            // Into the notch with the fold, or taken in by the notch opening around it; one that
-            // belongs beside the new shape stays in until the growth carrying it is under way.
-            let merged = folds || (state == .open && !openedFromBubble) || bubbleRests
+            // Into the notch with the fold, and in it while it's open; one that belongs beside the
+            // compact stays in until the growth carrying it is under way.
+            let merged = folds || state == .open || bubbleRests
             if bubbleMerged != merged { bubbleMerged = merged }
-            if bubbleReach != 0 { bubbleReach = 0 }
             if hoveredButton != nil { hoveredButton = nil }
             if pressedAlertButton != nil { pressedAlertButton = nil }
         }
@@ -155,11 +154,9 @@ extension NotchModel {
     }
 
     /// A bubble belongs beside the notch once it settles: the second activity beside the compact,
-    /// or the notch's own beside a view opened from the bubble, on the compact's row.
+    /// never beside an open view, which shows only what was chosen.
     var bubbleRests: Bool {
-        guard second != nil else { return false }
-        if state == .open { return openedFromBubble }
-        return alert == nil && !collapsed && !entering && !switching && !(musicShown && pop)
+        second != nil && state != .open && alert == nil && !collapsed && !entering && !switching && !(musicShown && pop)
     }
 
     /// Where the notch takes the pointer may have changed: it opened or closed, or folded or grew on
@@ -178,15 +175,13 @@ extension NotchModel {
 
     /// Where it all rests: the bubble out where it belongs, or kept in a moment more to bud off.
     private func restoreActivityDestination(buds: Bool = false) {
-        change(\.bubbleReach, to: 0)
-        change(\.bubbleMerged, to: (state == .open && !openedFromBubble) || (buds && bubbleRests))
+        change(\.bubbleMerged, to: state == .open || (buds && bubbleRests))
         if state != .open { change(\.openedFromBubble, to: false) }
     }
 
-    /// The player and the tray open on the island's spring. Opened from the notch with music beside
-    /// the camera, or nothing, they grow straight out of it, its end taking the bubble in at once;
-    /// opened from the bubble, or over what isn't music, the notch first folds to the housing and
-    /// the notch's own activity buds off beside the open player.
+    /// The player and the tray open on the island's spring. With only music beside the camera, or
+    /// nothing, they grow straight out of it; with another activity detached, or over what isn't
+    /// music, everything first folds into the housing, and only they grow out of it.
     func openTools(onOpen: (() -> Void)? = nil) {
         guard state != .open || activityControlsHidden else { return }
         let reduced = activityMotionReduced
@@ -198,7 +193,6 @@ extension NotchModel {
             cancelActivityTransition(forTools: true)
             change(\.openedFromBubble, to: origin)
         }
-        if !folds, !reduced { coverBubble() }
         let request = activityTransitionID
         onOpen?()
         guard activityTransitionID == request else { return }
@@ -209,7 +203,6 @@ extension NotchModel {
         withAnimation(NotchMotion.fold) {
             change(\.activityFolded, to: true)
             change(\.bubbleMerged, to: true)
-            change(\.bubbleReach, to: 0)
             change(\.pressed, to: false)
             change(\.bubblePressed, to: false)
             change(\.hoverPlace, to: nil)
@@ -221,20 +214,12 @@ extension NotchModel {
         activityTransitionTask = Task { @MainActor [weak self] in
             do { try await clock.sleep(until: deadline, tolerance: .zero) } catch { return }
             guard let self, !Task.isCancelled, self.activityTransitionID == request else { return }
-            let grows = clock.now
-            self.revealTools(reduced: self.activityMotionReduced, buds: true)
-            guard self.bubbleMerged, self.bubbleRests else {
-                self.activityTransitionTask = nil
-                return
-            }
-            do { try await clock.sleep(until: grows + .seconds(NotchMotion.budDelay / pace), tolerance: .zero) } catch { return }
-            guard !Task.isCancelled, self.activityTransitionID == request else { return }
-            withAnimation(self.activityMotionReduced ? nil : NotchMotion.island) { self.bubbleMerged = false }
+            self.revealTools(reduced: self.activityMotionReduced)
             self.activityTransitionTask = nil
         }
     }
 
-    private func revealTools(reduced: Bool, buds: Bool = false) {
+    private func revealTools(reduced: Bool) {
         withAnimation(reduced ? nil : ToolMotion.open) {
             change(\.state, to: .open)
             change(\.activityFolded, to: false)
@@ -243,8 +228,7 @@ extension NotchModel {
             change(\.hoverPlace, to: nil)
             change(\.bubbleHoverPlace, to: nil)
             change(\.pop, to: false)
-            change(\.bubbleMerged, to: !openedFromBubble || (buds && bubbleRests))
-            change(\.bubbleReach, to: 0)
+            change(\.bubbleMerged, to: true)
         }
     }
 
@@ -265,7 +249,6 @@ extension NotchModel {
             change(\.stretch, to: 0)
             change(\.lean, to: 0)
             change(\.pageStretch, to: 0)
-            change(\.bubbleReach, to: 0)
             change(\.activityFolded, to: folds)
             change(\.openedFromBubble, to: false)
             change(\.bubbleMerged, to: !reduced && second != nil)

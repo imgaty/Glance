@@ -1,0 +1,553 @@
+//
+//  TourPictures.swift
+//  Glance
+//
+//  Created by Gaty on 23/12/2026.
+//
+
+import AppKit
+import SwiftUI
+
+/// The pictures beside the welcome tour's words, all in one place of this size, drawn as Trackpad settings
+/// draws its gestures: an outline with nothing in it, and only what moves in color.
+enum TourPicture {
+    /// As tall as three lines of a card's words under their title, with the button under them, so a picture
+    /// goes from the top of the card to its bottom (the user, 2026-12-23), and as wide for that as the
+    /// trackpad in Trackpad settings.
+    static let size = CGSize(width: 138, height: 105)
+    /// How much larger than that one, 96 points by 73 at the head of its page (macOS 27.3).
+    static let scale = size.height / 73
+    static let line: CGFloat = 2.5
+
+    static var outline: some View {
+        RoundedRectangle(cornerRadius: 10 * scale, style: .continuous)
+            .strokeBorder(.white, lineWidth: line)
+            .frame(width: size.width, height: size.height)
+    }
+}
+
+/// Glance's icon, as large as it's seen: its picture has room around it, for its shadow.
+struct TourIcon: View {
+    let size: CGFloat
+    /// Of the picture's 1024 points, on each side.
+    fileprivate static let around: CGFloat = 100
+    /// How large its whole picture is.
+    static func whole(for size: CGFloat) -> CGFloat { size * 1024 / (1024 - around * 2) }
+
+    var body: some View {
+        let whole = Self.whole(for: size)
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .frame(width: whole, height: whole)
+            .padding((size - whole) / 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Fingers on a trackpad making a gesture, round after round. How large they are, how far apart, how far they
+/// go and how long that takes are Trackpad settings' own, at the picture's scale; only the wait between
+/// rounds, which there is with none on it, is mostly spent about to touch it.
+struct TourTrackpad: View {
+    let gesture: NotchGesture
+    /// With two fingers and Shift instead of three.
+    var held = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Hand {
+        var seen = 0.0
+        /// On the trackpad, rather than over it.
+        var down = 0.0
+        var gone = 0.0
+        var trail = 0.0
+    }
+
+    private static let finger = 11 * TourPicture.scale
+    private static let hovering = 12.25 * TourPicture.scale
+    private static let trail = 10 * TourPicture.scale
+
+    private var fingers: Int { held ? 2 : gesture.fingers }
+    private var gap: CGFloat { (fingers == 3 ? 16 : 15) * TourPicture.scale }
+    private var travel: CGFloat { (gesture == .close ? 31.5 : fingers == 3 ? 22 : 27.5) * TourPicture.scale }
+    /// Which way they go: right and down are 1.
+    private var way: CGSize {
+        switch gesture {
+        case .songs: CGSize(width: NotchGesture.towardNextSong, height: 0)
+        case .tools: CGSize(width: NotchGesture.towardTray, height: 0)
+        case .close, .putAway: CGSize(width: 0, height: NotchGesture.towardClosed)
+        }
+    }
+
+    var body: some View {
+        TourPicture.outline
+            .overlay {
+                if reduceMotion {
+                    draw(Hand(seen: 1, down: 1, gone: 1, trail: 1))
+                } else {
+                    KeyframeAnimator(initialValue: Hand(), repeating: true) {
+                        draw($0)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.seen) {
+                            LinearKeyframe(1, duration: 0.2)
+                            LinearKeyframe(1, duration: 2.5)
+                            LinearKeyframe(0, duration: 0.2)
+                            LinearKeyframe(0, duration: 0.3)
+                        }
+                        KeyframeTrack(\.down) {
+                            LinearKeyframe(0, duration: 0.95)
+                            LinearKeyframe(1, duration: 0.13)
+                            LinearKeyframe(1, duration: 1.47)
+                            LinearKeyframe(0, duration: 0.13)
+                            LinearKeyframe(0, duration: 0.52)
+                        }
+                        KeyframeTrack(\.gone) {
+                            LinearKeyframe(0, duration: 1.48)
+                            LinearKeyframe(1, duration: 1, timingCurve: .easeInOut)
+                            LinearKeyframe(1, duration: 0.72)
+                        }
+                        KeyframeTrack(\.trail) {
+                            LinearKeyframe(0, duration: 1.48)
+                            LinearKeyframe(1, duration: 0.3)
+                            LinearKeyframe(1, duration: 0.45)
+                            LinearKeyframe(0, duration: 0.3)
+                            LinearKeyframe(0, duration: 0.67)
+                        }
+                    }
+                }
+            }
+            .overlay(alignment: .bottomLeading) { if held { ShiftKey() } }
+            // Fingers go the same way whichever way the words read.
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityHidden(true)
+    }
+
+    private func draw(_ hand: Hand) -> some View {
+        ZStack {
+            ForEach(0..<fingers, id: \.self) { finger in
+                let place = place(of: finger, gone: hand.gone)
+                let size = Self.hovering + (Self.finger - Self.hovering) * hand.down
+                ZStack {
+                    trail.opacity(0.6 * hand.trail)
+                    Circle().fill(.blue.opacity(0.25 + 0.75 * hand.down))
+                        .strokeBorder(.blue, lineWidth: 1)
+                        .frame(width: size, height: size)
+                }
+                .offset(place)
+            }
+        }
+        .opacity(hand.seen)
+    }
+
+    /// Behind the finger, from its middle, gone within a finger's width of its edge.
+    private var trail: some View {
+        let across = way.width != 0
+        let long = Self.finger / 2 + Self.trail
+        return Rectangle()
+            .fill(
+                LinearGradient(
+                    colors: [.blue, .blue.opacity(0)], startPoint: UnitPoint(x: way.width > 0 ? 1 : 0, y: way.height > 0 ? 1 : 0),
+                    endPoint: across ? UnitPoint(x: way.width > 0 ? 0 : 1, y: 0) : UnitPoint(x: 0, y: way.height > 0 ? 0 : 1))
+            )
+            .frame(width: across ? long : Self.finger, height: across ? Self.finger : long)
+            .offset(x: -way.width * long / 2, y: -way.height * long / 2)
+    }
+
+    private func place(of finger: Int, gone: CGFloat) -> CGSize {
+        let along = (gone - 0.5) * travel
+        // Three rest on a trackpad with the middle one furthest up, and sideways ones above its middle.
+        let up = (fingers == 3 ? (finger == 1 ? 11.8 : 7.3) : gesture == .close ? 0 : 12.1) * TourPicture.scale
+        return CGSize(width: (CGFloat(finger) - CGFloat(fingers - 1) / 2) * gap + way.width * along, height: way.height * along - up)
+    }
+}
+
+/// The Shift key, held: in a corner of the trackpad, its outline cut clear of it.
+private struct ShiftKey: View {
+    var body: some View {
+        let scale = TourPicture.scale
+        Image(systemName: "shift")
+            .font(.system(size: 12 * scale, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 40 * scale, height: 24 * scale)
+            .background(.blue, in: .rect(cornerRadius: 6 * scale, style: .continuous))
+            .background { RoundedRectangle(cornerRadius: 9 * scale, style: .continuous).fill(.black).padding(-3 * scale) }
+    }
+}
+
+/// The pointer going up to the notch at the top of a display and opening it.
+struct TourOpening: View {
+    let clicks: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Scene {
+        var seen = 0.0
+        /// How far down and to the side of the notch the pointer is, of all the way it comes.
+        var away = 1.0
+        var pressed = 0.0
+        var open = 0.0
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if reduceMotion {
+                draw(Scene(seen: 1, away: 0))
+            } else {
+                KeyframeAnimator(initialValue: Scene(), repeating: true) {
+                    draw($0)
+                } keyframes: { _ in
+                    // Gone once it has opened it, not over what it opens to.
+                    KeyframeTrack(\.seen) {
+                        LinearKeyframe(1, duration: 0.2)
+                        LinearKeyframe(1, duration: 1.4)
+                        LinearKeyframe(0, duration: 0.25)
+                        LinearKeyframe(0, duration: 1.85)
+                    }
+                    KeyframeTrack(\.away) {
+                        LinearKeyframe(1, duration: 0.35)
+                        LinearKeyframe(0, duration: 0.8, timingCurve: .easeInOut)
+                        LinearKeyframe(0, duration: 2.55)
+                    }
+                    KeyframeTrack(\.pressed) {
+                        LinearKeyframe(0, duration: 1.3)
+                        LinearKeyframe(1, duration: 0.08)
+                        LinearKeyframe(0, duration: 0.12)
+                        LinearKeyframe(0, duration: 2.2)
+                    }
+                    KeyframeTrack(\.open) {
+                        LinearKeyframe(0, duration: 1.42)
+                        SpringKeyframe(1, duration: 1.3, spring: Spring(response: NotchMotion.response, dampingRatio: NotchMotion.damping))
+                        SpringKeyframe(0, duration: 0.98, spring: Spring(response: NotchMotion.response, dampingRatio: 1))
+                    }
+                }
+            }
+        }
+        .frame(width: TourPicture.size.width, height: TourPicture.size.height, alignment: .top)
+        .overlay { TourPicture.outline }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+
+    /// A cover, a title over its artist, and how far it's got.
+    private var player: some View {
+        let scale = TourPicture.scale, thin = 2.5 * scale
+        return VStack(alignment: .leading, spacing: 5 * scale) {
+            HStack(spacing: 4 * scale) {
+                RoundedRectangle(cornerRadius: 3 * scale, style: .continuous).frame(width: 13 * scale, height: 13 * scale)
+                VStack(alignment: .leading, spacing: 3 * scale) {
+                    Capsule().frame(width: 15 * scale, height: thin)
+                    Capsule().frame(width: 10 * scale, height: thin).opacity(0.5)
+                }
+            }
+            Capsule().frame(width: 44 * scale, height: thin).opacity(0.5)
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 8 * scale)
+        .padding(.top, 8 * scale)
+    }
+
+    private func draw(_ scene: Scene) -> some View {
+        let arrow = NSCursor.arrow.image, hot = NSCursor.arrow.hotSpot, scale = TourPicture.scale
+        let size = CGSize(width: (32 + 28 * scene.open) * scale, height: (10 + 26 * scene.open) * scale), corner = (4 + 5 * scene.open) * scale
+        let tip = CGPoint(x: (57 + 20 * scene.away) * scale, y: (6 + 40 * scene.away) * scale)
+        return ZStack(alignment: .topLeading) {
+            UnevenRoundedRectangle(bottomLeadingRadius: corner, bottomTrailingRadius: corner, style: .continuous)
+                .strokeBorder(.white, lineWidth: TourPicture.line)
+                .overlay(alignment: .topLeading) { player.opacity(min(max(scene.open * 2 - 1, 0), 1)) }
+                .frame(width: max(size.width, 0), height: max(size.height, 0))
+                .frame(width: TourPicture.size.width)
+            Image(nsImage: arrow)
+                .resizable()
+                .frame(width: arrow.size.width * scale, height: arrow.size.height * scale)
+                .scaleEffect(1 - (clicks ? 0.14 : 0) * scene.pressed, anchor: UnitPoint(x: hot.x / arrow.size.width, y: hot.y / arrow.size.height))
+                .offset(x: tip.x - hot.x * scale, y: tip.y - hot.y * scale)
+                .opacity(scene.seen)
+        }
+    }
+}
+
+/// The bars that move with what's playing, large, in its cover's colors: at rest for as long as Glance can't
+/// hear it, but for a while every few seconds, which is how they'd go.
+struct TourBars: View {
+    let allowed: Bool
+    @ObservedObject var song: NowPlaying
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showing = false
+
+    var body: some View {
+        let moves = (allowed || showing) && !reduceMotion
+        Beating(every: 1.0 / WaveformGlyph.demoRate, paused: !moves) { now in
+            bars(moves ? levels(at: now) : WaveformGlyph.resting)
+                .animation(moves ? WaveformGlyph.readingCurve : WaveformGlyph.settling, value: now)
+        }
+        .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+        .accessibilityHidden(true)
+        .task(id: allowed) {
+            while !allowed, !Task.isCancelled {
+                showing = false
+                try? await Task.sleep(for: .seconds(1.2))
+                guard !Task.isCancelled else { return }
+                showing = true
+                try? await Task.sleep(for: .seconds(3.2))
+            }
+        }
+    }
+
+    /// Those the notch will have once it's allowed, its own still at rest.
+    private func levels(at now: Date) -> [Float] {
+        guard var sound = song.picturedSound else { return WaveformGlyph.resting }
+        sound.isSilent = false
+        return sound.levels(at: now.timeIntervalSinceReferenceDate)
+    }
+
+    private func bars(_ levels: [Float]) -> some View {
+        GeometryReader { proxy in
+            ForEach(0..<AudioLevels.bands, id: \.self) { band in
+                let bar = WaveformGlyph.bar(band, level: levels[band], in: proxy.size)
+                Capsule()
+                    .fill(song.accent(from: .artwork))
+                    .frame(width: bar.width, height: bar.height)
+                    .position(x: bar.midX, y: bar.midY)
+            }
+        }
+    }
+}
+
+/// The apps that play, over the player's buttons they have to answer to, each lit in turn.
+struct TourPlayers: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let buttons: [PlayerSlot] = [.favorite, .shuffle, .repeatMode]
+    /// Two of them and the room between make the picture's width.
+    private static let icon: CGFloat = 60
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: TourPicture.size.width - Self.icon * 2) {
+                ForEach([PlayerScripting.music, PlayerScripting.spotify], id: \.self) { app in
+                    if let icon = NSWorkspace.shared.icon(forApp: app) {
+                        // An app's picture has room around its square: the square is four fifths of it.
+                        Image(nsImage: icon).resizable().frame(width: Self.icon / 0.8, height: Self.icon / 0.8).frame(width: Self.icon, height: Self.icon)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            if reduceMotion {
+                row(lit: nil)
+            } else {
+                PhaseAnimator(Self.buttons.indices) {
+                    row(lit: $0)
+                } animation: { _ in
+                    .easeInOut(duration: 0.25).delay(0.65)
+                }
+            }
+        }
+        .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+        .accessibilityHidden(true)
+    }
+
+    private func row(lit: Int?) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Self.buttons.indices, id: \.self) { index in
+                if index > 0 { Spacer(minLength: 0) }
+                Image(systemName: Self.buttons[index].symbol)
+                    .symbolVariant(lit == index && Self.buttons[index] == .favorite ? .fill : .none)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white.opacity(lit == nil || lit == index ? 1 : 0.35))
+            }
+        }
+    }
+}
+
+/// The kinds of Live Activities, each an icon: the one that shows now in its color, the rest dimmed. Pointed
+/// at, one shows.
+struct TourActivities: View {
+    @ObservedObject var round: TourRound
+
+    private static let columns = 4
+    /// About as large as each of them looks.
+    private static let side: CGFloat = 20
+
+    var body: some View {
+        let kinds = TourRound.activities, rows = kinds.count / Self.columns
+        VStack(spacing: 0) {
+            ForEach(0..<rows, id: \.self) { row in
+                if row > 0 { Spacer(minLength: 0) }
+                HStack(spacing: 0) {
+                    ForEach(0..<Self.columns, id: \.self) { column in
+                        if column > 0 { Spacer(minLength: 0) }
+                        kind(kinds[row * Self.columns + column])
+                    }
+                }
+            }
+        }
+        .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+    }
+
+    private func kind(_ activity: PreviewActivity) -> some View {
+        let isLit = round.shown == activity, look = Self.look(of: activity)
+        return icon(activity, tint: isLit ? look.color : .white.opacity(0.35))
+            .animation(.easeInOut(duration: 0.25), value: isLit)
+            .fixedSize()
+            .frame(width: Self.side, height: Self.side)
+            // No gap between one and the next.
+            .contentShape(Rectangle().inset(by: -12))
+            .onHover { round.point(at: activity, $0) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(look.name)
+    }
+
+    @ViewBuilder private func icon(_ activity: PreviewActivity, tint: Color) -> some View {
+        let look = Self.look(of: activity)
+        if activity == .recognition {
+            ShazamGlyph(side: look.size, tint: tint)
+        } else {
+            SystemSymbol.glyph(look.symbol, size: look.size, weight: .medium).symbolRenderingMode(.monochrome).foregroundStyle(tint)
+        }
+    }
+
+    /// AirPods Pro 3, or AirPods Pro on macOS 26, which has no symbol for them.
+    private static let airPods = SystemSymbol.exists("airpods.pro.gen3") ? "airpods.pro.gen3" : "airpods.pro"
+
+    /// macOS's own symbol for each, in the notch's color, and its name in Settings: solid shapes filled, the
+    /// clocks and AirDrop outlined, and the recording's dot and Shazam's mark with no ring round them. Each has the
+    /// size it looks as large as the rest at: with one for all, the battery is half as wide again as any other.
+    static func look(of activity: PreviewActivity) -> (symbol: String, size: CGFloat, color: Color, name: LocalizedStringKey) {
+        switch activity {
+        case .call: ("phone.fill", 20, .green, "Calls")
+        case .timer: ("timer", 19, TimerLayout.ink, "Timer")
+        case .device: (airPods, 17, .white, "Devices")
+        case .airDrop: ("airdrop", 18, .blue, "AirDrop")
+        case .charging: ("battery.100percent", 15, .green, "Battery")
+        case .focus: ("moon.fill", 19, FocusChange.color(for: "moon.fill"), "Focus")
+        case .level: ("speaker.wave.2.fill", 18, .white, "Volume and Brightness")
+        case .screenRecording: ("circle.fill", 14, .red, "Screen Recording")
+        case .voiceMemo: ("waveform", 19, .red, "Voice Memo")
+        case .stopwatch: ("stopwatch", 18, TimerLayout.ink, "Stopwatch")
+        case .recognition: ("shazam.logo", 19, ShazamLook.blue, "Music Recognition")
+        // The glyph on the icon the notch shows for a shortcut, in that icon's color.
+        case .shortcut: ("app.2.stack.3d.fill", 17, Color(nsColor: ShortcutLook.newShortcut.color ?? .systemCyan), "Shortcuts")
+        default: ("play.fill", 19, .pink, "Now Playing")
+        }
+    }
+}
+
+/// The photo to drag up: a file like any other, but only the notch takes it.
+struct TourPhoto: View {
+    let file: URL
+    /// The drag moved: other apps' are heard of by themselves, Glance's own aren't.
+    let moved: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let picture = NSImage(contentsOf: file)
+        let shape = picture.map { $0.size.height / max($0.size.width, 1) } ?? 0.62
+        TourHandle(file: file, picture: picture, moved: moved)
+            .frame(width: TourPicture.size.width, height: min(TourPicture.size.width * shape, TourPicture.size.height))
+            .phaseAnimator([4.0, -4.0]) { view, lift in
+                view.offset(y: reduceMotion ? 0 : lift)
+            } animation: { _ in
+                .easeInOut(duration: 1.1)
+            }
+            .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+            .pointerStyle(.grabIdle)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Photo"))
+    }
+}
+
+/// A picture to drag up into the notch, and the file it stands for.
+struct TourHandle: NSViewRepresentable {
+    let file: URL
+    let picture: NSImage?
+    var isIcon = false
+    /// Gone from its place without a drag.
+    var isLifted = false
+    let moved: () -> Void
+
+    func makeNSView(context: Context) -> TourPhotoView { TourPhotoView(file: file, picture: picture, isIcon: isIcon, moved: moved) }
+    func updateNSView(_ view: TourPhotoView, context: Context) {
+        if isLifted { view.alphaValue = TourPhotoView.lifted }
+    }
+}
+
+final class TourPhotoView: NSView, NSDraggingSource {
+    private let file: URL
+    private let picture: NSImage?
+    /// The room around an app's icon in its picture, on each side, by the icon's own size.
+    private let around: CGFloat
+    private let moved: () -> Void
+    private var downAt: NSPoint?
+    /// From the pointer to its middle while it's dragged, in its window's points.
+    private(set) var grip = CGSize.zero
+
+    init(file: URL, picture: NSImage?, isIcon: Bool = false, moved: @escaping () -> Void) {
+        self.file = file
+        self.picture = picture
+        self.moved = moved
+        around = isIcon ? TourIcon.around / (1024 - TourIcon.around * 2) : 0
+        super.init(frame: .zero)
+        wantsLayer = true
+        // Of an icon's pictures, the one with enough for a Retina display.
+        var whole = CGRect(origin: .zero, size: CGSize(width: 512, height: 512))
+        layer?.contents = isIcon ? picture?.cgImage(forProposedRect: &whole, context: nil, hints: nil) : picture
+        let seen = 1 / (1 + around * 2)
+        layer?.contentsRect = CGRect(x: (1 - seen) / 2, y: (1 - seen) / 2, width: seen, height: seen)
+        layer?.contentsGravity = .resizeAspectFill
+        layer?.minificationFilter = .trilinear
+        layer?.cornerRadius = isIcon ? 0 : 5 * TourPicture.scale
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { downAt = event.locationInWindow }
+    override func mouseUp(with event: NSEvent) { downAt = nil }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = downAt, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 3 else { return }
+        downAt = nil
+        let middle = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: nil)
+        grip = CGSize(width: middle.x - event.locationInWindow.x, height: middle.y - event.locationInWindow.y)
+        let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+        item.setDraggingFrame(bounds.insetBy(dx: -bounds.width * around, dy: -bounds.height * around), contents: picture)
+        let session = beginDraggingSession(with: [item], event: event, source: self)
+        session.animatesToStartingPositionsOnCancelOrFail = true
+        alphaValue = Self.lifted
+    }
+
+    /// What's left in its place while it's dragged.
+    static let lifted: CGFloat = 0.3
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        context == .withinApplication ? .copy : []
+    }
+
+    func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) { moved() }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        moved()
+        // Taken, a check comes in its place; let go anywhere else, it has slid back.
+        guard operation.isEmpty else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(0.3))
+            alphaValue = 1
+        }
+    }
+}
+
+/// Done: a check that draws itself on where the picture was.
+struct TourCheck: View {
+    @State private var drawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 46 * TourPicture.scale))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, .green)
+            .symbolEffect(.drawOn, isActive: !drawn && !reduceMotion)
+            .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+            .onAppear { drawn = true }
+            .accessibilityLabel(Text("Done"))
+    }
+}

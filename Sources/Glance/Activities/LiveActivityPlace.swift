@@ -64,6 +64,23 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
         defaults.set(custom, forKey: customKey)
     }
 
+    // MARK: As one switch, in the welcome tour
+
+    /// All of them in the notch, or, turned off, left to macOS in the menu bar. Turned back on, those
+    /// turned off by themselves stay off.
+    static func turn(on: Bool, in defaults: UserDefaults = .standard) {
+        // With `Notch` chosen, every one is on, whatever `Custom` once had.
+        if current(in: defaults) == .notch { defaults.removeObject(forKey: customKey) }
+        choose(!on ? .menuBar : switches.allSatisfy { isOn([$0], in: defaults) } ? .notch : .custom, in: defaults)
+    }
+
+    /// Whether a kind is on, or would be with them all turned back on.
+    static func isOn(_ keys: [String], in defaults: UserDefaults = .standard) -> Bool {
+        guard current(in: defaults) != .notch else { return true }
+        let custom = defaults.dictionary(forKey: customKey) as? [String: Bool] ?? [:]
+        return keys.contains { custom[$0] ?? true }
+    }
+
     static func current(in defaults: UserDefaults = .standard) -> LiveActivityPlace {
         defaults.string(forKey: Preferences.liveActivityPlace).flatMap(Self.init(rawValue:)) ?? .notch
     }

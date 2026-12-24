@@ -313,52 +313,20 @@ struct CallTime: View {
 }
 
 /// A call in the bubble, off the notch's end, when another activity started first: the green phone
-/// and the call's time, as large as beside the camera, in a pill as wide as they need (the user,
-/// 2026-11-26: "it can be a pill", over 2026-11-08's time shrunk to fit a circle and the phone only
-/// where it fit). Ringing or going out, it's the phone alone, as large as any mark in the bubble, in
-/// a circle.
+/// alone, as large as any mark in it, whatever the call's doing. Its time is a click away (the user,
+/// 2026-12-23: "it should only show the icon related to that", over 2026-11-26's pill with the time).
 struct CallBubbleMark: View {
-    let call: CallShown
     let restingHeight: CGFloat
 
     var body: some View {
-        let h = restingHeight
-        switch call.phase {
-        case .connected(let since):
-            HStack(spacing: 0) {
-                Image(systemName: "phone.fill")
-                    .font(.system(size: h * CallLook.phone, weight: .medium))
-                    .rotationEffect(.degrees(CallLook.phoneTilt))
-                    .padding(.trailing, CallLook.timeGap)
-                CallTime(since: since)
-                    .font(IslandType.font(LiveActivityView.textSize(for: h), weight: .semibold, restingHeight: h))
-                    .fixedSize()
-            }
-            .offset(x: -h * Self.inkShift)
+        Image(systemName: "phone.fill")
+            .font(.system(size: restingHeight * Self.mark, weight: .medium))
             .foregroundStyle(CallLook.green)
-        case .ringing, .calling:
-            Image(systemName: "phone.fill")
-                .font(.system(size: h * Self.mark, weight: .medium))
-                .foregroundStyle(CallLook.green)
-                .rotationEffect(.degrees(CallLook.phoneTilt))
-        }
+            .rotationEffect(.degrees(CallLook.phoneTilt))
     }
 
-    /// The phone alone, as wide as the timer's ring by its ink.
+    /// As wide as the timer's ring by its ink.
     static let mark: CGFloat = TimerLayout.ring / 0.936
-    /// The tilted phone's ink stands about 2.5 points inside its frame at a 32-point notch, the
-    /// digits' about 0.5: the pair moves this much of the height toward the phone, so its ink is as
-    /// far from each end of the pill.
-    static let inkShift: CGFloat = 0.03
-
-    /// The bubble's width: going on, the phone and the time as beside the camera, as far in from each
-    /// end as the phone is from the notch's there; ringing or going out, a circle.
-    static func width(for call: CallShown, restingHeight h: CGFloat, at date: Date = .now) -> CGFloat {
-        guard case .connected(let since) = call.phase else { return h }
-        let time = ClockText.of(max(Int(date.timeIntervalSince(since)), 0))
-        let words = SystemActivityView.digitsWidth(time, LiveActivityView.textSize(for: h), .semibold)
-        return max(h, (2 * h * CallLook.phoneEdge + h * CallLook.phone * 1.15 + CallLook.timeGap + words).rounded(.up))
-    }
 }
 
 /// The waveform beside the camera on a call: the other person's voice from the left, yours from the
@@ -1192,7 +1160,7 @@ final class CallVoices: ObservableObject {
         if madeUp {
             // They speak, you speak, both, neither.
             let turn = Int(t / 2.5) % 4
-            let voice = 0.9 * CGFloat(DJGlyph.flap(at: t))
+            let voice = 0.9 * CGFloat(MadeUpVoice.level(at: t))
             theirs = turn == 0 || turn == 2 ? voice : 0
             yours = turn == 1 || turn == 2 ? voice : 0
         } else if let seenAt, Date.now.timeIntervalSince(seenAt) > 1 {
@@ -1262,7 +1230,7 @@ final class CallVoices: ObservableObject {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             listenToMicrophone(callIn: bundle)
-        case .notDetermined:
+        case .notDetermined where !OnboardingWindowController.isOpen:
             Task { [weak self] in
                 guard await AVCaptureDevice.requestAccess(for: .audio), self?.clock != nil else { return }
                 self?.listenToMicrophone(callIn: bundle)
@@ -1563,6 +1531,7 @@ final class CallWatch: ObservableObject {
         let before = showing
         showing = next
         call = next
+        LevelChange.callRings.withLock { $0 = next?.rings == true && next?.throughApple == true }
         // A call coming in shows as tall as the Alarm, until it's answered, swiped away or over.
         if next?.rings == true, before?.rings != true, let next {
             Activities.shared.post(
@@ -2290,7 +2259,6 @@ final class CallBanners {
     private var readCarefully = false
     private var mustRead = false
     private var checkedAt: Date?
-    private var askedForScreen = false
     private lazy var wave = CallPopupWave { theirs, yours in
         DispatchQueue.main.async { MainActor.assumeIsolated { CallVoices.shared.saw(theirs: theirs, yours: yours) } }
     }
@@ -2382,13 +2350,7 @@ final class CallBanners {
     /// was missing.
     private func read() {
         guard !reading, let found, let rect = frame(of: found.banner) else { return }
-        guard CGPreflightScreenCaptureAccess() else {
-            if !askedForScreen {
-                askedForScreen = true
-                CGRequestScreenCaptureAccess()
-            }
-            return
-        }
+        guard ScreenCapture.isAllowed else { return ScreenCapture.askOnce() }
         reading = true
         Task {
             await readNow(rect)

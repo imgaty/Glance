@@ -133,9 +133,12 @@ struct KeyCombo: Codable, Equatable {
     var key: String
 
     /// As Apple writes a shortcut: the modifiers in the order ⌃⌥⇧⌘, then the key.
-    var symbols: String {
+    var symbols: String { keys.joined() }
+
+    /// The same, each key by itself.
+    var keys: [String] {
         let marks: [(Int, String)] = [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
-        return marks.filter { modifiers & UInt32($0.0) != 0 }.map(\.1).joined() + key
+        return marks.filter { modifiers & UInt32($0.0) != 0 }.map(\.1) + [key]
     }
 
     /// A shortcut for any app holds Command, Option or Control; Shift alone would take a key away

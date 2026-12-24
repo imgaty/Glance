@@ -231,7 +231,7 @@ struct ActivityMotionInteractionTests {
         #expect(model.state == .closed && model.collapsed && model.activities == order)
         model.collapsed = false
         #expect(model.detached == .timer && !model.bubbleMerged)
-        #expect(!model.openedFromBubble && model.bubbleReach == 0)
+        #expect(!model.openedFromBubble)
         #expect(!model.activityControlsHidden && model.activityTransitionTask == nil)
     }
 
@@ -245,7 +245,7 @@ struct ActivityMotionInteractionTests {
         await model.activityTransitionTask?.value
         model.cancelActivityTransition()
         #expect(model.state == .open && model.bubbleMerged)
-        #expect(model.detached == nil && model.bubbleReach == 0)
+        #expect(model.detached == nil)
         #expect(!model.activityControlsHidden && model.activityTransitionTask == nil)
     }
 

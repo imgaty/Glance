@@ -10,7 +10,7 @@ import SwiftUI
 
 /// As System Settings' General (macOS 27.3, measured 2026-12-04): the page's icon, name and what's
 /// in it, in a group of their own, centered; then a row for each page inside it, with its icon and a
-/// chevron, that opens the page in the same place.
+/// chevron, that opens the page in the same place; then whether Glance opens at login.
 struct GeneralPage: View {
     @ObservedObject private var updater = Updater.shared
     @Environment(\.shownPage) private var shownPage
@@ -44,6 +44,13 @@ struct GeneralPage: View {
                     EmptyView()
                 }
             }
+            Section {
+                IconRow {
+                    SystemSettingsIcon(name: "LoginItems", size: SubpageMetrics.icon, symbol: "person.badge.clock.fill", color: .gray)
+                } content: {
+                    LaunchAtLoginToggle()
+                }
+            }
         }
         // Its title goes to the window's once the header's is scrolled away.
         .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -62,6 +69,22 @@ enum SubpageMetrics {
     /// Inside the row's own margins, 10 points above and below.
     static let height: CGFloat = 28
     static let leading: CGFloat = 12 - GroupMetrics.inset
+}
+
+/// A row with its icon before it, as General's are.
+struct IconRow<Icon: View, Content: View>: View {
+    @ViewBuilder let icon: Icon
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: SubpageMetrics.spacing) {
+            icon
+                .accessibilityHidden(true)
+            content
+        }
+        .padding(.leading, SubpageMetrics.leading)
+        .frame(minHeight: SubpageMetrics.height)
+    }
 }
 
 /// A row that opens a page inside this one: its icon, its name, and a chevron, all of it a button.

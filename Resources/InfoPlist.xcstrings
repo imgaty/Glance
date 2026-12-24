@@ -6,205 +6,413 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يغيّر Glance الترتيب العشوائي والتكرار والمفضلة ومستوى الصوت في الموسيقى وSpotify، ويعثر على علامة تبويب المتصفح التي تشغّل الصوت. ويقرأ أيضًا لون كل اختصار ورمزه من تطبيق الاختصارات."
+            "value": "يتحكم Glance في الأغاني التي تشغّلها، ويجد علامة تبويب المتصفح قيد التشغيل، ويقرأ ألوان اختصاراتك وأيقوناتها."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Glance canvia l’aleatori, la repetició, els preferits i el volum a Música i Spotify, i troba la pestanya del navegador que reprodueix. També llegeix el color i la icona de cada drecera de l’app Dreceres."
+            "value": "El Glance controla les cançons que reprodueixes, troba la pestanya del navegador que sona i llegeix els colors i les icones de les teves dreceres."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mění náhodné přehrávání, opakování, oblíbené a hlasitost v Hudbě a Spotify a najde panel prohlížeče, který hraje. Také čte barvu a ikonu každé zkratky z aplikace Zkratky."
+            "value": "Glance ovládá skladby, které přehráváte, najde panel prohlížeče, který hraje, a čte barvy a ikony vašich zkratek."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance ændrer bland, gentag, favoritter og lydstyrke i Musik og Spotify og finder den browserfane, der spiller. Den læser også hver genvejs farve og symbol fra Genveje."
+            "value": "Glance styrer de sange, du afspiller, finder den browserfane, der spiller, og læser dine genvejes farver og symboler."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance ändert Zufallswiedergabe, Wiederholen, Favoriten und Lautstärke in Musik und Spotify und findet den Browser-Tab, der gerade spielt. Außerdem liest es Farbe und Symbol jedes Kurzbefehls aus der App „Kurzbefehle“."
+            "value": "Glance steuert die Titel, die du abspielst, findet den Browser-Tab, der gerade läuft, und liest die Farben und Symbole deiner Kurzbefehle."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Το Glance αλλάζει την τυχαία σειρά, την επανάληψη, τα αγαπημένα και την ένταση στη Μουσική και στο Spotify, και βρίσκει την καρτέλα του προγράμματος περιήγησης που παίζει. Διαβάζει επίσης το χρώμα και το εικονίδιο κάθε συντόμευσης από τις Συντομεύσεις."
+            "value": "Το Glance ελέγχει τα τραγούδια που παίζετε, βρίσκει την καρτέλα του προγράμματος περιήγησης που παίζει και διαβάζει τα χρώματα και τα εικονίδια των συντομεύσεών σας."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance cambia el modo aleatorio, la repetición, los favoritos y el volumen en Música y Spotify, y encuentra la pestaña del navegador que está reproduciendo. También lee el color y el icono de cada atajo desde Atajos."
+            "value": "Glance controla las canciones que reproduces, encuentra la pestaña del navegador que está sonando y lee los colores y los iconos de tus atajos."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance muuttaa sekoitusta, toistoa, suosikkeja ja äänenvoimakkuutta Musiikissa ja Spotifyssa ja löytää soittavan selainvälilehden. Se lukee myös jokaisen pikakomennon värin ja kuvakkeen Pikakomennoista."
+            "value": "Glance ohjaa toistamiasi kappaleita, löytää selaimen välilehden, joka soi, ja lukee pikakomentojesi värit ja symbolit."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance modifie la lecture aléatoire, la répétition, les favoris et le volume dans Musique et Spotify, et trouve l’onglet du navigateur qui joue. Il lit aussi la couleur et l’icône de chaque raccourci dans Raccourcis."
+            "value": "Glance contrôle les morceaux que vous écoutez, trouve l’onglet du navigateur en cours de lecture et lit les couleurs et les icônes de vos raccourcis."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance משנה ערבוב, חזרה, מועדפים ועוצמת קול במוזיקה וב-Spotify, ומוצא את כרטיסיית הדפדפן שמנגנת. הוא גם קורא את הצבע והצלמית של כל קיצור מהיישום ״קיצורים״."
+            "value": "Glance שולט בשירים שהפעלת, מוצא את כרטיסיית הדפדפן שמתנגנת, וקורא את הצבעים והסמלים של הקיצורים שלך."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance संगीत और Spotify में शफ़ल, दोहराएँ, पसंदीदा और वॉल्यूम बदलता है, और चल रहा ब्राउज़र टैब ढूँढता है। यह शॉर्टकट्स से हर शॉर्टकट का रंग और आइकन भी पढ़ता है।"
+            "value": "Glance आपके चलाए गानों को नियंत्रित करता है, चल रहे ब्राउज़र टैब को ढूँढता है और आपके शॉर्टकट के रंग और आइकॉन पढ़ता है।"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mijenja nasumičnu reprodukciju, ponavljanje, omiljene i glasnoću u Glazbi i Spotifyju te pronalazi karticu preglednika koja svira. Također čita boju i ikonu svakog prečaca iz aplikacije Prečaci."
+            "value": "Glance upravlja pjesmama koje reproducirate, pronalazi karticu preglednika koja svira te čita boje i ikone vaših prečaca."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Glance módosítja a véletlen sorrendet, az ismétlést, a kedvenceket és a hangerőt a Zene és a Spotify appban, és megtalálja a lejátszó böngészőlapot. Emellett beolvassa minden parancs színét és ikonját a Parancsok appból."
+            "value": "A Glance vezérli a lejátszott dalokat, megtalálja a lejátszó böngészőlapot, és beolvassa a parancsok színeit és ikonjait."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mengubah acak, ulangi, favorit, dan volume di Musik dan Spotify, serta menemukan tab browser yang sedang memutar. Glance juga membaca warna dan ikon setiap pintasan dari Pintasan."
+            "value": "Glance mengontrol lagu yang Anda putar, menemukan tab browser yang sedang memutar, dan membaca warna serta ikon pintasan Anda."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance cambia riproduzione casuale, ripetizione, preferiti e volume in Musica e Spotify, e trova il pannello del browser in riproduzione. Legge anche il colore e l’icona di ogni comando rapido da Comandi Rapidi."
+            "value": "Glance controlla i brani che riproduci, trova il pannello del browser in riproduzione e legge i colori e le icone dei tuoi comandi rapidi."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "GlanceはミュージックとSpotifyのシャッフル、リピート、お気に入り、音量を変更し、再生中のブラウザのタブを見つけます。また、ショートカットから各ショートカットの色とアイコンを読み取ります。"
+            "value": "Glanceは再生する曲をコントロールし、再生中のブラウザのタブを見つけ、ショートカットの色とアイコンを読み取ります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance는 음악 및 Spotify의 임의 재생, 반복, 즐겨찾기, 음량을 변경하고 재생 중인 브라우저 탭을 찾습니다. 또한 단축어 앱에서 각 단축어의 색상과 아이콘을 읽습니다."
+            "value": "Glance는 재생하는 노래를 제어하고, 재생 중인 브라우저 탭을 찾으며, 단축어의 색상과 아이콘을 읽습니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance menukar kocok, ulang, kegemaran dan kelantangan dalam Muzik dan Spotify, dan mencari tab pelayar yang sedang dimainkan. Ia juga membaca warna dan ikon setiap pintasan daripada Pintasan."
+            "value": "Glance mengawal lagu yang anda mainkan, mencari tab pelayar yang sedang dimainkan dan membaca warna serta ikon pintasan anda."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance endrer tilfeldig rekkefølge, gjenta, favoritter og volum i Musikk og Spotify, og finner nettleserfanen som spiller. Den leser også fargen og symbolet til hver snarvei fra Snarveier."
+            "value": "Glance styrer sangene du spiller, finner nettleserfanen som spiller, og leser fargene og symbolene til snarveiene dine."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance wijzigt willekeurig, herhalen, favorieten en volume in Muziek en Spotify, en vindt het browsertabblad dat afspeelt. Het leest ook de kleur en het symbool van elke opdracht uit Opdrachten."
+            "value": "Glance bedient de nummers die je afspeelt, vindt het browsertabblad dat speelt en leest de kleuren en symbolen van je opdrachten."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance zmienia losowanie, powtarzanie, ulubione i głośność w Muzyce i Spotify oraz znajduje kartę przeglądarki, w której gra dźwięk. Odczytuje też kolor i ikonę każdego skrótu z aplikacji Skróty."
+            "value": "Glance steruje odtwarzanymi utworami, znajduje kartę przeglądarki, w której gra dźwięk, oraz odczytuje kolory i ikony Twoich skrótów."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Glance altera o aleatório, a repetição, os favoritos e o volume no Música e no Spotify, e encontra a aba do navegador que está tocando. Ele também lê a cor e o ícone de cada atalho no app Atalhos."
+            "value": "O Glance controla as músicas que você toca, encontra a aba do navegador que está tocando e lê as cores e os ícones dos seus atalhos."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Glance altera o aleatório, a repetição, os favoritos e o volume na Música e no Spotify, e encontra o separador do navegador que está a reproduzir. Também lê a cor e o ícone de cada atalho na app Atalhos."
+            "value": "O Glance controla as músicas que reproduz, encontra o separador do navegador que está a reproduzir e lê as cores e os ícones dos seus atalhos."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance schimbă amestecarea, repetarea, favoritele și volumul în Muzică și Spotify și găsește fila browserului care redă. De asemenea, citește culoarea și pictograma fiecărei scurtături din Scurtături."
+            "value": "Glance controlează melodiile pe care le redați, găsește fila browserului care redă și citește culorile și pictogramele scurtăturilor dvs."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance меняет перемешивание, повтор, избранное и громкость в Музыке и Spotify и находит вкладку браузера, где идёт воспроизведение. Также оно считывает цвет и значок каждой быстрой команды из приложения «Быстрые команды»."
+            "value": "Glance управляет песнями, которые вы включаете, находит вкладку браузера, где идёт воспроизведение, и считывает цвета и значки ваших быстрых команд."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mení náhodné prehrávanie, opakovanie, obľúbené a hlasitosť v Hudbe a Spotify a nájde panel prehliadača, ktorý hrá. Tiež číta farbu a ikonu každej skratky z aplikácie Skratky."
+            "value": "Glance ovláda skladby, ktoré prehrávate, nájde panel prehliadača, ktorý hrá, a číta farby a ikony vašich skratiek."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance spreminja naključno predvajanje, ponavljanje, priljubljene in glasnost v aplikacijah Glasba in Spotify ter najde zavihek brskalnika, ki predvaja. Prebere tudi barvo in ikono vsake bližnjice iz aplikacije Bližnjice."
+            "value": "Glance upravlja skladbe, ki jih predvajate, poišče zavihek brskalnika, ki predvaja, ter prebere barve in ikone vaših bližnjic."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance ändrar blandning, upprepning, favoriter och volym i Musik och Spotify, och hittar webbläsarfliken som spelar. Den läser också varje genvägs färg och symbol från Genvägar."
+            "value": "Glance styr låtarna du spelar, hittar webbläsarfliken som spelar och läser dina genvägars färger och symboler."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance เปลี่ยนการสุ่ม การเล่นซ้ำ รายการโปรด และระดับเสียงในเพลงและ Spotify และค้นหาแถบเบราว์เซอร์ที่กำลังเล่น และยังอ่านสีและไอคอนของคำสั่งลัดแต่ละรายการจากแอปคำสั่งลัด"
+            "value": "Glance ควบคุมเพลงที่คุณเล่น ค้นหาแถบเบราว์เซอร์ที่กำลังเล่น และอ่านสีกับไอคอนของคำสั่งลัดของคุณ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance, Müzik ve Spotify’da karıştırma, tekrarlama, sık kullanılanlar ve sesi değiştirir, çalan tarayıcı sekmesini bulur. Ayrıca her kestirmenin rengini ve simgesini Kestirmeler’den okur."
+            "value": "Glance çaldığınız şarkıları denetler, çalan tarayıcı sekmesini bulur ve kestirmelerinizin renklerini ve simgelerini okur."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance змінює перемішування, повтор, вподобання і гучність у Музиці та Spotify і знаходить вкладку браузера, де йде відтворення. Також він зчитує колір і значок кожної швидкої команди з програми «Швидкі команди»."
+            "value": "Glance керує піснями, які ви вмикаєте, знаходить вкладку браузера, де йде відтворення, і зчитує кольори та значки ваших швидких команд."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance thay đổi trộn bài, lặp lại, yêu thích và âm lượng trong Nhạc và Spotify, đồng thời tìm tab trình duyệt đang phát. Glance cũng đọc màu và biểu tượng của từng phím tắt từ ứng dụng Phím tắt."
+            "value": "Glance điều khiển các bài hát bạn phát, tìm tab trình duyệt đang phát và đọc màu cùng biểu tượng của các phím tắt."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance 可更改音乐和 Spotify 中的随机播放、重复、个人收藏和音量，并查找正在播放的浏览器标签页。它还会从“快捷指令”读取每个快捷指令的颜色和图标。"
+            "value": "Glance 可控制你播放的歌曲，查找正在播放的浏览器标签页，并读取快捷指令的颜色和图标。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance 可更改音樂和 Spotify 中的隨機播放、重複、喜好項目和音量，並尋找正在播放的瀏覽器標籤頁。它也會從「捷徑」讀取每個捷徑的顏色和圖像。"
+            "value": "Glance 可控制你播放的歌曲、尋找正在播放的瀏覽器標籤頁，並讀取捷徑的顏色和圖像。"
+          }
+        }
+      }
+    },
+    "NSAppleMusicUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض Glance في الشق كلمات الأغاني التي يحتفظ بها تطبيق الموسيقى لأغانيك."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Glance mostra al notch les lletres que Música desa de les teves cançons."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ukazuje ve výřezu texty, které Hudba uchovává k vašim skladbám."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance viser de sangtekster, som Musik gemmer til dine sange, i notchen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance zeigt in der Notch die Liedtexte, die Musik zu deinen Titeln speichert."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το Glance δείχνει στην εγκοπή τους στίχους που κρατά η Μουσική για τα τραγούδια σας."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance muestra en el notch las letras que Música guarda de tus canciones."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance näyttää lovessa sanoitukset, jotka Musiikki säilyttää kappaleillesi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance affiche dans l’encoche les paroles que Musique conserve pour vos morceaux."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance מציג במגרעת את מילות השירים שמוזיקה שומרת עבור השירים שלך."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance आपके गानों के वे बोल नॉच में दिखाता है जिन्हें संगीत ऐप रखता है।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance u zarezu prikazuje tekstove koje Glazba čuva za vaše pjesme."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Glance a notchban jeleníti meg a dalszövegeket, amelyeket a Zene a dalaihoz tárol."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance menampilkan di takik lirik yang disimpan Musik untuk lagu Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance mostra nel notch i testi che Musica conserva per i tuoi brani."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glanceは、ミュージックが保存している曲の歌詞をノッチに表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance는 음악 앱에 보관된 노래 가사를 노치에 표시합니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance menunjukkan pada takuk lirik yang disimpan oleh Muzik untuk lagu anda."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance viser i notchen sangtekstene Musikk har til sangene dine."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance toont in de notch de songteksten die Muziek voor je nummers bewaart."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance pokazuje w notchu teksty, które Muzyka przechowuje dla Twoich utworów."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance mostra no notch as letras que o Música guarda das suas músicas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance mostra no notch as letras que a Música guarda das suas músicas."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance afișează în notch versurile pe care Muzică le păstrează pentru melodiile dvs."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance показывает в вырезе тексты, которые «Музыка» хранит для ваших песен."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance zobrazuje vo výreze texty, ktoré Hudba uchováva k vašim skladbám."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance v izrezu prikaže besedila, ki jih Glasba hrani za vaše skladbe."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance visar i notchen texterna som Musik har till dina låtar."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance แสดงเนื้อเพลงที่แอปเพลงเก็บไว้สำหรับเพลงของคุณในรอยบาก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance, Müzik’in şarkılarınız için sakladığı sözleri çentikte gösterir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance показує у вирізі тексти, які «Музика» зберігає для ваших пісень."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance hiển thị trong phần khuyết lời bài hát mà ứng dụng Nhạc lưu cho các bài hát của bạn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 会在刘海中显示“音乐”为你的歌曲保存的歌词。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 會在瀏海中顯示「音樂」為你的歌曲保存的歌詞。"
           }
         }
       }
@@ -214,205 +422,205 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يقيس Glance ارتفاع صوت التطبيق قيد التشغيل لتحريك الموجة الصوتية، ويخفض صوت التطبيقات لشريط مستوى الصوت. لا يتم تسجيل أي شيء ولا يغادر جهاز Mac."
+            "value": "يستمع Glance إلى التطبيق قيد التشغيل لتحريك الأعمدة في الشق وتغيير مستوى صوته. لا يتم تسجيل أي شيء."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Glance mesura el volum de l’app que sona per moure la forma d’ona, i abaixa les apps per al regulador de volum. No es grava res ni surt del teu Mac."
+            "value": "El Glance escolta l’app que sona per moure les barres del notch i canviar-ne el volum. No s’enregistra res."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance měří hlasitost hrající aplikace, aby hýbal vlnou, a ztišuje aplikace pro jezdec hlasitosti. Nic se nenahrává ani neopouští váš Mac."
+            "value": "Glance poslouchá aplikaci, která hraje, aby hýbal pruhy ve výřezu a měnil její hlasitost. Nic se nenahrává."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance måler, hvor højt den spillende app lyder, for at bevæge bølgeformen, og skruer ned for apps til lydstyrkeknappen. Intet optages eller forlader din Mac."
+            "value": "Glance lytter til den app, der spiller, for at bevæge søjlerne i notchen og ændre dens lydstyrke. Intet bliver optaget."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance misst, wie laut die spielende App ist, um die Wellenform zu bewegen, und regelt Apps für den Lautstärkeregler herunter. Nichts wird aufgezeichnet oder verlässt deinen Mac."
+            "value": "Glance hört der App zu, die gerade läuft, um die Balken in der Notch zu bewegen und ihre Lautstärke zu ändern. Es wird nichts aufgenommen."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Το Glance μετρά πόσο δυνατά παίζει η εφαρμογή για να κινεί την κυματομορφή, και χαμηλώνει τις εφαρμογές για το ρυθμιστικό έντασης. Τίποτα δεν εγγράφεται ούτε φεύγει από το Mac σας."
+            "value": "Το Glance ακούει την εφαρμογή που παίζει για να κινεί τις μπάρες στην εγκοπή και να αλλάζει την έντασή της. Δεν εγγράφεται τίποτα."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mide el volumen de la app que suena para mover la forma de onda, y baja el volumen de las apps para el regulador. Nada se graba ni sale de tu Mac."
+            "value": "Glance escucha la app que está sonando para mover las barras del notch y cambiar su volumen. No se graba nada."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mittaa soittavan apin äänenvoimakkuuden liikuttaakseen aaltomuotoa ja hiljentää appeja äänenvoimakkuuden liukusäätimelle. Mitään ei tallenneta eikä mikään poistu Macilta."
+            "value": "Glance kuuntelee soivaa appia liikuttaakseen loven palkkeja ja muuttaakseen sen äänenvoimakkuutta. Mitään ei tallenneta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mesure le volume de l’app en lecture pour animer la forme d’onde, et baisse le son des apps pour le curseur de volume. Rien n’est enregistré ni ne quitte votre Mac."
+            "value": "Glance écoute l’app en cours de lecture pour animer les barres de l’encoche et changer son volume. Rien n’est enregistré."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance מודד עד כמה חזק היישום המנגן כדי להניע את צורת הגל, ומנמיך יישומים עבור מחוון עוצמת הקול. שום דבר לא מוקלט או יוצא מה-Mac."
+            "value": "Glance מאזין ליישום המתנגן כדי להזיז את העמודות במגרעת ולשנות את עוצמת הקול שלו. שום דבר לא מוקלט."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance वेवफ़ॉर्म चलाने के लिए चल रहे ऐप की आवाज़ मापता है, और वॉल्यूम स्लाइडर के लिए ऐप्स की आवाज़ कम करता है। कुछ भी रिकॉर्ड नहीं होता और न ही आपके Mac से बाहर जाता है।"
+            "value": "Glance चल रहे ऐप को सुनता है ताकि नॉच के बार चलें और उसका वॉल्यूम बदले। कुछ भी रिकॉर्ड नहीं होता।"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mjeri koliko je glasan app koji svira kako bi pomicao valni oblik, i stišava appove za klizač glasnoće. Ništa se ne snima niti napušta vaš Mac."
+            "value": "Glance sluša aplikaciju koja svira kako bi pomicao stupce u zarezu i mijenjao joj glasnoću. Ništa se ne snima."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Glance méri a lejátszó app hangerejét a hullámforma mozgatásához, és lehalkítja az appokat a hangerőszabályzóhoz. Semmi sem kerül rögzítésre, és nem hagyja el a Macet."
+            "value": "A Glance hallgatja a lejátszó appot, hogy mozgassa a notch sávjait, és módosítsa az app hangerejét. Semmi sem kerül rögzítésre."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mengukur kerasnya app yang memutar untuk menggerakkan bentuk gelombang, dan mengecilkan app untuk penggeser volume. Tidak ada yang direkam atau keluar dari Mac Anda."
+            "value": "Glance mendengarkan app yang sedang memutar untuk menggerakkan bilah di takik dan mengubah volumenya. Tidak ada yang direkam."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance misura il volume dell’app in riproduzione per muovere la forma d’onda, e abbassa le app per il cursore del volume. Nulla viene registrato o lascia il tuo Mac."
+            "value": "Glance ascolta l’app in riproduzione per muovere le barre nel notch e cambiarne il volume. Nulla viene registrato."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glanceは再生中のアプリの音の大きさを測って波形を動かし、音量スライダーのためにアプリの音量を下げます。何も録音されず、Macの外に送信されることもありません。"
+            "value": "Glanceは再生中のアプリの音を聞いて、ノッチのバーを動かし、音量を変更します。録音はされません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance는 재생 중인 앱의 소리 크기를 측정하여 파형을 움직이고, 음량 슬라이더를 위해 앱의 음량을 낮춥니다. 아무것도 녹음되거나 Mac 밖으로 나가지 않습니다."
+            "value": "Glance는 재생 중인 앱의 소리를 듣고 노치의 막대를 움직이며 음량을 변경합니다. 아무것도 녹음되지 않습니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mengukur kekuatan bunyi app yang dimainkan untuk menggerakkan bentuk gelombang, dan memperlahankan app untuk peleret kelantangan. Tiada apa-apa dirakam atau meninggalkan Mac anda."
+            "value": "Glance mendengar app yang sedang dimainkan untuk menggerakkan bar pada takuk dan menukar kelantangannya. Tiada apa-apa dirakam."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance måler hvor høyt appen som spiller er, for å bevege bølgeformen, og demper apper for volumkontrollen. Ingenting tas opp eller forlater Macen."
+            "value": "Glance lytter til appen som spiller, for å bevege stolpene i notchen og endre volumet. Ingenting tas opp."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance meet hoe luid de spelende app is om de golfvorm te bewegen, en zet apps zachter voor de volumeregelaar. Niets wordt opgenomen of verlaat je Mac."
+            "value": "Glance luistert naar de app die speelt om de balkjes in de notch te bewegen en het volume te wijzigen. Er wordt niets opgenomen."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mierzy głośność grającej aplikacji, aby poruszać falą dźwiękową, i ścisza aplikacje dla suwaka głośności. Nic nie jest nagrywane ani nie opuszcza Twojego Maca."
+            "value": "Glance słucha grającej aplikacji, aby poruszać paskami w notchu i zmieniać jej głośność. Nic nie jest nagrywane."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Glance mede o volume do app que está tocando para mover a forma de onda, e abaixa os apps para o controle de volume. Nada é gravado nem sai do seu Mac."
+            "value": "O Glance ouve o app que está tocando para mover as barras no notch e mudar o volume dele. Nada é gravado."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Glance mede o volume da app em reprodução para mover a forma de onda, e baixa o volume das apps para o nível de volume. Nada é gravado nem sai do seu Mac."
+            "value": "O Glance ouve a app que está a tocar para mover as barras no notch e alterar o volume da app. Nada é gravado."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance măsoară cât de tare este aplicația care redă pentru a mișca forma de undă și reduce volumul aplicațiilor pentru glisorul de volum. Nimic nu este înregistrat și nu părăsește Mac-ul."
+            "value": "Glance ascultă aplicația care redă pentru a mișca barele din notch și a-i schimba volumul. Nimic nu este înregistrat."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance измеряет громкость играющего приложения, чтобы двигать волну, и приглушает приложения для регулятора громкости. Ничего не записывается и не покидает ваш Mac."
+            "value": "Glance слушает играющее приложение, чтобы двигать полоски в вырезе и менять его громкость. Ничего не записывается."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance meria hlasitosť hrajúcej aplikácie, aby hýbal vlnou, a stišuje aplikácie pre posuvník hlasitosti. Nič sa nenahráva ani neopúšťa váš Mac."
+            "value": "Glance počúva aplikáciu, ktorá hrá, aby hýbal pruhmi vo výreze a menil jej hlasitosť. Nič sa nenahráva."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance meri, kako glasna je aplikacija, ki predvaja, da premika valovno obliko, in utiša aplikacije za drsnik glasnosti. Nič se ne snema in ne zapusti vašega Maca."
+            "value": "Glance posluša aplikacijo, ki predvaja, da premika stolpce v izrezu in spreminja njeno glasnost. Nič se ne snema."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance mäter hur högt den spelande appen låter för att flytta vågformen, och sänker appar för volymreglaget. Inget spelas in eller lämnar din Mac."
+            "value": "Glance lyssnar på appen som spelar för att röra staplarna i notchen och ändra dess volym. Inget spelas in."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance วัดความดังของแอปที่กำลังเล่นเพื่อขยับรูปคลื่น และลดเสียงแอปสำหรับแถบเลื่อนระดับเสียง ไม่มีการบันทึกหรือส่งสิ่งใดออกจาก Mac ของคุณ"
+            "value": "Glance ฟังแอปที่กำลังเล่นเพื่อขยับแถบในรอยบากและเปลี่ยนระดับเสียงของแอป ไม่มีการบันทึกใดๆ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance, dalga biçimini hareket ettirmek için çalan uygulamanın ses yüksekliğini ölçer ve ses sürgüsü için uygulamaların sesini kısar. Hiçbir şey kaydedilmez ve Mac’inizden çıkmaz."
+            "value": "Glance, çentikteki çubukları hareket ettirmek ve sesini değiştirmek için çalan uygulamayı dinler. Hiçbir şey kaydedilmez."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance вимірює гучність програми, що грає, щоб рухати хвилю, і приглушує програми для регулятора гучності. Нічого не записується й не залишає ваш Mac."
+            "value": "Glance слухає програму, що грає, щоб рухати смужки у вирізі й змінювати її гучність. Нічого не записується."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance đo độ lớn của ứng dụng đang phát để di chuyển dạng sóng, và giảm âm lượng các ứng dụng cho thanh trượt âm lượng. Không có gì được ghi lại hay rời khỏi máy Mac của bạn."
+            "value": "Glance nghe ứng dụng đang phát để di chuyển các thanh trong phần khuyết và thay đổi âm lượng của ứng dụng. Không có gì được ghi lại."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance 测量正在播放的 App 的响度以驱动波形，并为音量滑块调低 App 音量。不会录制任何内容，也不会传出你的 Mac。"
+            "value": "Glance 会聆听正在播放的 App，以移动刘海中的波形并更改其音量。不会录制任何内容。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glance 測量正在播放的 App 的音量以帶動波形，並為音量滑桿調低 App 音量。不會錄製任何內容，也不會傳出你的 Mac。"
+            "value": "Glance 會聆聽正在播放的 App，以移動瀏海中的波形並更改其音量。不會錄製任何內容。"
           }
         }
       }
@@ -621,6 +829,630 @@
           "stringUnit": {
             "state": "translated",
             "value": "Glance 僅在 FaceTime 通話和電話期間在聯絡人中查找來電者，以顯示其照片。任何內容都不會離開你的 Mac。"
+          }
+        }
+      }
+    },
+    "NSDesktopFolderUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبحث Glance هنا عن لقطات الشاشة وتسجيلات الشاشة الجديدة للاحتفاظ بها في الدرج."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Glance busca aquí captures i gravacions de pantalla noves per conservar-les a la safata."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu hledá nové snímky a záznamy obrazovky, aby je ponechal v zásobníku."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance leder her efter nye skærmbilleder og skærmoptagelser, der skal beholdes på bakken."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance sucht hier nach neuen Bildschirmfotos und Bildschirmaufnahmen, um sie in der Ablage zu behalten."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το Glance αναζητά εδώ νέα στιγμιότυπα και εγγραφές οθόνης για να τα κρατήσει στον δίσκο."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance busca aquí capturas y grabaciones de pantalla nuevas para conservarlas en la bandeja."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance etsii täältä uusia näyttökuvia ja näytön tallenteita tarjottimella säilytettäviksi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance cherche ici les nouvelles captures et les nouveaux enregistrements d’écran à garder dans le plateau."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance מחפש כאן צילומי מסך והקלטות מסך חדשים כדי לשמור אותם במגש."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance यहाँ नए स्क्रीनशॉट और स्क्रीन रिकॉर्डिंग ढूँढता है ताकि उन्हें ट्रे में रखा जा सके।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ovdje traži nove snimke zaslona i snimanja zaslona kako bi ih zadržao u ladici."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Glance itt keresi az új képernyőképeket és képernyőfelvételeket, hogy megtartsa őket a tálcán."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance mencari jepretan layar dan rekaman layar baru di sini untuk disimpan di baki."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance cerca qui le nuove istantanee e registrazioni dello schermo da conservare nel vassoio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glanceはここで新しいスクリーンショットと画面収録を探し、トレイに保持します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance는 트레이에 보관할 새로운 스크린샷과 화면 기록을 여기에서 찾습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance mencari syot layar dan rakaman skrin baharu di sini untuk disimpan dalam dulang."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ser etter nye skjermbilder og skjermopptak her for å beholde dem på brettet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance zoekt hier naar nieuwe schermafbeeldingen en schermopnamen om ze in de lade te bewaren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance szuka tu nowych zrzutów i nagrań ekranu, aby zachować je na tacce."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance procura aqui novas capturas e gravações de tela para manter na bandeja."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance procura aqui novas capturas e gravações de ecrã para manter na bandeja."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance caută aici capturi și înregistrări de ecran noi pentru a le păstra în tavă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ищет здесь новые снимки и записи экрана, чтобы хранить их в лотке."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu hľadá nové snímky a záznamy obrazovky, aby ich ponechal v zásobníku."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu išče nove posnetke zaslona in zaslonske posnetke, da jih obdrži na pladnju."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance letar här efter nya skärmavbilder och skärminspelningar att behålla på brickan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ค้นหาภาพหน้าจอและการบันทึกหน้าจอใหม่ที่นี่เพื่อเก็บไว้ในถาด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance, tepside tutmak için yeni ekran resimlerini ve ekran kayıtlarını burada arar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance шукає тут нові знімки та записи екрана, щоб зберігати їх у лотку."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tìm ảnh màn hình và bản ghi màn hình mới ở đây để giữ trong khay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 会在此处查找新的截屏和录屏，以保留在托盘中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 會在此處尋找新的截圖和螢幕錄製，以保留在托盤中。"
+          }
+        }
+      }
+    },
+    "NSDocumentsFolderUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبحث Glance هنا عن لقطات الشاشة وتسجيلات الشاشة الجديدة للاحتفاظ بها في الدرج."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Glance busca aquí captures i gravacions de pantalla noves per conservar-les a la safata."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu hledá nové snímky a záznamy obrazovky, aby je ponechal v zásobníku."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance leder her efter nye skærmbilleder og skærmoptagelser, der skal beholdes på bakken."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance sucht hier nach neuen Bildschirmfotos und Bildschirmaufnahmen, um sie in der Ablage zu behalten."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το Glance αναζητά εδώ νέα στιγμιότυπα και εγγραφές οθόνης για να τα κρατήσει στον δίσκο."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance busca aquí capturas y grabaciones de pantalla nuevas para conservarlas en la bandeja."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance etsii täältä uusia näyttökuvia ja näytön tallenteita tarjottimella säilytettäviksi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance cherche ici les nouvelles captures et les nouveaux enregistrements d’écran à garder dans le plateau."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance מחפש כאן צילומי מסך והקלטות מסך חדשים כדי לשמור אותם במגש."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance यहाँ नए स्क्रीनशॉट और स्क्रीन रिकॉर्डिंग ढूँढता है ताकि उन्हें ट्रे में रखा जा सके।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ovdje traži nove snimke zaslona i snimanja zaslona kako bi ih zadržao u ladici."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Glance itt keresi az új képernyőképeket és képernyőfelvételeket, hogy megtartsa őket a tálcán."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance mencari jepretan layar dan rekaman layar baru di sini untuk disimpan di baki."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance cerca qui le nuove istantanee e registrazioni dello schermo da conservare nel vassoio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glanceはここで新しいスクリーンショットと画面収録を探し、トレイに保持します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance는 트레이에 보관할 새로운 스크린샷과 화면 기록을 여기에서 찾습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance mencari syot layar dan rakaman skrin baharu di sini untuk disimpan dalam dulang."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ser etter nye skjermbilder og skjermopptak her for å beholde dem på brettet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance zoekt hier naar nieuwe schermafbeeldingen en schermopnamen om ze in de lade te bewaren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance szuka tu nowych zrzutów i nagrań ekranu, aby zachować je na tacce."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance procura aqui novas capturas e gravações de tela para manter na bandeja."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance procura aqui novas capturas e gravações de ecrã para manter na bandeja."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance caută aici capturi și înregistrări de ecran noi pentru a le păstra în tavă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ищет здесь новые снимки и записи экрана, чтобы хранить их в лотке."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu hľadá nové snímky a záznamy obrazovky, aby ich ponechal v zásobníku."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu išče nove posnetke zaslona in zaslonske posnetke, da jih obdrži na pladnju."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance letar här efter nya skärmavbilder och skärminspelningar att behålla på brickan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ค้นหาภาพหน้าจอและการบันทึกหน้าจอใหม่ที่นี่เพื่อเก็บไว้ในถาด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance, tepside tutmak için yeni ekran resimlerini ve ekran kayıtlarını burada arar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance шукає тут нові знімки та записи екрана, щоб зберігати їх у лотку."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tìm ảnh màn hình và bản ghi màn hình mới ở đây để giữ trong khay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 会在此处查找新的截屏和录屏，以保留在托盘中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 會在此處尋找新的截圖和螢幕錄製，以保留在托盤中。"
+          }
+        }
+      }
+    },
+    "NSDownloadsFolderUsageDescription": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبحث Glance هنا عن لقطات الشاشة وتسجيلات الشاشة الجديدة للاحتفاظ بها في الدرج."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Glance busca aquí captures i gravacions de pantalla noves per conservar-les a la safata."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu hledá nové snímky a záznamy obrazovky, aby je ponechal v zásobníku."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance leder her efter nye skærmbilleder og skærmoptagelser, der skal beholdes på bakken."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance sucht hier nach neuen Bildschirmfotos und Bildschirmaufnahmen, um sie in der Ablage zu behalten."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το Glance αναζητά εδώ νέα στιγμιότυπα και εγγραφές οθόνης για να τα κρατήσει στον δίσκο."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance busca aquí capturas y grabaciones de pantalla nuevas para conservarlas en la bandeja."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance etsii täältä uusia näyttökuvia ja näytön tallenteita tarjottimella säilytettäviksi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance cherche ici les nouvelles captures et les nouveaux enregistrements d’écran à garder dans le plateau."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance מחפש כאן צילומי מסך והקלטות מסך חדשים כדי לשמור אותם במגש."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance यहाँ नए स्क्रीनशॉट और स्क्रीन रिकॉर्डिंग ढूँढता है ताकि उन्हें ट्रे में रखा जा सके।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ovdje traži nove snimke zaslona i snimanja zaslona kako bi ih zadržao u ladici."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Glance itt keresi az új képernyőképeket és képernyőfelvételeket, hogy megtartsa őket a tálcán."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance mencari jepretan layar dan rekaman layar baru di sini untuk disimpan di baki."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance cerca qui le nuove istantanee e registrazioni dello schermo da conservare nel vassoio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glanceはここで新しいスクリーンショットと画面収録を探し、トレイに保持します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance는 트레이에 보관할 새로운 스크린샷과 화면 기록을 여기에서 찾습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance mencari syot layar dan rakaman skrin baharu di sini untuk disimpan dalam dulang."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ser etter nye skjermbilder og skjermopptak her for å beholde dem på brettet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance zoekt hier naar nieuwe schermafbeeldingen en schermopnamen om ze in de lade te bewaren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance szuka tu nowych zrzutów i nagrań ekranu, aby zachować je na tacce."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance procura aqui novas capturas e gravações de tela para manter na bandeja."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Glance procura aqui novas capturas e gravações de ecrã para manter na bandeja."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance caută aici capturi și înregistrări de ecran noi pentru a le păstra în tavă."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ищет здесь новые снимки и записи экрана, чтобы хранить их в лотке."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu hľadá nové snímky a záznamy obrazovky, aby ich ponechal v zásobníku."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tu išče nove posnetke zaslona in zaslonske posnetke, da jih obdrži na pladnju."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance letar här efter nya skärmavbilder och skärminspelningar att behålla på brickan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance ค้นหาภาพหน้าจอและการบันทึกหน้าจอใหม่ที่นี่เพื่อเก็บไว้ในถาด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance, tepside tutmak için yeni ekran resimlerini ve ekran kayıtlarını burada arar."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance шукає тут нові знімки та записи екрана, щоб зберігати їх у лотку."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance tìm ảnh màn hình và bản ghi màn hình mới ở đây để giữ trong khay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 会在此处查找新的截屏和录屏，以保留在托盘中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glance 會在此處尋找新的截圖和螢幕錄製，以保留在托盤中。"
           }
         }
       }

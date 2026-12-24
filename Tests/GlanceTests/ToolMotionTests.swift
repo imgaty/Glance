@@ -44,18 +44,20 @@ struct ToolMotionTests {
         }
     }
 
-    @Test("Beside a bubble, the player opens straight, taking the bubble in at once, and it buds off after closing", arguments: [NotchPage.player, .tray])
+    @Test("Beside a bubble, the player and the tray open once everything has folded, and the bubble buds off after closing", arguments: [NotchPage.player, .tray])
     func bubbleChoreography(_ page: NotchPage) async throws {
         let model = model()
         defer { model.cancelActivityTransition() }
         model.timer = .paused(left: 75, total: 120)
         model.page = page
         let order = model.activities
-        #expect(model.opensStraight)
+        #expect(!model.opensStraight)
         model.open()
-        #expect(model.state == .open && model.bubbleMerged && !model.activityFolded)
+        #expect(model.state == .closed && model.bubbleMerged && model.activityFolded)
+        let opening = try #require(model.activityTransitionTask)
+        await opening.value
+        #expect(model.state == .open && model.page == page && model.bubbleMerged && !model.activityFolded)
         #expect(!model.activityControlsHidden && model.activityTransitionTask == nil)
-        #expect(model.bubbleReach == 0)
         model.close()
         #expect(model.state == .closed && model.bubbleMerged && !model.activityFolded)
         #expect(!model.activityControlsHidden)

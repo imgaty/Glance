@@ -438,7 +438,7 @@ struct SystemActivityView: View {
     /// 2026-11-28: the padding "consistent all around").
     static func clockEdge(_ shown: ClockShown, _ h: CGFloat) -> CGFloat {
         guard case .stopwatch = shown else { return ringEdge(h) }
-        return LiveActivityView.concentric(h * TimerLayout.ring + h * TimerLayout.ringLine * 1.5, in: h)
+        return LiveActivityView.concentric(h * (TimerLayout.ring / 2 + TimerLayout.crownTo), in: h)
     }
 
     /// How far short of its frame's end the time's ink stops: past its last digit, and the

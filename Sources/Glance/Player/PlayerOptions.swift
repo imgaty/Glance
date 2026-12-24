@@ -34,14 +34,11 @@ enum PlayerLayout: String, CaseIterable, Identifiable {
     static let besideCamera: CGFloat = 8
     static let titleSize: CGFloat = 14
     static let timeSize: CGFloat = 10
-    /// Apple's gray for the artist and the times: solid, so the background never tints it.
+    /// Apple's gray for the artist: solid, so the background never tints it.
     static let secondary = Color(red: 158 / 255, green: 158 / 255, blue: 162 / 255)
-    /// An option that's off: the gray of the iPhone's star and AirPods buttons, also solid.
-    static let optionOff = Color(red: 130 / 255, green: 130 / 255, blue: 134 / 255)
-    /// The buttons at the ends of the row, on and off: gray on a dark background, and white on a
-    /// light one, where gray fades below 3 to 1. There, on and off differ by their symbols alone.
-    static func sideButton(onLight: Bool) -> Color { onLight ? .white : secondary }
-    static func sideButtonOff(onLight: Bool) -> Color { onLight ? .white : optionOff }
+    /// The times' gray in macOS's own Now Playing activity: secondary text, white at 55% on its dark
+    /// glass, here solid for the same reason.
+    static let timeGray = Color(white: 0.549)
     /// The title and the artist, one line each with no space between.
     static let headerHeight: CGFloat = 34
     static let waveform = CGSize(width: 21, height: 22)
@@ -49,31 +46,31 @@ enum PlayerLayout: String, CaseIterable, Identifiable {
     static let besideArtwork: CGFloat = 17
     static let timelineHeight: CGFloat = 16
     /// With the cover on top, between the cover (or the artist's line, if that ends lower) and the
-    /// timeline: around the usual notch, 24 points between the artist's letters and the bar.
-    static let underTopRow: CGFloat = 12
-    /// With the cover on the side, between the artist's line and the timeline: the same 24 points
-    /// between the artist's letters and the bar as on top.
-    static let underArtist: CGFloat = 16
+    /// timeline: the bar sits as far below the cover, 16 points, as play and pause are below it.
+    static let underTopRow: CGFloat = 13.5
+    /// With the cover on the side, between the artist's line and the timeline: the bar sits as far
+    /// below the artist's letters, 18 points from their baseline, as play and pause are below it.
+    static let underArtist: CGFloat = 12
     /// Between the timeline and the controls, on top and beside the cover.
-    static let overTopControls: CGFloat = 8
-    static let overSideControls: CGFloat = 4
+    static let overTopControls: CGFloat = 6.5
+    static let overSideControls: CGFloat = 8
     /// The two option buttons' glyphs, smaller than the transport buttons' (see `TransportGlyph`).
     static let optionGlyph: CGFloat = 17.5
     /// The open notch's bottom corners, for the usual notch: half the height of what opens
     /// shortest, so anything round at its ends is concentric with them (see `NotchModel.corners`).
     static let cornerRadius: CGFloat = 38.5
 
-    /// On the side, as tall as the column beside it around the usual notch (22 + 34 + 16 + 16 + 4 +
+    /// On the side, as tall as the column beside it around the usual notch (22 + 34 + 12 + 16 + 8 +
     /// 40), so it still sets the player's height and the controls end on its bottom edge.
     var artwork: CGFloat { self == .top ? 60 : 132 }
 
     /// How far in from the controls' row its outer contact areas' centers are: the circles' edges sit
     /// on the padding, lined up with the artwork and the times.
     static let controlsInset: CGFloat = NowPlayingView.hitbox / 2
-    /// The waveform sits centered over the time left, as on the iPhone; "-0:00" is the width taken.
+    /// The waveform sits centered over the time left, as on the iPhone; "−0:00" is the width taken.
     static let waveformInset: CGFloat = {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: timeSize, weight: .semibold)
-        let width = ("-0:00" as NSString).size(withAttributes: [.font: font]).width
+        let font = NSFont.monospacedDigitSystemFont(ofSize: timeSize, weight: .medium)
+        let width = ((ClockText.minusSign + "0:00") as NSString).size(withAttributes: [.font: font]).width
         return max((width - waveform.width) / 2, 0)
     }()
     /// A thumbnail's corners, by its side, as the iPhone rounds them.
@@ -113,8 +110,6 @@ extension EnvironmentValues {
     @Entry var closedNotch = CGSize(width: 185, height: 32)
     /// The notch's current layout, which changes in step with its size.
     @Entry var playerLayout = PlayerLayout.top
-    /// In Settings' picture of the player, its controls' places are marked, and say where they are.
-    @Entry var controlPlaces: ControlPlaces? = nil
     /// The notch itself on the screen, rather than a picture of it.
     @Entry var notchOnScreen = false
     /// The waveform is macOS's to move (see `LiveBars`), as it is in the notch on the screen: in
@@ -136,6 +131,49 @@ extension EnvironmentValues {
     /// Where the welcome tour's pointer is, in the notch's own points from its top left
     /// (`NotchView.bodySpace`), so what's in the notch answers it as it answers the real one.
     @Entry var demoPointer: CGPoint? = nil
+    /// It's pressing what it's on.
+    @Entry var demoPressing = false
+    /// The player's outer buttons as a picture has them, rather than as they're chosen, and what its Sound
+    /// Output plays to meanwhile.
+    @Entry var picturedButtons: PicturedButtons? = nil
+    @Entry var picturedOutput: ControlLook? = nil
+    /// Whether a picture's song has its moving cover.
+    @Entry var picturedMovingCover = PicturedMovingCover.never
+}
+
+/// A control in use in a picture of the player.
+enum PicturedControl: Hashable {
+    case slot(PlayerSlot)
+    /// Spotify's.
+    case dj
+
+    /// Where it's pictured: where it is, or, not in the player, where a click would put it (see
+    /// `ControlSides`). Spotify's DJ always has the left button's place.
+    func place(in sides: ControlSides, after last: ControlPlace? = nil) -> ControlPlace {
+        guard case .slot(let control) = self else { return .left }
+        return sides.place(for: control, after: last)
+    }
+}
+
+/// The player's outer buttons in a picture: with one shown in use, or while they're being arranged.
+struct PicturedButtons: Equatable {
+    var sides: ControlSides
+    var showsDJ = false
+
+    /// As they're chosen, with this one among them.
+    static func with(_ control: PicturedControl, in chosen: ControlSides, after last: ControlPlace?) -> PicturedButtons {
+        guard case .slot(let slot) = control else { return PicturedButtons(sides: chosen, showsDJ: true) }
+        var sides = chosen
+        sides[control.place(in: chosen, after: last)] = slot
+        return PicturedButtons(sides: sides)
+    }
+}
+
+enum PicturedMovingCover {
+    case never
+    /// Looked up and made ready, behind the still one.
+    case ready
+    case moves
 }
 
 extension CGRect {
@@ -315,14 +353,50 @@ enum PlayerSlot: String, CaseIterable, Identifiable {
     }
 }
 
-/// A control's symbol as the player shows it at rest: Sound output's is the device playing now,
-/// like AirPods or the Mac's speakers.
-struct ControlSymbol: View {
-    let control: PlayerSlot
-    @ObservedObject private var output = AudioOutput.shared
+/// How a control looks now: its symbol, how far a variable one is drawn, and whether it's struck
+/// through, as an option that's off.
+struct ControlLook: Equatable {
+    var symbol: String
+    var value: Double? = nil
+    var slashed = false
+}
+
+extension PlayerSlot {
+    /// With the playing app's options as they are. Sound Output's is the device playing now, like
+    /// AirPods, or the speaker with as many waves as the volume has.
+    @MainActor func look(options: PlaybackOptions, lyricsShown: Bool = false, output: AudioOutput) -> ControlLook {
+        switch self {
+        case .favorite: ControlLook(symbol: options.favorite == true ? "star.fill" : symbol)
+        case .shuffle: ControlLook(symbol: symbol, slashed: options.shuffle != true)
+        case .repeatMode: ControlLook(symbol: options.repeatMode == .one ? "repeat.1" : symbol, slashed: (options.repeatMode ?? .off) == .off)
+        case .output: ControlLook(symbol: output.buttonSymbol, value: output.speakerLevel)
+        case .lyrics: ControlLook(symbol: lyricsShown ? "quote.bubble.fill" : symbol)
+        case .empty: ControlLook(symbol: symbol)
+        }
+    }
+}
+
+/// A control's symbol, drawn as the player draws it, in two tones of whatever color it's given (see
+/// `ControlTones`).
+struct ControlGlyph: View {
+    let look: ControlLook
+    var size = PlayerLayout.optionGlyph
+    /// How much of the color shows. It's laid on the finished symbol, so where one tone lies over the
+    /// other they don't add up to a third.
+    var strength = TransportGlyph.sideStrength
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Image(systemName: control == .output ? output.symbol : control.symbol)
+        VariableControlSymbol(symbol: look.symbol, value: look.value ?? 1)
+            // A new symbol comes at its own level: moved there while it grew, it was there whole at once.
+            .transaction(value: look.symbol) { $0.animation = nil }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: look.value)
+            .modifier(SecondTone(symbol: look.symbol, size: size))
+            .modifier(Slashed(progress: look.slashed ? 1 : 0, weight: size * 0.075))
+            .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.9), value: look.slashed)
+            .font(.system(size: size, weight: .semibold))
+            .compositingGroup()
+            .opacity(strength)
     }
 }
 
@@ -389,8 +463,9 @@ enum NotchType {
     static let title = Font.system(size: size, weight: .semibold)
     static let detail = Font.system(size: size)
     static let detailColor = PlayerLayout.secondary
-    /// The times either side of the player's progress bar.
-    static let timeline = Font.system(size: PlayerLayout.timeSize, weight: .semibold).monospacedDigit()
+    /// The times either side of the player's progress bar: caption2 at medium weight, as in macOS's
+    /// own Now Playing activity.
+    static let timeline = Font.system(size: PlayerLayout.timeSize, weight: .medium).monospacedDigit()
     /// The words of a song, a size of their own, large enough to read along with, and their credits.
     static let lyricSize: CGFloat = 21
     static let lyric = Font.system(size: lyricSize, weight: .bold)

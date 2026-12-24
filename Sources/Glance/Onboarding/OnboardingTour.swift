@@ -5,132 +5,364 @@
 //  Created by Gaty on 10/10/2026.
 //
 
+import AppKit
+import IOKit
 import SwiftUI
 
-/// One of Glance's features, as the welcome tour presents it: a line on the welcome page, then a few
-/// steps showing how to use it and letting the user set it up, each with the notch playing a
-/// made-up song. A new feature joins the tour by being added to `all`.
-struct OnboardingFeature: Identifiable {
-    let id: String
-    let title: String
-    let symbol: String
-    let color: Color
-    /// What it does, a few lines on the welcome page.
-    let highlights: [OnboardingHighlight]
-    let steps: [OnboardingStep]
+/// What the welcome tour teaches, one thing at a time, by having it done at the notch itself. Nothing shows
+/// there's something at the top of the screen to use, so first it's found and opened. What macOS has to
+/// allow comes where it's first of use, with what it's for in sight, and is asked for before that's taught
+/// (the user, 2026-12-22: "it should ask before"). How the notch looks is for Settings.
+enum TourStep: CaseIterable {
+    /// Closed, to be opened.
+    case open
+    /// Two fingers sideways, then two up or down.
+    case songs, close
+    /// The bars that move with what's playing: audio from apps.
+    case sound
+    /// The player's buttons: control of Music and Spotify.
+    case players
+    /// A photo, to be dragged up into the tray.
+    case drop
+    /// Three fingers, from the player to that photo: Accessibility.
+    case pages
+    /// What comes to the notch by itself, there one after another (the user, 2026-12-23: "a page on the
+    /// onboarding dedicated to live activities"), and whether it does or stays in the menu bar.
+    case activities
+    /// Whether Glance opens with the Mac, and where its settings are.
+    case ready
 
-    /// Every feature, in the order the tour shows them.
-    static var all: [OnboardingFeature] { [music, tray] }
+    /// What this Mac has, and what's on, for each to have something to teach.
+    struct Room {
+        var trackpad = true
+        var skips = true
+        var closes = true
+        var turns = true
+        /// They hold still with Reduce Motion.
+        var barsMove = true
+        var players = true
+        var tray = true
+    }
+
+    static func all(_ room: Room) -> [TourStep] {
+        allCases.filter { step in
+            switch step {
+            case .songs: room.trackpad && room.skips
+            case .close: room.trackpad && room.closes
+            case .sound: room.barsMove
+            case .players: room.players
+            case .drop: room.tray
+            case .pages: room.tray && room.trackpad && room.turns
+            case .open, .activities, .ready: true
+            }
+        }
+    }
+
+    /// Asked for before it's taught.
+    var asksFirst: [Permissions.Permission] {
+        switch self {
+        case .sound: [.audio]
+        // Control alone: Repeat One's Accessibility has a step of its own.
+        case .players: [.music, .spotifyControl]
+        case .pages: [.accessibility]
+        case .open, .songs, .close, .drop, .activities, .ready: []
+        }
+    }
+
+    /// Something to do once it's asked for: the rest only show what was allowed at work.
+    var hasLesson: Bool { ![.sound, .players].contains(self) }
+
+    /// Something to pick or turn on, with the keyboard too: a switch is gray without it.
+    var takesKeyboard: Bool { [.activities, .ready].contains(self) }
 }
 
-/// A tile on the welcome page, as Apple lists what's new in an app: a symbol, a headline, and a
-/// line.
-struct OnboardingHighlight: Identifiable {
-    let symbol: String
-    let title: String
-    let text: String
-    var id: String { title }
+extension TourStep.Room {
+    @MainActor static var here: TourStep.Room {
+        let defaults = UserDefaults.standard
+        return TourStep.Room(
+            trackpad: hasTrackpad, skips: defaults.bool(forKey: Preferences.swipeToSkip), closes: defaults.bool(forKey: Preferences.swipeToOpen),
+            turns: defaults.bool(forKey: Preferences.swipeToSwitch), barsMove: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            players: !TourWords.players.isEmpty, tray: Tray.isOn)
+    }
 
-    /// The last line, about the tour itself.
-    static let personalize = OnboardingHighlight(
-        symbol: "slider.horizontal.3", title: String(localized: "Make It Yours"),
-        text: String(localized: "Choose how the notch opens and looks."))
-}
-
-/// A step of a feature's tour: the notch as it looks, a title that says what to do, and what to
-/// choose.
-struct OnboardingStep: Identifiable {
-    let id: String
-    let title: String
-    let scene: NotchScene
-    /// What to choose, in order down the page.
-    var settings: [OnboardingSetting] = []
-}
-
-/// The notch as a step shows it.
-enum NotchScene {
-    /// Closed, to be opened right there, as the notch on the screen is.
-    case tryOpening
-    /// Open on the player, turning from one layout to the other until one is chosen.
-    case layouts
-    /// Closed, with the cover and the waveform beside the camera, announcing the song now and then.
-    case liveActivity
-    /// A photo dragged up to the notch and dropped in the tray, round after round.
-    case tray
-}
-
-/// What a step lets the user choose.
-enum OnboardingSetting {
-    /// How the notch opens: under the pointer, with a click, or either.
-    case openTrigger
-    /// The player's layout, and the background behind it.
-    case look
-    /// Switches, each turning a setting on or off.
-    case switches([OnboardingSwitch])
-}
-
-/// A setting that's on or off, by its key in the app's settings.
-struct OnboardingSwitch: Identifiable {
-    let key: String
-    let title: String
-    /// The setting it does nothing without, as Settings has it: off, it's dimmed.
-    var needs: String?
-    var id: String { key }
-}
-
-// MARK: - Music
-
-extension OnboardingFeature {
-    static var music: OnboardingFeature {
-        OnboardingFeature(
-            id: "music", title: String(localized: "Music"), symbol: "music.note", color: .pink,
-            highlights: [
-                OnboardingHighlight(
-                    symbol: "music.note", title: String(localized: "What's Playing"),
-                    text: String(localized: "Any app's song, with its cover and controls.")),
-                OnboardingHighlight(
-                    symbol: "quote.bubble", title: String(localized: "Lyrics"), text: String(localized: "The words, lit line by line as they're sung.")),
-                OnboardingHighlight(
-                    symbol: "waveform", title: String(localized: "Live Activities"),
-                    text: String(localized: "Timers, AirDrop and more, beside the camera.")),
-            ],
-            steps: [
-                OnboardingStep(
-                    id: "open", title: String(localized: "Choose How the Notch Opens"), scene: .tryOpening,
-                    settings: [.openTrigger, .switches([OnboardingSwitch(key: Preferences.haptics, title: String(localized: "Haptic feedback"))])]),
-                OnboardingStep(
-                    id: "look", title: String(localized: "Choose a Layout and Background"), scene: .layouts, settings: [.look]),
-                OnboardingStep(
-                    id: "activity", title: String(localized: "See What's Playing at a Glance"), scene: .liveActivity,
-                    settings: [
-                        .switches([
-                            OnboardingSwitch(key: Preferences.liveActivity, title: String(localized: "Cover and waveform")),
-                            OnboardingSwitch(key: Preferences.musicTrackPop, title: String(localized: "Announce new audio"), needs: Preferences.liveActivity),
-                        ])
-                    ]),
-            ])
+    /// Whether there's a trackpad or a Magic Mouse to swipe on, as macOS lists what takes fingers.
+    private static var hasTrackpad: Bool {
+        let found = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleMultitouchDevice"))
+        defer { if found != 0 { IOObjectRelease(found) } }
+        return found != 0
     }
 }
 
-// MARK: - Tray
+/// What a step says: what to do, and how, or why macOS asks.
+struct TourWords: Hashable {
+    let title: String
+    let text: String
+    /// Beside the title, the button out of the tour altogether: but for while macOS has something to ask, as
+    /// only its answer leads on.
+    let closes: Bool
 
-extension OnboardingFeature {
-    static var tray: OnboardingFeature {
-        OnboardingFeature(
-            id: "tray", title: String(localized: "Tray"), symbol: "tray.full.fill", color: .indigo,
-            highlights: [
-                OnboardingHighlight(
-                    symbol: "tray.and.arrow.down", title: String(localized: "Tray"), text: String(localized: "Files you drop and what you copy, close at hand."))
-            ],
-            steps: [
-                OnboardingStep(
-                    id: "tray", title: String(localized: "Keep Files and Copies in the Tray"), scene: .tray,
-                    settings: [
-                        .switches([
-                            OnboardingSwitch(key: Preferences.tray, title: String(localized: "Tray")),
-                            OnboardingSwitch(key: Preferences.trayClipboard, title: String(localized: "Keep what you copy"), needs: Preferences.tray),
-                        ])
-                    ])
-            ])
+    /// `asked`: macOS is asking now. `allowed`: Accessibility is, so three fingers are the notch's.
+    @MainActor
+    init(_ step: TourStep, asking: Bool = false, asked: Bool = false, allowed: Bool = true) {
+        closes = step.hasLesson && !asking && step != .ready
+        switch step {
+        case .open:
+            title = Opening.current.onClick ? String(localized: "Click the notch") : String(localized: "Point at the notch")
+            text = String(localized: "It opens to what's playing.")
+        case .songs:
+            title = String(localized: "Swipe for the next song")
+            text =
+                NotchGesture.towardNextSong > 0
+                ? String(localized: "Point at the notch and swipe right with two fingers.")
+                : String(localized: "Point at the notch and swipe left with two fingers.")
+        case .close:
+            title = String(localized: "Swipe to close it")
+            text =
+                NotchGesture.towardClosed > 0
+                ? String(localized: "Point at the notch and swipe down with two fingers.")
+                : String(localized: "Point at the notch and swipe up with two fingers.")
+        case .sound:
+            title = String(localized: "Bring the bars to life")
+            text = String(localized: "To move them with your music, Glance listens to the app that's playing. Nothing is recorded.")
+        case .players:
+            title = String(localized: "Save and shuffle songs")
+            let players = Self.players.formatted(.list(type: .and))
+            text = String(localized: "To do it from the notch, Glance has to control \(players).")
+        case .drop:
+            title = String(localized: "Drop files in the notch")
+            text = String(localized: "Drag this photo up to Keep in Tray.")
+        case .pages where asking:
+            title = String(localized: "Swipe to your files")
+            text =
+                asked
+                ? String(localized: "Turn on Glance in Accessibility, then come back here.")
+                : String(localized: "Three fingers normally switch desktops. Accessibility lets Glance use them when you point at the notch.")
+        case .pages:
+            title = String(localized: "Find the photo")
+            let right = NotchGesture.towardTray > 0
+            text =
+                switch (allowed, right) {
+                case (true, true): String(localized: "Point at the notch and swipe right with three fingers.")
+                case (true, false): String(localized: "Point at the notch and swipe left with three fingers.")
+                case (false, true): String(localized: "Point at the notch, hold Shift and swipe right with two fingers.")
+                case (false, false): String(localized: "Point at the notch, hold Shift and swipe left with two fingers.")
+                }
+        case .activities:
+            title = String(localized: "Notch or menu bar?")
+            text = String(localized: "Pick where Live Activities show up: calls, timers, recordings and more.")
+        case .ready:
+            title = String(localized: "You're all set")
+            text = String(localized: "Settings are in the menu bar.")
+        }
+    }
+
+    /// The same step, with its swipe made somewhere else.
+    init(missed words: TourWords) {
+        closes = words.closes
+        title = words.title
+        text = String(localized: "Move the pointer onto the notch first.")
+    }
+
+    /// Everything the steps can say on this Mac.
+    @MainActor static var steps: [TourWords] {
+        let said = TourStep.allCases.flatMap { step in
+            [
+                TourWords(step), TourWords(step, allowed: false), TourWords(step, asking: true, allowed: false),
+                TourWords(step, asking: true, asked: true, allowed: false),
+            ]
+        }
+        return said + said.map(TourWords.init(missed:))
+    }
+
+    /// Those of the two on this Mac, by the names they go by here.
+    static var players: [String] {
+        [PlayerScripting.music, PlayerScripting.spotify].compactMap { app in
+            guard let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return nil }
+            let name = FileManager.default.displayName(atPath: place.path(percentEncoded: false))
+            // With Finder showing every extension.
+            return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+        }
+    }
+}
+
+/// A dialog macOS asks with: where it is among the windows, which needs no permission.
+struct PermissionDialog: Equatable {
+    let number: Int
+    let level: Int
+    /// The app that shows it.
+    var pid: pid_t = 0
+    /// Accessibility's, which is an app of its own; the other asks for all the rest.
+    var accessibility = false
+    /// Another app's window is over it, as Accessibility's is one like any app's.
+    var covered = false
+
+    private static let accessibilityAsker = "com.apple.accessibility.universalAccessAuthWarn"
+    /// The two that ask (macOS 27.3).
+    private static let askers = ["com.apple.UserNotificationCenter", accessibilityAsker]
+
+    /// Those on screen, the one in front first.
+    static func shown() -> [PermissionDialog] {
+        let apps = askers.flatMap(NSRunningApplication.runningApplications)
+        guard !apps.isEmpty, let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return [] }
+        return found(
+            in: windows, askers: Set(apps.map(\.processIdentifier)),
+            accessibility: Set(apps.filter { $0.bundleIdentifier == accessibilityAsker }.map(\.processIdentifier)))
+    }
+
+    /// `windows`: front to back, as WindowServer lists them.
+    static func found(in windows: [[String: Any]], askers: Set<pid_t>, accessibility: Set<pid_t>, me: pid_t = getpid()) -> [PermissionDialog] {
+        var above: [(level: Int, frame: CGRect)] = []
+        var found: [PermissionDialog] = []
+        for window in windows {
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, let number = window[kCGWindowNumber as String] as? Int,
+                let level = window[kCGWindowLayer as String] as? Int, let bounds = window[kCGWindowBounds as String],
+                let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary)
+            else { continue }
+            if askers.contains(pid) {
+                // The Dock and menu bar are over every app's windows, and hide nothing by it.
+                let covered = above.contains { $0.level == level && $0.frame.intersects(frame) }
+                found.append(PermissionDialog(number: number, level: level, pid: pid, accessibility: accessibility.contains(pid), covered: covered))
+            } else if pid != me {
+                above.append((level, frame))
+            }
+        }
+        return found
+    }
+}
+
+/// What macOS allows of what the tour asks for, and how it's asked. Tests have their own, so that nothing is
+/// asked of this Mac.
+@MainActor
+struct TourAccess {
+    var dialogs: () -> [PermissionDialog] = PermissionDialog.shown
+    var read: (Permissions, Permissions.Permission) -> Permissions.State
+    var ask: (Permissions, Permissions.Permission) -> Void
+
+    static let real = TourAccess { permissions, permission in
+        switch permission {
+        case .audio: permissions.audio
+        case .music: permissions.musicControl
+        case .spotify: permissions.spotify
+        case .spotifyControl: permissions.spotifyControl
+        case .accessibility: permissions.accessibility
+        case .captures: permissions.captures
+        case .screen: permissions.screen
+        }
+    } ask: { permissions, permission in
+        permissions.allow(permission)
+    }
+
+    /// What a step still has to ask for, an app that isn't on this Mac aside.
+    func missing(at step: TourStep, _ permissions: Permissions) -> [Permissions.Permission] {
+        step.asksFirst.filter { ![.granted, .notInstalled].contains(read(permissions, $0)) }
+    }
+}
+
+/// How far someone's got with what the tour has them do.
+@MainActor
+final class TourProgress: ObservableObject {
+    var access = TourAccess.real
+    @Published private(set) var step = TourStep.open
+    /// What the step teaches was done, or what it asked for allowed.
+    @Published var done = false
+    /// A swipe was made somewhere else than on the notch.
+    @Published var missed = false
+    /// The step says why it needs something, before it teaches what for.
+    @Published private(set) var asking = false
+    /// macOS is asking, or System Settings is open for it.
+    @Published private(set) var asked = false
+    /// The dialog for what was asked is up, and can be seen: nothing goes on until it's answered (the user,
+    /// 2026-12-22).
+    @Published private(set) var dialogUp = false
+    /// It's behind another app's window: Continue brings it back.
+    @Published private(set) var covered: PermissionDialog?
+    /// It was brought back once and is still covered, so it isn't waited for.
+    private var fetched = false
+    /// What was asked for has been answered, or macOS never asked.
+    @Published private var acknowledged = false
+    /// Asked for one after the other, the first of them now.
+    private var left: [Permissions.Permission] = []
+    /// Steps whose question was answered, either way: they aren't asked again.
+    private(set) var settled: Set<TourStep> = []
+    private var seen = false
+    private var wasDenied = false
+    /// Since when no dialog has been up, the asking itself at the latest.
+    private var clear = Date.distantPast
+
+    var locked: Bool { asking && asked && covered == nil && (dialogUp || !acknowledged) }
+
+    func arrive(at step: TourStep, _ permissions: Permissions) {
+        self.step = step
+        (done, missed, asked) = (false, false, false)
+        left = settled.contains(step) ? [] : access.missing(at: step, permissions)
+        asking = !left.isEmpty
+    }
+
+    /// Asks for the first, and once that's answered goes on: for the next, or to what they're for.
+    func goOn(_ permissions: Permissions, now: Date = .now) {
+        guard asking, !locked else { return }
+        if asked { left.removeFirst() }
+        let missing = access.missing(at: step, permissions)
+        left.removeAll { !missing.contains($0) }
+        guard let first = left.first else { return show() }
+        asked = true
+        (acknowledged, seen, clear) = (false, false, now)
+        (dialogUp, covered, fetched) = (false, nil, false)
+        wasDenied = access.read(permissions, first) == .denied
+        access.ask(permissions, first)
+    }
+
+    /// The dialog to bring back rather than go on, once.
+    func fetch() -> PermissionDialog? {
+        guard asked, let covered, !fetched else { return nil }
+        fetched = true
+        return covered
+    }
+
+    /// The one asked for was answered: on, without waiting for a press.
+    func answered(_ permissions: Permissions) {
+        acknowledged = true
+        (dialogUp, covered) = (false, nil)
+        goOn(permissions)
+    }
+
+    /// Shows what it's for, whatever the answers were.
+    func show() {
+        settled.insert(step)
+        (asking, asked, left) = (false, false, [])
+        (dialogUp, covered) = (false, nil)
+    }
+
+    /// Looks again at whether macOS is still asking, and what was answered. Whether to go on by itself.
+    func look(_ permissions: Permissions, dialogs: [PermissionDialog], now: Date = .now) -> Bool {
+        guard asking, let permission = left.first else { return false }
+        // Another's, as the microphone's for a call that's on, isn't this one's.
+        let mine = dialogs.first { $0.accessibility == (permission == .accessibility) }
+        let dialog = mine != nil
+        if dialogUp != dialog { dialogUp = dialog }
+        let hidden = mine?.covered == true ? mine : nil
+        if covered != hidden { covered = hidden }
+        let state = access.read(permissions, permission)
+        // Allowed from elsewhere, it needs no asking.
+        guard asked else { return access.missing(at: step, permissions).isEmpty }
+        guard !dialog else {
+            (seen, clear) = (true, now)
+            // Turned on in System Settings, its dialog may still be there.
+            return permission == .accessibility && state == .granted
+        }
+        let quiet = now.timeIntervalSince(clear)
+        let answer =
+            switch state {
+            case .granted, .notInstalled: true
+            // Turned down before, that's forgotten first, which takes a moment. And opening System Settings from
+            // Accessibility's dialog says denied too, until it's turned on there.
+            case .denied: permission != .accessibility && (seen || !wasDenied)
+            case .notDetermined: false
+            }
+        // Music asks twice, the second just after the first.
+        guard !answer else { return quiet > (permission == .music ? 0.8 : 0.3) }
+        // A question that never came, as with an app that doesn't open, isn't waited for forever.
+        if !acknowledged, quiet > (seen ? (permission == .accessibility ? 0.2 : 3) : 8) { acknowledged = true }
+        return false
     }
 }

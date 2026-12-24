@@ -23,10 +23,12 @@ struct AppearancePage: View {
             if screens.count > 1 {
                 Section {
                     Toggle("Use the same appearance on all displays", isOn: Binding(get: { sameLook }, set: setSameLook))
+                        .showsInPreview(.look(.sameLook))
                     if !sameLook {
                         Picker("Display", selection: $preview.display) {
                             ForEach(screens, id: \.notchID) { Text($0.localizedName).tag($0.notchID) }
                         }
+                        .showsInPreview(.look(.displays))
                     }
                 }
             }
@@ -107,7 +109,7 @@ private struct LookEditor: View {
     init(display: String, shared: Bool) {
         if !shared { Preferences.seed(display) }
         func key(_ name: String) -> String { shared ? name : Preferences.key(name, for: display) }
-        _darkness = AppStorage(wrappedValue: 0, key(Preferences.glassDarkness))
+        _darkness = AppStorage(wrappedValue: Preferences.firstDarkness, key(Preferences.glassDarkness))
         _blur = AppStorage(wrappedValue: 0, key(Preferences.glassBlur))
         _fades = AppStorage(wrappedValue: false, key(Preferences.glassFades))
     }
@@ -121,13 +123,14 @@ private struct LookEditor: View {
                     Text("Gradient glass")
                     Text("Black at the top, turning to glass toward the bottom, like Spotlight.")
                 }
+                .showsInPreview(.look(.gradient))
             }
             // More glass to the right; what's kept is still how dark it is.
             LookSlider(
                 value: GlassSlider.position(darkness: look.shownDarkness),
                 set: { position in adjust { $0.move(darkness: GlassSlider.darkness(position: position)) } },
                 title: String(localized: "Liquid Glass"), low: "capsule.on.rectangle.fill", lowName: String(localized: "Black"),
-                high: "capsule.on.rectangle.liquid.glass", highName: String(localized: "Clear")
+                high: "capsule.on.rectangle.liquid.glass", highName: String(localized: "Clear"), shows: .look(.glass)
             )
             // Gradient glass turned on or off, the knobs ease to its look or back with the notch;
             // dragged, they follow the pointer.
@@ -135,7 +138,7 @@ private struct LookEditor: View {
             LookSlider(
                 value: look.shownBlur, set: { amount in adjust { $0.move(blur: amount) } },
                 title: String(localized: "Blur"), low: "circle.fill", lowName: String(localized: "None"), high: "circle.fill",
-                highName: String(localized: "Full"), highBlur: 2
+                highName: String(localized: "Full"), highBlur: 2, shows: .look(.blur)
             )
             .animation(Self.switching, value: fades)
         } footer: {
@@ -175,6 +178,8 @@ private struct LookSlider: View, Animatable {
     let high: String
     let highName: String
     var highBlur: CGFloat = 0
+    let shows: PreviewChoice
+    @EnvironmentObject private var preview: SettingsPreview
 
     var animatableData: Double {
         get { value }
@@ -189,7 +194,11 @@ private struct LookSlider: View, Animatable {
             Image(systemName: low).symbolVariant(.none).font(.system(size: 11)).blur(radius: 0).frame(width: 24).foregroundStyle(.secondary).help(lowName)
         } maximumValueLabel: {
             Image(systemName: high).symbolVariant(.none).font(.system(size: 11)).blur(radius: highBlur).frame(width: 24).foregroundStyle(.secondary).help(highName)
+        } onEditingChanged: { moves in
+            // Moved, the picture follows it.
+            if moves, preview.choice == shows { preview.choice = nil }
         }
+        .showsInPreview(shows)
         // Keep the native adjustable control as the row's accessibility representation.
         // Decorative endpoint symbols otherwise flatten this slider in a grouped form.
         .accessibilityRepresentation {

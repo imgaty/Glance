@@ -133,14 +133,14 @@ final class MonitorBrightness: @unchecked Sendable {
     }
 
     /// A press of a key on a monitor: a step up or down, shown in the notch as macOS's own levels are.
-    func press(_ key: BrightnessKey, on display: CGDirectDisplayID) {
+    func press(_ key: LevelKey, on display: CGDirectDisplayID) {
         queue.async { [self] in
             guard var monitor = lock.withLock({ monitors[display] }) else { return }
             if monitor.known.duration(to: .now) > Self.fresh, let read = monitor.line.read(), read.value != monitor.value {
                 monitor.value = read.value
                 monitor.level = Double(read.value) / Double(monitor.most)
             }
-            monitor.level = Self.step(from: monitor.level, up: key.up, fine: key.fine)
+            monitor.level = LevelChange.step(from: monitor.level, up: key.up, fine: key.fine)
             let value = Int((monitor.level * Double(monitor.most)).rounded())
             let level = monitor.level
             if value != monitor.value {
@@ -158,38 +158,6 @@ final class MonitorBrightness: @unchecked Sendable {
             Self.log.notice("Display \(display, privacy: .public) at \(value, privacy: .public) of \(monitor.most, privacy: .public)")
             DispatchQueue.main.async { MainActor.assumeIsolated { LevelWatch.shared.changed(monitor: level) } }
         }
-    }
-
-    /// A step from a level, as macOS's keys change the MacBook's display: a sixteenth, or a quarter of
-    /// that with Shift and Option held. From between two steps, on to the next one.
-    static func step(from level: Double, up: Bool, fine: Bool) -> Double {
-        let steps = fine ? 64.0 : 16.0
-        let at = level * steps
-        let next = up ? (at + 0.01).rounded(.down) + 1 : (at - 0.01).rounded(.up) - 1
-        return min(max(next / steps, 0), 1)
-    }
-}
-
-/// A key for the display's brightness going down or up, as `LevelKeys` hears it.
-struct BrightnessKey: Equatable {
-    let up: Bool
-    /// With Shift and Option held, a quarter of a step.
-    let fine: Bool
-    /// Pressed, or held; not let go.
-    let pressed: Bool
-
-    /// Nil for any other key, and with any other keys held, which do something else in macOS: Option
-    /// opens Displays in System Settings, Command mirrors the displays, and Control is for the
-    /// brightness of Apple's own monitors.
-    init?(subtype: Int16, data: Int, flags: NSEvent.ModifierFlags) {
-        // As `LevelKeys.pressed`: the key in the high half, 2 up and 3 down, then 0xA pressed or 0xB let go.
-        let key = (data & 0xFFFF_0000) >> 16
-        let state = (data & 0xFF00) >> 8
-        let held = flags.intersection([.command, .control, .option, .shift])
-        guard subtype == 8, key == 2 || key == 3, state == 0xA || state == 0xB, held.isEmpty || held == [.shift, .option] else { return nil }
-        up = key == 2
-        fine = !held.isEmpty
-        pressed = state == 0xA
     }
 }
 

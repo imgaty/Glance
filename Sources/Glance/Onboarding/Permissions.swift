@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import os
 import SwiftUI
 
 /// The permissions Glance can ask for, read and requested without side effects. One set for the
@@ -25,7 +26,16 @@ final class Permissions: ObservableObject {
     @Published private(set) var spotifyControl = State.notDetermined
     @Published private(set) var accessibility: State = SpotifyMenu.allowed ? .granted : .notDetermined
 
+    /// Screen Recording, which hides macOS's own banners and pills (see `SharingPillCover`).
+    @Published private(set) var screen: State = ScreenCapture.isAllowed ? .granted : .notDetermined
+
     @Published private(set) var powerControl: State = PowerModeSettings.isReady ? .granted : .notDetermined
+
+    /// The folder macOS saves screenshots in. Spotlight leaves out what's in a folder an app may not see,
+    /// and says nothing of it, so without this none reaches the tray (2026-12-22: 725 found, or none).
+    @Published private(set) var captures = Permissions.state(CaptureFolder.answer()) {
+        didSet { if captures == .granted, oldValue != .granted { Tray.shared.lookAgain() } }
+    }
 
     private var watching = false
     private let defaults: UserDefaults
@@ -37,12 +47,20 @@ final class Permissions: ObservableObject {
         spotifyControl = Self.rememberedAutomation(for: PlayerScripting.spotify, in: defaults)
     }
 
-    /// Reads them now, and whenever Glance comes forward.
+    /// Reads them now, and whenever Glance comes forward or System Settings goes back, where they're
+    /// given and taken.
     func start() {
         refresh()
         guard !watching else { return }
         watching = true
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard app?.bundleIdentifier == "com.apple.systempreferences" else { return }
             MainActor.assumeIsolated { self?.refresh() }
         }
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
@@ -70,18 +88,22 @@ final class Permissions: ObservableObject {
     /// Passed to a copy of Glance started only to read the permissions afresh; see `recheck()`.
     nonisolated static let statusArgument = "--privacy-status"
 
-    /// What TCC answers that copy, for audio capture, Accessibility and Screen Recording, which reads
-    /// a FaceTime or phone call off macOS's popup.
+    /// What TCC answers that copy, for audio capture, Accessibility, Screen Recording, which hides
+    /// macOS's own banners and pills and reads a FaceTime or phone call off its popup, and what Music
+    /// keeps.
     nonisolated static func printStatus() {
-        print(preflight(audioService), preflight(accessibilityService), preflight(screenService))
+        print(preflight(audioService), preflight(accessibilityService), preflight(screenService), preflight(libraryService), CaptureFolder.answer())
     }
 
     /// Reads audio capture and Accessibility again. TCC's answers in this app never change, so it
     /// asks a fresh copy of Glance, which macOS answers as Glance; tests, which can't start one, get
     /// this app's answers. Starts the waveform once audio capture is newly allowed.
     @discardableResult
-    static func recheck() async -> (audio: State, accessibility: State) {
-        let codes = await freshCodes() ?? (preflight(audioService), preflight(accessibilityService))
+    static func recheck() async -> (audio: State, accessibility: State, captures: State, screen: State) {
+        let codes = await freshCodes() ?? (preflight(audioService), preflight(accessibilityService), 2, 2, CaptureFolder.answer())
+        // Allowed in Settings while Glance runs, both work at once, with no need to open it again.
+        if codes.screen == 0 { ScreenCapture.allowed() }
+        if codes.library == 0 { MusicLibraryAccess.allowed() }
         let audio = state(codes.audio)
         if audio != audioCapture {
             audioCapture = audio
@@ -91,7 +113,7 @@ final class Permissions: ObservableObject {
         let accessibility: State = SpotifyMenu.allowed ? .granted : codes.accessibility == 1 ? .denied : .notDetermined
         // Before anyone's told it's allowed, so what needs it works by then.
         if accessibility == .granted { AccessibilityAccess.shared.look() }
-        return (audio, accessibility)
+        return (audio, accessibility, state(codes.captures), ScreenCapture.isAllowed ? .granted : state(codes.screen))
     }
 
     func refresh() {
@@ -100,6 +122,8 @@ final class Permissions: ObservableObject {
             let fresh = await Self.recheck()
             audio = fresh.audio
             accessibility = fresh.accessibility
+            captures = fresh.captures
+            screen = fresh.screen
         }
         for app in [PlayerScripting.music, PlayerScripting.spotify] {
             let read = (automationReads[app] ?? 0) + 1
@@ -122,6 +146,13 @@ final class Permissions: ObservableObject {
         AudioLevels.shared.requestPermission { [weak self] in self?.refresh() }
     }
 
+    /// Music's row asks for both: control first, then the words of its songs, which it keeps.
+    func requestMusic() {
+        requestControl(of: PlayerScripting.music) { [weak self] in
+            if self?.musicControl == .granted { MusicLibraryAccess.request() }
+        }
+    }
+
     /// Spotify's row asks for both: control first, then Accessibility, for Repeat One.
     func requestSpotify() {
         guard spotifyControl != .granted else { return askForAccessibility() }
@@ -134,6 +165,15 @@ final class Permissions: ObservableObject {
     /// notch.
     func requestAccessibility() {
         askForAccessibility()
+    }
+
+    /// macOS asks as the folder is first read, which waits for the answer.
+    private func requestCaptures() {
+        let folder = CaptureFolder.current.url.path
+        DispatchQueue.global().async {
+            let read = (try? FileManager.default.contentsOfDirectory(atPath: folder)) != nil
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.captures = read ? .granted : .denied } }
+        }
     }
 
     /// macOS shows its prompt only once; after that, Settings is the way.
@@ -191,7 +231,9 @@ final class Permissions: ObservableObject {
 
     /// A permission as Settings' switches give and take it.
     enum Permission {
-        case audio, music, spotify, accessibility
+        case audio, music, spotify, accessibility, captures, screen
+        /// Spotify without Accessibility, which the welcome tour asks for at another stop.
+        case spotifyControl
     }
 
     /// Asks for a permission. One turned down is first forgotten, as macOS asks only once.
@@ -200,19 +242,26 @@ final class Permissions: ObservableObject {
             guard let self else { return }
             switch permission {
             case .audio: requestAudio()
-            case .music: requestControl(of: PlayerScripting.music)
+            case .music: requestMusic()
             case .spotify: requestSpotify()
+            case .spotifyControl: requestControl(of: PlayerScripting.spotify)
             case .accessibility: askForAccessibility()
+            case .captures: requestCaptures()
+            case .screen: ScreenCapture.request()
             }
         }
         var turnedDown: [String] = []
         switch permission {
         case .audio: if audio == .denied { turnedDown = [Self.audioReset] }
-        case .music: if musicControl == .denied { turnedDown = [Self.automationReset] }
+        case .music: if musicControl == .denied { turnedDown = [Self.automationReset, Self.libraryReset] }
         case .spotify:
             if spotifyControl == .denied { turnedDown.append(Self.automationReset) }
             if accessibility == .denied { turnedDown.append(Self.accessibilityReset) }
+        case .spotifyControl: if spotifyControl == .denied { turnedDown = [Self.automationReset] }
         case .accessibility: if accessibility == .denied { turnedDown = [Self.accessibilityReset] }
+        case .captures: if captures == .denied { turnedDown = [CaptureFolder.current.reset] }
+        // macOS has it as turned down from the moment it asks.
+        case .screen: if screen == .denied { turnedDown = [Self.screenReset] }
         }
         guard !turnedDown.isEmpty else { return ask() }
         reset(turnedDown, then: ask)
@@ -225,14 +274,19 @@ final class Permissions: ObservableObject {
     func remove(_ permission: Permission) {
         switch permission {
         case .audio: reset([Self.audioReset])
-        case .music, .spotify: reset([Self.automationReset])
+        case .music: reset([Self.automationReset, Self.libraryReset])
+        case .spotify, .spotifyControl: reset([Self.automationReset])
         case .accessibility: reset([Self.accessibilityReset])
+        case .captures: reset([CaptureFolder.current.reset])
+        case .screen: reset([Self.screenReset])
         }
     }
 
     nonisolated private static let audioReset = "AudioCapture"
     nonisolated private static let accessibilityReset = "Accessibility"
+    nonisolated private static let screenReset = "ScreenCapture"
     nonisolated private static let automationReset = "AppleEvents"
+    nonisolated private static let libraryReset = "MediaLibrary"
 
     /// Has macOS forget Glance's answers for these, then reads them again. Only Glance.app itself
     /// does: tests, run by another app, would reset that app's instead.
@@ -259,16 +313,17 @@ final class Permissions: ObservableObject {
                     }
                     if services.contains(Self.accessibilityReset) { self.accessibility = .notDetermined }
                     if services.contains(Self.audioReset) { self.audio = .notDetermined }
+                    if services.contains(CaptureFolder.current.reset) { self.captures = .notDetermined }
+                    if services.contains(Self.screenReset) {
+                        self.screen = .notDetermined
+                        ScreenCapture.forgotten()
+                    }
+                    if services.contains(Self.libraryReset) { MusicLibraryAccess.forgotten() }
                     self.refresh()
                     done()
                 }
             }
         }
-    }
-
-    func openSettings(for state: KeyPath<Permissions, State>) {
-        let pane = state == \.audio ? "Privacy_ScreenCapture" : state == \.accessibility ? "Privacy_Accessibility" : "Privacy_Automation"
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
 
     /// A missing process is not a permission decision. Keep the last definitive answer until
@@ -331,6 +386,7 @@ final class Permissions: ObservableObject {
     nonisolated private static let audioService = "kTCCServiceAudioCapture"
     nonisolated private static let accessibilityService = "kTCCServiceAccessibility"
     nonisolated private static let screenService = "kTCCServiceScreenCapture"
+    nonisolated fileprivate static let libraryService = "kTCCServiceMediaLibrary"
 
     private static func state(_ code: Int32) -> State {
         switch code {
@@ -341,7 +397,7 @@ final class Permissions: ObservableObject {
     }
 
     /// 0 allowed, 1 denied, 2 not asked yet.
-    nonisolated private static func preflight(_ service: String) -> Int32 {
+    nonisolated fileprivate static func preflight(_ service: String) -> Int32 {
         typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int32
         guard let framework = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY),
             let symbol = dlsym(framework, "TCCAccessPreflight")
@@ -350,7 +406,7 @@ final class Permissions: ObservableObject {
     }
 
     /// The codes a fresh copy of Glance prints; nil when this isn't Glance.app, as in tests.
-    nonisolated private static func freshCodes() async -> (audio: Int32, accessibility: Int32)? {
+    nonisolated private static func freshCodes() async -> (audio: Int32, accessibility: Int32, screen: Int32, library: Int32, captures: Int32)? {
         guard Bundle.main.bundleIdentifier == "dev.vibe.Glance", let executable = Bundle.main.executableURL else { return nil }
         let process = Process()
         process.executableURL = executable
@@ -362,9 +418,100 @@ final class Permissions: ObservableObject {
             process.terminationHandler = { _ in
                 let codes = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                     .split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
-                answered.resume(returning: codes.count >= 2 ? (codes[0], codes[1]) : nil)
+                answered.resume(returning: codes.count >= 5 ? (codes[0], codes[1], codes[2], codes[3], codes[4]) : nil)
             }
             do { try process.run() } catch { answered.resume(returning: nil) }
+        }
+    }
+}
+
+/// The folder macOS guards that screenshots and screen recordings are saved in: the Desktop, unless
+/// another was chosen in Screenshot's options.
+enum CaptureFolder: Equatable {
+    case desktop, downloads, documents
+
+    static var current: CaptureFolder {
+        guarding(UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"), home: URL.homeDirectory.path)
+    }
+
+    /// One macOS doesn't guard needs no access, but the Desktop is still where they go when that one's
+    /// gone or can't be used, as with a folder another app had chosen (2026-12-22).
+    static func guarding(_ location: String?, home: String) -> CaptureFolder {
+        guard let location else { return .desktop }
+        let path = location.hasPrefix("~") ? home + location.dropFirst() : location
+        func holds(_ folder: String) -> Bool { path == home + folder || path.hasPrefix(home + folder + "/") }
+        return holds("/Downloads") ? .downloads : holds("/Documents") ? .documents : .desktop
+    }
+
+    private var name: String {
+        switch self {
+        case .desktop: "Desktop"
+        case .downloads: "Downloads"
+        case .documents: "Documents"
+        }
+    }
+
+    var url: URL { URL.homeDirectory.appending(path: name, directoryHint: .isDirectory) }
+    /// As Finder names it, in the Mac's language.
+    var title: String { FileManager.default.displayName(atPath: url.path) }
+    /// What `tccutil` calls it.
+    var reset: String { "SystemPolicy\(name)Folder" }
+
+    /// What macOS says of it: 0 allowed, 1 denied, 2 not asked yet. Full Disk Access covers it too.
+    static func answer() -> Int32 {
+        Permissions.preflight("kTCCServiceSystemPolicyAllFiles") == 0 ? 0 : Permissions.preflight("kTCCService" + current.reset)
+    }
+}
+
+/// Whether Glance may see the screen. macOS gives an app that's running the answer it had when it was
+/// opened, and offers to open it again; a fresh copy of Glance hears the new one (see
+/// `Permissions.recheck`), so nobody has to.
+enum ScreenCapture {
+    /// Allowed, or taken back in Settings, since Glance was opened; nil, as it was then.
+    private static let since = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    @MainActor private static var asked = false
+
+    static var isAllowed: Bool { since.withLock { $0 } ?? CGPreflightScreenCaptureAccess() }
+
+    static func allowed() { since.withLock { $0 = true } }
+    static func forgotten() { since.withLock { $0 = false } }
+
+    /// macOS asks once; after that, System Settings is the way.
+    static func request() { CGRequestScreenCaptureAccess() }
+
+    /// Asked for as it's first needed, once while Glance is open.
+    @MainActor static func askOnce() {
+        guard !asked else { return }
+        asked = true
+        request()
+    }
+}
+
+/// The words Music keeps of the songs it plays, which macOS guards as part of the user's media
+/// library, asking as they're first read. Glance leaves them be until Music is turned on in the
+/// welcome tour or in Settings, so macOS never asks out of nowhere.
+enum MusicLibraryAccess {
+    private static let state = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+
+    /// Tests, run by another app, read what that app may.
+    static var isAllowed: Bool {
+        guard Bundle.main.bundleIdentifier == "dev.vibe.Glance" else { return true }
+        return state.withLock { known in
+            if let known { return known }
+            let allowed = Permissions.preflight(Permissions.libraryService) == 0
+            known = allowed
+            return allowed
+        }
+    }
+
+    static func allowed() { state.withLock { $0 = true } }
+    static func forgotten() { state.withLock { $0 = false } }
+
+    /// macOS asks as the folder is read, which waits for the answer.
+    static func request() {
+        guard !isAllowed else { return }
+        DispatchQueue.global().async {
+            if (try? FileManager.default.contentsOfDirectory(atPath: MusicLyrics.cache.path)) != nil { allowed() }
         }
     }
 }

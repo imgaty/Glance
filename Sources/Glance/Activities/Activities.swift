@@ -22,6 +22,8 @@ struct NotchAlert: Identifiable, Equatable {
         var hasButton: Bool { self == .lowBattery }
         /// A timer or an alarm going off, which shows on every display, as it did while it ran.
         var showsEverywhere: Bool { self == .timerDone || self == .alarm }
+        /// While the welcome tour teaches at the notch too: a battery or a Focus can wait.
+        var showsInTour: Bool { [.incomingCall, .timerDone, .alarm, .level].contains(self) }
     }
 
     /// What shows on either side of the camera.

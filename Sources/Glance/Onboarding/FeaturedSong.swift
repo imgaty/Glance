@@ -7,9 +7,10 @@
 
 import AppKit
 
-/// The real song the welcome tour plays in its pictures. Only its name, its album's number in
-/// Apple's catalog and a couple of timings are kept here: the cover comes from Apple and the words
-/// from LRCLIB when the tour opens, as they do for any song the Mac plays.
+/// A real song the pictures of the notch play. Only its name, its album's number in Apple's catalog
+/// and its length are kept here: the cover and half a minute of its sound, for the waveform, come
+/// from Apple when a picture first plays it, and the words as for any song the Mac plays, those
+/// Music keeps, sung word by word, first (see `LyricsStore.loadPictured`).
 struct FeaturedSong {
     let title: String
     let artist: String
@@ -17,10 +18,10 @@ struct FeaturedSong {
     /// The album in Apple's catalog, asked for directly: Apple's search ranks covers and karaoke
     /// versions above some songs.
     let albumID: Int
-    /// Its length and when its first line is sung, as Apple and LRCLIB have them, so the pictures
-    /// play from the right place at once, rather than jumping there once they've answered.
+    /// Its length, as Apple has it, until Apple has answered.
     let length: Double
-    let firstLine: Double
+    /// Apple has a moving cover for its album.
+    var hasMovingCover = false
     /// Its album's songs in order, and how long each is: Settings' picture of changing songs goes to
     /// the ones either side of it, with the album's cover, so it needs nothing from the internet.
     var albumSongs: [AlbumSong] = []
@@ -33,7 +34,7 @@ struct FeaturedSong {
 
     /// The song the tour plays.
     static let tour = FeaturedSong(
-        title: "Paranoid", artist: "Black Sabbath", album: "Paranoid", albumID: 785232473, length: 168, firstLine: 11.74,
+        title: "Paranoid", artist: "Black Sabbath", album: "Paranoid", albumID: 785232473, length: 168,
         albumSongs: [
             AlbumSong(title: "War Pigs", length: 477), AlbumSong(title: "Paranoid", length: 168),
             AlbumSong(title: "Planet Caravan", length: 272), AlbumSong(title: "Iron Man", length: 356),
@@ -41,15 +42,16 @@ struct FeaturedSong {
             AlbumSong(title: "Rat Salad", length: 150), AlbumSong(title: "Fairies Wear Boots", length: 375),
         ])
 
-    /// The songs before and after `title` on the album, where there are; neither for a song that
-    /// isn't on it, as the made-up song isn't.
-    func around(_ title: String) -> (previous: AlbumSong?, next: AlbumSong?) {
-        guard let place = albumSongs.firstIndex(where: { $0.title == title }) else { return (nil, nil) }
-        return (place > 0 ? albumSongs[place - 1] : nil, place + 1 < albumSongs.count ? albumSongs[place + 1] : nil)
-    }
+    /// The songs the pictures go round, each played through, from its start to its end (the user,
+    /// 2026-12-20), then the next, so their buttons have songs to play, pause and skip too.
+    static let playlist = [tour, blindingLights, dreams]
+    static let dreams = FeaturedSong(title: "Dreams", artist: "Fleetwood Mac", album: "Rumours", albumID: 594061854, length: 257.8, hasMovingCover: true)
+    static let blindingLights = FeaturedSong(
+        title: "Blinding Lights", artist: "The Weeknd", album: "After Hours", albumID: 1499378108, length: 200.05, hasMovingCover: true)
 
-    /// Where its cover and length are kept once they've come from Apple.
-    private static let kept = URL.cachesDirectory.appending(path: "dev.vibe.Glance/Featured Songs")
+    /// Where its cover, its length, its sound's readings and its words are kept once they've come from
+    /// Apple.
+    static let kept = URL.cachesDirectory.appending(path: "dev.vibe.Glance/Featured Songs")
 
     /// Its cover as it was kept the last time it came from Apple, for when it can't be had now.
     var keptCover: NSImage? { (try? Data(contentsOf: Self.kept.appending(path: "\(albumID).jpg"))).flatMap(NSImage.init(data:)) }
@@ -73,12 +75,31 @@ struct FeaturedSong {
         return (found.image, found.duration)
     }
 
+    /// What it sounds like, kept from the last time, or worked out from the half minute of it in
+    /// Apple's catalog, which goes once it's been read. Nil if it can't be reached.
+    func sound() async -> SongSound? {
+        let file = Self.kept.appending(path: "\(albumID).sound")
+        if let kept = (try? Data(contentsOf: file)).flatMap({ try? PropertyListDecoder().decode(SongSound.self, from: $0) }) { return kept }
+        guard let address = await fromApple()?.previewUrl.flatMap(URL.init(string:)), let clip = await Self.fetch(address) else { return nil }
+        let heard = FileManager.default.temporaryDirectory.appending(path: "Glance-\(UUID().uuidString).m4a")
+        defer { try? FileManager.default.removeItem(at: heard) }
+        guard (try? clip.write(to: heard)) != nil, let sound = await SongSound.heard(in: heard) else { return nil }
+        try? FileManager.default.createDirectory(at: Self.kept, withIntermediateDirectories: true)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        try? encoder.encode(sound).write(to: file)
+        return sound
+    }
+
+    /// The song as Apple's catalog has it, from its album, or, should the album have moved, searched
+    /// for.
+    private func fromApple() async -> Item? {
+        if let song = await Self.items(["id": String(albumID), "entity": "song"], endpoint: "lookup")?.first(where: isThisSong) { return song }
+        return await Self.items(["term": artist + " " + title, "entity": "song", "limit": "50"])?.first(where: isThisSong)
+    }
+
     private func fetchFromApple() async -> (image: NSImage, cover: Data, duration: Double)? {
-        var song = await Self.items(["id": String(albumID), "entity": "song"], endpoint: "lookup")?.first(where: isThisSong)
-        if song == nil {
-            song = await Self.items(["term": artist + " " + title, "entity": "song", "limit": "50"])?.first(where: isThisSong)
-        }
-        guard let song, let duration = song.trackTimeMillis, let small = song.artworkUrl100,
+        guard let song = await fromApple(), let duration = song.trackTimeMillis, let small = song.artworkUrl100,
             let address = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")),
             let cover = await Self.fetch(address), let image = NSImage(data: cover)
         else { return nil }
@@ -91,6 +112,7 @@ struct FeaturedSong {
         let collectionName: String?
         let artworkUrl100: String?
         let trackTimeMillis: Double?
+        let previewUrl: String?
     }
 
     /// The song itself, from its album rather than a single or a compilation.

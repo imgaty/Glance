@@ -27,6 +27,14 @@ enum PlayerRequest: Equatable {
     /// Music shows the song playing in its window, and comes to the front.
     case reveal
 
+    /// Something done for the user, rather than read by Glance itself.
+    var isClicked: Bool {
+        switch self {
+        case .options, .status, .state, .track: false
+        case .shuffle, .repeatMode, .favorite, .playPause, .next, .previous, .play, .seek, .reveal: true
+        }
+    }
+
     /// Whether the app has it: only Music has favorites, and shows its song.
     func suits(_ app: String) -> Bool {
         switch self {

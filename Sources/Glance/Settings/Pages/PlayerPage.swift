@@ -12,15 +12,15 @@ struct PlayerPage: View {
     @EnvironmentObject private var preview: SettingsPreview
     @AppStorage(Preferences.sameLook) private var sameLook = false
     @State private var screens = NSScreen.screens
-    @State private var customizing = false
     @AppStorage(Preferences.lyrics) private var lyrics = true
     @AppStorage(Preferences.musicHiddenApps) private var hiddenApps = ""
     @AppStorage(Preferences.musicSeenApps) private var seenApps = ""
     @AppStorage(Preferences.musicShowsNewApps) private var showsNewApps = true
     @AppStorage(Preferences.musicLayout) private var layout = PlayerLayout.top
     @AppStorage(Preferences.musicAccentTimeline) private var accentTimeline = false
-    @AppStorage(Preferences.musicAppBadge) private var appBadge = true
+    @AppStorage(Preferences.musicAppBadge) private var appBadge = false
     @AppStorage(Preferences.musicAnimatedArtwork) private var animatedArtwork = true
+    private var controls = ChosenControls()
 
     var body: some View {
         Form {
@@ -33,8 +33,8 @@ struct PlayerPage: View {
                     Text("Layout")
                         .padding(.top, 3)
                 } trailing: {
-                    ThumbnailPicker(selection: $layout, options: PlayerLayout.allCases.map { ($0, $0.title) }, columns: 2) { layout in
-                        NotchThumbnail(layout: layout, display: preview.display, live: true)
+                    ThumbnailPicker(selection: $layout, options: PlayerLayout.allCases.map { ($0, $0.title) }, columns: 2, shows: { .look(.layout($0)) }) { layout in
+                        NotchThumbnail(layout: layout, display: preview.display)
                     }
                 }
                 // Each display keeps its own background, as its own look, unless they share one.
@@ -42,27 +42,37 @@ struct PlayerPage: View {
                     Picker("Display", selection: $preview.display) {
                         ForEach(screens, id: \.notchID) { Text($0.localizedName).tag($0.notchID) }
                     }
+                    .showsInPreview(.look(.displays))
                 }
                 BackgroundPicker(display: preview.display, shared: sameLook, layout: layout)
                     .id(sameLook ? "shared" : preview.display)
-                CenteredRow {
-                    Text("Controls")
-                    Text("Choose the buttons beside the playback controls.")
-                } trailing: {
-                    Button("Customize Controls…") { customizing = true }
-                }
                 Toggle(isOn: $lyrics) {
                     Text("Lyrics")
                     Text("Click the waveform to see the words, lit line by line.")
                 }
+                .showsInPreview(.lyrics)
                 Toggle("Tint progress bar", isOn: $accentTimeline)
+                    .showsInPreview(.look(.tint))
+            }
+            Section {
+                ControlRows()
+            } header: {
+                SectionTitle(String(localized: "Controls"), ControlRows.hint)
+            } footer: {
+                HStack {
+                    Spacer()
+                    Button("Restore Defaults") { controls.restore() }
+                        .disabled(controls.areStandard)
+                }
             }
             Section {
                 Toggle(isOn: $animatedArtwork) {
                     Text("Animated cover")
                     Text("Plays the album cover's animated version, if it has one.")
                 }
+                .showsInPreview(.look(.animatedCover))
                 Toggle("Show app icon on cover", isOn: $appBadge)
+                    .showsInPreview(.look(.appIcon))
             }
             Section {
                 // Follows the stored list, so an app that has just played appears at once.
@@ -70,7 +80,7 @@ struct PlayerPage: View {
                     title: String(localized: "Show audio from"), detail: String(localized: "Turn an app off to keep it out of the notch."),
                     prompt: "Choose apps to show in the notch.",
                     apps: MusicApps.listed(seen: seenApps.split(separator: ",").map(String.init)),
-                    add: MusicApps.add, remove: MusicApps.forget, removable: MusicApps.removable
+                    add: MusicApps.add, remove: MusicApps.forget, removable: MusicApps.removable, shows: { $0.map(PreviewChoice.source) }
                 ) { app in
                     Toggle(
                         MusicApps.name(of: app),
@@ -85,12 +95,10 @@ struct PlayerPage: View {
                     Text("Show new apps")
                     Text("Apps that start playing are added turned on.")
                 }
+                .showsInPreview(.newApp)
             } header: {
                 SectionTitle(String(localized: "Apps"))
             }
-        }
-        .sheet(isPresented: $customizing) {
-            ControlsSheet(display: preview.display, top: preview.top)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             screens = NSScreen.screens
@@ -118,8 +126,8 @@ private struct BackgroundPicker: View {
             Text("Background")
                 .padding(.top, 3)
         } trailing: {
-            ThumbnailPicker(selection: $background, options: MusicBackground.allCases.map { ($0, $0.title) }, columns: 3) { background in
-                NotchThumbnail(layout: layout, display: display, background: background, live: true)
+            ThumbnailPicker(selection: $background, options: MusicBackground.allCases.map { ($0, $0.title) }, columns: 3, shows: { .look(.background($0)) }) { background in
+                NotchThumbnail(layout: layout, display: display, background: background)
             }
         }
     }

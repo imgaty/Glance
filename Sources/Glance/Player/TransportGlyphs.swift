@@ -2,9 +2,22 @@ import SwiftUI
 
 /// The play, pause and skip buttons' glyphs, moving as those in macOS's own Now Playing activity in
 /// the menu bar do. Their outlines, places and springs are read from its files, ForwardBackward.caar
-/// and PlayPauseStop.caar in NowPlayingUI, in those files' own units: `scale` turns them into points.
+/// and PlayPauseStop.caar in NowPlayingUI, in those files' own units: each outline's `scale` turns
+/// them into points.
 enum TransportGlyph {
-    static let scale: CGFloat = 0.272
+    /// Points to a file unit, measured on macOS's own buttons as it draws them: each file is fitted
+    /// into the box of a reference symbol at the row's text size, 30.arrow.trianglehead.clockwise at
+    /// 24 points for the arrows and stop.fill at 30 for play and pause, so the two differ a little.
+    static let arrowScale: CGFloat = 0.2895
+    static let playScale: CGFloat = 0.3005
+    /// Play, pause and the skips: white (the user, 2026-12-19), where macOS's own are white at 85%,
+    /// which read as light gray.
+    static let color = Color.white
+    /// How much of that white the buttons at either end show, whichever they are, the DJ's and AirPods'
+    /// too: all the one gray, as the iPhone's island draws them beside its white play and skips (the
+    /// user, 2026-12-22; 128 of 255 on its black, in their picture of it). Each is in two tones of it
+    /// (see `ControlTones`).
+    static let sideStrength = 128.0 / 255
 
     /// Slides and swells, a little past its end and back.
     static let lively = spring(2, 300, 30)
@@ -21,10 +34,13 @@ enum TransportGlyph {
 /// One of the glyphs' outlines, in its file's units.
 struct TransportOutline: Shape {
     let size: CGSize
+    /// Points to a file unit.
+    let scale: CGFloat
     private let outline: Path
 
-    private init(_ width: CGFloat, _ height: CGFloat, _ draw: (inout Path) -> Void) {
+    private init(_ width: CGFloat, _ height: CGFloat, scale: CGFloat, _ draw: (inout Path) -> Void) {
         size = CGSize(width: width, height: height)
+        self.scale = scale
         outline = Path(draw)
     }
 
@@ -36,12 +52,12 @@ struct TransportOutline: Shape {
             CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / size.width, y: rect.height / size.height))
     }
 
-    /// At the size it's shown.
+    /// At the size it's shown, in the row's color.
     var glyph: some View {
-        fill(.white).frame(width: size.width * TransportGlyph.scale, height: size.height * TransportGlyph.scale)
+        fill(.foreground).frame(width: size.width * scale, height: size.height * scale)
     }
 
-    static let arrow = TransportOutline(47.9, 55.04) { path in
+    static let arrow = TransportOutline(47.9, 55.04, scale: TransportGlyph.arrowScale) { path in
         path.move(to: CGPoint(x: 0, y: 49.05))
         path.addCurve(to: CGPoint(x: 5, y: 55.04), control1: CGPoint(x: 0, y: 52.94), control2: CGPoint(x: 2.29, y: 55.04))
         path.addCurve(to: CGPoint(x: 8.99, y: 53.74), control1: CGPoint(x: 6.42, y: 55.04), control2: CGPoint(x: 7.57, y: 54.58))
@@ -54,7 +70,7 @@ struct TransportOutline: Shape {
         path.closeSubpath()
     }
 
-    static let play = TransportOutline(79.86, 89.19) { path in
+    static let play = TransportOutline(79.86, 89.19, scale: TransportGlyph.playScale) { path in
         path.move(to: CGPoint(x: 73.19, y: 53.32))
         path.addLine(to: CGPoint(x: 15.18, y: 86.97))
         path.addCurve(to: CGPoint(x: 8.22, y: 89.19), control1: CGPoint(x: 12.47, y: 88.51), control2: CGPoint(x: 10.44, y: 89.19))
@@ -68,7 +84,7 @@ struct TransportOutline: Shape {
         path.closeSubpath()
     }
 
-    static let pause = TransportOutline(67.92, 90.68) { path in
+    static let pause = TransportOutline(67.92, 90.68, scale: TransportGlyph.playScale) { path in
         for x in [0, 40.42] as [CGFloat] {
             path.move(to: CGPoint(x: x, y: 7.46))
             path.addLine(to: CGPoint(x: x, y: 83.28))
@@ -102,7 +118,7 @@ struct PlayPauseSymbol: View {
 
     private func glyph(_ outline: TransportOutline, offset: CGFloat, shown: Bool, light: Animation) -> some View {
         outline.glyph
-            .offset(x: offset * TransportGlyph.scale)
+            .offset(x: offset * outline.scale)
             .animation(reduceMotion ? nil : shown ? TransportGlyph.lively : TransportGlyph.quick) { $0.scaleEffect(shown ? 1 : 0) }
             .animation(reduceMotion ? nil : shown ? light : TransportGlyph.quick) { $0.opacity(shown ? 1 : 0) }
     }
@@ -121,10 +137,10 @@ struct SkipSymbol: View {
             ForEach(0..<SkipArrow.count, id: \.self) { index in
                 let arrow = SkipArrow(index: index, skips: skips)
                 TransportOutline.arrow.glyph
-                    .offset(x: SkipArrow.inset * TransportGlyph.scale)
+                    .offset(x: SkipArrow.inset * TransportOutline.arrow.scale)
                     .animation(reduceMotion ? nil : arrow.growing) { $0.scaleEffect(arrow.shown ? 1 : 0) }
                     .animation(reduceMotion ? nil : arrow.fading) { $0.opacity(arrow.shown ? 1 : 0) }
-                    .animation(reduceMotion ? nil : TransportGlyph.lively) { $0.modifier(Slide(x: arrow.x * TransportGlyph.scale)) }
+                    .animation(reduceMotion ? nil : TransportGlyph.lively) { $0.modifier(Slide(x: arrow.x * TransportOutline.arrow.scale)) }
             }
         }
         .scaleEffect(x: forward ? 1 : -1)

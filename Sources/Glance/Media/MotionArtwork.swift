@@ -20,6 +20,18 @@ struct MotionAlbum: Equatable {
     var keys: [String] { [id.map { "\u{1F}\($0)" }, artist.isEmpty || album.isEmpty ? nil : name].compactMap { $0 } }
 }
 
+extension NowPlaying {
+    /// The album whose cover may move for the song playing. A cover of the user's own has no moving one:
+    /// Apple's would be of another picture.
+    var motionAlbum: MotionAlbum {
+        guard !hasOwnCover else { return MotionAlbum() }
+        return MotionAlbum(artist: catalogSong.artist, album: catalogSong.album, id: motionAlbumID)
+    }
+
+    /// A picture's song is known by its album's number too.
+    var motionAlbumID: Int? { albumID ?? (isDemo ? FeaturedSong.playlist.first { $0.title == title }?.albumID : nil) }
+}
+
 /// Apple Music's moving album covers. Apple only publishes them on Apple Music, so the album's
 /// Apple Music page is read for the cover's video, which streams like any web video. Music says
 /// which album is playing; for other apps the song is looked up in the iTunes catalog by its

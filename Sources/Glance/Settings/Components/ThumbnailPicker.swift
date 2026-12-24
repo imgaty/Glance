@@ -37,15 +37,35 @@ struct CenteredRow<Label: View, Trailing: View>: View {
 }
 
 /// Groups as Settings' grouped forms draw them, measured from them: how round their corners are, how
-/// tall a row is, and how far in its name starts. The welcome tour's groups, the preview above
-/// Settings' pages and the controls sheet's picture are all made to them.
+/// tall a row is, and how far in its name starts. The preview above Settings' pages is made to them.
 enum GroupMetrics {
     static let radius: CGFloat = 10
     static let rowHeight: CGFloat = 36
     static let inset: CGFloat = 10
 }
 
+/// A picture's outline, which keeps a light one from running into a light page. On a dark page it
+/// has none: over the black along the top of the screen in it, a light line showed above the notch.
+private struct PictureEdge: ViewModifier {
+    let radius: CGFloat
+    let width: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if colorScheme == .light {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(.black.opacity(0.12), lineWidth: width)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
 extension View {
+    /// The outline of a picture of the screen, rounded by `radius` (see `PictureEdge`).
+    func pictureEdge(radius: CGFloat, width: CGFloat = 1) -> some View { modifier(PictureEdge(radius: radius, width: width)) }
+
     /// A round control, as the notch draws its own: just its symbol, at the size given, with a
     /// circle behind it only while the pointer is over it.
     func hoverCircle(_ hovering: Bool, diameter: CGFloat) -> some View {
@@ -67,12 +87,17 @@ struct ThumbnailPicker<Value: Hashable, Thumbnail: View>: View {
     /// Four across a row fill it; fewer sit beside the row's name. More choices than columns go on
     /// in rows under the first.
     var columns = 4
-    /// The pictures' width, when not Settings' own: a narrower window fits four across with less.
-    var column = Self.column
+    /// What the large picture shows while the pointer is on one.
+    var shows: (Value) -> PreviewChoice? = { _ in nil }
     @ViewBuilder let thumbnail: (Value) -> Thumbnail
 
     /// A quarter of a row's width, less the gaps.
-    static var column: CGFloat { 102 }
+    private static var column: CGFloat { 102 }
+    /// Inside its ring, the large pictures' shape (see `NotchPreview.size`).
+    private static var picture: CGSize {
+        let width = column - 6
+        return CGSize(width: width, height: (width * NotchPreview.size.height / NotchPreview.size.width).rounded())
+    }
 
     var body: some View {
         let rows = stride(from: 0, to: options.count, by: max(columns, 1)).map { Array(options[$0..<min($0 + columns, options.count)]) }
@@ -81,12 +106,12 @@ struct ThumbnailPicker<Value: Hashable, Thumbnail: View>: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(rows[row], id: \.value) { option in
                         choice(option.value, option.title)
-                            .frame(width: column)
+                            .frame(width: Self.column)
                     }
                 }
             }
         }
-        .frame(width: column * CGFloat(columns) + 12 * CGFloat(columns - 1), alignment: .leading)
+        .frame(width: Self.column * CGFloat(columns) + 12 * CGFloat(columns - 1), alignment: .leading)
     }
 
     private func choice(_ value: Value, _ title: String) -> some View {
@@ -95,13 +120,12 @@ struct ThumbnailPicker<Value: Hashable, Thumbnail: View>: View {
             selection = value
         } label: {
             VStack(spacing: 6) {
+                // Given its size, rather than fitted into what its name leaves it, which made the
+                // ones with names on two lines smaller than the rest.
                 thumbnail(value)
-                    .aspectRatio(1.6, contentMode: .fit)
+                    .frame(width: Self.picture.width, height: Self.picture.height)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(.primary.opacity(0.15), lineWidth: 0.5)
-                    }
+                    .pictureEdge(radius: 7, width: 0.5)
                     .padding(3)
                     .overlay {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -119,6 +143,7 @@ struct ThumbnailPicker<Value: Hashable, Thumbnail: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .modifier(PreviewHover(choice: shows(value)))
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

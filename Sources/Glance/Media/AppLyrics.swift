@@ -111,8 +111,27 @@ enum MusicLyrics {
         return nil
     }
 
+    /// The words of a picture's song, from what Music fetched when it last played here. Music lets go
+    /// of it within hours, so it's kept in `kept`, on this Mac only, for the next time.
+    nonisolated static func pictured(title: String, artist: String, duration: Double, keptIn kept: URL, in folder: URL = cache) -> LyricsStore.Content? {
+        let file = kept.appending(path: "\(artist) - \(title).lyrics".replacingOccurrences(of: "/", with: ":"))
+        func timed(_ body: Data) -> LyricsStore.Content? {
+            let found = content(ofReply: body, key: "", songID: nil, title: title, artist: artist, duration: duration)
+            if case .timed = found { return found }
+            return nil
+        }
+        for reply in replies(containing: "", limit: 40, in: folder) {
+            guard let found = timed(reply.body) else { continue }
+            try? FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+            try? reply.body.write(to: file)
+            return found
+        }
+        return (try? Data(contentsOf: file)).flatMap(timed)
+    }
+
     /// The catalog replies Music keeps whose request mentions lyrics and `needle`, newest first.
     nonisolated static func replies(containing needle: String, limit: Int, in folder: URL) -> [(key: String, body: Data)] {
+        guard folder != cache || MusicLibraryAccess.isAllowed else { return [] }
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
         // Read only, and alongside Music, which writes to it as it plays.

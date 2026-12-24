@@ -14,7 +14,6 @@ import SwiftUI
 struct ActivitiesPage: View {
     @AppStorage(Preferences.liveActivityPlace) private var place = LiveActivityPlace.notch
     @EnvironmentObject private var preview: SettingsPreview
-    private let hasBattery = BatteryWatch.hasBattery
 
     /// Each kind's switch, and what the Settings picture shows of it.
     static let previews: [(key: String, shows: PreviewActivity?)] = [
@@ -40,12 +39,13 @@ struct ActivitiesPage: View {
         var shows: [PreviewActivity] { keys.compactMap { key in ActivitiesPage.previews.first { $0.key == key }?.shows } }
     }
 
-    var kinds: [Kind] {
+    /// Every kind this Mac can have, in the order they're listed.
+    static var kinds: [Kind] {
         var kinds = [
             Kind(name: "Now Playing", symbol: "play.fill", color: .pink, keys: [Preferences.liveActivity, Preferences.musicTrackPop]),
             Kind(name: "Calls", symbol: "phone.fill", color: .green, keys: [Preferences.activityCalls]),
         ]
-        if hasBattery {
+        if BatteryWatch.hasBattery {
             kinds.append(Kind(name: "Battery", symbol: "battery.100percent", color: .green, keys: [Preferences.activityCharging, Preferences.activityLowBattery]))
         }
         kinds += [
@@ -78,7 +78,7 @@ struct ActivitiesPage: View {
             // settings plays the gesture of the row under the pointer.
             if place == .custom {
                 Section {
-                    ForEach(kinds) { kind in
+                    ForEach(Self.kinds) { kind in
                         KindPlace(kind: kind)
                             .showsInPreview(.activities(kind.shows))
                     }

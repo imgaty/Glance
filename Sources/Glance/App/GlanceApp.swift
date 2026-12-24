@@ -42,10 +42,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBar: StatusBarController?
     private var settingsWatch: [NSKeyValueObservation] = []
     private let trayService = TrayService()
+    private var install: InstallWindowController?
+    private var hasStarted = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         quitOnSignals()
         watchMainThread()
+        guard let installer = Installer.needed() else { return start() }
+        Task {
+            // Installed already, and the downloaded copy opened again: the installed one it is.
+            if installer.isThere, (try? await installer.open()) != nil { return NSApp.terminate(nil) }
+            guard !UserDefaults.standard.bool(forKey: Installer.declinedKey) else { return start() }
+            await Installer.quitOthers()
+            let install = InstallWindowController(installer) { [self] in
+                self.install = nil
+                start()
+            }
+            self.install = install
+            // Command-Q, and nothing else yet.
+            let quit = NSMenuItem(), menu = NSMenu()
+            quit.submenu = NSMenu()
+            quit.submenu?.addItem(withTitle: String(localized: "Quit Glance"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            menu.addItem(quit)
+            NSApp.mainMenu = menu
+            install.show()
+        }
+    }
+
+    private func start() {
+        hasStarted = true
         Relaunch.launched()
         // Before anything reads a setting.
         Preferences.migrateSettings()
@@ -57,7 +82,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Permissions.shared.start()
         let statusBar = StatusBarController()
         statusBar.onOpenSettings = { [settings] in settings.show() }
+        ScreenSharingWatch.shared.openSettings = { [settings] in settings.show() }
         settings.nowPlaying = nowPlaying
+        // The welcome tour, on first launch, until it's been closed once.
+        // ./build.sh --run (and Rebuild) asks for it with --onboarding, so each new build shows it.
+        // It brings the main display's notch in itself, so that one doesn't come before it.
+        let welcomes = !UserDefaults.standard.bool(forKey: Preferences.onboardingDone) || CommandLine.arguments.contains("--onboarding")
+        if welcomes { notches.beginTour() }
         notches.start()
         MenuBarLiveActivities.shared.active = { [notches] in notches.showsLiveActivities }
         Tray.shared.start()
@@ -75,11 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Shortcuts.shared.register()
         self.statusBar = statusBar
         watchSettings()
-        // The welcome tour, on first launch, until its window has been closed once.
-        // ./build.sh --run (and Rebuild) asks for it with --onboarding, so each new build shows it.
-        if !UserDefaults.standard.bool(forKey: Preferences.onboardingDone) || CommandLine.arguments.contains("--onboarding") {
-            onboarding.show()
-        }
+        if welcomes { onboarding.show(at: notches) }
     }
 
     /// However Glance is quit (its menus, Command-Q, Activity Monitor's Quit, a script, logging out,
@@ -87,6 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// once it has, and once macOS's own Live Activities it hid are back on, with the System
     /// Settings that took gone too.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Quit before it was installed, there's nothing to put back.
+        guard hasStarted else { return .terminateNow }
         MusicRecognitionActivity.shared.dismiss()
         AlarmActivity.shared.stop()
         guard !closingAway else { return .terminateNow }
@@ -299,6 +328,7 @@ enum Preferences {
         1: [musicBackground: MusicBackground.tint.rawValue],
         2: [musicAccentTimeline: true, musicAppBadge: false],
         3: [openTrigger: OpenTrigger.both.rawValue],
+        4: [glassDarkness: 0.0, musicAppBadge: true],
     ]
     /// The last change of first values this install has been through, so each is done once.
     static let defaultsVersion = "defaultsVersion"
@@ -320,8 +350,10 @@ enum Preferences {
         let latest = earlierDefaults.keys.max() ?? 0
         guard done < latest else { return }
         if stored[onboardingDone] != nil || stored.keys.contains(where: { $0.hasPrefix(glassDarkness + ":") }) {
-            for (version, values) in earlierDefaults where version > done {
-                for (key, value) in values where stored[key] == nil { defaults.set(value, forKey: key) }
+            // The earliest change says what they had, for a setting changed more than once.
+            var kept: Set<String> = []
+            for (_, values) in earlierDefaults.filter({ $0.key > done }).sorted(by: { $0.key < $1.key }) {
+                for (key, value) in values where stored[key] == nil && kept.insert(key).inserted { defaults.set(value, forKey: key) }
             }
         } else if done == 0 {
             for (key, value) in mac().firstValues where stored[key] == nil { defaults.set(value, forKey: key) }
@@ -358,7 +390,8 @@ enum Preferences {
             musicBackground: MusicBackground.none.rawValue,
             musicAnimatedArtwork: true,
             musicShowsNewApps: true,
-            musicAppBadge: true,
+            musicAppBadge: false,
+            glassDarkness: firstDarkness,
             musicAccentTimeline: false,
             musicTrackPop: true,
             notchEnabled: true,
@@ -407,6 +440,8 @@ enum Preferences {
     static let notchHiddenDisplays = "notchHiddenDisplays"
     /// The open notch from completely clear glass (0) to solid black (1).
     static let glassDarkness = "glassDarkness"
+    /// Solid black until it's changed (the user, 2026-12-22).
+    static let firstDarkness = 1.0
     /// How much the glass blurs what's behind it, from none (0) to fully (1).
     static let glassBlur = "glassBlur"
     /// Whether the notch fades from black to glass, as Spotlight's search field does, in place of
@@ -565,7 +600,7 @@ extension NSScreen {
 
 /// Owns one notch per display and feeds them pointer events.
 @MainActor
-final class NotchManager {
+final class NotchManager: TourNotches {
     private let nowPlaying: NowPlaying
 
     init(nowPlaying: NowPlaying) {
@@ -658,10 +693,11 @@ final class NotchManager {
 
     /// Retains the windows and their state when a display's settings change. Only a
     /// newly enabled, resized, or reconnected display needs a new controller.
-    func reload(switching: Bool = false) {
+    func reload(switching: Bool = false, landing: Bool = false) {
         let defaults = UserDefaults.standard
         let previous = controllers
-        guard defaults.bool(forKey: Preferences.notchEnabled) else {
+        let enabled = defaults.bool(forKey: Preferences.notchEnabled)
+        guard enabled || touring != nil else {
             previous.forEach { $0.tearDown(collapsing: switching) }
             controllers = []
             place([])
@@ -670,15 +706,21 @@ final class NotchManager {
         Preferences.migrateExternalDisplays(NSScreen.screens.filter { !$0.isBuiltIn }.map(\.notchID), defaults: defaults)
         let hidden = Set((defaults.string(forKey: Preferences.notchHiddenDisplays) ?? "").split(separator: ",").map(String.init))
         let screens = NSScreen.screens
-        let wanted = screens.filter { $0.isBuiltIn || !hidden.contains($0.notchID) }
+        // The tour's is on the main display, whatever is set for it.
+        let tourDisplay = touring == nil ? nil : screens.first?.notchID
+        let wanted = screens.filter { $0.notchID == tourDisplay || enabled && ($0.isBuiltIn || !hidden.contains($0.notchID)) }
         // Before any new notch is made, so each starts with only what's its own.
         place(wanted.map(\.notchID))
         controllers = wanted.compactMap { screen in
             Preferences.seed(screen.notchID)
             let configuration = NotchController.configuration(on: screen)
-            if let retained = previous.first(where: { $0.displayConfiguration == configuration }) { return retained }
-            guard let controller = NotchController(screen: screen, onExternal: true, nowPlaying: nowPlaying) else { return nil }
-            controller.show(expanding: switching)
+            let tours = screen.notchID == tourDisplay
+            if tours, touring == .coming { return nil }
+            if let retained = previous.first(where: { $0.displayConfiguration == configuration && $0.touring == tours }) { return retained }
+            guard let controller = NotchController(screen: screen, onExternal: true, nowPlaying: tours ? tourSong ?? nowPlaying : nowPlaying, touring: tours)
+            else { return nil }
+            tours || landing ? controller.land() : controller.show(expanding: switching)
+            if tours { tourLanded?(controller) }
             return controller
         }
         for old in previous where !controllers.contains(where: { $0 === old }) { old.tearDown(collapsing: switching) }
@@ -686,6 +728,40 @@ final class NotchManager {
         updateFullScreen()
         updateLock()
         pointerMoved()
+    }
+
+    // MARK: The welcome tour
+
+    /// While the welcome tour is open, the main display's notch is the tour's: none until its card has gone
+    /// up there, then one with a song of its own, so that nothing it teaches changes what the Mac plays.
+    private enum Touring { case coming, there }
+    private var touring: Touring?
+    private var tourSong: NowPlaying?
+    /// The tour's notch: another one, should the display change under it.
+    var tour: NotchController? { controllers.first(where: \.touring) }
+    var tourLanded: ((NotchController) -> Void)?
+
+    /// The main display's notch goes, or doesn't come yet as Glance opens.
+    func beginTour() {
+        guard touring != .coming else { return }
+        touring = .coming
+        tourSong = nil
+        if !madeFor.isEmpty { reload(switching: true) }
+    }
+
+    /// The tour's own is there, where its card has just gone up to.
+    func landTour(playing song: NowPlaying) {
+        touring = .there
+        tourSong = song
+        reload()
+    }
+
+    /// The main display's own is back in its place.
+    func endTour() {
+        guard touring != nil else { return }
+        touring = nil
+        tourSong = nil
+        reload(landing: true)
     }
 
     /// The displays with a notch, for what shows on only one of them (see `ActivityDisplay`).
@@ -750,7 +826,8 @@ final class NotchManager {
         let covered = Self.fullScreenDisplays()
         var sliding: [String] = []
         for controller in controllers {
-            let hides = controller.hidesInFullScreen && covered.contains(controller.screenFrame)
+            // The tour is over a full-screen app too, its notch with it.
+            let hides = !controller.touring && controller.hidesInFullScreen && covered.contains(controller.screenFrame)
             guard hides != controller.fullScreen else { continue }
             if !late, NotchSpace.isSwitching(controller.screenID) {
                 // Hidden at once, unseen in the slide: waited for, the notch showed over the app as
@@ -764,6 +841,8 @@ final class NotchManager {
             }
             controller.fullScreen = hides
         }
+        let inSight = controllers.contains { !$0.fullScreen }
+        LevelWatch.inSight.withLock { $0 = inSight }
         guard !sliding.isEmpty, slideWait == nil else { return }
         // Checked every frame, on the run loop: a block on the main queue can be held up while the
         // slide runs. A slide takes about half a second; past a second and a half, it's let go.
@@ -809,7 +888,7 @@ final class NotchManager {
         .map(\.frame)
     }
 
-    private func pointerMoved(_ move: TimeInterval? = nil) {
+    func pointerMoved(_ move: TimeInterval? = nil) {
         let location = NSEvent.mouseLocation
         // However the drag ended, it has once the button is up.
         if dragging, NSEvent.pressedMouseButtons & 1 == 0 { dragging = false }

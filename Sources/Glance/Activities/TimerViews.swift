@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// The Timer as the iPhone draws it in the Dynamic Island, measured from it, by the island's
@@ -14,12 +15,20 @@ import SwiftUI
 /// beside buttons to start it again and to stop it. The opened and the done ones are as tall as the
 /// iPhone's, more than twice the notch.
 enum TimerLayout {
-    // Beside the camera.
+    // Beside the camera, to the numbers in Clock's own files (ClockAngel's timer-compact-left.ca and
+    // stopwatch-compact-asset.ca, macOS 27.3), 22 points across in the island's 36.67.
     static let ring: CGFloat = 0.573
     static let ringLine: CGFloat = 0.064
-    /// The hand, from and to how far out from the ring's middle.
-    static let handFrom: CGFloat = 0.06
-    static let handTo: CGFloat = 0.21
+    /// The hand, a little wider than the ring's line, from and to how far out from its middle; the
+    /// stopwatch's starts nearer the middle.
+    static let handFrom: CGFloat = 0.0457
+    static let stopwatchHandFrom: CGFloat = 0.0194
+    static let handTo: CGFloat = 0.1888
+    static let hand: CGFloat = 0.0684
+    /// How far out the stopwatch's crown and button end, from under the ring's line.
+    static let crownTo: CGFloat = 0.3515
+    /// How round their ends are, by their width.
+    static let handCorner: CGFloat = 0.484
     // Opened, and done.
     static let tall: CGFloat = 2.4
     static let buttonGap: CGFloat = 0.23
@@ -97,17 +106,30 @@ struct TimerRing: View {
                     .trim(from: 0, to: left)
                     .stroke(TimerLayout.ink, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Capsule()
-                    .fill(TimerLayout.ink)
-                    .frame(width: line, height: height * (TimerLayout.handTo - TimerLayout.handFrom))
-                    .offset(y: -height * (TimerLayout.handFrom + TimerLayout.handTo) / 2)
+                ClockHand(height: height)
                     .rotationEffect(.degrees(left * 360))
             }
             .padding(line / 2)
             .animation(motionReduced ? nil : .linear(duration: 0.5), value: left)
         }
         .frame(width: height * TimerLayout.ring, height: height * TimerLayout.ring)
+        // A clock goes the same way round whichever way the words read.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
+    }
+}
+
+/// The timer's hand or the stopwatch's, straight up from the middle of its ring.
+private struct ClockHand: View {
+    let height: CGFloat
+    var from = TimerLayout.handFrom
+
+    var body: some View {
+        let width = height * TimerLayout.hand
+        RoundedRectangle(cornerRadius: width * TimerLayout.handCorner, style: .continuous)
+            .fill(TimerLayout.ink)
+            .frame(width: width, height: height * (TimerLayout.handTo - from))
+            .offset(y: -height * (from + TimerLayout.handTo) / 2)
     }
 }
 
@@ -153,26 +175,24 @@ struct StopwatchMark: View {
     var body: some View {
         let line = height * TimerLayout.ringLine
         let side = height * TimerLayout.ring
-        // The crown and its button stand out past the ring by as much as the ring is thick.
-        let stem = height * TimerLayout.ringLine * 2
+        // The crown and its button, from under the ring's line to past it, round only at that end.
+        let stem = height * TimerLayout.crownTo - side / 2 + line * 0.8, width = height * TimerLayout.hand
+        let round = width * TimerLayout.handCorner
         Beating(every: 1.0 / 30, paused: motionReduced || !watch.isRunning) { now in
             let second = watch.elapsed(at: now).truncatingRemainder(dividingBy: 60)
             ZStack {
                 ZStack {
                     Circle().stroke(TimerLayout.ink, lineWidth: line).padding(line / 2)
                     ForEach([0.0, 45], id: \.self) { degrees in
-                        Capsule()
+                        UnevenRoundedRectangle(topLeadingRadius: round, topTrailingRadius: round, style: .continuous)
                             .fill(TimerLayout.ink)
-                            .frame(width: line, height: stem)
-                            .offset(y: -(side + stem) / 2 + line / 2)
+                            .frame(width: width, height: stem)
+                            .offset(y: -height * TimerLayout.crownTo + stem / 2)
                             .rotationEffect(.degrees(degrees))
                     }
                 }
                 .opacity(watch.isRunning ? 1 : 0.460716)
-                Capsule()
-                    .fill(TimerLayout.ink)
-                    .frame(width: line, height: height * (TimerLayout.handTo - TimerLayout.handFrom))
-                    .offset(y: -height * (TimerLayout.handFrom + TimerLayout.handTo) / 2)
+                ClockHand(height: height, from: TimerLayout.stopwatchHandFrom)
                     .rotationEffect(.degrees(second / 60 * 360))
                     .opacity(watch.isRunning ? 1 : 0)
                 pausedMark(side: side)
@@ -181,7 +201,8 @@ struct StopwatchMark: View {
             .frame(width: side, height: side)
         }
         // Its crown stands out at the top alone: lowered by half of that, all of it is centered.
-        .offset(y: (stem - line / 2) / 2)
+        .offset(y: (height * TimerLayout.crownTo - side / 2) / 2)
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 
@@ -620,6 +641,42 @@ enum AlertButton: Hashable {
     case accept, decline
     /// A ringing alarm's.
     case snooze, alarmStop
+
+    /// Its name, said to VoiceOver as the keyboard reaches it.
+    @MainActor var spoken: String {
+        switch self {
+        case .again: String(localized: "Repeat")
+        case .stop, .alarmStop: String(localized: "Stop")
+        case .lowPower: LowPowerMode.shared.isOn ? String(localized: "Turn off Low Power Mode") : String(localized: "Turn on Low Power Mode")
+        case .accept: String(localized: "Accept")
+        case .decline: String(localized: "Decline")
+        case .snooze: String(localized: "Snooze")
+        }
+    }
+
+    /// What a key does with the ring on an announcement's buttons.
+    enum KeyOutcome: Equatable {
+        case moved(AlertButton), pressed, left
+        /// The key has no use here: the alert sound.
+        case none
+    }
+
+    /// `buttons` as they stand, from left to right. Tab goes on as the language reads, and round from
+    /// one end to the other; the arrows go the way they point, and stop there.
+    static func typed(key: Int, shift: Bool, on focus: AlertButton, among buttons: [AlertButton], rightToLeft: Bool) -> KeyOutcome {
+        guard let index = buttons.firstIndex(of: focus) else { return key == kVK_Escape ? .left : .none }
+        switch key {
+        case kVK_Escape: return .left
+        case kVK_Space, kVK_Return, kVK_ANSI_KeypadEnter: return .pressed
+        case kVK_Tab:
+            let step = shift != rightToLeft ? buttons.count - 1 : 1
+            return .moved(buttons[(index + step) % buttons.count])
+        case kVK_LeftArrow, kVK_RightArrow:
+            let next = index + (key == kVK_LeftArrow ? -1 : 1)
+            return buttons.indices.contains(next) ? .moved(buttons[next]) : .none
+        default: return .none
+        }
+    }
 }
 
 /// A drawn alert button follows the same drag-out cancellation as a native button, and a new
@@ -651,6 +708,9 @@ private struct PressedAlertButtonKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    /// An announcement's button the keyboard is on.
+    @Entry var focusedAlertButton: AlertButton? = nil
+
     var pressedAlertButton: AlertButton? {
         get { self[PressedAlertButtonKey.self] }
         set { self[PressedAlertButtonKey.self] = newValue }
@@ -660,6 +720,7 @@ extension EnvironmentValues {
 private struct AlertButtonFeedback: ViewModifier {
     let button: AlertButton
     @Environment(\.pressedAlertButton) private var pressed
+    @Environment(\.focusedAlertButton) private var focused
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -667,6 +728,15 @@ private struct AlertButtonFeedback: ViewModifier {
         let down = enabled && pressed == button
         content
             .overlay(Capsule().fill(.white.opacity(down ? 0.1 : 0)))
+            // As around the open notch's controls (see `keyRing`).
+            .overlay {
+                if enabled, focused == button {
+                    Capsule()
+                        .strokeBorder(.white, lineWidth: 2)
+                        .padding(-4)
+                        .accessibilityHidden(true)
+                }
+            }
             .scaleEffect(down && !reduceMotion ? 0.94 : 1)
             .animation(.easeOut(duration: 0.1), value: down)
     }

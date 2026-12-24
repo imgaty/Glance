@@ -205,7 +205,8 @@ struct PreferencesTests {
         #expect(registered[Preferences.musicBackground] as? String == MusicBackground.none.rawValue)
         #expect(registered[Preferences.musicAnimatedArtwork] as? Bool == true)
         #expect(registered[Preferences.musicShowsNewApps] as? Bool == true)
-        #expect(registered[Preferences.musicAppBadge] as? Bool == true)
+        #expect(registered[Preferences.musicAppBadge] as? Bool == false)
+        #expect(registered[Preferences.glassDarkness] as? Double == 1)
         #expect(registered[Preferences.musicAccentTimeline] as? Bool == false)
         #expect(registered[Preferences.musicTrackPop] as? Bool == true)
         #expect(registered[Preferences.notchEnabled] as? Bool == true)
@@ -234,7 +235,7 @@ struct PreferencesTests {
         defer { defaults.removePersistentDomain(forName: name) }
 
         // Had it before, and never set these.
-        let earlier = Preferences.earlierDefaults.values.reduce(into: [String: Any]()) { $0.merge($1) { first, _ in first } }
+        let earlier = Preferences.earlierDefaults.sorted { $0.key < $1.key }.map(\.value).reduce(into: [String: Any]()) { $0.merge($1) { first, _ in first } }
         defaults.set(true, forKey: Preferences.onboardingDone)
         Preferences.keepEarlierDefaults(defaults, domain: name)
         for (key, value) in earlier {
@@ -268,6 +269,14 @@ struct PreferencesTests {
         #expect(stored(Preferences.musicBackground) == nil)
         #expect(stored(Preferences.musicAccentTimeline) == true as NSNumber)
         #expect(stored(Preferences.musicAppBadge) == false as NSNumber)
+
+        // From the last version, whose notch was glass with the app's icon on the cover: both stay.
+        defaults.removePersistentDomain(forName: name)
+        defaults.set(true, forKey: Preferences.onboardingDone)
+        defaults.set(3, forKey: Preferences.defaultsVersion)
+        Preferences.keepEarlierDefaults(defaults, domain: name)
+        #expect(stored(Preferences.glassDarkness) == 0 as NSNumber)
+        #expect(stored(Preferences.musicAppBadge) == true as NSNumber)
     }
 
     @Test("A new install starts haptic feedback and the animated cover as the Mac has its own, once, never over a value already there")

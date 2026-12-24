@@ -109,7 +109,7 @@ final class RecordingLevels: ObservableObject {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             listen()
-        case .notDetermined:
+        case .notDetermined where !OnboardingWindowController.isOpen:
             Task { [weak self] in
                 guard await AVCaptureDevice.requestAccess(for: .audio), self?.clock != nil else { return }
                 self?.listen()
@@ -984,7 +984,9 @@ final class ScreenRecordingWatch: ObservableObject {
     /// The recording, if macOS has saved it where it saves them: a movie made in that time. Found
     /// at once, where Spotlight can take seconds to say.
     nonisolated static func savedRecording(recorded: ClosedRange<Date>) -> URL? {
+        // On the Desktop, too, where macOS puts it when the folder chosen can't be used.
         newestMovie(in: saveFolder, recorded: recorded)
+            ?? newestMovie(in: URL.homeDirectory.appending(path: "Desktop", directoryHint: .isDirectory), recorded: recorded)
     }
 
     /// The newest movie in a folder made in that time.

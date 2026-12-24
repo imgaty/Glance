@@ -7,6 +7,7 @@
 
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The sidebar of pages with its search field, and the page chosen, with back and forward.
 struct SettingsView: View {
@@ -56,7 +57,7 @@ struct SettingsView: View {
                 // Kept on the pages without it, folded away, so it's never built again on the way
                 // back, and carries on where it was.
                 PreviewPanel(pane: shown.pane)
-                    .frame(height: shown.showsPreview ? 220 : 0, alignment: .top)
+                    .frame(height: shown.showsPreview ? NotchPreview.size.height + 20 : 0, alignment: .top)
                     .clipped()
                     .opacity(shown.showsPreview ? 1 : 0)
                     .allowsHitTesting(shown.showsPreview)
@@ -608,7 +609,8 @@ private final class IconStyle: ObservableObject {
 /// One of System Settings' own icons, by the name of the page it's on there, drawn by macOS in the
 /// icon style chosen, for a row that opens a page, as General's rows have them.
 struct SystemSettingsIcon: View {
-    /// The extension's name in /System/Library/ExtensionKit/Extensions, without ".appex".
+    /// The extension's name in /System/Library/ExtensionKit/Extensions, without ".appex", or the type of
+    /// an icon that isn't a page's, `com.apple.graphic-icon.…`.
     let name: String
     var size: CGFloat = 24
     /// Should macOS not have it.
@@ -640,6 +642,11 @@ private enum SystemIcons {
 
     static func image(named name: String) -> NSImage? {
         if let image = named[name] { return image }
+        if name.hasPrefix("com.apple.graphic-icon."), let type = UTType(name) {
+            let image = NSWorkspace.shared.icon(for: type)
+            named[name] = image
+            return image
+        }
         let url = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions/\(name).appex")
         guard let bundle = existing(url) else { return nil }
         let image = NSWorkspace.shared.icon(forFile: bundle.path)
@@ -698,8 +705,12 @@ private enum SystemIcons {
 /// A symbol on a small square in the icon style chosen in Appearance settings, for when macOS
 /// can't draw a page's icon itself.
 struct SettingsIcon: View {
-    let symbol: String
+    var symbol = ""
+    /// A drawn glyph, in place of `symbol`.
+    var glyph: AnyShape? = nil
     let color: Color
+    /// The glyph's own color on it, white but for another app's look.
+    var ink = Color.white
     var size: CGFloat = 20
     /// A glyph that isn't a public symbol, such as AirDrop's, in place of `symbol`.
     var image: NSImage? = nil
@@ -717,10 +728,12 @@ struct SettingsIcon: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-        let glyph = Group {
+        let drawn = Group {
             if let image {
                 Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                     .frame(width: size * 0.58, height: size * 0.58)
+            } else if let glyph {
+                glyph.frame(width: size * 0.58, height: size * 0.58)
             } else {
                 Image(systemName: symbol).font(.system(size: size * 0.55, weight: .medium))
             }
@@ -729,14 +742,14 @@ struct SettingsIcon: View {
         Group {
             switch Style.current {
             case .regular:
-                glyph.foregroundStyle(.white).background(color.gradient, in: shape)
+                drawn.foregroundStyle(ink).background(color.gradient, in: shape)
             case .dark:
-                glyph.foregroundStyle(color.gradient).background(Color(white: 0.13), in: shape)
+                drawn.foregroundStyle(color.gradient).background(Color(white: 0.13), in: shape)
             case .clear:
                 // Measured from System Settings: the same flat gray in light and dark.
-                glyph.foregroundStyle(.white).background(Color(white: 0.557), in: shape)
+                drawn.foregroundStyle(.white).background(Color(white: 0.557), in: shape)
             case .tinted:
-                glyph.foregroundStyle(.white).background(Color.accentColor.gradient, in: shape)
+                drawn.foregroundStyle(.white).background(Color.accentColor.gradient, in: shape)
             }
         }
     }
@@ -745,11 +758,20 @@ struct SettingsIcon: View {
 /// A group's title, as close to the group above it as the page's margin, as in System Settings.
 struct SectionTitle: View {
     let title: String
+    /// What the group is for, under its title.
+    let detail: String?
 
-    init(_ title: String) { self.title = title }
+    init(_ title: String, _ detail: String? = nil) { (self.title, self.detail) = (title, detail) }
 
     var body: some View {
-        Text(title)
-            .padding(.top, -15)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.top, -15)
     }
 }

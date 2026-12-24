@@ -8,13 +8,16 @@
 import AppKit
 import os
 
-/// Holds back a press of the sound's or the brightness's keys until macOS's banner for it is covered
-/// (see `BannerCover`), a tenth of a second at most times, and only as no cover is up yet: macOS puts
-/// the banner on the screen 55 to 75 ms after it says so, and the cover's first picture takes about
-/// 95 ms when none was taken for a while, so 2 of 9 showed for a moment, 7 and 36 ms, on 2026-12-12.
-/// The press then goes on as it was: macOS still changes the level. Only the brightness's, with a
-/// monitor in focus that macOS can't change, goes no further: Glance changes that monitor's (see
+/// Hears the sound's and the brightness's keys ahead of macOS. What Glance can change itself goes no
+/// further, so macOS has no banner to show for it: the sound and the MacBook's own brightness (see
+/// `LevelChange`), and with a monitor in focus that macOS can't change, that monitor's (see
 /// `MonitorBrightness`).
+///
+/// Any other press, as of the keyboard's light, goes on as it was and macOS changes the level, but it's
+/// held back until macOS's banner for it is covered (see `BannerCover`), a tenth of a second at most
+/// times, and only as no cover is up yet: macOS puts the banner on the screen 55 to 75 ms after it says
+/// so, and the cover's first picture takes about 95 ms when none was taken for a while, so 2 of 9 showed
+/// for a moment, 7 and 36 ms, on 2026-12-12.
 ///
 /// A tap on the session's events, as `NotchSwipes` has, for these keys' kind of event only and on a
 /// thread of its own. It needs Accessibility, as the cover does.
@@ -30,9 +33,11 @@ final class LevelKeys: @unchecked Sendable {
     private var thread: Thread?
     private var tap: CFMachPort?
     private var loop: CFRunLoop?
-    /// The brightness's keys, up or down, taken from macOS as they were pressed, so that letting go of
-    /// one doesn't reach it either. On the tap's thread alone.
-    private var taken: Set<Bool> = []
+    /// Who changes the level of a key that goes no further.
+    private enum Taker { case mac, monitor(CGDirectDisplayID) }
+    /// The keys taken from macOS as they were pressed, so that nothing else of them reaches it, held or
+    /// let go. On the tap's thread alone.
+    private var taken: [LevelKey.Name: Taker] = [:]
 
     /// Taps once Accessibility is allowed; asked again as soon as it is (see `AccessibilityAccess`), and as
     /// the settings change. Taken away and allowed again, the old tap stays off: a new one takes its place.
@@ -76,11 +81,13 @@ final class LevelKeys: @unchecked Sendable {
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         // Turned off for being slow, or by the system: back on, unless Accessibility was taken away.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            // Letting go of a key wasn't heard.
+            LevelChange.shared.stop()
             if let tap = lock.withLock({ tap }), AXIsProcessTrusted() { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         }
         guard type.rawValue == Self.systemDefined, let event = NSEvent(cgEvent: event) else { return false }
-        if let key = BrightnessKey(subtype: event.subtype.rawValue, data: event.data1, flags: event.modifierFlags), takes(key) { return true }
+        if let key = LevelKey(subtype: event.subtype.rawValue, data: event.data1, flags: event.modifierFlags), takes(key) { return true }
         guard BannerCover.covers(.level), let kind = Self.pressed(subtype: event.subtype.rawValue, data: event.data1) else { return false }
         let began = ContinuousClock.now
         let covered = DispatchSemaphore(value: 0)
@@ -95,16 +102,23 @@ final class LevelKeys: @unchecked Sendable {
         return false
     }
 
-    /// Whether a key for the display's brightness is for a monitor Glance changes, the one in focus.
-    private func takes(_ key: BrightnessKey) -> Bool {
-        guard key.pressed else { return taken.remove(key.up) != nil }
-        guard let display = MonitorBrightness.shared.inFocus() else {
-            taken.remove(key.up)
-            return false
+    /// Whether a key is Glance's to answer. Held, it stays with whoever it was pressed for.
+    private func takes(_ key: LevelKey) -> Bool {
+        guard key.pressed else {
+            guard let taker = taken.removeValue(forKey: key.name) else { return false }
+            if case .mac = taker { LevelChange.shared.letGo(of: key) }
+            return true
         }
-        taken.insert(key.up)
-        MonitorBrightness.shared.press(key, on: display)
+        if !key.again { taken[key.name] = taker(of: key) }
+        guard let taker = taken[key.name] else { return false }
+        if case .monitor(let display) = taker { MonitorBrightness.shared.press(key, on: display) }
         return true
+    }
+
+    /// Who a key just pressed is for; nil for macOS. The Mac's own levels are changed as it's asked.
+    private func taker(of key: LevelKey) -> Taker? {
+        if key.kind == .display, let display = MonitorBrightness.shared.inFocus() { return .monitor(display) }
+        return LevelChange.shared.press(key) ? .mac : nil
     }
 
     /// Whether an event is a press of a key for the sound or the brightness, the display's or the

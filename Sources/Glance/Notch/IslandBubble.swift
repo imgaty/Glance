@@ -11,14 +11,13 @@ import SwiftUI
 /// The second activity, detached, as the Dynamic Island's minimal presentation shows one beside
 /// another: only ever off the notch's trailing end, the first staying attached at its leading end.
 /// By the Mac's island's measures, for its height: a circle as wide as the island is tall, level
-/// with it, 0.217 of that off its end, a timer's ring, the stopwatch's symbol or AirDrop's ring in
-/// it as beside the camera, or a call's time. It leaves the notch's end as a drop of water does: the
-/// end draws back from it on a neck that thins until it parts, and it runs back into the end as it
-/// goes. Opened from the notch, the notch's end takes it in at once and grows from there; opened
-/// from the bubble, it runs into the notch, which folds to the housing first. The pointer resting on
-/// it swells its outline and leans it toward the pointer, and what's in it holds still, as on the notch.
-/// With Reduce Motion on, it fades in and out where it rests. VoiceOver names it, and opens it as a
-/// click does.
+/// with it, 0.217 of that off its end, and in it only the activity's icon, as large as beside the
+/// camera: a timer's ring, a call's phone, a song's cover. It leaves the notch's end as a drop of water
+/// does: the end draws back from it on a neck that thins until it parts, and it runs back into the end
+/// as it goes. Whichever of the two is opened, it runs back into the notch, which folds into the housing
+/// before what was chosen grows out of it. The pointer resting on it swells its outline and leans it
+/// toward the pointer, and what's in it holds still, as on the notch. With Reduce Motion on, it fades in
+/// and out where it rests. VoiceOver names it, and opens it as a click does.
 struct IslandBubble: View {
     /// Out of the notch; in it, it's hidden in its end.
     let shown: Bool
@@ -31,7 +30,7 @@ struct IslandBubble: View {
     var shortcut: ShortcutShown? = nil
     /// Or a recording: the screen's dot, or Voice Memos' waveform.
     var recording: Recording? = nil
-    /// Or a call, by its time.
+    /// Or a call, by its phone.
     var call: CallShown? = nil
     /// Or music, by its cover in a circle, or a note without one.
     var music = false
@@ -42,15 +41,8 @@ struct IslandBubble: View {
     /// Opens it, as a click on it does.
     let open: () -> Void
     let restingHeight: CGFloat
-    /// As wide as the notch is tall, a circle, or wider, a pill, as what it shows needs (see
-    /// `NotchModel.bubbleWidth(for:)`).
-    var width: CGFloat? = nil
     /// How far from the notch's middle its trailing end is, which the bubble sits off.
     let notchEnd: CGFloat
-    /// How much further out than its gap it rests: beside an open view, clear of the flare its top
-    /// corner reaches out to the screen's edge with, coming out of the view's body under it (see
-    /// `clearance`).
-    var travel: CGFloat = 0
     /// The notch is open over it: nothing of the bubble shows over its glass.
     let hidden: Bool
     /// How far its outline reaches past its circle under the pointer (see `IslandSwell`).
@@ -78,33 +70,6 @@ struct IslandBubble: View {
     /// Off the notch's end, by its height: 7.5 points off a 34.5 point island.
     static let gap: CGFloat = 0.217
 
-    /// How far past the notch's straight side the bubble's near end rests, for a top corner that
-    /// flares out this far at the screen's edge: `gap` from the notch's outline level with the
-    /// bubble's middle, as off the closed notch's end, and never nearer than half that to the flare
-    /// above, whose tip reaches furthest out along the screen's edge. Measured from that tip, it sat
-    /// about 12 points further off an open view (the user, 2026-11-29: "the trailing looks too far").
-    static func clearance(flare: CGFloat, height h: CGFloat) -> CGFloat {
-        let r = h / 2, wanted = h * gap, f = max(flare, 0)
-        // The flare as a quarter circle from its tip at the screen's edge down to the straight side.
-        let arc = (0...48).map { step -> CGPoint in
-            let angle = CGFloat(step) / 48 * .pi / 2
-            return CGPoint(x: f - f * sin(angle), y: f - f * cos(angle))
-        }
-        // Where the outline is, level with the bubble's middle.
-        let middle = r < f ? f - (f * f - (f - r) * (f - r)).squareRoot() : 0
-        func nearest(_ end: CGFloat) -> CGFloat {
-            let center = CGPoint(x: end + r, y: r)
-            let side = hypot(center.x, max(f - center.y, 0))
-            let curve = arc.map { hypot(center.x - $0.x, center.y - $0.y) }.min() ?? side
-            return min(side, curve) - r
-        }
-        var (low, high) = (CGFloat(0), f + wanted + h)
-        for _ in 0..<40 {
-            let mid = (low + high) / 2
-            if nearest(mid) < wanted / 2 { low = mid } else { high = mid }
-        }
-        return max(middle + wanted, high)
-    }
     /// How long it keeps what it showed as it runs back into the notch, at the notch's pace.
     private static var keeping: Duration { SystemActivityView.folding * (1 / max(NotchMotion.pace, 0.01)) }
 
@@ -113,24 +78,24 @@ struct IslandBubble: View {
 
     var body: some View {
         let h = restingHeight
-        let w = max(width ?? h, h)
         // With Reduce Motion on, it stays where it rests, and only fades.
         let out: CGFloat = shown || reduceMotion ? 1 : 0
         let (shows, says) = (contents(h), spoken)
         // From inside the notch's end, all of it, to its gap off the end.
-        SteppedBubble(out: out, span: w + h * Self.gap + travel, width: w) { out, span, w in
+        let span = h * (1 + Self.gap)
+        SteppedBubble(out: out) { out in
             ZStack(alignment: .leading) {
                 if !reduceMotion {
-                    BubbleBlend(out: out, span: span / h, width: w / h)
+                    BubbleBlend(out: out)
                         .offset(x: push)
                         .animation(NotchMotion.hover, value: push)
                 }
-                Capsule().fill(.black)
+                Circle().fill(.black)
                     // Its outline swollen and leaning toward the pointer; its top, the screen's edge,
                     // stays put.
                     .background(alignment: .top) {
-                        BubbleShape(pill: w > h).fill(.black)
-                            .frame(width: w + swell.across, height: h + swell.bottom)
+                        Ellipse().fill(.black)
+                            .frame(width: h + swell.across, height: h + swell.bottom)
                             .offset(x: (swell.trailing - swell.leading) / 2)
                             .animation(NotchMotion.hover, value: swell)
                     }
@@ -139,14 +104,14 @@ struct IslandBubble: View {
                     .animation(NotchMotion.hover, value: push)
                     // Over it rather than beside it, so what it shows, kept as it runs back, never makes it wider.
                     .overlay { shows }
-                    .frame(width: w, height: h)
+                    .frame(width: h, height: h)
                     .overlay { says }
                     .animation(.easeInOut(duration: 0.25)) { $0.opacity(reduceMotion && !shown ? 0 : 1) }
                     .offset(x: span * out)
             }
             // From inside the notch's end, where it comes out of, to where it rests.
-            .frame(width: w + span, height: h, alignment: .leading)
-            .offset(x: (span - w) / 2)
+            .frame(width: h + span, height: h, alignment: .leading)
+            .offset(x: (span - h) / 2)
         }
         .animation(motion, value: out)
         // Stepped as the notch's own frame is, so the two keep one clock even when a frame comes late.
@@ -283,8 +248,8 @@ struct IslandBubble: View {
                     .overlay(Color.black.opacity(paused ? 1 - PausedLook.kept : 0))
                     .animation(.easeInOut(duration: 0.3), value: paused)
                     .clipShape(RoundedRectangle(cornerRadius: side * ArtworkShape.restingRadius, style: .continuous))
-                } else if let keptCall {
-                    CallBubbleMark(call: keptCall, restingHeight: h)
+                } else if keptCall != nil {
+                    CallBubbleMark(restingHeight: h)
                 } else if let keptRecording {
                     RecordingBubbleGlyph(recording: keptRecording, restingHeight: h)
                 } else if let keptAirDrop {
@@ -374,34 +339,20 @@ private struct BubbleGlyph: ViewModifier, Animatable {
     }
 }
 
-/// The bubble's outline: a pill, or an ellipse, a circle swollen. One shape for both, as two crossed
-/// over as the notch closed, and the one going faded out 60 points further along (the user, 2026-12-23:
-/// "the trailing fades outward").
-private struct BubbleShape: Shape {
-    let pill: Bool
-
-    func path(in rect: CGRect) -> Path {
-        pill ? Capsule().path(in: rect) : Ellipse().path(in: rect)
-    }
-}
-
-/// How far out the bubble is, how far out it rests and how wide it is, all of it laid out afresh at
-/// every step of the way: its neck, its outline and what it shows are then always in one place. Each
-/// moving there by itself, the pill was still 13 points past the notch's end as it closed beside the
-/// player, and gone in the next frame; as it opened, the neck showed 5 points past the notch's side and
-/// the phone left of its pill (2026-12-23).
+/// How far out the bubble is, all of it laid out afresh at every step of the way: its neck, its outline
+/// and what it shows are then always in one place. Each moving there by itself, the bubble was still 13
+/// points past the notch's end as it closed beside the player, and gone in the next frame (the user,
+/// 2026-12-23: "the trailing fades outward").
 private struct SteppedBubble<Content: View>: View, Animatable {
     var out: CGFloat
-    var span: CGFloat
-    var width: CGFloat
-    @ViewBuilder let content: (_ out: CGFloat, _ span: CGFloat, _ width: CGFloat) -> Content
+    @ViewBuilder let content: (_ out: CGFloat) -> Content
 
-    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(out, AnimatablePair(span, width)) }
-        set { (out, span, width) = (newValue.first, newValue.second.first, newValue.second.second) }
+    var animatableData: CGFloat {
+        get { out }
+        set { out = newValue }
     }
 
-    var body: some View { content(out, span, width) }
+    var body: some View { content(out) }
 }
 
 /// Moved by an offset laid out afresh at every step as it animates, as the notch's frame is, rather
@@ -427,9 +378,7 @@ struct BubbleBlend: View {
     /// 0 with the bubble in the notch's end, 1 where it rests.
     var out: CGFloat
     /// How far it rests from the circle in the notch's end, by the height.
-    var span: CGFloat = 1 + IslandBubble.gap
-    /// How wide each is, by the height: 1, circles; wider, pills.
-    var width: CGFloat = 1
+    private static let span: CGFloat = 1 + IslandBubble.gap
 
     /// How much it's blurred, by the height: enough for them to part just before the bubble rests.
     static let blur: CGFloat = 0.11
@@ -444,16 +393,11 @@ struct BubbleBlend: View {
             context.addFilter(.alphaThreshold(min: 0.5, color: .black))
             context.addFilter(.blur(radius: h * Self.blur))
             context.drawLayer { layer in
-                let bubble = h * span * out
+                let bubble = h * Self.span * out
                 // One shape, so that where they overlap, in the notch's end, they don't add up past its edge.
                 var circles = Path()
                 for x in [0, bubble] {
-                    let rect = CGRect(x: Self.margin + x, y: Self.margin, width: h * width, height: h)
-                    if width > 1 {
-                        circles.addRoundedRect(in: rect, cornerSize: CGSize(width: h / 2, height: h / 2))
-                    } else {
-                        circles.addEllipse(in: rect)
-                    }
+                    circles.addEllipse(in: CGRect(x: Self.margin + x, y: Self.margin, width: h, height: h))
                 }
                 layer.fill(circles, with: .color(.black))
                 // In the notch's end, the bubble's top is the notch's: square up to the screen's edge, as
@@ -462,7 +406,7 @@ struct BubbleBlend: View {
                 if near > 0 {
                     layer.drawLayer { top in
                         top.clip(to: circles, options: .inverse)
-                        top.fill(Path(CGRect(x: Self.margin + bubble, y: 0, width: h * width, height: Self.margin + h / 2)), with: .color(.black.opacity(near)))
+                        top.fill(Path(CGRect(x: Self.margin + bubble, y: 0, width: h, height: Self.margin + h / 2)), with: .color(.black.opacity(near)))
                     }
                 }
             }

@@ -2,10 +2,10 @@
 # Makes a new version of Glance and puts it on GitHub Releases, where Check for Updates… finds it.
 # Two steps, with your commit in between; this script never commits or pushes.
 #
-#   ./release.sh 0.2.0            sets the version, builds Glance, packs it into dist/Glance.dmg,
+#   ./release.sh 0.2.0            sets the version, builds Glance, packs it into dist/Glance.zip,
 #                                 signs that for Sparkle and adds it to updater/appcast.xml
-#   (check the disk image, then commit and push the changes)
-#   ./release.sh 0.2.0 --publish  uploads the disk image and the appcast as release v0.2.0;
+#   (check the Glance in it, then commit and push the changes)
+#   ./release.sh 0.2.0 --publish  uploads the zip and the appcast as release v0.2.0;
 #                                 everyone's Glance sees it from then on
 #
 # Needs the update key in your keychain with its public half in Resources/Info.plist, a
@@ -25,7 +25,7 @@ REPO=imgaty/Glance
 TAG="v$VERSION"
 PLIST=Resources/Info.plist
 APPCAST=updater/appcast.xml
-DMG=dist/Glance.dmg
+ZIP=dist/Glance.zip
 fail() { echo "$1" >&2; exit 1; }
 
 [[ -f CHANGELOG.md ]] || fail "There's no CHANGELOG.md."
@@ -39,14 +39,14 @@ if [[ "$MODE" == "--publish" ]]; then
     command -v gh >/dev/null || fail "gh isn't installed: brew install gh"
     gh auth status >/dev/null 2>&1 || fail "gh isn't logged in: gh auth login"
     ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || fail "$TAG is already released."
-    [[ -f "$DMG" ]] && grep -q "<sparkle:shortVersionString>$VERSION<" "$APPCAST" \
+    [[ -f "$ZIP" ]] && grep -q "<sparkle:shortVersionString>$VERSION<" "$APPCAST" \
         || fail "Run ./release.sh $VERSION first."
     # The release is tagged at what's on GitHub, so that has to be this version.
     [[ -z "$(git status --porcelain -- "$PLIST" "$APPCAST" CHANGELOG.md)" ]] \
         || fail "Commit $PLIST, $APPCAST and CHANGELOG.md first."
     git fetch --quiet origin main
     [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || fail "Push to GitHub first."
-    gh release create "$TAG" "$DMG" "$APPCAST" --repo "$REPO" --target "$(git rev-parse HEAD)" \
+    gh release create "$TAG" "$ZIP" "$APPCAST" --repo "$REPO" --target "$(git rev-parse HEAD)" \
         --title "Glance $VERSION" --notes "$NOTES"
     echo "Released Glance $VERSION: https://github.com/$REPO/releases/tag/$TAG"
     exit 0
@@ -81,20 +81,16 @@ PYTHON
 
 ./build.sh --release
 
-# The disk image: Glance and a link to Applications to drag it onto.
-rm -rf dist/stage
-mkdir -p dist/stage
-ditto build/Glance.app dist/stage/Glance.app
-ln -s /Applications dist/stage/Applications
-rm -f "$DMG"
-diskutil image create from --format ULFO --volumeName Glance dist/stage "$DMG" >/dev/null
-rm -rf dist/stage
+# Only Glance is in it: opened from where it was downloaded, it moves itself to Applications (Installer.swift).
+mkdir -p dist
+rm -f "$ZIP"
+ditto -c -k --sequesterRsrc --keepParent build/Glance.app "$ZIP"
 
 # Sparkle installs it only if this signature, made with the key in your keychain, checks out.
-SIGNATURE=$(.build/artifacts/sparkle/Sparkle/bin/sign_update "$DMG")
+SIGNATURE=$(.build/artifacts/sparkle/Sparkle/bin/sign_update "$ZIP")
 
 python3 -I - "$APPCAST" "$VERSION" "$BUILD" "$SIGNATURE" "$NOTES" \
-    "https://github.com/$REPO/releases/download/$TAG/Glance.dmg" \
+    "https://github.com/$REPO/releases/download/$TAG/Glance.zip" \
     "$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$PLIST")" <<'PYTHON'
 import html, re, sys
 from email.utils import formatdate
@@ -160,5 +156,5 @@ open(appcast, "w", encoding="utf-8").write(text[:at] + item + text[at:])
 PYTHON
 
 echo
-echo "Glance $VERSION (build $BUILD) is ready: $DMG"
-echo "Open it to check, commit and push the changes, then run: ./release.sh $VERSION --publish"
+echo "Glance $VERSION (build $BUILD) is ready: $ZIP"
+echo "Open the Glance in it to check, commit and push the changes, then run: ./release.sh $VERSION --publish"

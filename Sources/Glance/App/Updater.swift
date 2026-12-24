@@ -9,7 +9,7 @@ import AppKit
 import Sparkle
 
 /// Check for Updates…, through Sparkle: it reads the appcast (`updater/appcast.xml`) uploaded with
-/// Glance's latest GitHub release, and downloads a newer release's disk image, installing it once its
+/// Glance's latest GitHub release, and downloads a newer release's zip, installing it once its
 /// signature matches the key in Info.plist. By default it looks once a day, downloads on its own,
 /// and installs when Glance quits. release.sh makes the releases.
 ///

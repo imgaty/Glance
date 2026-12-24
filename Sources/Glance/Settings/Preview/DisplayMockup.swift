@@ -18,6 +18,8 @@ final class Wallpapers: ObservableObject {
     @Published private(set) var images: [String: CGImage] = [:]
     /// The displays whose picture is light along the top, where the menu bar's text turns black.
     @Published private(set) var lightTops: Set<String> = []
+    /// The top of each display's picture with macOS's shade behind the menu bar in it.
+    @Published private var shades: [String: MenuBarShade.Band] = [:]
     private var asked: Set<String> = []
 
     /// Nil until it's read, in the background; the views asking are drawn again once it is. Asked
@@ -28,15 +30,24 @@ final class Wallpapers: ObservableObject {
         guard !asked.contains(id) else { return images[id] }
         asked.insert(id)
         let picture = NSWorkspace.shared.desktopImageURL(for: screen)
+        let size = screen.frame.size, colors = screen.colorSpace?.cgColorSpace
         Task.detached(priority: .userInitiated) {
             let image = await Self.read(display: id, picture: picture)
             let light = image.map(Self.lightAlongTop) ?? false
+            let shade = image.flatMap { MenuBarShade.band(of: $0, on: size, blackText: light, colors: colors) }
             await MainActor.run {
-                if let image { self.images[id] = image }
+                if let shade { self.shades[id] = shade }
                 if light { self.lightTops.insert(id) } else { self.lightTops.remove(id) }
+                if let image { self.images[id] = image }
             }
         }
         return images[id]
+    }
+
+    /// What macOS draws behind this display's menu bar, once its picture is read.
+    func shade(for screen: NSScreen?) -> MenuBarShade.Band? {
+        guard let screen, image(for: screen) != nil else { return nil }
+        return shades[screen.notchID]
     }
 
     /// Whether the menu bar's text is black on this display's picture.
@@ -83,6 +94,7 @@ final class Wallpapers: ObservableObject {
     func letGo() {
         forget()
         images = images.compactMapValues { Self.small($0) }
+        for (id, shade) in shades { if let small = Self.small(shade.image) { shades[id]?.image = small } }
     }
 
     /// The width of the picture standing in, in pixels.
@@ -166,12 +178,17 @@ struct DesktopPicture: View {
 /// empty desktop with the display's own picture.
 struct DisplayMockup: View {
     let screen: NSScreen
-    /// The lid's width, or the display's; everything else is in proportion.
-    private let width: CGFloat = 100
+    /// How tall it's drawn, whatever the display: every display the same size, a MacBook as tall as
+    /// a monitor on its stand (the user, 2026-12-17).
+    var height: CGFloat = 84
+    /// Drawn as a MacBook, or as a monitor, and its size in points; by the display itself unless
+    /// set, as for a picture.
+    var builtIn: Bool?
+    var size: CGSize?
 
     var body: some View {
         Group {
-            if screen.isBuiltIn { laptop } else { monitor }
+            if builtIn ?? screen.isBuiltIn { laptop } else { monitor }
         }
         .accessibilityElement()
         .accessibilityLabel(screen.localizedName)
@@ -179,11 +196,21 @@ struct DisplayMockup: View {
     }
 
     private var aspect: CGFloat {
-        screen.frame.height > 0 ? screen.frame.width / screen.frame.height : 16 / 10
+        let size = size ?? screen.frame.size
+        return size.height > 0 ? size.width / size.height : 16 / 10
+    }
+
+    /// The lid's width, or the display's, that makes it `height` tall; everything else is in
+    /// proportion, in hundredths of it: the screen's border on each side, and how much is drawn
+    /// above and below the screen's own height.
+    private func width(border: CGFloat, around: CGFloat) -> CGFloat {
+        height / ((100 - border * 2) / 100 / aspect + around / 100)
     }
 
     /// Measured from System Settings' picture of a 14-inch MacBook Pro, in hundredths of the lid.
     private var laptop: some View {
+        // Above and below the screen: the lid's top and chin, the deck and the base.
+        let width = width(border: 1.3, around: 1.6 + 4.6 + 2.2 + 5.2)
         let u = width / 100
         let side = 1.3 * u, top = 1.6 * u, chin = 4.6 * u
         let screenSize = CGSize(width: width - side * 2, height: (width - side * 2) / aspect)
@@ -248,6 +275,8 @@ struct DisplayMockup: View {
 
     /// Like Studio Display: a thin black border in an aluminum edge, on a stand.
     private var monitor: some View {
+        // Above and below the screen: its border, the stand and its foot.
+        let width = width(border: 1.8, around: 1.8 * 2 + 11 + 1.8)
         let u = width / 100
         let border = 1.8 * u
         let screenSize = CGSize(width: width - border * 2, height: (width - border * 2) / aspect)
@@ -328,6 +357,8 @@ struct ScreenTop {
     /// The notch is a camera housing.
     let camera: Bool
     let builtIn: Bool
+    /// Only the desktop and the notch, right at the picture's top: no edge, menu bar or window.
+    var bare = false
 
     @MainActor init(_ screen: NSScreen?) {
         self.screen = screen
@@ -349,7 +380,7 @@ struct ScreenTop {
     }
 
     /// The edge above the screen: a MacBook's black glass, or another display's thin border.
-    var edge: CGFloat { builtIn ? 12 : 8 }
+    var edge: CGFloat { bare ? 0 : builtIn ? 12 : 8 }
 }
 
 /// The middle of a display's top edge as it looks on the display itself, in the display's own
@@ -361,16 +392,18 @@ struct ScreenPicture<Page: View, Notch: View>: View {
     let top: ScreenTop
     /// How much of the display shows, around the middle of its top edge, the edge above it included.
     let size: CGSize
-    /// The edge above the screen, left out of pictures too small for it.
-    var edge = true
     /// What's still: the edge, the desktop, the window and the menu bar. Off where it's drawn under
     /// this already, once (see `StillScreen`).
     var still = true
     /// What lives: the notch, and the camera housing over it.
     var live = true
-    /// The window covers all that shows, from side to side, rather than the desktop showing left of
-    /// it: for the choices' small pictures, which show more of the screen round a wider notch.
-    var windowFills = false
+    /// How much of the menu bar can be seen at once, if less than the picture is wide: what its sides
+    /// would cut through is left out.
+    var framed: CGFloat?
+    /// macOS's own Live Activities, live in the menu bar's right end, over its real icons.
+    var menuBar: MenuBarLife?
+    /// How much longer than the display the screen is, at its right end, or, less than none, shorter.
+    var beyond: CGFloat = 0
     @ViewBuilder var page: () -> Page
     @ViewBuilder var notch: () -> Notch
 
@@ -378,43 +411,48 @@ struct ScreenPicture<Page: View, Notch: View>: View {
     /// How far left of the middle of the screen the window's left edge is.
     private static var windowLeft: CGFloat { 236 }
 
-    /// How far left of the middle the window's left edge is, and how wide the window is, with
-    /// `shown` points of the screen showing.
-    static func window(shown: CGFloat, fills: Bool) -> (left: CGFloat, width: CGFloat) {
-        let half = shown / 2
-        guard fills, half > windowLeft else { return (windowLeft, windowWidth) }
-        return (half, max(windowWidth, 2 * half))
-    }
-
     var body: some View {
-        let edgeHeight = edge ? top.edge : 0
-        let visible = CGSize(width: size.width, height: max(size.height - edgeHeight, 0))
+        let visible = CGSize(width: size.width, height: max(size.height - top.edge, 0))
         // Windows go as high as the menu bar lets them.
         let windowTop = top.menuBar
-        let window = Self.window(shown: visible.width, fills: windowFills)
         VStack(spacing: 0) {
-            if edge {
-                // A MacBook's black glass, or another display's border.
-                Color.black
-                    .frame(width: size.width, height: edgeHeight)
-                    .opacity(still ? 1 : 0)
-            }
+            // A MacBook's black glass, or another display's border.
+            Color.black
+                .frame(width: size.width, height: top.edge)
+                .opacity(still ? 1 : 0)
             ZStack(alignment: .top) {
                 // Laid out at the display's size, its middle at the middle: only that much shows.
                 // None of it takes clicks, as clipping doesn't stop it from.
                 if still {
                     Group {
-                        DesktopPicture(screen: top.screen)
-                            .frame(width: top.size.width, height: top.size.height)
+                        DesktopUnderMenuBar(screen: top.screen, size: top.size)
+                            // It goes on past the display's end turned round, so the two meet in the same colors,
+                            // from a little under the end, which no line shows at then.
+                            .background {
+                                if beyond > 0 {
+                                    DesktopUnderMenuBar(screen: top.screen, size: top.size)
+                                        .scaleEffect(x: -1)
+                                        .offset(x: top.size.width - 1)
+                                }
+                            }
                         // Half the screen wide, its corner with the traffic lights just left of the notch.
-                        PageWindow(page: page)
-                            .frame(width: window.width, height: max(visible.height - windowTop + 40, 120))
-                            .padding(.top, windowTop)
-                            .padding(.leading, window.width - 2 * window.left)
-                        MenuBarPicture(top: top, shown: visible.width)
+                        if !top.bare {
+                            PageWindow(page: page)
+                                .frame(width: Self.windowWidth, height: max(visible.height - windowTop + 40, 120))
+                                .padding(.top, windowTop)
+                                .padding(.leading, Self.windowWidth - 2 * Self.windowLeft)
+                            MenuBarPicture(top: top, shown: framed ?? visible.width, end: menuBar == nil, beyond: beyond)
+                        }
                     }
                     .frame(width: visible.width, height: visible.height, alignment: .top)
                     .allowsHitTesting(false)
+                }
+                if let menuBar {
+                    MenuBarEnd(top: top, life: menuBar)
+                        .frame(width: top.size.width, height: visible.height, alignment: .topTrailing)
+                        .offset(x: beyond)
+                        .frame(width: visible.width, height: visible.height, alignment: .top)
+                        .allowsHitTesting(false)
                 }
                 if live {
                     notch()
@@ -431,7 +469,7 @@ struct ScreenPicture<Page: View, Notch: View>: View {
         .frame(width: size.width, height: size.height, alignment: .top)
         // Where the edge meets the screen on a fraction of a pixel, both blend with what's behind,
         // which would show as a thin bright line right above the notch; black behind them, it can't.
-        .background { if edge, still { Color.black } }
+        .background { if still { Color.black } }
     }
 }
 
@@ -443,9 +481,6 @@ struct StillScreen<Page: View>: View {
     /// In the display's points, as for `ScreenPicture`, and how large one of them shows.
     let size: CGSize
     let scale: CGFloat
-    var edge = true
-    /// As for `ScreenPicture`.
-    var windowFills = false
     @ViewBuilder var page: () -> Page
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -470,7 +505,7 @@ struct StillScreen<Page: View>: View {
                 image = drawn
                 return
             }
-            let content = ScreenPicture(top: top, size: size, edge: edge, live: false, windowFills: windowFills, page: page) { EmptyView() }
+            let content = ScreenPicture(top: top, size: size, live: false, page: page) { EmptyView() }
                 .scaleEffect(scale, anchor: .topLeading)
                 .frame(width: size.width * scale, height: size.height * scale, alignment: .topLeading)
                 .environment(\.colorScheme, colorScheme)
@@ -482,7 +517,7 @@ struct StillScreen<Page: View>: View {
     }
 
     private func key(read: Bool) -> String {
-        "\(Page.self) \(top.screen?.notchID ?? "") \(read) \(colorScheme) \(size.width)x\(size.height) \(scale) \(displayScale) \(edge) \(windowFills)"
+        "\(Page.self) \(top.screen?.notchID ?? "") \(read) \(colorScheme) \(size.width)x\(size.height) \(scale) \(displayScale)"
     }
 }
 
@@ -520,7 +555,12 @@ private struct MenuBarPicture: View {
     /// How much of it shows, around its middle. Anything the picture's sides would cut through is
     /// left out, as a photograph would be framed.
     let shown: CGFloat
+    /// Its right end is drawn too, rather than by `MenuBarEnd`.
+    var end = true
+    /// As for `ScreenPicture`.
+    var beyond: CGFloat = 0
     @ObservedObject private var wallpapers = Wallpapers.shared
+    @ObservedObject private var items = MenuBarItems.shared
 
     private static let menus = [
         String(localized: "File"), String(localized: "Edit"), String(localized: "View"), String(localized: "History"), String(localized: "Bookmarks"), String(localized: "Window"),
@@ -546,31 +586,22 @@ private struct MenuBarPicture: View {
             }
             .modifier(Framed(inside: inside))
             Spacer(minLength: 0)
-            Group {
-                Image(nsImage: GlanceLogo.menuBar)
-                    .renderingMode(.template)
-                if top.builtIn { Image(systemName: "battery.75percent") }
-                Image(systemName: "wifi")
-                Image(systemName: "magnifyingglass")
-                Image(systemName: "switch.2")
+            if end {
+                Group { MenuBarStatus.icons(items.icons) }
+                    .modifier(Framed(inside: inside))
+                    .offset(x: beyond)
+                MenuBarStatus.clock(items.clock)
+                    .modifier(Framed(inside: inside))
+                    .offset(x: beyond)
             }
-            .font(.system(size: 14))
-            .frame(width: 32)
-            .modifier(Framed(inside: inside))
-            Text(
-                Date.now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
-                    .replacingOccurrences(of: ",", with: "")
-            )
-            .padding(.leading, 8)
-            .modifier(Framed(inside: inside))
         }
-        .font(.system(size: 13))
-        .lineLimit(1)
-        .padding(.horizontal, 10)
-        .foregroundStyle(light ? Color.black.opacity(0.85) : .white)
-        .shadow(color: .black.opacity(light ? 0 : 0.3), radius: 2, y: 0.5)
+        .modifier(MenuBarInk(light: light))
+        .padding(.horizontal, MenuBarStatus.edge)
         .frame(width: top.size.width, height: top.menuBar)
+        .offset(y: MenuBarStatus.drop(on: top))
         .coordinateSpace(.named(Self.space))
+        .onAppear { items.watch() }
+        .onDisappear { items.unwatch() }
     }
 
     /// Shown only if it's wholly inside the picture.

@@ -80,14 +80,20 @@ struct HeroArtwork: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
     @ObservedObject private var motion = MotionArtworkStore.shared
     @Environment(\.playerLayout) private var layout
-    @AppStorage(Preferences.musicAnimatedArtwork) private var animated = true
-    @AppStorage(Preferences.musicAppBadge) private var showsBadge = true
+    @AppStorage(Preferences.musicAnimatedArtwork) private var movesChosen = true
+    private var animated: Bool { movesChosen || picturedSettings.movesCover != nil }
+    @AppStorage(Preferences.musicAppBadge) private var badgeChosen = false
+    @Environment(\.picturedSettings) private var picturedSettings
+    private var showsBadge: Bool { picturedSettings.showsAppIcon ?? badgeChosen }
     let isOpen: Bool
     /// The artwork's side in the closed notch.
     let restingSide: CGFloat
     /// The moving covers that can show a frame.
     @State private var readyVideos: Set<URL> = []
     @Environment(\.notchThumbnail) private var thumbnail
+    /// A picture's song has its still cover, except where it shows the moving one.
+    @Environment(\.picturedMovingCover) private var picturedMovingCover
+    private var pictured: PicturedMovingCover { picturedSettings.movesCover.map { $0 ? .moves : .ready } ?? picturedMovingCover }
     @Environment(\.notchPaused) private var paused
     @Environment(\.displayScale) private var displayScale
     /// With Reduce Motion on, the cover is its picture, never the moving one.
@@ -191,14 +197,14 @@ struct HeroArtwork: View {
             }
             // Looked up when the player opens on a new album.
             .onChange(
-                of: isOpen && animated ? [nowPlaying.catalogSong.artist, nowPlaying.catalogSong.album, nowPlaying.artwork == nil ? "" : "cover"] : [],
+                of: isOpen && animated && canMove ? [nowPlaying.catalogSong.artist, nowPlaying.catalogSong.album, nowPlaying.artwork == nil ? "" : "cover"] : [],
                 initial: true
             ) {
-                if isOpen, animated, !thumbnail, !nowPlaying.isDemo, !reduceMotion {
+                if isOpen, animated, canMove {
                     let song = nowPlaying.catalogSong
                     motion.load(
                         title: song.title, artist: song.artist, album: song.album,
-                        albumID: nowPlaying.albumID, artwork: nowPlaying.artwork)
+                        albumID: nowPlaying.motionAlbumID, artwork: nowPlaying.artwork)
                 }
             }
             .overlay { sourceButton }
@@ -254,7 +260,7 @@ struct HeroArtwork: View {
             .overlay { picture }
             .overlay { movingCovers }
             // As Apple's: blurred before it's cut to its corners.
-            .blur(radius: CoverTurn.blur(side: isOpen ? layout.artwork : restingSide) * revealBlur)
+            .blur(radius: CoverTurn.blur * revealBlur)
             // Paused, the artwork dims and settles to 85 percent of its open size.
             .overlay(Color.black.opacity(nowPlaying.hasMedia && !nowPlaying.isPlaying ? 1 - PausedLook.kept : 0))
             .overlay(Color.white.opacity(light))
@@ -272,16 +278,17 @@ struct HeroArtwork: View {
     /// the new one's, made ready meanwhile, starts as its face comes round. The next song on the same
     /// album has the same one, which plays right through the turn.
     @ViewBuilder private var movingCovers: some View {
-        if animated, !thumbnail, !nowPlaying.isDemo, !reduceMotion, !nowPlaying.djTalking {
+        if animated, canMove, !nowPlaying.djTalking {
             let next = motion.video(of: album)
             let shown = holdsMovingCover ? motion.video(of: faceAlbum) : next
             ForEach([shown, next == shown ? nil : next].compactMap { $0 }, id: \.self) { video in
                 let ready = readyVideos.contains(video)
-                MotionArtworkView(url: video, playing: isOpen && nowPlaying.isPlaying && video == shown) { ready in
+                MotionArtworkView(url: video, playing: isOpen && nowPlaying.isPlaying && video == shown && pictured != .ready) { ready in
                     if ready { readyVideos.insert(video) } else { readyVideos.remove(video) }
                 }
-                .opacity(isOpen && video == shown && ready ? 1 : 0)
+                .opacity(isOpen && video == shown && ready && pictured != .ready ? 1 : 0)
                 .animation(.easeInOut(duration: 0.5), value: ready)
+                .animation(.easeInOut(duration: 0.5), value: pictured)
                 .onDisappear { readyVideos.remove(video) }
             }
         }
@@ -336,13 +343,10 @@ struct HeroArtwork: View {
 
     /// The song, as the cover turns for a new one.
     private var song: String { nowPlaying.title + "\u{1F}" + nowPlaying.artist }
-    /// A cover of the user's own has no moving one: Apple's would be of another picture.
-    private var album: MotionAlbum {
-        guard !nowPlaying.hasOwnCover else { return MotionAlbum(artist: "", album: "", id: nil) }
-        let song = nowPlaying.catalogSong
-        return MotionAlbum(artist: song.artist, album: song.album, id: nowPlaying.albumID)
-    }
+    private var album: MotionAlbum { nowPlaying.motionAlbum }
 
+    /// Never in the choices' small pictures, nor with Reduce Motion on.
+    private var canMove: Bool { !thumbnail && !reduceMotion && (!nowPlaying.isDemo || pictured != .never) }
     /// A new song's cover, which comes in as the last one turns over, rather than fading in: while
     /// a cover shows and another song's comes, or while a turn is still bringing one. A cover coming
     /// or going, Spotify's DJ, the same song's cover again, and Reduce Motion fade, as they did.
@@ -525,7 +529,7 @@ struct ArtworkLight: View {
             // The same colors from one cover to the next: a new cover fades in over the last inside
             // them, as Apple's background fades it. They keep moving while the music's paused.
             if let flow {
-                ArtworkSwirl(flow: flow, active: active, spread: spread, demo: nowPlaying.isDemo)
+                ArtworkSwirl(flow: flow, active: active, spread: spread, sound: nowPlaying.picturedSound)
                     .transition(.opacity)
             } else {
                 nowPlaying.accent(from: accentSource)
@@ -566,12 +570,15 @@ struct ArtworkSwirl: View {
     /// With Reduce Motion on, the colors move ten times slower, as Apple's do; the pulse stays.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// `demo`: the welcome tour's made-up song, whose sound is made up too.
-    init(flow: ArtworkFlow, active: Bool, spread: CGSize, demo: Bool = false) {
+    /// What a picture's own song sounds like, rather than the music.
+    private let sound: PicturedSound?
+
+    init(flow: ArtworkFlow, active: Bool, spread: CGSize, sound: PicturedSound? = nil) {
         self.flow = flow
         self.active = active
         self.spread = spread
-        engine = demo ? .demo : .live
+        self.sound = sound
+        engine = sound == nil ? .live : .demo
     }
 
     var body: some View {
@@ -580,7 +587,7 @@ struct ArtworkSwirl: View {
         GeometryReader { proxy in
             Beating(every: 1.0 / BackdropMotion.frameRate, paused: frozen) { now in
                 let t = now.timeIntervalSinceReferenceDate
-                if let frame = engine.frame(for: flow, at: t, aspect: spread.width / max(spread.height, 1), reduceMotion: reduceMotion, frozen: frozen) {
+                if let frame = engine.frame(for: flow, at: t, aspect: spread.width / max(spread.height, 1), reduceMotion: reduceMotion, frozen: frozen, sound: sound) {
                     Image(decorative: frame, scale: 1)
                         .resizable()
                         .interpolation(.high)

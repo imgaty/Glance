@@ -9,29 +9,55 @@ import AppKit
 import os
 
 /// The screen shared by another app, as macOS 27.3 shows it in the menu bar's Audio and Video pill:
-/// a blue screen with a person in it, while a call app shares the screen or any app captures it.
-/// Which apps, in the order they started.
+/// a blue screen with a person in it, while a call app shares the screen or any app captures it. With
+/// it, every app the pill lists then, as the pill is hidden while the notch shows this, and its panel
+/// switches between them (the user, 2026-12-23, with Discord sharing and Glance listening for the
+/// call's waveform).
 struct ScreenSharing: Equatable {
     struct App: Equatable {
+        /// What puts an app in the pill's list, by Control Center's names for it, the most telling
+        /// first. The sound of other apps, or where the Mac is, doesn't on its own.
+        enum Use: String, CaseIterable {
+            case screen = "scr", camera = "cam", microphone = "mic"
+        }
+
         let name: String
         let bundle: String
+        var uses: Set<Use> = [.screen]
+
+        var shares: Bool { uses.contains(.screen) }
+        /// The one its symbol and its color stand for.
+        var use: Use { Use.allCases.first(where: uses.contains) ?? .screen }
+        /// What it's doing, in macOS's own words for it.
+        var doing: String {
+            switch use {
+            case .screen: String(localized: "Currently Sharing")
+            case .camera: uses.contains(.microphone) ? String(localized: "Camera & Microphone") : String(localized: "Camera")
+            case .microphone: String(localized: "Microphone")
+            }
+        }
     }
 
+    /// Those sharing the screen, in the order they started, then the others, in theirs.
     let apps: [App]
 
-    /// Their names as one line: "Discord", or "Discord and Zoom".
-    var names: String { ListFormatter.localizedString(byJoining: apps.map(\.name)) }
+    /// The names of those sharing as one line: "Discord", or "Discord and Zoom".
+    var names: String { ListFormatter.localizedString(byJoining: apps.filter(\.shares).map(\.name)) }
+
+    /// The one chosen, while it's there, or else the first.
+    func app(_ chosen: String?) -> App? { apps.first { $0.bundle == chosen } ?? apps.first }
 }
 
 /// Control Center's list of what each app is using now, which it logs for its menu bar indicators
 /// whenever it changes (`com.apple.controlcenter`, `sensor-indicators`), and from which the Audio and
 /// Video pill is drawn: `Sorted active attributions from SystemStatus update: [[mic] Discord
 /// (com.hnc.Discord), [scr] Discord (com.hnc.Discord), …]`, `[]` once nothing is (read 2026-12-09).
-/// `scr` is the screen, `mic` the microphone, `aud` sound heard, `loc` the location.
+/// `scr` is the screen, `cam` the camera, `mic` the microphone, `aud` sound heard, `loc` the location:
+/// all it has, by its code (macOS 27.3).
 enum SensorAttributions {
     static let prefix = "Sorted active attributions from SystemStatus update: "
     /// What the screen is captured for.
-    static let screen = "scr"
+    static let screen = ScreenSharing.App.Use.screen.rawValue
 
     struct Attribution: Equatable {
         let kind: String
@@ -51,63 +77,85 @@ enum SensorAttributions {
         return inside.matches(of: entry).map { Attribution(kind: String($0.output.1), name: String($0.output.2), bundle: String($0.output.3)) }
     }
 
-    /// The apps capturing the screen in a line, once each, but those left out: Glance's own pictures,
-    /// such as `BannerCover`'s, macOS's screen recording, which shows as its own activity, and programs
-    /// that aren't apps, which have no app to show.
-    static func sharing(in message: String, ignoring ignored: Set<String>) -> [ScreenSharing.App]? {
+    /// The apps the pill lists for a line, once each, with what each uses. Left out are `recorders`,
+    /// macOS's screen recording, which shows as its own activity; programs that aren't apps, which have
+    /// no app to show; and pictures of the screen taken by Glance's `own` apps, such as `BannerCover`'s.
+    /// Glance listening, as it does to draw a call's waveform, is listed as any app is.
+    static func apps(in message: String, recorders: Set<String>, own: Set<String>) -> [ScreenSharing.App]? {
         guard let attributions = parse(message) else { return nil }
         var apps: [ScreenSharing.App] = []
-        for attribution in attributions where attribution.kind == screen && !attribution.bundle.isEmpty && !ignored.contains(attribution.bundle) {
-            guard !apps.contains(where: { $0.bundle == attribution.bundle }) else { continue }
-            apps.append(ScreenSharing.App(name: attribution.name, bundle: attribution.bundle))
+        for attribution in attributions where !attribution.bundle.isEmpty && !recorders.contains(attribution.bundle) {
+            guard let use = ScreenSharing.App.Use(rawValue: attribution.kind), use != .screen || !own.contains(attribution.bundle) else { continue }
+            if let index = apps.firstIndex(where: { $0.bundle == attribution.bundle }) {
+                apps[index].uses.insert(use)
+            } else {
+                apps.append(ScreenSharing.App(name: attribution.name, bundle: attribution.bundle, uses: [use]))
+            }
         }
         return apps
     }
 }
 
-/// Which apps share the screen, from Control Center's lines as they come. One that captures the screen
-/// for a moment, as a screenshot does, never shows: it shows once it's shared for `startAfter`. One
-/// sharing drops out of the list now and then for a few milliseconds (Discord's, 17 ms, 2026-12-09),
-/// so it ends once it's been gone for `endAfter`.
+/// Which apps share the screen, and which others the pill lists with them, from Control Center's lines
+/// as they come. One that captures the screen for a moment, as a screenshot does, never shows: it shows
+/// once it's shared for `startAfter`. One sharing drops out of the list now and then for a few
+/// milliseconds (Discord's, 17 ms, 2026-12-09), so it ends once it's been gone for `endAfter`. The camera
+/// and the microphone are followed the same way, each on its own.
 struct SharingTracker {
     static let startAfter: TimeInterval = 1
     static let endAfter: TimeInterval = 1.5
 
+    private struct Key: Hashable {
+        let bundle: String
+        let use: ScreenSharing.App.Use
+    }
+
     private struct Run {
-        var app: ScreenSharing.App
+        var name: String
         let start: Date
         var goneSince: Date?
         var shown = false
     }
 
-    private var runs: [String: Run] = [:]
+    private var runs: [Key: Run] = [:]
 
-    /// Control Center's list said these share the screen then.
+    /// Control Center's list said these were in use then.
     mutating func heard(_ apps: [ScreenSharing.App], at date: Date) {
+        var listed: Set<Key> = []
         for app in apps {
-            if runs[app.bundle] == nil {
-                runs[app.bundle] = Run(app: app, start: date)
-            } else {
-                runs[app.bundle]?.goneSince = nil
-                runs[app.bundle]?.app = app
+            for use in app.uses {
+                let key = Key(bundle: app.bundle, use: use)
+                listed.insert(key)
+                if runs[key] == nil { runs[key] = Run(name: app.name, start: date) }
+                runs[key]?.goneSince = nil
+                runs[key]?.name = app.name
             }
         }
-        for (bundle, run) in runs where run.goneSince == nil && !apps.contains(where: { $0.bundle == bundle }) {
-            runs[bundle]?.goneSince = date
-        }
+        for (key, run) in runs where run.goneSince == nil && !listed.contains(key) { runs[key]?.goneSince = date }
     }
 
-    /// What shows now: those shared long enough, until they've been gone long enough.
+    /// What shows now, while the screen's shared: what's been in use long enough, until it's been gone
+    /// long enough.
     mutating func settle(at now: Date) -> ScreenSharing? {
-        for (bundle, run) in runs {
+        for (key, run) in runs {
             if let gone = run.goneSince {
-                if now.timeIntervalSince(gone) >= Self.endAfter || !run.shown { runs[bundle] = nil }
+                if now.timeIntervalSince(gone) >= Self.endAfter || !run.shown { runs[key] = nil }
             } else if !run.shown, now.timeIntervalSince(run.start) >= Self.startAfter {
-                runs[bundle]?.shown = true
+                runs[key]?.shown = true
             }
         }
-        let shown = runs.values.filter(\.shown).sorted { ($0.start, $0.app.bundle) < ($1.start, $1.app.bundle) }
-        return shown.isEmpty ? nil : ScreenSharing(apps: shown.map(\.app))
+        let shown = runs.filter(\.value.shown)
+        guard shown.contains(where: { $0.key.use == .screen }) else { return nil }
+        let apps = Dictionary(grouping: shown, by: \.key.bundle).map { bundle, runs in
+            let first = runs.min { $0.value.start < $1.value.start }
+            let shares = runs.first { $0.key.use == .screen }
+            return (
+                shares: shares != nil, start: (shares ?? first)?.value.start ?? now,
+                app: ScreenSharing.App(name: first?.value.name ?? "", bundle: bundle, uses: Set(runs.map(\.key.use)))
+            )
+        }
+        return ScreenSharing(
+            apps: apps.sorted { ($0.shares ? 0 : 1, $0.start, $0.app.bundle) < ($1.shares ? 0 : 1, $1.start, $1.app.bundle) }.map(\.app))
     }
 
     /// When what shows could next change with nothing more heard.
@@ -122,7 +170,9 @@ struct SharingTracker {
 
 /// The screen being shared, by Control Center's list (see `SensorAttributions`), read as `log stream`
 /// gives it, about as soon as the pill shows. As Glance starts, the last hour's lines say what's
-/// already shared. While the notch shows it, the pill is covered (see `SharingPillCover`).
+/// already shared. It shows in one place: the notch shows it while the pill can be covered (see
+/// `SharingPillCover`), and until then it's the pill's alone, with macOS asked for what covering it
+/// needs (the user, 2026-12-23: it "shows both on notch and menubar").
 @MainActor
 final class ScreenSharingWatch: ObservableObject {
     static let shared = ScreenSharingWatch()
@@ -137,7 +187,8 @@ final class ScreenSharingWatch: ObservableObject {
     /// macOS's screen recording, Glance's own activity. The list has it by the app its toolbar is or
     /// as `Screenshot (com.apple.systemuiserver)`, as macOS 27.3 does (the user's, 2026-12-13).
     nonisolated static let screenshot: Set<String> = ["com.apple.screencaptureui", "com.apple.systemuiserver"]
-    nonisolated static var ignored: Set<String> { screenshot.union([Bundle.main.bundleIdentifier ?? "dev.vibe.Glance", "dev.vibe.Glance"]) }
+    /// How often it's checked whether the pill can be covered by now, while the screen's shared and it can't.
+    nonisolated static let looksAgain: TimeInterval = 2
 
     private var tracker = SharingTracker()
     private var started = false
@@ -146,6 +197,10 @@ final class ScreenSharingWatch: ObservableObject {
     private var reader: LogFeed.Reader?
     private var restart: Task<Void, Never>?
     private var clock: Timer?
+    /// The screen's shared, and the pill can't be covered.
+    private var waiting = false
+    /// Glance's Settings, for its own icon.
+    var openSettings: (() -> Void)?
     /// Lines heard live since the stream started, after which what the history says is old.
     private var heardLive = false
     private var generation = 0
@@ -189,6 +244,7 @@ final class ScreenSharingWatch: ObservableObject {
         clock?.invalidate()
         clock = nil
         tracker = SharingTracker()
+        waiting = false
         if sharing != nil { sharing = nil }
     }
 
@@ -259,22 +315,38 @@ final class ScreenSharingWatch: ObservableObject {
     }
 
     private func heard(_ message: String, at date: Date, generation: Int, live: Bool) {
-        guard generation == self.generation, wanted, let apps = SensorAttributions.sharing(in: message, ignoring: Self.ignored) else { return }
+        guard generation == self.generation, wanted, let apps = Self.apps(in: message) else { return }
         if live { heardLive = true }
         tracker.heard(apps, at: date)
         if live { publish() }
     }
 
+    /// The apps in a line of Control Center's, Glance's own pictures and macOS's recorder left out.
+    nonisolated static func apps(in message: String) -> [ScreenSharing.App]? {
+        SensorAttributions.apps(in: message, recorders: screenshot, own: SharingPillCover.own)
+    }
+
+    /// Where a share shows: in the notch while macOS's pill can be covered, or else in the pill alone.
+    nonisolated static func shown(_ shared: ScreenSharing?, covers: Bool) -> ScreenSharing? { covers ? shared : nil }
+
     private func publish() {
         let now = Date.now
-        let next = tracker.settle(at: now)
+        let shared = tracker.settle(at: now)
+        let covers = SharingPillCover.isAllowed
+        let next = Self.shown(shared, covers: covers)
         if next != sharing {
-            Self.log.notice("Screen sharing: \(next?.apps.map(\.bundle).joined(separator: ", ") ?? "none", privacy: .public)")
+            Self.log.notice("Screen sharing: \(next?.apps.map { "\($0.bundle) \($0.use.rawValue)" }.joined(separator: ", ") ?? "none", privacy: .public)")
             sharing = next
         }
+        let waits = shared != nil && !covers
+        if waits != waiting {
+            waiting = waits
+            if waits { Self.log.notice("The screen's shared, and left to macOS's pill, which Glance isn't allowed to cover") }
+        }
+        if waits { SharingPillCover.askToCover() }
         clock?.invalidate()
         clock = nil
-        guard let change = tracker.nextChange() else { return }
+        guard let change = [tracker.nextChange(), waits ? now + Self.looksAgain : nil].compactMap(\.self).min() else { return }
         let timer = Timer(timeInterval: max(change.timeIntervalSince(now), 0.05), repeats: false) { _ in
             MainActor.assumeIsolated { ScreenSharingWatch.shared.publish() }
         }
@@ -299,10 +371,11 @@ final class ScreenSharingWatch: ObservableObject {
         return formatter
     }()
 
-    /// Brings an app sharing the screen forward, a window of its own opened again if none shows, as
-    /// it's there the sharing is stopped. At the bench, the made-up one stops.
+    /// Brings an app forward, a window of its own opened again if none shows, as it's there what it's
+    /// doing is stopped: for Glance, its Settings. At the bench, the made-up share stops.
     func open(_ app: ScreenSharing.App) {
         if benching { return ActivityBench.shared.stopped(.screenSharing) }
+        if SharingPillCover.own.contains(app.bundle), let openSettings { return openSettings() }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundle) else { return }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }

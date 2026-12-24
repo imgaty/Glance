@@ -212,9 +212,9 @@ final class BackdropEngine: @MainActor ObservableObject {
     /// timeline, without publishing at the renderer's pace.
     let objectWillChange = ObservableObjectPublisher()
 
-    /// The music's colors, and the welcome tour's made-up song's.
-    static let live = BackdropEngine(demo: false)
-    static let demo = BackdropEngine(demo: true)
+    /// The music's colors, and those of the pictures' own songs.
+    static let live = BackdropEngine()
+    static let demo = BackdropEngine()
     private static let queue = DispatchQueue(label: "Glance.ArtworkFlow", qos: .userInitiated)
     /// The width of the window Apple's background fills, full screen, which a smaller picture shows a
     /// smaller copy of: the main screen's, in points.
@@ -229,7 +229,6 @@ final class BackdropEngine: @MainActor ObservableObject {
         var drawing = false
         var drawnFrame = -1
     }
-    private let demo: Bool
     private var pictures: [Int: Picture] = [:]
     private let variant = Int.random(in: 0..<5)
     private var clock = ArtworkFlowClock()
@@ -240,14 +239,11 @@ final class BackdropEngine: @MainActor ObservableObject {
     private var cover: CGImage?
     private var previous: CGImage?
 
-    init(demo: Bool) {
-        self.demo = demo
-    }
-
     /// The colors of `flow`, for a picture of `aspect` (width over height), `time` seconds in. Frozen,
     /// they hold still, as Apple's do with Increase Contrast on; with Reduce Motion on they move ten
-    /// times slower. Until the first frame is drawn, the cover's soft bars stand in.
-    func frame(for flow: ArtworkFlow, at time: Double, aspect: Double, reduceMotion: Bool, frozen: Bool) -> CGImage? {
+    /// times slower. Until the first frame is drawn, the cover's soft bars stand in. `sound`: what a
+    /// picture's own song sounds like, in place of the music.
+    func frame(for flow: ArtworkFlow, at time: Double, aspect: Double, reduceMotion: Bool, frozen: Bool, sound: PicturedSound? = nil) -> CGImage? {
         if flow.cover !== cover {
             // Held still, a new cover shows at once rather than waiting to fade in.
             if cover != nil, !frozen { motion.newCover() }
@@ -264,7 +260,7 @@ final class BackdropEngine: @MainActor ObservableObject {
             // Apple's frames, each moving everything on; a long gap draws no catch-up, as Apple's doesn't.
             let wide = key > 20
             for _ in 0..<min(max(due - frames, 0), 4) {
-                motion.advance(reduceMotion: reduceMotion, exciting: Self.exciting, wide: wide, recent: recent(at: time))
+                motion.advance(reduceMotion: reduceMotion, exciting: Self.exciting, wide: wide, recent: sound?.reports(at: time) ?? AudioLevels.shared.recent)
                 stamp += 1
             }
             frames = max(frames, due)
@@ -303,11 +299,6 @@ final class BackdropEngine: @MainActor ObservableObject {
             }
         }
         return picture.latest ?? flow.bars
-    }
-
-    /// The music's last four reports, as Apple's background holds them; the made-up song's for the tour.
-    private func recent(at time: Double) -> [SIMD4<Float>] {
-        demo ? WaveformGlyph.demoReports(at: time) : AudioLevels.shared.recent
     }
 }
 

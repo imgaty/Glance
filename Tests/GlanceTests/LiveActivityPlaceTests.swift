@@ -54,6 +54,30 @@ struct LiveActivityPlaceTests {
         #expect(LiveActivityPlace.allows(Preferences.activityCalls, in: defaults))
     }
 
+    @Test("The picture shows each kind where it shows: in the notch, in the menu bar, or some in each")
+    func pictured() {
+        let notch = PreviewTurn.round(in: defaults(.notch), hasBattery: true)
+        #expect(notch == PreviewActivity.allCases.map { PreviewTurn(activity: $0, inMenuBar: false) })
+        let menuBar = PreviewTurn.round(in: defaults(.menuBar), hasBattery: true)
+        #expect(menuBar.allSatisfy { $0.inMenuBar })
+        #expect(Set(menuBar.map(\.activity)) == Set(PreviewActivity.allCases).subtracting([.charging]))
+        #expect(menuBar.count == Set(menuBar.map(\.activity)).count)
+        let some = defaults(.custom)
+        LiveActivityPlace.setCustom(false, for: [Preferences.activityCalls], in: some)
+        let round = PreviewTurn.round(in: some, hasBattery: true)
+        #expect(round.filter { $0.inMenuBar } == [PreviewTurn(activity: .call, inMenuBar: true)])
+        #expect(round.last?.inMenuBar == true)
+        #expect(!round.contains(PreviewTurn(activity: .call, inMenuBar: false)))
+    }
+
+    @Test("A kind picked out shows where it does, and the battery, plugged in, as running low in the menu bar")
+    func picturedChoice() {
+        #expect(PreviewTurn.round(of: [.timer], in: defaults(.notch), hasBattery: true) == [PreviewTurn(activity: .timer, inMenuBar: false)])
+        #expect(PreviewTurn.round(of: [.timer], in: defaults(.menuBar), hasBattery: true) == [PreviewTurn(activity: .timer, inMenuBar: true)])
+        #expect(
+            PreviewTurn.round(of: [.charging, .lowBattery], in: defaults(.menuBar), hasBattery: true) == [PreviewTurn(activity: .lowBattery, inMenuBar: true)])
+    }
+
     @Test("The page's picture shows only what shows in the notch")
     func previewFollows() {
         #expect(PreviewActivity.turnedOn(in: defaults(.menuBar), hasBattery: true).isEmpty)
@@ -94,7 +118,7 @@ struct LiveActivityPlaceTests {
             check({ _ in false }, "Menu Bar")
         }
         LiveActivityPlace.choose(.custom, in: defaults)
-        for kind in ActivitiesPage().kinds {
+        for kind in ActivitiesPage.kinds {
             LiveActivityPlace.setCustom(false, for: kind.keys, in: defaults)
             check({ !kind.keys.contains($0) }, "Custom without \(kind.id)")
             LiveActivityPlace.setCustom(true, for: kind.keys, in: defaults)

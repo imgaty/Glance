@@ -30,7 +30,7 @@ import os
 /// through it, or a video call's frames late. A game in full screen, under the share's cover through a
 /// call, was a corner of it drawn late, pictured five times a second, and the Mac lagged (2026-12-20).
 /// The camera, or anything else, leaves the pill as it is. Without Screen Recording or Accessibility
-/// nothing is covered.
+/// nothing is covered, and the share is left to the pill alone (see `ScreenSharingWatch`).
 ///
 /// The microphone's pill fades in about 70 ms after Control Center lists the microphone (see
 /// `SensorAttributions`; measured 2026-12-13 from stills of the menu bar), so its cover goes up as
@@ -222,6 +222,19 @@ final class SharingPillCover {
             othersScreen: attributions.contains { $0.kind == SensorAttributions.screen && !own.contains($0.bundle) })
     }
 
+    /// Whether a pill can be covered at all: found by Accessibility, and what's behind it pictured with
+    /// Screen Recording.
+    nonisolated static var isAllowed: Bool { AXIsProcessTrusted() && ScreenCapture.isAllowed }
+
+    /// Asks macOS, once, for the Screen Recording a cover needs, as there's a pill to cover. Not without
+    /// Accessibility, as it couldn't be found; nor over the welcome tour; nor with an app in full screen
+    /// on every display, whose menu bar is hidden.
+    static func askToCover() {
+        guard AXIsProcessTrusted(), !ScreenCapture.isAllowed, !OnboardingWindowController.isOpen else { return }
+        guard !Set(NSScreen.screens.compactMap(\.displayNumber)).subtracting(fullScreenDisplays()).isEmpty else { return }
+        ScreenCapture.askOnce()
+    }
+
     /// Glance's own apps, as it's built.
     nonisolated static var own: Set<String> { [Bundle.main.bundleIdentifier ?? "dev.vibe.Glance", "dev.vibe.Glance"] }
 
@@ -332,7 +345,7 @@ final class SharingPillCover {
         let began = capture.microphone && !self.capture.microphone
         self.capture = capture
         if began { noPill = [] }
-        if began { place(lastBars, allowed: AXIsProcessTrusted() && CGPreflightScreenCaptureAccess(), adding: true) }
+        if began { place(lastBars, allowed: Self.isAllowed, adding: true) }
         watch(now: began)
     }
 
@@ -344,7 +357,7 @@ final class SharingPillCover {
     }
 
     fileprivate func fetchContent() {
-        guard following, CGPreflightScreenCaptureAccess() else { return }
+        guard following, ScreenCapture.isAllowed else { return }
         Task {
             let fetched = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             guard self.following else { return }
@@ -368,7 +381,7 @@ final class SharingPillCover {
         guard watching == nil, now || active else { return }
         watching = Task { [weak self] in
             while !Task.isCancelled {
-                let allowed = AXIsProcessTrusted() && CGPreflightScreenCaptureAccess()
+                let allowed = Self.isAllowed
                 let bars = allowed ? await Task.detached(priority: .userInitiated) { Self.bars() }.value : []
                 guard let self, !Task.isCancelled else { return }
                 if allowed { self.lastBars = bars.map { Bar(frame: $0.frame, itemsStart: $0.itemsStart, pill: nil) } }
