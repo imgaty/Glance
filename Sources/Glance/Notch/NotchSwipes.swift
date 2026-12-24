@@ -67,11 +67,15 @@ final class NotchSwipes: @unchecked Sendable {
     /// the end of every swipe.
     private static let isTwentySeven = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
 
+    /// Glance itself, and not its tests: theirs would stand between the user and the Mac, holding up what
+    /// they press and swipe for as long as a test keeps it waiting (the user, 2026-12-24).
+    static let isGlance = Bundle.main.bundleIdentifier == "dev.vibe.Glance"
+
     /// Taps once Accessibility is allowed; asked again as soon as it is (see `AccessibilityAccess`),
     /// and each time the notch opens. Taken away and allowed again, the old tap stays off, so a new
     /// one takes its place.
     @MainActor func start() {
-        guard AXIsProcessTrusted() else { return }
+        guard Self.isGlance, AXIsProcessTrusted() else { return }
         lock.lock()
         defer { lock.unlock() }
         if let tap, !CGEvent.tapIsEnabled(tap: tap) {

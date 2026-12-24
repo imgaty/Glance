@@ -42,7 +42,7 @@ final class LevelKeys: @unchecked Sendable {
     /// Taps once Accessibility is allowed; asked again as soon as it is (see `AccessibilityAccess`), and as
     /// the settings change. Taken away and allowed again, the old tap stays off: a new one takes its place.
     @MainActor func start() {
-        guard AXIsProcessTrusted() else { return }
+        guard NotchSwipes.isGlance, AXIsProcessTrusted() else { return }
         lock.withLock {
             if let tap, !CGEvent.tapIsEnabled(tap: tap) {
                 CFMachPortInvalidate(tap)

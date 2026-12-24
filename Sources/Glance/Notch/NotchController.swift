@@ -2602,7 +2602,7 @@ final class NotchController {
     }
 
     private func watchEscape(_ on: Bool) {
-        if on, escapeWatch == nil {
+        if on, escapeWatch == nil, NotchSwipes.isGlance {
             escapeWatch = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard event.keyCode == UInt16(kVK_Escape) else { return }
                 MainActor.assumeIsolated {
