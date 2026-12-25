@@ -22,7 +22,7 @@ struct Order: Codable {
     /// When its clock began and since when it's stopped, in seconds of `Date`'s own.
     var start = Date.now.timeIntervalSinceReferenceDate
     var stopped: Double?
-    /// Files: a song's cover or a shortcut's icon, and how far up each of six bars of sound is, reading after reading.
+    /// Files: a song's cover, and how far up each of six bars of sound is, reading after reading.
     var picture: String?, levels: String?
 
     /// How long it's gone on for, `ahead` seconds from now.
@@ -51,6 +51,22 @@ enum Pills {
         Home.be(app)
         return types(in: try Library.load("\(app)/Contents/MacOS/\(name)"))
     }
+
+    /// Either end as it is in a pill: macOS has words stand where the menu bar's own do, with all that's beside them, and
+    /// anything else in the middle.
+    static func placed(_ end: AnyView) -> AnyView {
+        func placed(by layout: some Layout) -> AnyView { AnyView(AnyLayout(layout) { end }) }
+        return layout.map { placed(by: $0) } ?? AnyView(end.frame(height: 24))
+    }
+
+    /// macOS's own, for a pill 24 points tall whose words stand 16.5 from the top.
+    private static let layout: (any Layout)? = {
+        let library = "ElementRegistryClient"
+        guard dlopen("/System/Library/PrivateFrameworks/\(library).framework/\(library)", RTLD_NOW) != nil else { return nil }
+        let types = types(in: "/\(library)"), least = CGSize(width: 0, height: 24), most = CGSize(width: CGFloat.infinity, height: 24)
+        guard let sizes = try? filled(types.find("HostedSizingContext"), ["minimumSize": least, "maximumSize": most]) else { return nil }
+        return try? filled(types.find("HostedFrameLayout"), ["context": sizes, "firstTextBaselineFromTop": Optional(CGFloat(16.5)) as Any]) as? any Layout
+    }()
 }
 
 /// Has what `make` gives show what Glance asks for, as long as Glance is there.
@@ -96,8 +112,7 @@ func follow(_ make: @MainActor (_ kind: String, _ folder: URL) throws -> any Sho
 
     func take(_ order: Order) throws {
         try pill.take(order)
-        // As tall as macOS's pills are.
-        films = [pill.start, pill.end].enumerated().compactMap { n, view in view.map { (n + 1, Film($0.frame(height: 24))) } }
+        films = [pill.start, pill.end].enumerated().compactMap { n, view in view.map { (n + 1, Film(Pills.placed($0))) } }
         // Once what fades in has.
         (done, began) = (0, .now + 0.6)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { MainActor.assumeIsolated { self.shoot(isStill: true) } }

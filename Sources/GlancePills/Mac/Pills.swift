@@ -5,12 +5,14 @@
 //  Created by Gaty on 25/12/2026.
 //
 
+import ActivityKit
 import AppKit
 import MediaCoreUI
 import MobileTimerSupport
 import ShazamKitUI
 import SwiftUI
 import SwiftUIHands
+import WidgetKit
 
 @MainActor extension Pills {
     /// Shows everything `ahead` seconds before it's due.
@@ -112,28 +114,70 @@ import SwiftUIHands
     func take(_ order: Order) {}
 }
 
-/// A widget's, so the menu bar draws it at four fifths of its size, in 12.5 points at least, 3 in from its end.
+/// Shortcuts' own, which draws what's on a shortcut's icon.
+@objc private protocol SymbolDrawer {
+    @objc(glyphImageWithIcon:size:) func symbol(of icon: AnyObject, size: CGSize) -> NSImage?
+}
+
+/// A widget's, so it's as the widget has macOS lay it out.
 @MainActor private final class ShortcutPill: Pill {
-    private(set) var start = AnyView(EmptyView()), end: AnyView?
-    private let types: [String: Any.Type]
-    /// A new shortcut's.
-    private static let color = Color(.sRGB, red: 0.359223, green: 0.754126, blue: 0.918736)
+    let start: AnyView, end: AnyView?
 
     init() throws {
-        types = try Pills.app("ShortcutLiveActivityWidgetExtension", in: "/System/Applications/Shortcuts.app/Contents/PlugIns", kind: "appex")
+        let types = try Pills.app("ShortcutLiveActivityWidgetExtension", in: "/System/Applications/Shortcuts.app/Contents/PlugIns", kind: "appex")
+        func icon<Size: Hashable>(_ size: Size, _ file: URL) -> Any { [size: file] }
+        guard let small = try pick(types.find("IconSize"), "small") as? any Hashable else { throw Missing(name: "IconSize") }
+        let blue = try filled(types.find("IconBackgroundColor"), ["red": CGFloat(0x55) / 255, "green": CGFloat(0xDA) / 255, "blue": CGFloat(0xE1) / 255])
+        let shortcut = try filled(types.find("ShortcutLiveActivityAttributes"), ["iconDataPaths": icon(small, Self.icon()), "iconBackgroundColor": optional(blue)])
+        let run = try filled(types.find("ShortcutLiveActivityState"), ["progressValue": Float(0.4)])
+        let sides = Mirror(reflecting: try island(of: types.find("ShortcutLiveActivityWidget"), shortcut, run))
+        guard let start = sides.descendant("compactLeading") as? AnyView, let end = sides.descendant("compactTrailing") as? AnyView else { throw Missing(name: "compactLeading") }
+        // The 3 points the menu bar leaves outside a widget's.
+        (self.start, self.end) = (AnyView(start.widgetIdiom().padding(.leading, 3)), AnyView(end.widgetIdiom().padding(.trailing, 3)))
     }
 
-    func take(_ order: Order) throws {
-        let icon = order.picture.flatMap(NSImage.init(contentsOfFile:)), run = ordinary(try types.find("ShortcutLiveActivityState"), ["progressValue": Float(0.4)])
-        func seen(_ view: AnyView, _ edge: Edge.Set, _ alignment: Alignment) -> AnyView {
-            AnyView(view.widgetIdiom().scaleEffect(0.8).frame(width: 11.2, height: 11.2).frame(width: 12.5, alignment: alignment).padding(edge, 3))
-        }
-        // The whole tile, so with no color round it.
-        start = seen(
-            try view(types.find("ShortcutLiveActivityIconView"), ["icon": icon as Any, "iconWidthAndHeight": 14.0]), .leading, .leading)
-        end = seen(
-            try view(types.find("ShortcutLiveActivityProgressView"), ["state": run as Any, "progressWidthAndHeight": 14.0, "color": Self.color]), .trailing, .trailing)
+    func take(_ order: Order) {}
+
+    /// What Shortcuts has its widget show for a new shortcut: the symbol alone, in the view it draws icons with.
+    private static func icon() throws -> URL {
+        let library = "WorkflowUIServices", file = Library.folder.appending(path: "shortcut.png")
+        guard dlopen("/System/Library/PrivateFrameworks/\(library).framework/\(library)", RTLD_NOW) != nil, let drawer = NSClassFromString("WFWorkflowIconDrawer") as? NSObject.Type,
+            drawer.responds(to: #selector(SymbolDrawer.symbol(of:size:))),
+            let symbol = unsafeBitCast(drawer as AnyObject, to: SymbolDrawer.self).symbol(of: try object(named: "WFWorkflowIcon"), size: CGSize(width: 64, height: 64)),
+            let picture = symbol.cgImage(forProposedRect: nil, context: nil, hints: nil),
+            let image = (NSClassFromString("WFImage") as? NSObject.Type)?.perform(NSSelectorFromString("imageWithCGImage:"), with: picture)?.takeUnretainedValue()
+        else { throw Missing(name: library) }
+        let icon = try object(named: "WFImageIcon"), types = types(in: "/\(library)"), shown = try types.find("IconView")
+        icon.setValue(image, forKey: "image")
+        let size = try pick(types.find("IconSize"), "square", ["length": CGFloat(24), "cornerRadiusRatio": pick(types.find("IconCornerRadiusRatio"), "default")])
+        let renderer = ImageRenderer(content: try view(shown, ["icon": icon, "size": size, "displayMode": pick(field("displayMode", of: shown).type, "default"), "animated": true]))
+        renderer.scale = 2
+        guard let drawn = renderer.cgImage, let png = NSBitmapImageRep(cgImage: drawn).representation(using: .png, properties: [:]) else { throw Missing(name: "IconView") }
+        try png.write(to: file)
+        return file
     }
+}
+
+/// WidgetKit's own for what a widget has macOS lay out isn't public. Any other does, as only what's in it is looked at.
+private protocol Layout {}
+
+/// What a widget has macOS draw in the menu bar, for a Live Activity of its own.
+@MainActor private func island(of widget: Any.Type, _ attributes: Any, _ state: Any) throws -> DynamicIsland {
+    guard let widget = widget as? any Widget.Type, let attributes = attributes as? any ActivityAttributes, let island = try island(attributes, state, body(widget)) else {
+        throw Missing(name: "\(widget)")
+    }
+    return island
+}
+
+@MainActor private func body<W: Widget>(_: W.Type) -> Any { W().body }
+
+@MainActor private func island<A: ActivityAttributes>(_ attributes: A, _ state: Any, _ widget: Any) throws -> DynamicIsland? {
+    guard let widget = widget as? ActivityConfiguration<A>,
+        let context = try filled(ActivityViewContext<A>.self, ["attributes": attributes, "state": state]) as? ActivityViewContext<A>
+    else { return nil }
+    let at = try field("_jindoBuilder", of: ActivityConfiguration<A>.self).at
+    let lay = withUnsafePointer(to: widget) { (UnsafeRawPointer($0) + at).assumingMemoryBound(to: ((ActivityViewContext<A>) -> any Layout).self).pointee }
+    return lay(context) as Any as? DynamicIsland
 }
 
 @MainActor private final class AirDropPill: Pill {
@@ -199,10 +243,10 @@ import SwiftUIHands
         let bars = (kept + (try field("processing", of: ListeningWaveformDataSource.self).at)).load(as: WaveformState.SamplingMode.ValueProvider.SixBar.self)
         sound = Sound(ahead) { bars.update(to: $0) }
 
-        let sizes = ordinary(try types.find("LiveActivityMetrics"), ["resizeAnimation": Spring(), "layoutMargins": EdgeInsets(), "maximumSize": CGSize(width: 400, height: 200)])
+        let sizes = try filled(types.find("LiveActivityMetrics"), ["resizeAnimation": Spring(), "layoutMargins": EdgeInsets(), "maximumSize": CGSize(width: 400, height: 200)])
         let given: [String: Any] = [
             "role": try pick(field("role", of: sign).type, "compactLeading"), "state": try pick(field("state", of: sign).type, "matching"), "waveformDataSource": source,
-            "_liveActivityPresentation": surroundings(try pick(types.find("LiveActivityPresentation"), "menuBar")), "_liveActivityMetrics": surroundings(sizes as Any),
+            "_liveActivityPresentation": surroundings(try pick(types.find("LiveActivityPresentation"), "menuBar")), "_liveActivityMetrics": surroundings(sizes),
         ]
         (start, end) = (try view(sign, given), try view(types.find("WaveformAccessoryView"), given))
     }

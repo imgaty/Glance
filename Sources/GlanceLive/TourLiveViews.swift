@@ -20,7 +20,7 @@ private enum Look {
     static let shazamLit = Color(.sRGB, red: 0.125, green: 1, blue: 1)
     static let shazamDisc = Color(.sRGB, red: 0, green: 117 / 255, blue: 237 / 255)
     /// A new shortcut's.
-    static let shortcut = Color(.sRGB, red: 0.359223, green: 0.754126, blue: 0.918736)
+    static let shortcut = color(0x55DAE1)
     static let red = Color(.sRGB, red: 1, green: 66 / 255, blue: 69 / 255)
     static let voice = Color(.sRGB, red: 1, green: 0.34902, blue: 0.345098)
     /// Contacts', for someone with no picture, on black.
@@ -45,8 +45,7 @@ struct TourLiveStart: View {
 
     var body: some View {
         Group {
-            // A recording's dot is alone: the room to its right is its other end's.
-            if let reel = Reel(state.film, .start, trims: activity.kind != .screenRecording) { reel.spaced(0, activity.kind == .screenRecording ? 12 : 0) } else { content }
+            if let reel = Reel(state.film, .start) { reel } else { content }
         }
         .environment(\.colorScheme, .dark)
     }
@@ -58,16 +57,17 @@ struct TourLiveStart: View {
                 .shadow(color: .black.opacity(0.6), radius: Self.full(3), y: Self.full(1)).spaced(2, 5)
         // As round as the pill's end, 3 points in from it.
         case .call: Caller(name: state.title, side: Self.full(18)).spaced(-3, 0)
-        case .timer, .stopwatch: Dial(gone: state.moves.first ?? 0, isTimer: activity.kind == .timer, isStopped: state.stopped != nil).spaced(2, 4)
+        // The stopwatch's stands a point lower than a timer's.
+        case .timer, .stopwatch:
+            Dial(gone: state.moves.first ?? 0, isTimer: activity.kind == .timer, isStopped: state.stopped != nil)
+                .offset(y: activity.kind == .timer ? 0 : Self.full(1)).spaced(2, 4)
         case .airDrop: AirDropSign(side: Self.full(18)).spaced(-1, 2)
         case .voiceMemo: Voice(gone: state.moves.first ?? 0, pill: Self.full(24)).spaced(1, 4)
         case .screenRecording:
-            // Left of the middle, as macOS's own is: its other end is empty, but has its margins.
             Circle().fill(Look.red).opacity(state.moves.first ?? 1).animation(.linear(duration: 0.75), value: state.moves)
-                .frame(width: Self.full(11), height: Self.full(11)).frame(width: Self.full(17)).spaced(0, 12)
+                .frame(width: Self.full(11), height: Self.full(11)).spaced(0, 3)
         case .recognition: ShazamSign(side: Self.full(14), gone: state.moves.first ?? 0).spaced(0, 6)
-        // Shortcuts' are a widget's too, so its own 14 points are four fifths of that on the screen.
-        case .shortcut: Picture(data: state.picture, side: 14, corner: 14 * 0.26).frame(minWidth: Self.full(12.5), alignment: .leading)
+        case .shortcut: Picture(data: state.picture, side: Self.full(14), corner: Self.full(14 * 0.26))
         }
     }
 }
@@ -92,7 +92,7 @@ struct TourLiveEnd: View {
         case .timer, .stopwatch:
             Clock(activity: activity, state: state).font(.system(size: full(12), weight: .medium).monospacedDigit()).foregroundStyle(Look.orange).spaced(0, 2)
         case .airDrop: AirDropRing(fraction: 0.35, side: full(16)).spaced(2, -1)
-        case .shortcut: ProgressView(value: 0.4).progressViewStyle(.circular).tint(Look.shortcut).frame(width: 14, height: 14).frame(minWidth: full(12.5), alignment: .trailing)
+        case .shortcut: ProgressView(value: 0.4).progressViewStyle(.circular).tint(Look.shortcut).frame(width: full(14), height: full(14))
         case .voiceMemo:
             Clock(activity: activity, state: state).font(.system(size: full(11), weight: .medium).monospacedDigit()).foregroundStyle(Look.voice).spaced(4, 1)
         case .screenRecording: EmptyView()
@@ -128,8 +128,8 @@ private struct Reel: View {
     private let short: (edge: Edge.Set, by: CGFloat)
 
     /// Nil if there's nothing to play. Outside each end of an app's pill macOS leaves 3 points of its own, which its own
-    /// pills' don't get, so they're off the pictures' if it `trims` them: what's clear of them, and the rest from beside them.
-    init?(_ film: TourActivity.Film?, _ side: Side, trims: Bool = true) {
+    /// pills' don't get, so they're off the pictures': what's clear of them, and the rest from beside them.
+    init?(_ film: TourActivity.Film?, _ side: Side) {
         guard let film else { return nil }
         var off = 6
         var shots: [Shot] = [], last: Data?
@@ -140,14 +140,14 @@ private struct Reel: View {
                 continue
             }
             if let shown = shots.lastIndex(where: { $0.picture != nil }) { shots[shown].ends = at }
-            if n == 0 { off = trims ? min(off, Self.margin(picture, side)) : 0 }
+            if n == 0 { off = min(off, Self.margin(picture, side)) }
             shots.append(
                 Shot(picture: picture.cropping(to: CGRect(x: side == .start ? off : 0, y: 0, width: picture.width - off, height: picture.height)), begins: at))
             last = file
         }
         guard let first = shots.lazy.compactMap(\.picture).first else { return nil }
         // Two of its dots a point.
-        short = (side == .start ? .leading : .trailing, trims ? TourLiveStart.full(CGFloat(6 - off) / 2) : 0)
+        short = (side == .start ? .leading : .trailing, TourLiveStart.full(CGFloat(6 - off) / 2))
         (self.film, self.shots, size) = (film, shots, CGSize(width: TourLiveStart.full(CGFloat(first.width) / 2), height: TourLiveStart.full(CGFloat(first.height) / 2)))
     }
 

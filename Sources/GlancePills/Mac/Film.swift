@@ -18,13 +18,15 @@ import SwiftUI
 
     init(_ view: some View, scale: CGFloat = 2) {
         self.scale = scale
-        host = NSHostingView(rootView: AnyView(view.fixedSize().environment(\.colorScheme, .dark)))
+        host = NSHostingView(rootView: AnyView(view.fixedSize().environment(\.colorScheme, .dark).environment(\.displayScale, scale)))
         size = NSHostingController(rootView: host.rootView).sizeThatFits(in: CGSize(width: 1000, height: 1000))
         window = NSPanel(contentRect: CGRect(origin: CGPoint(x: 40, y: 40), size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
         (window.isOpaque, window.backgroundColor, window.hasShadow, window.ignoresMouseEvents) = (false, .clear, false, true)
         window.appearance = NSAppearance(named: .darkAqua)
-        window.contentView = host
+        // A window is only ever whole points wide, and what's in it needn't be.
+        host.frame = CGRect(origin: .zero, size: size)
+        window.contentView?.addSubview(host)
         host.wantsLayer = true
         window.orderFrontRegardless()
     }

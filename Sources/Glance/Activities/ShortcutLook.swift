@@ -98,19 +98,20 @@ enum ShortcutTileDrawer {
     /// Shortcuts' layers, the glyph a new shortcut has.
     static let layersGlyph: UInt16 = 0xF000
 
-    nonisolated(unsafe) private static var drawn: [UInt32: NSImage] = [:]
+    nonisolated(unsafe) private static var drawn: [Bool: [UInt32: NSImage]] = [:]
     private static let lock = NSLock()
 
-    static func tile(rgba: UInt32, glyph: UInt16 = layersGlyph) -> NSImage? {
+    /// With the color's gradient, or flat in the color itself, as macOS's own Live Activity has it.
+    static func tile(rgba: UInt32, glyph: UInt16 = layersGlyph, isFlat: Bool = false) -> NSImage? {
         lock.lock()
         defer { lock.unlock() }
-        if let image = drawn[rgba] { return image }
-        guard let image = draw(rgba: rgba, glyph: glyph) else { return nil }
-        drawn[rgba] = image
+        if let image = drawn[isFlat]?[rgba] { return image }
+        guard let image = draw(rgba: rgba, glyph: glyph, isFlat: isFlat) else { return nil }
+        drawn[isFlat, default: [:]][rgba] = image
         return image
     }
 
-    private static func draw(rgba: UInt32, glyph: UInt16) -> NSImage? {
+    private static func draw(rgba: UInt32, glyph: UInt16, isFlat: Bool) -> NSImage? {
         guard dlopen("/System/Library/PrivateFrameworks/WorkflowKit.framework/WorkflowKit", RTLD_NOW) != nil,
             let colorClass = NSClassFromString("WFColor") as? NSObject.Type,
             let drawerClass = NSClassFromString("WFWorkflowIconDrawer") as? NSObject.Type
@@ -131,6 +132,7 @@ enum ShortcutTileDrawer {
         drawer.perform(setBackground, with: color)
         typealias SetGlyph = @convention(c) (AnyObject, Selector, UInt16) -> Void
         unsafeBitCast(glyphIMP, to: SetGlyph.self)(drawer, setGlyph, glyph)
+        if isFlat, drawer.responds(to: NSSelectorFromString("setDrawGradient:")) { drawer.setValue(false, forKey: "drawGradient") }
         typealias ImageWithSize = @convention(c) (AnyObject, Selector, CGSize) -> Unmanaged<AnyObject>?
         guard let image = unsafeBitCast(sizeIMP, to: ImageWithSize.self)(drawer, imageWithSize, CGSize(width: 256, height: 256))?.takeUnretainedValue() as? NSObject,
             image.responds(to: cgImage), let cgIMP = image.method(for: cgImage)

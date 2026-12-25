@@ -138,7 +138,9 @@ tour's look as macOS's do, after every update of macOS too, a helper calls the
 same views. It makes a copy of each app's program that can be loaded as a
 library, from the Mac it's on and again with every new macOS, and nothing of
 Apple's comes with Glance. It finds the views, and what they're given, by the
-names they have there.
+names they have there, and has the layout macOS places its own pills with place
+them: what has words stands on the menu bar's line of text, and the rest in the
+middle.
 
 There are two programs of it, as a call's pill and Voice Memos' come from iPad
 code, which macOS runs through Mac Catalyst, and one program can't load that and

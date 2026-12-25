@@ -159,6 +159,18 @@ func ordinary(_ type: Any.Type, _ given: [String: Any] = [:]) -> Any? {
     return value(type, at: room)
 }
 
+/// A struct with those fields, and the rest ordinary.
+func filled(_ type: Any.Type, _ given: [String: Any]) throws -> Any {
+    guard let value = ordinary(type, given) else { throw Missing(name: "\(type)") }
+    return value
+}
+
+/// It, as an optional of its own type.
+func optional(_ value: Any) -> Any {
+    func optional<T>(_ value: T) -> Any { Optional(value) as Any }
+    return _openExistential(value, do: optional)
+}
+
 /// A view with those fields, which has to have them.
 func view(_ type: Any.Type, _ given: [String: Any]) throws -> AnyView {
     func erased<V: View>(_ view: V) -> AnyView { AnyView(erasing: view) }

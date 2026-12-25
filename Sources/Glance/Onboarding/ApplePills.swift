@@ -5,7 +5,7 @@
 //  Created by Gaty on 25/12/2026.
 //
 
-import AppKit
+import Foundation
 
 /// What's in macOS's own pills, for the welcome tour's: a helper runs the code Apple draws them with (see `GlancePills`)
 /// and films it, a little ahead of time, for GlanceLive to play. As that's this Mac's own copy of the code, they look as
@@ -16,11 +16,11 @@ final class ApplePills {
     private typealias Film = TourActivity.Film
 
     private struct Order: Encodable {
-        var title: String, length: Double, start: Double, stopped: Double?, picture: String?, levels: String?
+        var title: String, length: Double, start: Double, stopped: Double?, levels: String?
     }
 
     private let kind: TourActivity.Kind, name = UUID().uuidString, helper: PillsHelper
-    private var turn = 0, pictured: String?, files = 0
+    private var turn = 0, heard: String?, files = 0
 
     /// Nil if there's no helper for it.
     init?(_ kind: TourActivity.Kind) {
@@ -31,16 +31,14 @@ final class ApplePills {
     /// Which moment of it to show, and what of.
     func show(_ state: TourActivity.ContentState, song: NowPlaying?) {
         let folder = Film.folder.appending(path: name)
-        if pictured != state.title {
-            (pictured, files) = (state.title, files + 1)
+        if heard != state.title {
+            (heard, files) = (state.title, files + 1)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let icon = kind == .shortcut ? ShortcutShown(run: .fixture()).shownLook.tile : nil
-            try? icon?.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "picture-\(files)"))
             try? Self.levels(song?.picturedSound ?? PicturedSound(), for: max(state.length, 60)).write(to: folder.appending(path: "levels-\(files)"))
         }
         let order = Order(
             title: state.title, length: state.length, start: state.start.timeIntervalSinceReferenceDate, stopped: state.stopped?.timeIntervalSinceReferenceDate,
-            picture: folder.appending(path: "picture-\(files)").path, levels: folder.appending(path: "levels-\(files)").path)
+            levels: folder.appending(path: "levels-\(files)").path)
         helper.tell(order)
     }
 

@@ -281,7 +281,8 @@ extension TourActivity.ContentState {
         case .recognition: (title, detail, colors) = (String(localized: "Music Recognition"), String(localized: "Listening…"), [0x0088FF])
         case .shortcut:
             let shown = ShortcutShown(run: .fixture())
-            (title, detail, picture) = (shown.run.shortcut.name, shown.status, shown.shownLook.tile.flatMap(Self.small))
+            (title, detail) = (shown.run.shortcut.name, shown.status)
+            picture = ShortcutTileDrawer.tile(rgba: ShortcutPalette.newShortcut, isFlat: true).flatMap(Self.small)
         }
         move(kind, song: song, for: TourMenuBar.settles)
     }
