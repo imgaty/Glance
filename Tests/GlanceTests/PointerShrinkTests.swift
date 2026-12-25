@@ -445,8 +445,8 @@ struct PointerShrinkTests {
         let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
         let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: player))
         defer { controller.tearDown() }
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(!controller.pointerShapes.isEmpty)
+        // Its song has slid in beside the camera, during which there's nothing to shrink into.
+        try await settle { !controller.pointerShapes.isEmpty }
         controller.model.alert = DeviceWatch.alert(name: "AirPods", model: .airpods, battery: 50)
         controller.model.alertWing = 80
         #expect(!controller.pointerShapes.isEmpty)
