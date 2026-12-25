@@ -163,10 +163,6 @@ final class ClockPillCover {
         NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.closeAll("Glance quit") } }
             .store(in: &watches)
-        // Another Space may have another wallpaper.
-        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.covers.values.forEach { $0.pictureNow() } } }
-            .store(in: &watches)
     }
 
     private func show(_ shown: Shown) {
@@ -230,7 +226,7 @@ final class ClockPillCover {
                 } else {
                     let cover = PillCover(display: display, bounds: bounds, area: area, seen: true)
                     covers[display] = cover
-                    cover.start(content: content)
+                    cover.start()
                 }
             } else if let cover = covers[display], pill?.kind == .alarm || fullScreen.contains(display) || cover.quiet > Self.fadesWithin {
                 cover.close(pill == nil ? "Clock's pill is gone" : "Clock's pill is left to macOS")

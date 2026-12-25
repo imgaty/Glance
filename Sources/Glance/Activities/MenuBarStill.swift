@@ -7,16 +7,12 @@
 
 import AppKit
 
-/// Stills of the menu bar and of the wallpaper, each alone, which macOS lets any app take without Screen
-/// Recording: of the windows on the screen, WindowServer gives an app that isn't allowed it these and its
-/// own (`WSWindowIsDefaultScreenCapturableByConnection` in SkyLight, read 2026-12-24 on macOS 27.4).
+/// Stills of the menu bar alone, which macOS lets any app take without Screen Recording: of the windows on
+/// the screen, WindowServer gives an app that isn't allowed it this, the wallpaper and its own (`WSWindowIsDefaultScreenCapturableByConnection` in SkyLight, read 2026-12-24 on macOS 27.4).
 /// They aren't told as a capture either, so no pill lights for one: 24 taken in two seconds left Control
 /// Center's list as it was. One takes 1 to 3 ms.
 ///
-/// The menu bar's has all its items on nothing, so a pill is found there without Accessibility (see
-/// `bar`). The wallpaper's is what the menu bar stands on, so what's behind a pill comes from it, with
-/// what macOS draws between the two: its shade behind the menu bar's text (see `MenuBarShade`) and the
-/// shadows of the windows below (see `Shadow`).
+/// It has all its items on nothing, so a pill is found there without Accessibility (see `bar`).
 enum MenuBarStill {
     /// Whether macOS gives them: on macOS 27, whose pills these are, with the calls it takes there. To
     /// Glance alone: its tests, run by another app, leave the menu bar's pills be.
@@ -24,12 +20,6 @@ enum MenuBarStill {
         guard #available(macOS 27, *), Bundle.main.bundleIdentifier == "dev.vibe.Glance" else { return false }
         return calls != nil
     }()
-
-    /// Whether the menu bar stands on the wallpaper alone: with its background shown (System Settings >
-    /// Menu Bar), or transparency reduced, macOS blurs what's behind it, or hides it.
-    static var isClear: Bool {
-        !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency && !UserDefaults.standard.bool(forKey: "SLSMenuBarUseBlurredAppearance")
-    }
 
     // MARK: The menu bar's pill
 
@@ -185,93 +175,6 @@ enum MenuBarStill {
         return start
     }
 
-    /// Whether the menu bar's text is black, as over a light wallpaper: what isn't colored, the pills'
-    /// black aside, is more black than white.
-    static func hasBlackText(in pixels: Pixels, scale: CGFloat) -> Bool {
-        let pills = capsules(in: pixels, scale: scale).map(\.columns)
-        var black = 0, white = 0
-        for x in stride(from: 0, to: pixels.width, by: 2) where !pills.contains(where: { $0.contains(x) }) {
-            for y in stride(from: 0, to: pixels.height, by: 2) {
-                let (red, green, blue, alpha) = pixels[x, y]
-                guard alpha >= 80, max(red, green, blue) - min(red, green, blue) <= 24 else { continue }
-                if green * 2 > alpha { white += 1 } else { black += 1 }
-            }
-        }
-        return black > white
-    }
-
-    // MARK: What's behind it
-
-    /// What's behind a part of a display's menu bar, as the screen would show it without the menu bar's
-    /// items; nil where it isn't the wallpaper alone, which is all that can be pictured.
-    static func behind(_ area: CGRect, on display: CGRect) -> CGImage? {
-        guard isClear else { return nil }
-        let windows = BannerCover.shownWindows()
-        let below = windows.filter { $0.level >= 0 && $0.level < menuBarLevel && $0.level != dockLevel }
-        guard !below.contains(where: { $0.frame.intersects(area) }),
-            let wallpaper = windows.first(where: { $0.level < iconsLevel && $0.frame.contains(display) && isFree($0.id) }),
-            let bare = picture(of: wallpaper.id, in: area), var pixels = Pixels(bare, colors: bare.colorSpace)
-        else { return nil }
-        let bar = windows.first { $0.level == menuBarLevel && $0.frame.intersects(area) && isFree($0.id) }
-        let items = bar.flatMap { picture(of: $0.id, in: $0.frame) }.flatMap { Pixels($0, colors: CGColorSpace(name: CGColorSpace.sRGB)) }
-        let blackText = items.map { hasBlackText(in: $0, scale: CGFloat($0.width) / max(display.width, 1)) }
-        let scale = CGFloat(pixels.height) / max(area.height, 1)
-        MenuBarShade.shade(&pixels.bytes, width: pixels.width, height: pixels.height, blackText: blackText ?? false) { row in
-            MenuBarShade.strength(at: area.minY - display.minY + (CGFloat(row) + 0.5) / scale, of: display.height)
-        }
-        let app = NSWorkspace.shared.frontmostApplication?.processIdentifier, used = windows.first { $0.level == 0 && $0.app == app }?.id
-        pixels.darken(by: below.compactMap { shadow(of: $0, inUse: $0.id == used) }, at: area)
-        return pixels.image()
-    }
-
-    /// How a window's shadow looks: this much black, moved down and softened, in points.
-    struct ShadowLook: Equatable {
-        var softness: CGFloat
-        var density: CGFloat
-        var down: CGFloat
-
-        /// AppKit's, for the window in use and for the others, in the dark and in the light, and a panel's
-        /// (`-[NSWindow shadowParameters]`, read 2026-12-24 on macOS 27.4; a dark panel's is always the same).
-        private static let appKit = [
-            (used: ShadowLook(softness: 20, density: 0.7, down: 18), idle: ShadowLook(softness: 8, density: 0.45, down: 7)),
-            (used: ShadowLook(softness: 20, density: 0.4, down: 18), idle: ShadowLook(softness: 8, density: 0.22, down: 7)),
-            (used: ShadowLook(softness: 8, density: 0.25, down: 4), idle: ShadowLook(softness: 8, density: 0.22, down: 4)),
-        ]
-
-        /// The same window's while it isn't the one in use.
-        var idle: ShadowLook {
-            Self.appKit.first { abs($0.used.softness - softness) < 0.1 && abs($0.used.density - density) < 0.01 && $0.used.down == down }?.idle ?? self
-        }
-    }
-
-    /// A window's shadow where it falls. A window below the menu bar has some of its own on it.
-    struct Shadow: Equatable {
-        /// The window's, moved down.
-        var shape: CGRect
-        var softness: CGFloat
-        var density: CGFloat
-
-        init(of frame: CGRect, _ look: ShadowLook) {
-            (shape, softness, density) = (frame.offsetBy(dx: 0, dy: look.down), look.softness, look.density)
-        }
-
-        /// How much of it falls between two edges, at a distance along the way from one to the other.
-        func reach(_ place: CGFloat, from start: CGFloat, to end: CGFloat) -> CGFloat {
-            let width = softness * CGFloat(2).squareRoot()
-            return (erf((place - start) / width) - erf((place - end) / width)) / 2
-        }
-    }
-
-    /// WindowServer tells the one it draws while the window is in use, its softness as an older kind of
-    /// shadow's: 28 seventeenths of it (`_XGetWindowShadowParameters` in SkyLight).
-    private static func shadow(of window: BannerCover.Shown, inUse: Bool) -> Shadow? {
-        guard let calls else { return nil }
-        var softness: Float = 0, density: Float = 0, across: Int32 = 0, down: Int32 = 0, flags: Int32 = 0
-        guard calls.shadow(calls.connection(), window.id, &softness, &density, &across, &down, &flags) == 0, softness > 0, density > 0 else { return nil }
-        let look = ShadowLook(softness: CGFloat(softness) * 17 / 28, density: CGFloat(density), down: CGFloat(down))
-        return Shadow(of: window.frame, inUse ? look : look.idle)
-    }
-
     // MARK: Pictures
 
     /// A picture's pixels, red, green, blue and alpha, the top row first.
@@ -311,36 +214,9 @@ enum MenuBarStill {
             let at = (y * width + x) * 4
             return (Int(bytes[at]), Int(bytes[at + 1]), Int(bytes[at + 2]), Int(bytes[at + 3]))
         }
-
-        /// Shadows falling on it, where it is on the screen.
-        mutating func darken(by shadows: [Shadow], at area: CGRect) {
-            let across = shadows.map { shadow in
-                (0..<width).map { shadow.reach(area.minX + (CGFloat($0) + 0.5) * area.width / CGFloat(width), from: shadow.shape.minX, to: shadow.shape.maxX) }
-            }
-            for y in 0..<height {
-                let place = area.minY + (CGFloat(y) + 0.5) * area.height / CGFloat(height)
-                let down = shadows.map { $0.density * $0.reach(place, from: $0.shape.minY, to: $0.shape.maxY) }
-                guard down.contains(where: { $0 > 0.001 }) else { continue }
-                for x in 0..<width {
-                    let left = down.indices.reduce(1) { $0 * (1 - down[$1] * across[$1][x]) }, at = (y * width + x) * 4
-                    for channel in at..<at + 3 { bytes[channel] = UInt8((CGFloat(bytes[channel]) * left).rounded()) }
-                }
-            }
-        }
-
-        func image() -> CGImage? {
-            guard let data = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
-            return CGImage(
-                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: colors,
-                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil, shouldInterpolate: false,
-                intent: .defaultIntent)
-        }
     }
 
     private static let menuBarLevel = Int(CGWindowLevelForKey(.mainMenuWindow))
-    /// The Dock's window covers its display, and shows nothing but the Dock.
-    private static let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
-    private static let iconsLevel = Int(CGWindowLevelForKey(.desktopIconWindow))
 
     /// Whether any app may picture a window: asked before each picture, as macOS would ask the user for
     /// Screen Recording for any other.
@@ -369,16 +245,10 @@ enum MenuBarStill {
         typealias Connection = @convention(c) () -> Int32
         typealias Capture = @convention(c) (Int32, UnsafePointer<CGWindowID>, UInt32, UInt32, CGRect) -> Unmanaged<CFArray>?
         typealias IsFree = @convention(c) (audit_token_t, CFArray, UnsafeMutablePointer<Bool>) -> Int32
-        typealias Shadow =
-            @convention(c) (
-                Int32, CGWindowID, UnsafeMutablePointer<Float>, UnsafeMutablePointer<Float>, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>,
-                UnsafeMutablePointer<Int32>
-            ) -> Int32
 
         let connection: Connection
         let capture: Capture
         let isFree: IsFree
-        let shadow: Shadow
     }
 
     private static let calls: Calls? = {
@@ -386,9 +256,8 @@ enum MenuBarStill {
         func call<T>(_ name: String, _: T.Type) -> T? { dlsym(skyLight, name).map { unsafeBitCast($0, to: T.self) } }
         guard let connection = call("SLSMainConnectionID", Calls.Connection.self),
             let capture = call("SLSHWCaptureWindowListInRect", Calls.Capture.self),
-            let isFree = call("SLSWindowIDArrayIsDefaultScreenCapturableProxied", Calls.IsFree.self),
-            let shadow = call("SLSGetWindowShadowAndRimParameters", Calls.Shadow.self)
+            let isFree = call("SLSWindowIDArrayIsDefaultScreenCapturableProxied", Calls.IsFree.self)
         else { return nil }
-        return Calls(connection: connection, capture: capture, isFree: isFree, shadow: shadow)
+        return Calls(connection: connection, capture: capture, isFree: isFree)
     }()
 }

@@ -6,7 +6,6 @@
 //
 
 import AppKit
-import ScreenCaptureKit
 import os
 
 /// macOS 27.3 shows what's being captured in its Audio and Video pill in the menu bar, left of the
@@ -32,11 +31,8 @@ import os
 /// The camera, or anything else, leaves the pill as it is.
 ///
 /// None of it needs the user to allow anything. With Accessibility the pill is asked for by name; without
-/// it, it's found in a still of the menu bar. With Screen Recording the cover shows what the screen does
-/// behind the pill; without it, the wallpaper there, shaded as macOS shades it (see `MenuBarStill`), which
-/// any app may picture. Only where that isn't what's there, as with the menu bar's background shown, or
-/// before macOS 27, does a cover need them, and until then the share is left to the pill alone (see
-/// `ScreenSharingWatch`).
+/// it, it's found in a still of the menu bar (see `MenuBarStill`), from macOS 27. What's behind it is shown
+/// by macOS itself (see `PillBackground`).
 ///
 /// The microphone's pill fades in about 70 ms after Control Center lists the microphone (see
 /// `SensorAttributions`; measured 2026-12-13 from stills of the menu bar), so its cover goes up as
@@ -60,8 +56,6 @@ final class SharingPillCover {
     nonisolated static let microphoneSymbol = "mic.fill"
     /// What the microphone recording is called in Control Center's list.
     nonisolated static let microphoneKind = "mic"
-    /// WindowServer's window the menu bar's items are drawn in, one a display.
-    nonisolated static let menuBarWindow = "Menubar"
     /// How often the pill is looked for while it's covered, as it moves when a status item comes or goes.
     nonisolated static let every: Duration = .milliseconds(500)
     /// How often while a cover waits for its pill to come, or to go.
@@ -90,8 +84,6 @@ final class SharingPillCover {
     private var noPill: Set<CGDirectDisplayID> = []
     /// Each menu bar as last read, for where a pill comes, the pills left out.
     private var lastBars: [Bar] = []
-    /// What ScreenCaptureKit knows of the screen, fetched ahead, as it takes 30 to 60 ms.
-    private var content: SCShareableContent?
     /// What each display's pill showed as it was covered, for the copy opened after a relaunch.
     private var shown: [CGDirectDisplayID: Set<String>] = [:]
     /// What the copy before covered, handed over as it quit to be opened again.
@@ -136,17 +128,7 @@ final class SharingPillCover {
         center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { SharingPillCover.shared.update() }
         }
-        center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { SharingPillCover.shared.fetchContent() }
-        }
         handedOver = HandedOver.take()
-        // The menu bar's windows are made again with the Spaces, and the screen's displays as they wake.
-        let workspace = NSWorkspace.shared.notificationCenter
-        for change in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
-            workspace.addObserver(forName: change, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { SharingPillCover.shared.newSpace() }
-            }
-        }
         update()
         if !handedOver.pills.isEmpty { watch(now: true) }
     }
@@ -244,23 +226,8 @@ final class SharingPillCover {
             othersScreen: attributions.contains { $0.kind == SensorAttributions.screen && !own.contains($0.bundle) })
     }
 
-    /// Whether a pill can be covered at all: found, and what's behind it pictured.
-    nonisolated static var isAllowed: Bool { finds && pictures }
-
-    /// By Accessibility, or in a still of the menu bar.
-    nonisolated private static var finds: Bool { AXIsProcessTrusted() || MenuBarStill.isAvailable }
-
-    /// With Screen Recording, or from the wallpaper, where the menu bar stands on nothing else.
-    nonisolated private static var pictures: Bool { ScreenCapture.isAllowed || MenuBarStill.isAvailable && MenuBarStill.isClear }
-
-    /// Asks macOS, once, for the Screen Recording a cover needs, as there's a pill to cover and no other
-    /// way to picture what's behind it. Not where the pill couldn't be found; nor over the welcome tour;
-    /// nor with an app in full screen on every display, whose menu bar is hidden.
-    static func askToCover() {
-        guard finds, !pictures, !OnboardingWindowController.isOpen else { return }
-        guard !Set(NSScreen.screens.compactMap(\.displayNumber)).subtracting(fullScreenDisplays()).isEmpty else { return }
-        ScreenCapture.askOnce()
-    }
+    /// Whether a pill can be found, and so covered: by Accessibility, or in a still of the menu bar.
+    nonisolated static var isAllowed: Bool { AXIsProcessTrusted() || MenuBarStill.isAvailable }
 
     /// Glance's own apps, as it's built.
     nonisolated static var own: Set<String> { [Bundle.main.bundleIdentifier ?? "dev.vibe.Glance", "dev.vibe.Glance"] }
@@ -315,7 +282,6 @@ final class SharingPillCover {
         if on {
             following = true
             follow()
-            fetchContent()
             Self.log.notice("Covering the microphone's pill, as Live Activities show in the notch")
         } else {
             unfollow()
@@ -376,22 +342,6 @@ final class SharingPillCover {
         watch(now: began)
     }
 
-    /// Another Space, or the displays awake: the menu bar's windows are made again, and what's behind a
-    /// pill may be another wallpaper, so each cover takes a picture at once, resting or not.
-    private func newSpace() {
-        fetchContent()
-        covers.values.forEach { $0.pictureNow() }
-    }
-
-    fileprivate func fetchContent() {
-        guard following, ScreenCapture.isAllowed else { return }
-        Task {
-            let fetched = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            guard self.following else { return }
-            self.content = fetched
-        }
-    }
-
     // MARK: Covering
 
     /// Whether the menu bars are looked at: while a notch shows the share, a cover's up, the microphone
@@ -431,7 +381,7 @@ final class SharingPillCover {
             shown[display] = nil
         }
         guard allowed else {
-            for cover in covers.values { cover.close("it can't be found or pictured any more") }
+            for cover in covers.values { cover.close("it can't be found any more") }
             covers = [:]
             return false
         }
@@ -454,7 +404,7 @@ final class SharingPillCover {
                 expected: Self.expected(on: bounds, among: bars))
             var cover = covers[display]
             let step = Self.step(look, on: bounds, quiet: cover.map(\.quiet))
-            // A cover left with its last picture as its pill faded, wanted again: a new one, pictured anew.
+            // One left up as its pill faded, wanted again: a new one.
             if case .cover = step, let faded = cover, faded.faded {
                 faded.close("wanted again")
                 covers[display] = nil
@@ -473,7 +423,6 @@ final class SharingPillCover {
                 cover.close(why)
                 covers[display] = nil
                 shown[display] = nil
-                fetchContent()
             case .cover(let area):
                 let shows = pill.map { !$0.symbols.isEmpty } ?? false
                 if !shows { waiting = true }
@@ -483,7 +432,7 @@ final class SharingPillCover {
                 } else {
                     let cover = PillCover(display: display, bounds: bounds, area: area, seen: shows)
                     covers[display] = cover
-                    cover.start(content: content)
+                    cover.start()
                     Self.log.notice("Covering the pill at \("\(area)", privacy: .public) on display \(display, privacy: .public)")
                 }
             }
@@ -597,33 +546,6 @@ final class SharingPillCover {
         else { return nil }
         return CGRect(origin: point, size: extent)
     }
-
-    /// Of ScreenCaptureKit's windows, the menu bar's own, WindowServer's, which belong to no app.
-    nonisolated static func isMenuBarWindow(title: String?, app: String?) -> Bool {
-        title == menuBarWindow && (app ?? "").isEmpty
-    }
-
-    /// The menu bar's windows on a display, among those ScreenCaptureKit knows, on the screen or not.
-    nonisolated static func menuBarWindows(in content: SCShareableContent, on display: CGRect) -> [SCWindow] {
-        content.windows.filter { isMenuBarWindow(title: $0.title, app: $0.owningApplication?.bundleIdentifier) && $0.frame.intersects(display) }
-    }
-
-    /// Whether what ScreenCaptureKit knew before still has a display's menu bar windows as they are now.
-    /// They're made again now and then, as with a full-screen app's Space (seen 2026-12-13), and one left
-    /// out of what's left out would put the pill in the cover's picture.
-    nonisolated static func isCurrent(_ content: SCShareableContent, on display: CGRect) -> Bool {
-        let known = Set(menuBarWindows(in: content, on: display).map(\.windowID))
-        let windows = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
-        let now = Set(
-            windows.compactMap { info -> CGWindowID? in
-                guard info[kCGWindowName as String] as? String == menuBarWindow,
-                    let bounds = info[kCGWindowBounds as String], let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary),
-                    frame.intersects(display)
-                else { return nil }
-                return (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value
-            })
-        return !known.isEmpty && known == now
-    }
 }
 
 extension NSScreen {
@@ -653,18 +575,16 @@ struct SharingNotches {
 @MainActor
 final class PillCover {
     let display: CGDirectDisplayID
-    /// Where it's to be: pictured there, and the window goes there with the picture.
+    /// The pill's place, covered in all the menu bar's height.
     private(set) var area: CGRect
     /// Whether it's been over its pill showing something, or waits where the pill's to come.
     private(set) var seen: Bool
     private var quietSince = ContinuousClock.now
+    private let bounds: CGRect
     private let window: NSPanel
-    private let image = CALayer()
-    private let picture: PillPicture
     private(set) var isClosed = false
-    /// Whether it's left with its last picture, as its pill fades out.
+    /// Whether it's left up as its pill fades out.
     private(set) var faded = false
-    private var shown = false
 
     /// How long since it covered a pill showing something, or since it went up.
     var quiet: Duration { ContinuousClock.now - quietSince }
@@ -673,58 +593,48 @@ final class PillCover {
         self.display = display
         self.area = area
         self.seen = seen
-        let screen = NSScreen.screens.first { $0.displayNumber == display }
-        let scale = screen?.backingScaleFactor ?? 2
-        picture = PillPicture(display: display, bounds: bounds, scale: scale, area: area)
-        window = NSPanel(contentRect: BannerCover.flipped(area), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        self.bounds = bounds
+        window = NSPanel(
+            contentRect: BannerCover.flipped(Self.strip(over: area, on: bounds)), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.level = NSWindow.Level(rawValue: CoverLevel.value)
-        // Clicks over the pill stop here (see `ClickStop`).
+        // Clicks over the pill stop here (see `ClickStop`), and don't take it along.
         window.ignoresMouseEvents = false
+        window.isMovable = false
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
-        // Out of every picture of the screen: a call's, and its own.
+        // Out of every picture of the screen, such as a call's.
         window.sharingType = .none
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary, .transient]
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
         window.hidesOnDeactivate = false
-        let view = ClickStop(frame: NSRect(origin: .zero, size: area.size))
-        view.wantsLayer = true
-        view.layer?.masksToBounds = true
-        image.frame = view.bounds
-        image.contentsGravity = .resize
-        image.contentsScale = scale
-        image.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
-        image.actions = ["contents": NSNull(), "position": NSNull(), "bounds": NSNull()]
-        view.layer?.addSublayer(image)
-        window.contentView = view
+        window.contentView = ClickStop(frame: NSRect(origin: .zero, size: window.frame.size))
+        window.contentView?.wantsLayer = true
     }
 
-    func start(content: SCShareableContent?) {
-        picture.show = { [weak self] picture, area in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(picture, at: area) } }
-        }
-        picture.failed = { [weak self] why in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.close("not pictured: \(why)") } }
-        }
-        let picture = self.picture
-        Task.detached(priority: .userInitiated) { await picture.start(content: content) }
+    /// The pill is in the middle of the menu bar's height.
+    static func strip(over area: CGRect, on display: CGRect) -> CGRect {
+        CGRect(x: area.minX, y: display.minY, width: area.width, height: ((area.midY - display.minY) * 2).rounded())
     }
 
-    /// A picture taken: shown where it was taken, the window moved there with it.
-    private func show(_ picture: CGImage, at area: CGRect) {
-        guard !isClosed else { return }
-        let frame = BannerCover.flipped(area)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        if window.frame != frame { window.setFrame(frame, display: false) }
-        image.contents = picture
-        CATransaction.commit()
-        guard !shown else { return }
-        shown = true
+    func start() {
+        guard layOut() else { return close("macOS has no filter for it") }
         window.orderFrontRegardless()
         SharingPillCover.log.notice("Pill covered on display \(self.display, privacy: .public)")
+    }
+
+    private func layOut() -> Bool {
+        let frame = BannerCover.flipped(Self.strip(over: area, on: bounds)), screen = NSScreen.screens.first { $0.displayNumber == display }
+        guard let colors = (screen?.colorSpace ?? window.colorSpace)?.cgColorSpace,
+            let layers = PillBackground.layers(size: frame.size, scale: screen?.backingScaleFactor ?? 2, colors: colors)
+        else { return false }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        window.setFrame(frame, display: false)
+        window.contentView?.layer?.sublayers = layers
+        CATransaction.commit()
+        return true
     }
 
     /// To stay up over this place: the pill's, as it showed something (`seen`), or where it's to come.
@@ -736,169 +646,79 @@ final class PillCover {
         }
         guard !place.isNull, !area.contains(place) else { return }
         area = place
-        picture.move(to: place)
+        _ = layOut()
     }
 
-    /// What's behind it may have changed: pictured again at once.
-    func pictureNow() { picture.wake() }
-
-    /// Its pill fades out: no more pictures, as each would light the screen in the pill again.
-    func fade() {
-        guard !faded else { return }
-        faded = true
-        picture.stop()
-        // Never pictured, it has nothing to show.
-        if !shown { close("its pill went before it was pictured") }
-    }
+    /// Its pill fades out.
+    func fade() { faded = true }
 
     func close(_ why: String) {
         guard !isClosed else { return }
         isClosed = true
-        picture.stop()
         window.orderOut(nil)
         window.close()
         SharingPillCover.log.notice("Pill uncovered on display \(self.display, privacy: .public): \(why, privacy: .public)")
     }
 }
 
-/// Pictures of what's behind the pill, without the menu bar's windows: the wallpaper it stands on,
-/// taken one after another, five a second while it moves and every ten seconds once it stays the same,
-/// as soon as one's wanted and again as the place changes.
-/// Still pictures, never a stream: macOS shows a screen being captured in this very pill for as long
-/// as an app streams the screen (see `BannerCover`'s `Mirror`), so a stream would light the pill it
-/// covers, and keep it lit once what it covered had gone. A still opens no such session. Without Screen
-/// Recording it's the wallpaper alone that's pictured (see `MenuBarStill`), which macOS doesn't count.
-final class PillPicture: @unchecked Sendable {
-    let display: CGDirectDisplayID
-    let bounds: CGRect
-    let scale: CGFloat
-    private let lock = NSLock()
-    private var area: CGRect
-    private var stopped = false
-    private var pictures = 0
-    private var awake = false
-    var show: (@Sendable (CGImage, CGRect) -> Void)?
-    var failed: (@Sendable (String) -> Void)?
+/// What's behind a pill, shown over it: the menu bar's rows just above and just under it, brought over it, the one going
+/// over into the other. macOS does it itself each time it draws the screen, so it's never late, whatever goes on behind
+/// the menu bar, and no picture is ever taken. With the filter its glass bends light with: a map says for each place how
+/// far off what's shown there is, to its right in red and above it in green, and in blue how solid it is, in the
+/// display's own colors, or they'd come out as others (found by trying it, 2026-12-25, macOS 27.4).
+enum PillBackground {
+    /// How far inside the menu bar's edges the rows are. A window right under it has the line round it on its last point.
+    static let above: CGFloat = 1.5
+    static let under: CGFloat = 1.75
+    /// How far from them the pill's cover begins, or the one from under it would show what the one from above does.
+    static let apart: CGFloat = 0.75
 
-    /// The soonest a picture is taken after the one before began: a wallpaper moves slowly, and a cover
-    /// may stay up for a whole call. A picture takes 35 to 100 ms.
-    static let every: Duration = .milliseconds(200)
-    /// And after two alike in a row: a cover can stay up for hours, over a timer or a whole call, over a
-    /// wallpaper that never moves, and each picture shows for a moment in the pill of an app using the
-    /// camera. Five a second, over two displays' pills through a call, kept macOS's privacy indicator
-    /// service busy with a whole core, and the Mac lagged (2026-12-20).
-    static let rest: Duration = .seconds(10)
-    /// And between two of the wallpaper alone, which show nowhere and take 5 ms: a window's shadow on the
-    /// menu bar comes and goes with it.
-    static let wallpaperRest: Duration = .seconds(1)
-
-    /// How long after a picture begins till the next is taken: soon, or a while once it's the same as
-    /// the one before.
-    static func pause(after picture: Data?, last: Data?, rest: Duration = PillPicture.rest) -> Duration {
-        picture != nil && picture == last ? rest : every
-    }
-    /// Pictures that may fail in a row, the last one staying meanwhile, before the cover gives up.
-    static let failures = 3
-
-    init(display: CGDirectDisplayID, bounds: CGRect, scale: CGFloat, area: CGRect) {
-        self.display = display
-        self.bounds = bounds
-        self.scale = scale
-        self.area = area
+    /// For a part of the menu bar, as tall as it is. Nil where macOS has no such filter.
+    @MainActor static func layers(size: CGSize, scale: CGFloat, colors: CGColorSpace) -> [CALayer]? {
+        let layers = [true, false].compactMap { layer(fromAbove: $0, size: size, scale: scale, colors: colors) }
+        guard layers.count == 2 else { return nil }
+        let mask = CAGradientLayer()
+        mask.frame = CGRect(origin: .zero, size: size)
+        mask.colors = [CGColor.black, CGColor.clear]
+        mask.locations = [under / size.height, 1 - above / size.height].map { $0 as NSNumber }
+        layers[1].mask = mask
+        return layers
     }
 
-    func start(content known: SCShareableContent?) async {
-        guard ScreenCapture.isAllowed else {
-            let bounds = self.bounds
-            return await keep(rest: Self.wallpaperRest) { area in
-                guard let image = MenuBarStill.behind(area, on: bounds) else { throw CocoaError(.featureUnsupported) }
-                return image
-            }
+    @MainActor private static func layer(fromAbove: Bool, size: CGSize, scale: CGFloat, colors: CGColorSpace) -> CALayer? {
+        guard let backdrop = NSClassFromString("CABackdropLayer") as? CALayer.Type, let filter = NSClassFromString("CAFilter") as? NSObject.Type,
+            let move = filter.perform(NSSelectorFromString("filterWithType:"), with: "displacementMap")?.takeUnretainedValue() as? NSObject,
+            let image = map(fromAbove: fromAbove, height: size.height, scale: scale, colors: colors)
+        else { return nil }
+        let layer = backdrop.init(), map = CALayer()
+        layer.frame = CGRect(origin: .zero, size: size)
+        layer.setValue(true, forKey: "windowServerAware")
+        layer.setValue(1, forKey: "scale")
+        map.name = "map"
+        map.frame = layer.bounds
+        map.contents = image
+        map.magnificationFilter = .nearest
+        layer.addSublayer(map)
+        move.setValue("map", forKey: "inputSourceSublayerName")
+        move.setValue(fromAbove ? size.height : -size.height, forKey: "inputAmount")
+        layer.filters = [move]
+        return layer
+    }
+
+    /// One pixel wide, the top row first: how far each row is from the one shown there, of the whole height.
+    static func map(fromAbove: Bool, height: CGFloat, scale: CGFloat, colors: CGColorSpace) -> CGImage? {
+        let rows = Int((height * scale).rounded())
+        let bytes = (0..<rows).flatMap { row -> [UInt8] in
+            let fromTop = (CGFloat(row) + 0.5) / scale
+            guard fromTop > above + apart, fromTop < height - under - apart else { return [0, 0, 0, 255] }
+            return [0, UInt8(((fromAbove ? fromTop - above : height - under - fromTop) / height * 255).rounded()), 255, 255]
         }
-        var content = known.flatMap { SharingPillCover.isCurrent($0, on: bounds) ? $0 : nil }
-        if content == nil {
-            do {
-                content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            } catch {
-                return fail("\(error)")
-            }
+        return CGDataProvider(data: Data(bytes) as CFData).flatMap {
+            CGImage(
+                width: 1, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4, space: colors,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: $0, decode: nil, shouldInterpolate: false,
+                intent: .defaultIntent)
         }
-        guard let content, let screen = content.displays.first(where: { $0.displayID == display }) else { return fail("no display \(display)") }
-        var known = content
-        let menuBars = SharingPillCover.menuBarWindows(in: content, on: bounds)
-        // Without the menu bar's windows to leave out, the picture would show the pill itself.
-        guard !menuBars.isEmpty else { return fail("the menu bar's window unknown") }
-        // Nor what's over the cover, which comes and goes: known afresh as something new is.
-        var filter = SCContentFilter(display: screen, excludingWindows: menuBars)
-        var leftOut: Set<CGWindowID> = []
-        // A screenshot's own configuration, as `BannerCover`'s: the screen to the pixel.
-        let configuration = SCScreenshotConfiguration()
-        configuration.showsCursor = false
-        configuration.ignoreShadows = false
-        configuration.dynamicRange = .sdr
-        await keep(rest: Self.rest) { [bounds, scale] area in
-            let over = Set(BannerCover.over(area, among: BannerCover.shownWindows()).map(\.id))
-            if over != leftOut {
-                if !over.isSubset(of: known.windows.map(\.windowID)), let fresh = try? await BannerCover.askContent() { known = fresh }
-                filter = SCContentFilter(display: screen, excludingWindows: menuBars + known.windows.filter { over.contains($0.windowID) })
-                leftOut = over
-            }
-            configuration.sourceRect = area.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
-            configuration.width = Int((area.width * scale).rounded())
-            configuration.height = Int((area.height * scale).rounded())
-            let output = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: configuration)
-            guard let image = output.sdrImage else { throw CocoaError(.featureUnsupported) }
-            return image
-        }
-    }
-
-    /// One picture after another of where it's to be, each shown as it's taken, till it's stopped.
-    private func keep(rest: Duration, _ take: (CGRect) async throws -> CGImage) async {
-        var failedInARow = 0
-        var last: Data?
-        while let area = lock.withLock({ stopped ? nil : self.area }) {
-            let began = ContinuousClock.now
-            var pause = Self.every
-            lock.withLock { awake = false }
-            do {
-                let image = try await take(area)
-                let wanted: Bool = lock.withLock {
-                    guard !stopped else { return false }
-                    pictures += 1
-                    return true
-                }
-                if wanted { show?(image, area) }
-                let data = image.dataProvider?.data as Data?
-                pause = Self.pause(after: data, last: last, rest: rest)
-                last = data
-                failedInARow = 0
-            } catch {
-                failedInARow += 1
-                // The first picture failing leaves nothing to cover with; later ones, the last stays.
-                if lock.withLock({ pictures == 0 }) || failedInARow >= Self.failures { return fail("\(error)") }
-            }
-            // Again once it's time, or at once for a new place.
-            while ContinuousClock.now < began + pause, lock.withLock({ !stopped && !awake && self.area == area }) {
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-        }
-    }
-
-    private func fail(_ why: String) {
-        guard lock.withLock({ !stopped }) else { return }
-        failed?(why)
-    }
-
-    func move(to area: CGRect) {
-        lock.withLock { self.area = area }
-    }
-
-    func wake() {
-        lock.withLock { awake = true }
-    }
-
-    func stop() {
-        lock.withLock { stopped = true }
     }
 }
 
@@ -906,6 +726,7 @@ final class PillPicture: @unchecked Sendable {
 /// is: the pill's hidden, so it isn't to be opened. Its panel never comes to the front of the apps, nor
 /// takes the keyboard.
 final class ClickStop: NSView {
+    override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {}

@@ -396,15 +396,6 @@ struct ScreenSharingTests {
         #expect(set(new, 1, false) == [[], []])
     }
 
-    @Test("The picture leaves out WindowServer's menu bar, which belongs to no app, and nothing else")
-    func menuBarWindow() {
-        #expect(SharingPillCover.isMenuBarWindow(title: "Menubar", app: nil))
-        #expect(SharingPillCover.isMenuBarWindow(title: "Menubar", app: ""))
-        #expect(!SharingPillCover.isMenuBarWindow(title: "Menubar", app: "com.example.app"))
-        #expect(!SharingPillCover.isMenuBarWindow(title: "", app: nil))
-        #expect(!SharingPillCover.isMenuBarWindow(title: nil, app: "com.apple.MenuBarAgent"))
-    }
-
     // MARK: In the notch
 
     @Test("Shared, it takes its turn among what's going on, as a recording, and goes when it ends")

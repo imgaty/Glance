@@ -343,7 +343,6 @@ final class ScreenSharingWatch: ObservableObject {
             waiting = waits
             if waits { Self.log.notice("The screen's shared, and left to macOS's pill, which Glance isn't allowed to cover") }
         }
-        if waits { SharingPillCover.askToCover() }
         clock?.invalidate()
         clock = nil
         guard let change = [tracker.nextChange(), waits ? now + Self.looksAgain : nil].compactMap(\.self).min() else { return }

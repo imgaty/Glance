@@ -36,7 +36,8 @@
 - Changed a shared screen's row to be only as wide as the app it's turned to
   needs.
 - Changed covering macOS's microphone or screen-sharing pill to need no
-  permission, unless the menu bar has a background.
+  permission, and to follow what's behind the menu bar as it changes, such as
+  when you show the desktop.
 - Fixed a call that was already going on as Glance opened counting from then. It
   now shows the call's real length, within half a minute of opening.
 - Changed the notch to show only the latest thing: something new ends what was
