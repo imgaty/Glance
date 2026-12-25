@@ -897,8 +897,8 @@
   drawn, as it slides in and widens.
 - Added a soft shadow under the open notch, and a slight blur to what's behind
   its edge, around the top corners too, which fades out with the shadow. Right
-  at the edge, what's behind also bends, as it does at the edge of Liquid Glass.
-  The cards of the welcome tour and the installer have the same.
+  at the edge, what's behind also bends, drawn in as if through thick glass. The
+  cards of the welcome tour and the installer have the same.
 - Added touch on supported MacBook displays and Sidecar: tap to open, drag to
   open or close, swipe to change songs or move through the tray, and touch
   and hold for menus.

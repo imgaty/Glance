@@ -168,10 +168,10 @@ a second, and goes at once as it closes. What shows beside the camera does the
 reverse: it goes at once as the notch opens, and comes back out of a blur as it
 closes. After closing, the notch comes back a little taller and settles. Only
 the open notch casts a shadow, and what's behind its edge blurs slightly, fading
-out with the shadow, and bends right at the edge, as it does at the edge of
-Liquid Glass. Device announcements use this sequence too. When the last activity
-ends, it stays at the housing. Time and progress updates keep their place, and a
-new action replaces an unfinished transition.
+out with the shadow, and bends toward the edge, as if through thick glass.
+Device announcements use this sequence too. When the last activity ends, it
+stays at the housing. Time and progress updates keep their place, and a new
+action replaces an unfinished transition.
 
 With Reduce Motion on, nothing bounces or swells: the notch, bubbles and cover
 settle straight where they're going, the star glows without swelling, the skip

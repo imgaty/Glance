@@ -562,17 +562,23 @@ struct OnboardingTourTests {
         #expect(under > 0.9 && beside < under && over < beside && over > 0.05)
         for (x, y) in [(card.midX, 2), (2, card.midY), (size.width - 2, card.midY), (card.midX, size.height - 2)] { #expect(try much(stands, x, y) < 0.02) }
         #expect(try much(hangs, card.midX, card.minY - 2) > 0.9)
-        // What's behind bends straight away from the card on every side, most at its edge and not at all past the lens.
+        // What's behind is drawn straight in toward the card on every side, most at its edge and not at all past the lens.
         let bend = try #require(ShadowBlurView.bend(around: path, in: size, stands: true)), data = try #require(bend.dataProvider?.data as Data?)
         func moved(_ x: CGFloat, _ y: CGFloat) -> CGSize {
             let at = Int(y) * bend.bytesPerRow + Int(x) * 4
             return CGSize(width: CGFloat(data[at]) - ShadowBlurView.still, height: CGFloat(data[at + 1]) - ShadowBlurView.still)
         }
-        let edge = moved(card.midX, card.maxY + 1), further = moved(card.midX, card.maxY + 4)
-        #expect(edge.height < -50 && abs(edge.width) < 4 && further.height < -5 && further.height > edge.height / 2)
-        #expect(moved(card.midX, card.minY - 1).height > 50 && moved(card.minX - 1, card.midY).width < -50 && moved(card.maxX + 1, card.midY).width > 50)
+        let edge = moved(card.midX, card.maxY + 1), further = moved(card.midX, card.maxY + 8)
+        #expect(edge.height < -95 && abs(edge.width) < 4 && further.height < -20 && further.height > edge.height / 2)
+        #expect(moved(card.midX, card.minY - 1).height > 95 && moved(card.minX - 1, card.midY).width > 95 && moved(card.maxX + 1, card.midY).width < -95)
+        // Round a corner too, and never along it, which twisted what's there.
+        let slant = 0.5.squareRoot(), inset = 36 * (1 - slant) - 3 * slant, corner = moved(card.minX + inset, card.maxY - inset)
+        #expect(corner.width > 35 && corner.height < -35 && abs(corner.width + corner.height) < 12)
         let past = OpenShadow.lens.reach + 2
         #expect(moved(card.midX, card.maxY + past) == .zero && moved(card.minX - past, card.midY) == .zero && moved(4, 4) == .zero)
+        // Everything out there shows once and in order, so nothing moving past runs backwards.
+        let shown = stride(from: 0, through: past, by: 0.25).map { $0 - OpenShadow.lens.amount * OpenShadow.lens(at: $0) }
+        #expect(zip(shown, shown.dropFirst()).allSatisfy { $0 < $1 })
         // In a window as tall as it may have to go down, only around the card.
         let view = ShadowBlurView(frame: CGRect(x: 0, y: 0, width: 440 + room * 4, height: 640 + room * 2)), there = card.offsetBy(dx: room, dy: 42)
         view.set(amount: 1, stands: true) { _ in CGPath(roundedRect: there, cornerWidth: 36, cornerHeight: 36, transform: nil) }

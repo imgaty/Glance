@@ -2598,14 +2598,16 @@ struct OpenShadow: View {
     /// words by the edge still read. Without the wide blur macOS lays over it, which spreads the
     /// colors around into a haze ("the blur has color, it should be transparent").
     static let softens: CGFloat = 1
-    /// What's behind also bends in a thin rim right round the notch, as it does in the rim of Liquid
-    /// Glass, measured on 27.4: the way through the edge of a round lens, steep at the very edge and gone
-    /// within the rim. This far and over this many points on Apple's small glass (60 over 20 on large).
-    static let lens = (amount: 18.0 as CGFloat, reach: 9.0 as CGFloat)
+    /// What's behind also bends on its way under the edge, as things do through a thick rim of glass: drawn in
+    /// toward the notch, this far at the edge itself, from this far out, so it's pressed closer together the
+    /// nearer it gets. The rim is as wide as Liquid Glass's own on something this large, measured on 27.4, but
+    /// everything out there shows once and in order. With Liquid Glass's own curve, which folds what's in its rim
+    /// over, whatever moved past doubled and ran backwards there (the user, 2026-12-25: "it looks weird in action").
+    static let lens = (amount: 14.0 as CGFloat, reach: 20.0 as CGFloat)
     /// How much of `lens.amount` it bends this far from the edge.
     static func lens(at distance: CGFloat) -> CGFloat {
         let left = 1 - min(max(distance / lens.reach, 0), 1)
-        return 1 - (1 - left * left).squareRoot()
+        return left * left
     }
     /// The open player's height on the Mac's island, and its compact's.
     private static let measuredOpen: CGFloat = 153.1
@@ -2709,13 +2711,14 @@ final class ShadowBlurView: NSView {
         blur.setValue(ShadowBlurView.name, forKey: "name")
         blur.setValue(0, forKey: "inputRadius")
         blur.setValue(true, forKey: "inputNormalizeEdges")
-        // Bent first, then blurred. Without the bend's filter, there's only the blur.
+        // Blurred first, then bent, so what's pressed together at the edge doesn't flicker as it moves. Without
+        // the bend's filter, there's only the blur.
         let bend = filterType.perform(NSSelectorFromString("filterWithType:"), with: "displacementMap")?.takeUnretainedValue() as? NSObject
         bend?.setValue(ShadowBlurView.bendName, forKey: "name")
         bend?.setValue(ShadowBlurView.bendName, forKey: "inputSourceSublayerName")
         bend?.setValue(0, forKey: "inputAmount")
         bend?.setValue(NSValue(point: CGPoint(x: ShadowBlurView.still / 255, y: ShadowBlurView.still / 255)), forKey: "inputOffset")
-        backdrop.filters = [bend, blur].compactMap { $0 }
+        backdrop.filters = [blur, bend].compactMap { $0 }
         backdrop.isHidden = true
         return backdrop
     }()
@@ -2825,8 +2828,8 @@ final class ShadowBlurView: NSView {
         return context.makeImage()
     }
 
-    /// How far it bends where, as a picture: red for how far to the right what's shown there comes from,
-    /// green for how far above, straight away from the notch, as far as `OpenShadow.lens` has it.
+    /// How far it bends where, as a picture: red for how far to the right what's shown there comes from, green
+    /// for how far down, this view being flipped, straight toward the notch, as far as `OpenShadow.lens` has it.
     static func bend(around path: CGPath, in size: CGSize, stands: Bool = false, colors: CGColorSpace = CGColorSpaceCreateDeviceRGB()) -> CGImage? {
         let width = Int(size.width.rounded(.up)), height = Int(size.height.rounded(.up)), line = width
         let rim = path.boundingBoxOfPath.insetBy(dx: -OpenShadow.lens.reach - 1, dy: -OpenShadow.lens.reach - 1).integral
@@ -2856,7 +2859,7 @@ final class ShadowBlurView: NSView {
         }
         guard drawn else { return nil }
         // Each pixel's four bytes at once, still to begin with: red, green, blue, and one that isn't used.
-        func pixel(_ right: Float, _ up: Float) -> UInt32 { UInt32(Float(still) + right) | UInt32(Float(still) + up) << 8 | 0xFFFF_0000 }
+        func pixel(_ right: Float, _ down: Float) -> UInt32 { UInt32(Float(still) + right) | UInt32(Float(still) + down) << 8 | 0xFFFF_0000 }
         var bent = [UInt32](repeating: pixel(0, 0).littleEndian, count: width * height)
         let strength = strength
         near.withUnsafeBufferPointer { near in
@@ -2864,11 +2867,11 @@ final class ShadowBlurView: NSView {
                 for row in Int(rim.minY)..<Int(rim.maxY) {
                     for column in Int(rim.minX)..<Int(rim.maxX) {
                         let at = row * line + column, shade = near[at]
-                        // Well inside the notch, or past the lens.
-                        guard shade > 0, shade < 255, strength[Int(shade)] > 0 else { continue }
+                        // Well inside the notch, where none of it shows, or past the lens.
+                        guard shade > 0, shade < 204, strength[Int(shade)] > 0 else { continue }
                         let left = near[column > 0 ? at - 1 : at], right = near[column < width - 1 ? at + 1 : at]
                         let over = near[row > 0 ? at - line : at], under = near[row < height - 1 ? at + line : at]
-                        let x = Float(left) - Float(right), y = Float(under) - Float(over), slope = (x * x + y * y).squareRoot()
+                        let x = Float(right) - Float(left), y = Float(under) - Float(over), slope = (x * x + y * y).squareRoot()
                         guard slope > 0 else { continue }
                         let far = strength[Int(shade)] / slope
                         bent[at] = pixel(x * far, y * far).littleEndian
@@ -2885,10 +2888,10 @@ final class ShadowBlurView: NSView {
     }
 
     /// How soft the outline is made to read how far each pixel is from it: still told apart at the lens's end.
-    private static let soft = OpenShadow.lens.reach / 2
+    private static let soft = OpenShadow.lens.reach * 0.4
 
-    /// How far it bends, up to 127, for each of the 256 shades of the softened outline: half at the edge
-    /// itself, less the further out.
+    /// How far it bends, up to 127, for each of the 256 shades of the softened outline, which is half gone at
+    /// the edge itself and more the further out.
     private static let strength: [Float] = (0..<256).map { shade in
         // The distance at which a soft edge is that shade, found by halving.
         var from: CGFloat = 0, to = soft * 4
