@@ -29,15 +29,35 @@ struct AppControl: Equatable, Sendable {
         /// Where it is, for its icon.
         let path: String
         let reach: Reach
+        /// What it did before, for one that isn't at it any more; nil while it is.
+        var before: Before?
 
         /// macOS's own words, in its language.
-        @MainActor var words: String { SystemNotices.words(reach.rawValue, table: "Localizable", of: AppControl.agent) }
+        @MainActor var words: String { before?.words ?? SystemNotices.words(reach.rawValue, table: "Localizable", of: AppControl.agent) }
         @MainActor var icon: NSImage { AppRow.icon(path: path) }
 
         /// Brings it forward, as an app sharing the screen comes from its icon in the notch.
         @MainActor func open() {
             guard path.hasSuffix(".app") || path.hasSuffix(".app/") else { return }
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: NSWorkspace.OpenConfiguration())
+        }
+    }
+
+    /// What an app had to do with others since the Mac was logged in to, as macOS sums it up under its name.
+    struct Before: Hashable, Sendable {
+        /// It heard, or made up, what's typed and clicked, whichever app that was for.
+        let everywhere: Bool
+        /// The apps it used, the latest first.
+        let used: [String]
+
+        @MainActor var words: String {
+            let others = used.count - (everywhere ? 0 : 1)
+            func text(_ key: String) -> String { SystemNotices.words("liveActivity.detail.\(key)", table: "Localizable", of: AppControl.agent) }
+            if everywhere {
+                return others > 0 ? String.localizedStringWithFormat(text("accessedKeyboardEventsMore"), others) : text("accessedKeyboardEvents")
+            }
+            let first = used.first ?? ""
+            return others > 0 ? String.localizedStringWithFormat(text("accessedMore"), first, others) : String.localizedStringWithFormat(text("accessed"), first)
         }
     }
 
@@ -106,6 +126,69 @@ struct AppControlLine: Equatable, Sendable {
     }
 }
 
+/// The apps macOS's own pill lists besides those at it now: all that controlled another app, or the keyboard and
+/// mouse, since the Mac was logged in to. It keeps them in its accessibility settings; its log says nothing of those that
+/// began before Glance did (the user, 2026-12-25: "menubar shows 3 app controls, notch showed only vorssaint").
+struct AppControlPast: Equatable, Sendable {
+    let bundle: String
+    let name: String
+    let path: String
+    let before: AppControl.Before
+
+    /// None from before the Mac last started: `boot` is this start's own name.
+    static func read(_ data: Data, boot: String?) -> [AppControlPast] {
+        guard let state = try? PropertyListDecoder().decode(State.self, from: data), boot == nil || state.session.bootSessionUUID == boot else { return [] }
+        var order: [String] = [], uses: [String: [Use]] = [:]
+        for use in state.usage.sorted(by: { $0.usage.lastUsageTime > $1.usage.lastUsageTime }) {
+            if uses[use.source.identityKey] == nil { order.append(use.source.identityKey) }
+            uses[use.source.identityKey, default: []].append(use)
+        }
+        return order.compactMap { key in
+            guard let uses = uses[key], let source = uses.first?.source, let path = source.bundlePath else { return nil }
+            let used = uses.filter { $0.target.identityKey != everywhere }.map(\.target.displayName).filter { !$0.isEmpty }
+            let before = AppControl.Before(everywhere: uses.contains { $0.target.identityKey == everywhere }, used: used)
+            guard before.everywhere || !used.isEmpty else { return nil }
+            return AppControlPast(bundle: key.hasPrefix("bundle:") ? String(key.dropFirst(7)) : key, name: source.displayName, path: path, before: before)
+        }
+    }
+
+    static func now() -> [AppControlPast] {
+        guard let data = UserDefaults(suiteName: "com.apple.universalaccess")?.data(forKey: "DisplayInUseState") else { return [] }
+        return read(data, boot: boot)
+    }
+
+    /// Told from the processes, which have numbers above 0, and the same each time it's asked for.
+    var number: pid_t { -1000 - pid_t(path.hashValue & 0xFFFFFF) }
+
+    private static let boot: String? = {
+        var size = 0
+        guard sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var name = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.bootsessionuuid", &name, &size, nil, 0) == 0 else { return nil }
+        return String(cString: name)
+    }()
+
+    /// What macOS calls the keyboard and the mouse as a whole.
+    private static let everywhere = "*allApps"
+
+    private struct State: Decodable {
+        struct Session: Decodable { let bootSessionUUID: String }
+        let session: Session
+        let usage: [Use]
+    }
+    private struct Use: Decodable {
+        struct Party: Decodable {
+            let identityKey: String
+            let displayName: String
+            let bundlePath: String?
+        }
+        struct Times: Decodable { let lastUsageTime: Double }
+        let source: Party
+        let target: Party
+        let usage: Times
+    }
+}
+
 /// Tells of each app once for as long as it runs: macOS drops one that's quiet for a while, and adds it
 /// again as it next does something.
 @MainActor
@@ -117,6 +200,8 @@ final class AppControlWatch {
     /// Those with a hold on the keyboard or the mouse: they're on macOS's list for as long as they have it,
     /// so those there before Glance opened are known without reading hours of its log, 9 s of work.
     var holding: () -> [(pid: pid_t, reach: AppControl.Reach)] = AppControlWatch.taps
+    /// Those macOS lists though they aren't at it any more.
+    var past: () -> [AppControlPast] = AppControlPast.now
     /// A process as macOS's log has it, by its number and which of those that had it.
     var client: (pid_t) -> String = AppControlWatch.numbered
     /// The welcome tour has the notch, which shows nothing of this then: it's told once that's over.
@@ -190,7 +275,7 @@ final class AppControlWatch {
     /// (the user, 2026-12-25: "not showing on the notch when its running").
     func catchUp(onChange: ((AppControl) -> Void)? = nil) {
         if let onChange { self.onChange = onChange }
-        let everyone = everyone, new = everyone.filter { told.insert(client($0.pid)).inserted }
+        let everyone = everyone, new = everyone.filter { $0.before == nil && told.insert(client($0.pid)).inserted }
         guard !new.isEmpty else { return }
         tell(new + everyone.filter { !new.contains($0) })
     }
@@ -203,11 +288,22 @@ final class AppControlWatch {
     /// The notch is back at what it does: those still in control are told of, if any began meanwhile.
     func tourEnded() {
         guard waits else { return }
-        settled { $0.tell($0.everyone) }
+        settled { if !$0.active.isEmpty { $0.tell($0.everyone) } }
     }
 
-    /// All there are now, the latest first: those macOS has told of, and any others with a hold on the keyboard or the mouse.
+    /// All macOS lists, the latest first: those at it now, then those that were before.
     private var everyone: [AppControl.App] {
+        let active = active
+        func place(_ path: String) -> String { URL(filePath: path).standardizedFileURL.path }
+        let there = Set(active.map { place($0.path) })
+        return active
+            + past().filter { !there.contains(place($0.path)) && $0.bundle != Bundle.main.bundleIdentifier && !Self.isApples($0.path) }.map {
+                AppControl.App(pid: $0.number, name: $0.name, path: $0.path, reach: .controls, before: $0.before)
+            }
+    }
+
+    /// Those macOS has told of, and any others with a hold on the keyboard or the mouse.
+    private var active: [AppControl.App] {
         now.filter { app($0.pid) != nil }
             + holding().filter { held in !now.contains { $0.pid == held.pid } }.compactMap { held in
                 named(held.pid, held.reach).flatMap { Self.isApples($0.path) ? nil : $0 }

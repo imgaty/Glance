@@ -7,6 +7,7 @@
 
 import AppKit
 import Testing
+
 @testable import Glance
 
 @MainActor
@@ -25,6 +26,7 @@ struct AppControlTests {
         watch.app = { ("App \($0)", $0 == 9 ? "/System/Library/App 9.app" : "/Applications/App \($0).app") }
         watch.holding = { holding }
         watch.client = { "\($0).5" }
+        watch.past = { [] }
         watch.isTouring = { false }
         return watch
     }
@@ -85,6 +87,46 @@ struct AppControlTests {
         #expect(told.count == 2)
         // With none there's nothing to tell.
         Self.watch(holding: [(9, .controls)]).catchUp { _ in Issue.record("macOS's own isn't told of") }
+    }
+
+    /// macOS's own list, as it keeps it: `uses` are who, whom, and when last.
+    private static func kept(_ uses: [(String, String, Double)], boot: String = "A") throws -> Data {
+        func party(_ key: String) -> [String: Any] {
+            key == "*allApps" ? ["identityKey": key, "displayName": ""] : ["identityKey": "bundle:\(key)", "displayName": key.uppercased(), "bundlePath": "/Applications/\(key).app"]
+        }
+        let state: [String: Any] = [
+            "version": 1, "session": ["bootSessionUUID": boot, "auditSessionID": 1],
+            "usage": uses.map { ["source": party($0.0), "target": party($0.1), "usage": ["firstUsageTime": 1.0, "lastUsageTime": $0.2]] },
+        ]
+        return try PropertyListSerialization.data(fromPropertyList: state, format: .binary, options: 0)
+    }
+
+    @Test("macOS's list is read with every app on it, the latest first, and what each used")
+    func past() throws {
+        let data = try Self.kept([("a", "mail", 3), ("b", "*allApps", 9), ("a", "music", 5), ("b", "dock", 2)])
+        let past = AppControlPast.read(data, boot: "A")
+        #expect(past.map(\.bundle) == ["b", "a"])
+        #expect(past.map(\.before) == [AppControl.Before(everywhere: true, used: ["DOCK"]), AppControl.Before(everywhere: false, used: ["MUSIC", "MAIL"])])
+        // Left from before the Mac started again, or not a list at all.
+        #expect(AppControlPast.read(data, boot: "B").isEmpty && AppControlPast.read(Data([1, 2]), boot: "A").isEmpty)
+        guard AppControl.isTold else { return }
+        #expect(past.allSatisfy { !$0.before.words.contains("liveActivity") && !$0.before.words.contains("%") })
+        #expect(past[1].before.words.contains("MUSIC") && past[1].before.words.contains("1"))
+    }
+
+    @Test("Those on macOS's list from before come after those at it now, each once, and alone aren't told of")
+    func everyone() throws {
+        let past = AppControlPast.read(try Self.kept([("App 7", "mail", 4), ("claude", "mail", 3), (Bundle.main.bundleIdentifier ?? "none", "mail", 2)]), boot: nil)
+        let watch = Self.watch(holding: [(7, .controls)])
+        watch.past = { past }
+        var told: [AppControl] = []
+        watch.catchUp { told.append($0) }
+        #expect(told.first?.apps.prefix(2).map(\.name) == ["App 7", "CLAUDE"])
+        #expect(told.first?.apps.first?.before == nil && told.first?.apps[1].before?.used == ["MAIL"])
+        #expect(Set(told.first?.apps.map(\.pid) ?? []).count == told.first?.apps.count)
+        let idle = Self.watch()
+        idle.past = { past }
+        idle.catchUp { _ in Issue.record("None is at it now") }
     }
 
     @Test("A process goes by the number macOS's log has it by")

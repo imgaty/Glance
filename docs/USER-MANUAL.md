@@ -1157,6 +1157,10 @@ while it shows, and it opens to the app's name over what it can do, and its
 icon: click it to switch to that app. With several, each has its icon: click one
 to see what it can do.
 
+After the apps in control now come the others on macOS's own list: those that
+used another app, or the keyboard and mouse, since you logged in, with what they
+used. They're listed only beside an app that's in control now.
+
 Set `App Control` to `Menu Bar` under `Custom` in **Settings > Live Activities**
 to leave it to macOS, whose own sign stays for as long as the app can.
 
