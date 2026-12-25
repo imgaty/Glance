@@ -52,15 +52,22 @@ cp "$PRODUCTS/GlancePowerHelper" "$APP/Contents/Library/HelperTools/"
 cp Resources/dev.vibe.Glance.PowerControl.plist "$APP/Contents/Library/LaunchDaemons/"
 # The Now Playing helper, which the app loads into /usr/bin/perl.
 cp "$PRODUCTS/libGlanceNowPlaying.dylib" "$FRAMEWORKS/"
-# What runs Apple's own code for the tour's menu bar pills (see Sources/GlancePills). It's built as Apple's programs are, for
-# arm64e, which the package manager can't do, and only when it changes.
+# What runs Apple's own code for the tour's menu bar pills (see Sources/GlancePills): a program for the Mac's own apps, and
+# one for those that are the iPad's too. They're built as Apple's programs are, for arm64e, which the package manager can't
+# do, and only when they change.
 build_pills() {
-    local from=Sources/GlancePills weakly=()
-    for framework in $from/Apple/*.framework; do weakly+=(-Xlinker -weak_framework -Xlinker ${framework:t:r}); done
-    xcrun clang -arch arm64e -mmacosx-version-min=27.3 -O2 -c $from/Support.c -o "$1.o"
-    xcrun swiftc -swift-version 5 -module-name GlancePills -target arm64e-apple-macos27.3 -import-objc-header $from/Support.h \
-        -I $from/Apple -F $from/Apple $weakly $from/*.swift "$1.o" -o "$1"
-    rm "$1.o"
+    local out=$1 side=$2 from=Sources/GlancePills sdk=$(xcrun --show-sdk-path) target flags
+    if [[ $side == Mac ]]; then
+        target=arm64e-apple-macos27.3 flags=(-I $from/Apple -F $from/Apple)
+        for framework in $from/Apple/*.framework; do flags+=(-Xlinker -weak_framework -Xlinker ${framework:t:r}); done
+    else
+        target=arm64e-apple-ios27.3-macabi
+        flags=(-Fsystem $sdk/System/iOSSupport/System/Library/Frameworks -I $sdk/System/iOSSupport/usr/lib/swift)
+    fi
+    xcrun clang -target $target -isysroot $sdk -O2 -c $from/Support.c -o "$out.o"
+    xcrun swiftc -swift-version 5 -module-name GlancePills -target $target -sdk $sdk -import-objc-header $from/Support.h \
+        $flags $from/*.swift $from/$side/*.swift "$out.o" -o "$out"
+    rm "$out.o"
 }
 PILLS=${PRODUCTS:h}/GlancePills
 PILLS_SOURCES=$({
@@ -68,12 +75,14 @@ PILLS_SOURCES=$({
     xcrun --show-sdk-build-version
     find Sources/GlancePills -type f -print0 | sort -z | xargs -0 shasum
 } | shasum)
-if [[ ! -x "$PILLS" || "$(cat "$PILLS.sources" 2>/dev/null)" != "$PILLS_SOURCES" ]]; then
-    build_pills "$PILLS"
+if [[ ! -x "$PILLS" || ! -x "${PILLS}Catalyst" || "$(cat "$PILLS.sources" 2>/dev/null)" != "$PILLS_SOURCES" ]]; then
+    build_pills "$PILLS" Mac &
+    build_pills "${PILLS}Catalyst" Catalyst
+    wait $!
     print -r -- "$PILLS_SOURCES" >"$PILLS.sources"
 fi
 mkdir -p "$APP/Contents/Helpers"
-cp "$PILLS" "$APP/Contents/Helpers/"
+cp "$PILLS" "${PILLS}Catalyst" "$APP/Contents/Helpers/"
 # Sparkle, for Check for Updates…. Glance isn't sandboxed, so it needs none of Sparkle's XPC services.
 ditto "$PRODUCTS/Sparkle.framework" "$FRAMEWORKS/Sparkle.framework"
 rm -rf "$FRAMEWORKS/Sparkle.framework/Versions/B/XPCServices" "$FRAMEWORKS/Sparkle.framework/XPCServices"
@@ -180,6 +189,7 @@ sign "$FRAMEWORKS/libGlanceNowPlaying.dylib"
 sign --entitlements Resources/GlanceShare.entitlements "$SHARE"
 sign --entitlements Resources/GlanceLive.entitlements "$LIVE"
 sign --identifier dev.vibe.Glance.Pills "$APP/Contents/Helpers/GlancePills"
+sign --identifier dev.vibe.Glance.PillsCatalyst "$APP/Contents/Helpers/GlancePillsCatalyst"
 sign --identifier dev.vibe.Glance.PowerControl "$APP/Contents/Library/HelperTools/GlancePowerHelper"
 sign "$APP"
 echo "Built $APP"

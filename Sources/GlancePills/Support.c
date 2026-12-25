@@ -50,3 +50,9 @@ void set_case(void *value, uint32_t tag, const void *type) {
     const void *function = ptrauth_strip(*(const void *const *)(witnesses + 13 * sizeof(void *)), ptrauth_key_asia);
     ((Injector)ptrauth_sign_unauthenticated(function, ptrauth_key_function_pointer, ptrauth_function_pointer_type_discriminator(Injector)))(value, tag, type);
 }
+
+extern int sandbox_init(const char *profile, uint64_t flags, char **error);
+int ask_for_nothing(void) {
+    char *error = NULL;
+    return sandbox_init("(version 1)(allow default)(deny mach-lookup (with no-log) (global-name \"com.apple.tccd\") (global-name \"com.apple.tccd.system\"))", 0, &error);
+}

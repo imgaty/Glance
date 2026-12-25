@@ -116,15 +116,30 @@ struct TourSongTests {
         #expect(player.title == "Next")
     }
 
+    private func read(_ path: String) throws -> String {
+        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: sources.appending(path: path), encoding: .utf8)
+    }
+
     @Test("The program goes by the names Glance knows it by, and takes what it's told")
     func sameProgram() throws {
-        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        func read(_ path: String) throws -> String { try String(contentsOf: sources.appending(path: path), encoding: .utf8) }
         let signed = try #require(read("build.sh").components(separatedBy: "\n").first { $0.contains("--identifier") && $0.contains("GlancePills") })
         #expect(TourSong.players.contains { signed.contains("--identifier \($0) ") } && !signed.contains("--identifier \(MenuBarLiveActivities.glance) "))
-        #expect(try read("Sources/GlancePills/Song.swift").contains("\"\(MenuBarLiveActivities.glance)\" as CFString"))
+        #expect(try read("Sources/GlancePills/Mac/Song.swift").contains("\"\(MenuBarLiveActivities.glance)\" as CFString"))
         let said = Swift.Mirror(reflecting: TourSong.Order(title: "", artist: "", album: "", length: 0, start: 0, stopped: nil, picture: nil)).children
-        let taken = try #require(read("Sources/GlancePills/Pills.swift").components(separatedBy: "struct Order: Codable {").last?.components(separatedBy: "\n}").first)
+        let taken = try #require(read("Sources/GlancePills/Reel.swift").components(separatedBy: "struct Order: Codable {").last?.components(separatedBy: "\n}").first)
         for name in said.compactMap(\.label) { #expect(taken.contains(" \(name)"), "\(name)") }
+    }
+
+    @Test("Each of the others is asked of the program that has Apple's code for it, and both programs come with Glance")
+    func filmed() throws {
+        guard #available(macOS 27.3, *) else { return }
+        let build = try read("build.sh")
+        for (program, side) in [(PillsHelper.program, "Mac"), (PillsHelper.catalyst, "Catalyst")] {
+            let made = try read("Sources/GlancePills/\(side)/Pills.swift")
+            for kind in TourActivity.Kind.allCases { #expect(made.contains("case \"\(kind.rawValue)\": ") == (kind.program == program), "\(kind)") }
+            #expect(build.contains("\"$APP/Contents/Helpers/\(program.lastPathComponent)\""))
+        }
+        #expect(TourActivity.Kind.allCases.filter { $0.program == nil } == [.playing])
     }
 }

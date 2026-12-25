@@ -5,7 +5,7 @@
 //  Created by Gaty on 25/12/2026.
 //
 
-import AppKit
+import Foundation
 
 /// Apple's views look for their drawings and words in the app they're part of: while they're drawn here, that's what they're told
 /// they're in, and what the copy of their program is part of.

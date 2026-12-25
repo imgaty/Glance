@@ -10,7 +10,7 @@ import MediaPlayer
 
 /// A made-up song, told to macOS as any player tells it what plays: what then shows in the menu bar is macOS's own pill, and
 /// what opens from it macOS's own player. It makes no sound. What it's asked for there it says, a word at a time.
-@MainActor final class Song {
+@MainActor final class Song: Show {
     private var cover: (file: String, picture: MPMediaItemArtwork)?
 
     init() {
@@ -55,4 +55,8 @@ import MediaPlayer
         MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
         print("ready")
     }
+
+    /// macOS's own pill has gone by then, and until this quits, macOS goes on taking it for what plays, even stopped, and
+    /// the play key with it.
+    func end() -> UInt32 { 0 }
 }

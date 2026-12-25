@@ -24,7 +24,7 @@ final class ApplePills {
 
     /// Nil if there's no helper for it.
     init?(_ kind: TourActivity.Kind) {
-        guard kind.isApples, let helper = PillsHelper(kind.rawValue, folder: Film.folder.appending(path: name)) else { return nil }
+        guard let program = kind.program, let helper = PillsHelper(kind.rawValue, folder: Film.folder.appending(path: name), program: program) else { return nil }
         (self.kind, self.helper) = (kind, helper)
     }
 
@@ -67,7 +67,7 @@ final class ApplePills {
     }
 
     /// Every other picture will do for what only creeps.
-    private var step: Int { (kind.moves ?? 0) < 0.5 ? 1 : 2 }
+    private var step: Int { (kind.moves ?? 0) <= 0.5 ? 1 : 2 }
 
     /// As many each time, whether they move or not: macOS would have any more of them come in over the last.
     private func film(from first: Int, step: Int) -> TourActivity.Film? {
@@ -88,11 +88,12 @@ final class ApplePills {
 
 @available(macOS 27.3, *)
 extension TourActivity.Kind {
-    /// Whether `GlancePills` films it. What plays needs no film (see `TourSong`).
-    var isApples: Bool {
+    /// What films it. What plays needs no film (see `TourSong`).
+    var program: URL? {
         switch self {
-        case .timer, .stopwatch, .airDrop, .screenRecording, .recognition, .shortcut: true
-        case .playing, .call, .voiceMemo: false
+        case .timer, .stopwatch, .airDrop, .screenRecording, .recognition, .shortcut: PillsHelper.program
+        case .call, .voiceMemo: PillsHelper.catalyst
+        case .playing: nil
         }
     }
 }

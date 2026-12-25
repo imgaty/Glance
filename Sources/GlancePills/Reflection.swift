@@ -5,7 +5,6 @@
 //  Created by Gaty on 25/12/2026.
 //
 
-import AppKit
 import Combine
 import Observation
 import SwiftUI

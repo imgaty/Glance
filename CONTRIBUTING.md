@@ -140,12 +140,19 @@ library, from the Mac it's on and again with every new macOS, and nothing of
 Apple's comes with Glance. It finds the views, and what they're given, by the
 names they have there.
 
+There are two programs of it, as a call's pill and Voice Memos' come from iPad
+code, which macOS runs through Mac Catalyst, and one program can't load that and
+the Mac's own. `GlancePills` is what's in the `Mac` folder, and
+`GlancePillsCatalyst` what's in `Catalyst`. Apple's code for a call looks its
+caller up in Contacts, so the second one shuts itself off from macOS's
+permissions before anything else, and no question comes up.
+
 An app's Live Activity can't hold Apple's views, as some draw in layers, so the
 helper films them a little ahead of time, and `GlanceLive` plays the pictures
 from one update to the next. If a macOS update renames something, that pill falls
 back to Glance's own drawing of it in `TourLiveViews.swift`. `build.sh` builds
-the helper by itself, for arm64e, as Apple's programs are, which the package
-manager can't.
+both programs by itself, for arm64e, as Apple's are, which the package manager
+can't.
 
 ### Why the tour's song is told to macOS
 

@@ -12,6 +12,8 @@ import Foundation
 @MainActor
 final class PillsHelper {
     nonisolated static let program = Bundle.main.bundleURL.appending(path: "Contents/Helpers/GlancePills")
+    /// For Apple's code that's the iPad's too, which can't be in one program with the Mac's.
+    nonisolated static let catalyst = Bundle.main.bundleURL.appending(path: "Contents/Helpers/GlancePillsCatalyst")
 
     /// Everything it says, as it says it.
     var heard: (String) -> Void = { _ in }

@@ -21,3 +21,5 @@ const void *unsigned_pointer(const void *pointer);
 void *new_object(const void *type, size_t size, size_t mask);
 /// Makes what's at `value` that case of an enum.
 void set_case(void *value, uint32_t tag, const void *type);
+/// From here on this program can't ask macOS for any permission, whatever it runs. 0 if that worked.
+int ask_for_nothing(void);

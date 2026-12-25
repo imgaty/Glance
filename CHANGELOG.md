@@ -992,8 +992,8 @@
 - Added trying Live Activities in the welcome tour: they open, their buttons
   work on what the tour made up, and from macOS 27.3 **Switch to menu bar** has
   macOS itself show them, with the Mac's own hidden meanwhile. The song shows in
-  macOS's own player, and most of the others look just as macOS's own do, even
-  once a macOS update changes those.
+  macOS's own player, and in the menu bar all the others look just as macOS's
+  own do, even once a macOS update changes those.
 - Changed the welcome tour's buttons to say **Allow** where macOS asks next, and
   macOS's questions to show on the display the tour is on.
 - Added moving Glance to Applications by itself: opened from anywhere else, it

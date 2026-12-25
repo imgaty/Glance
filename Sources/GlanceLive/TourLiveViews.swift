@@ -23,10 +23,8 @@ private enum Look {
     static let shortcut = Color(.sRGB, red: 0.359223, green: 0.754126, blue: 0.918736)
     static let red = Color(.sRGB, red: 1, green: 66 / 255, blue: 69 / 255)
     static let voice = Color(.sRGB, red: 1, green: 0.34902, blue: 0.345098)
-    /// Contacts', for someone with no picture.
-    static let caller = [
-        Color(.sRGB, red: 0.661866, green: 0.760329, blue: 0.88346), Color(.sRGB, red: 0.454902, green: 0.498039, blue: 0.72549),
-    ]
+    /// Contacts', for someone with no picture, on black.
+    static let caller = [color(0x565267), color(0x2F2648)]
 
     static func color(_ rgb: UInt32) -> Color {
         Color(.sRGB, red: Double(rgb >> 16 & 255) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)

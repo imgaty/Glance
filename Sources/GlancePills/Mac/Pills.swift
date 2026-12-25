@@ -12,28 +12,7 @@ import ShazamKitUI
 import SwiftUI
 import SwiftUIHands
 
-/// Which moment to show, and what of, as Glance asks for it (`ApplePills`).
-struct Order: Codable {
-    var title = "", artist: String?, album: String?, length = 0.0
-    /// When its clock began and since when it's stopped, in seconds of `Date`'s own.
-    var start = Date.now.timeIntervalSinceReferenceDate
-    var stopped: Double?
-    /// Files: a song's cover or a shortcut's icon, and how far up each of six bars of sound is, reading after reading.
-    var picture: String?, levels: String?
-
-    /// How long it's gone on for, `ahead` seconds from now.
-    func gone(_ ahead: Double) -> Double { max((stopped ?? Date.now.timeIntervalSinceReferenceDate + ahead) - start, 0) }
-}
-
-/// What's at both ends of one of macOS's own pills, drawn by the views Apple draws it with.
-@MainActor protocol Pill: AnyObject {
-    var start: AnyView { get }
-    var end: AnyView? { get }
-    /// `start` and `end` may be others after it.
-    func take(_ order: Order) throws
-}
-
-@MainActor enum Pills {
+@MainActor extension Pills {
     /// Shows everything `ahead` seconds before it's due.
     static func make(_ kind: String, ahead: Double) throws -> any Pill {
         switch kind {
@@ -45,13 +24,6 @@ struct Order: Codable {
         case "recognition": try ShazamPill(ahead)
         default: throw Missing(name: kind)
         }
-    }
-
-    /// The types of one of Apple's apps, whose own words and drawings its views then find.
-    fileprivate static func app(_ name: String, in folder: String = "/System/Library/CoreServices", kind: String = "app") throws -> [String: Any.Type] {
-        let app = "\(folder)/\(name).\(kind)"
-        Home.be(app)
-        return types(in: try Library.load("\(app)/Contents/MacOS/\(name)"))
     }
 }
 
