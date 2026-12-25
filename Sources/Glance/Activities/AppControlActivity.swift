@@ -117,14 +117,21 @@ final class AppControlWatch {
     /// Those with a hold on the keyboard or the mouse: they're on macOS's list for as long as they have it,
     /// so those there before Glance opened are known without reading hours of its log, 9 s of work.
     var holding: () -> [(pid: pid_t, reach: AppControl.Reach)] = AppControlWatch.taps
+    /// A process as macOS's log has it, by its number and which of those that had it.
+    var client: (pid_t) -> String = AppControlWatch.numbered
+    /// The welcome tour has the notch, which shows nothing of this then: it's told once that's over.
+    var isTouring: () -> Bool = { OnboardingWindowController.isOpen }
     /// Those macOS has added since, the latest first.
     private var now: [AppControl.App] = []
     private var told: Set<String> = []
+    private var waits = false
     private var onChange: ((AppControl) -> Void)?
     private var reader: LogFeed.Reader?
     private var retry: Task<Void, Never>?
+    /// How long the notch takes to be there, as Glance opens or the tour ends.
+    private let settles: Double
 
-    init() {}
+    init(settles: Double = 1.5) { self.settles = settles }
 
     func start(onChange: @escaping (AppControl) -> Void) {
         self.onChange = onChange
@@ -146,6 +153,7 @@ final class AppControlWatch {
             self?.again(after: Date.now.timeIntervalSince(started) < 5 ? 60 : 2)
         }
         if reader == nil { again(after: 60) }
+        settled { $0.catchUp() }
     }
 
     private func again(after seconds: Double) {
@@ -154,6 +162,13 @@ final class AppControlWatch {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             self?.follow()
+        }
+    }
+
+    private func settled(_ act: @escaping (AppControlWatch) -> Void) {
+        Task { [weak self, settles] in
+            try? await Task.sleep(for: .seconds(settles))
+            if let self { act(self) }
         }
     }
 
@@ -168,10 +183,35 @@ final class AppControlWatch {
         guard case .began(let reach) = line.event, let app = named(line.pid, reach) else { return }
         now.insert(app, at: 0)
         guard told.insert(line.client).inserted else { return }
-        let others = holding().filter { held in !now.contains { $0.pid == held.pid } }.compactMap { held in
-            named(held.pid, held.reach).flatMap { Self.isApples($0.path) ? nil : $0 }
-        }
-        onChange?(AppControl(apps: now.filter { $0.pid == app.pid || self.app($0.pid) != nil } + others))
+        tell(everyone)
+    }
+
+    /// Those who began before Glance listened: macOS's log says so once, as they begin, which can be days before
+    /// (the user, 2026-12-25: "not showing on the notch when its running").
+    func catchUp(onChange: ((AppControl) -> Void)? = nil) {
+        if let onChange { self.onChange = onChange }
+        let everyone = everyone, new = everyone.filter { told.insert(client($0.pid)).inserted }
+        guard !new.isEmpty else { return }
+        tell(new + everyone.filter { !new.contains($0) })
+    }
+
+    private func tell(_ apps: [AppControl.App]) {
+        waits = isTouring()
+        if !waits, !apps.isEmpty { onChange?(AppControl(apps: apps)) }
+    }
+
+    /// The notch is back at what it does: those still in control are told of, if any began meanwhile.
+    func tourEnded() {
+        guard waits else { return }
+        settled { $0.tell($0.everyone) }
+    }
+
+    /// All there are now, the latest first: those macOS has told of, and any others with a hold on the keyboard or the mouse.
+    private var everyone: [AppControl.App] {
+        now.filter { app($0.pid) != nil }
+            + holding().filter { held in !now.contains { $0.pid == held.pid } }.compactMap { held in
+                named(held.pid, held.reach).flatMap { Self.isApples($0.path) ? nil : $0 }
+            }
     }
 
     private func named(_ pid: pid_t, _ reach: AppControl.Reach) -> AppControl.App? {
@@ -194,6 +234,13 @@ final class AppControlWatch {
             reach[tap.tappingProcess] = tap.options == .listenOnly ? .listens : .controls
         }
         return reach.sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
+    }
+
+    private static func numbered(_ pid: pid_t) -> String {
+        // `proc_uniqidentifierinfo`, which has no header: which of those that had the number is its ninth word.
+        var words = [UInt32](repeating: 0, count: 14)
+        guard proc_pidinfo(pid, 17, 1, &words, 56) == 56 else { return "\(pid)" }
+        return "\(pid).\(words[8])"
     }
 
     /// Glance itself isn't news. One that's no app, as a script's, goes by its file.

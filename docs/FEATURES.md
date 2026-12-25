@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 24 December 2026`
+`Created: 11 October 2026` | `Last updated: 25 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -67,7 +67,8 @@ over its cable, rather than always the MacBook's own display.
 Song searches started from Control Center or Siri, and shortcuts started from
 the Shortcuts app or anywhere else, show beside the camera too.
 On macOS 27.4, an app that starts to control your Mac, or to read your keyboard
-and mouse, shows there as well, in place of macOS's notice in the menu bar.
+and mouse, shows there as well, in place of macOS's notice in the menu bar, and
+so does one that already did as Glance opened.
 See the [User Manual](USER-MANUAL.md#live-activities).
 
 ### Timed lyrics

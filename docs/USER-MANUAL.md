@@ -1151,9 +1151,11 @@ seconds.
 
 As an app starts to control your Mac, or to read your keyboard and mouse, macOS
 27.4 says so in the menu bar. The notch says it in its place, once: a blue stack
-with a pointer beside the camera. Hover over or click it while it shows, and it
-opens to the app's name over what it can do, and its icon: click it to switch to
-that app. With several, each has its icon: click one to see what it can do.
+with a pointer beside the camera. Apps that already did as Glance opened are
+named together then, or once the welcome tour is over. Hover over or click it
+while it shows, and it opens to the app's name over what it can do, and its
+icon: click it to switch to that app. With several, each has its icon: click one
+to see what it can do.
 
 Set `App Control` to `Menu Bar` under `Custom` in **Settings > Live Activities**
 to leave it to macOS, whose own sign stays for as long as the app can.

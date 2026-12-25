@@ -21,9 +21,11 @@ struct AppControlTests {
 
     /// Hears of apps by their processes, with none known from before.
     private static func watch(holding: [(pid: pid_t, reach: AppControl.Reach)] = []) -> AppControlWatch {
-        let watch = AppControlWatch()
+        let watch = AppControlWatch(settles: 0.01)
         watch.app = { ("App \($0)", $0 == 9 ? "/System/Library/App 9.app" : "/Applications/App \($0).app") }
         watch.holding = { holding }
+        watch.client = { "\($0).5" }
+        watch.isTouring = { false }
         return watch
     }
 
@@ -66,6 +68,47 @@ struct AppControlTests {
         #expect(told.last?.apps == [Self.app(4), Self.app(2), Self.app(7, .listens)])
         #expect(told.count == 3)
         #expect(AppControlWatch.isApples("/usr/sbin/universalaccessd") && !AppControlWatch.isApples("/usr/local/bin/keys"))
+    }
+
+    @Test("An app that controlled the Mac before Glance opened is told of as it opens, and not again as macOS adds it once more")
+    func already() {
+        let watch = Self.watch(holding: [(7, .controls), (9, .controls), (2, .listens)])
+        var told: [AppControl] = []
+        watch.catchUp { told.append($0) }
+        #expect(told.map(\.apps) == [[Self.app(7), Self.app(2, .listens)]])
+        // Listening anew, as after the log's own service started again.
+        watch.catchUp()
+        for client in ["7.5", "2.5"] { if let line = AppControlLine.read(Self.line("added", client)) { watch.hear(line) { told.append($0) } } }
+        #expect(told.count == 1)
+        // Another app, given the number of one that has gone.
+        if let line = AppControlLine.read(Self.line("added", "7.6")) { watch.hear(line) { told.append($0) } }
+        #expect(told.count == 2)
+        // With none there's nothing to tell.
+        Self.watch(holding: [(9, .controls)]).catchUp { _ in Issue.record("macOS's own isn't told of") }
+    }
+
+    @Test("A process goes by the number macOS's log has it by")
+    func numbered() {
+        let parts = AppControlWatch().client(getpid()).split(separator: ".")
+        #expect(parts.first == "\(getpid())" && parts.count == 2 && parts.last.flatMap { Int32($0) } ?? 0 > 0)
+    }
+
+    @Test("What the welcome tour keeps from the notch is told once that's over, unless it has ended by then")
+    func afterTheTour() async throws {
+        let watch = Self.watch(holding: [(7, .controls)])
+        var told: [AppControl] = [], touring = true, there = true
+        watch.isTouring = { touring }
+        watch.app = { $0 != 1 || there ? ("App \($0)", "/Applications/App \($0).app") : nil }
+        watch.catchUp { told.append($0) }
+        if let line = AppControlLine.read(Self.line("added", "1.5")) { watch.hear(line) { told.append($0) } }
+        #expect(told.isEmpty)
+        (touring, there) = (false, false)
+        watch.tourEnded()
+        try await settle("Told as the tour ends") { told.map(\.apps) == [[Self.app(7)]] }
+        // Nothing waits any more.
+        watch.tourEnded()
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(told.count == 1)
     }
 
     @Test("It shows for a moment, and extends to a row as tall as the screen shared's, wide enough for every app's words")

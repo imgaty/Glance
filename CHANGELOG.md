@@ -32,7 +32,7 @@
   the menu bar, never both.
 - Added `App Control`: as an app starts to control your Mac, or to read your
   keyboard and mouse, the notch says which, in place of macOS 27.4's notice in
-  the menu bar.
+  the menu bar. Any that already did as Glance opened are named then.
 - Changed a shared screen's row to be only as wide as the app it's turned to
   needs.
 - Changed covering macOS's microphone or screen-sharing pill to need no

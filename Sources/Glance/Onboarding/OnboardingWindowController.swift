@@ -254,6 +254,7 @@ final class OnboardingWindowController {
         notches?.tourLanded = nil
         notches?.endTour()
         Self.isOpen = false
+        AppControlWatch.shared.tourEnded()
         giveKeyboardBack()
     }
 
