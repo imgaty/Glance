@@ -12,18 +12,20 @@ import SwiftUI
 // Live Activity GlanceLive shows in the welcome tour. An ordinary app's holds no views that move or that are drawn in
 // layers, and no program but Apple's own may have macOS show theirs (the user, 2026-12-25: "if they change apple's
 // owns, ours still looks like theirs"). What it shows comes from Glance as a line of JSON at a time (see `Order`); with
-// the last of them it's over. It says "ready" once there's something to play, and "still" and which picture, right after
-// each order. There are two of it, as Apple's code for the Mac and its code from the iPad can't be in one program: what's
+// the last of them it's over. It says "ready" once there's something to play, and "still" right after each order, once
+// there's a picture of it. Told to wait, it has everything there and films nothing, and is "ready" then. There are two of it, as Apple's code for the Mac and its code from the iPad can't be in one program: what's
 // in `Mac`, and what's in `Catalyst`.
 
 /// Which moment to show, and what of, as Glance asks for it (`ApplePills`).
-struct Order: Codable {
+struct Order: Codable, Equatable {
     var title = "", artist: String?, album: String?, length = 0.0
     /// When its clock began and since when it's stopped, in seconds of `Date`'s own.
     var start = Date.now.timeIntervalSinceReferenceDate
     var stopped: Double?
     /// Files: a song's cover, and how far up each of six bars of sound is, reading after reading.
     var picture: String?, levels: String?
+    /// Nothing of it shows yet.
+    var waits: Bool?
 
     /// How long it's gone on for, `ahead` seconds from now.
     func gone(_ ahead: Double) -> Double { max((stopped ?? Date.now.timeIntervalSinceReferenceDate + ahead) - start, 0) }
@@ -103,6 +105,8 @@ func follow(_ make: @MainActor (_ kind: String, _ folder: URL) throws -> any Sho
 
     private let pill: any Pill, folder: URL
     private var films: [(side: Int, film: Film)] = [], done = 0, isReady = false, began = Date.distantFuture
+    /// The last it was told, and when all of that has faded in.
+    private var order: Order?, settles = Date.distantPast
 
     init(_ pill: any Pill, in folder: URL) throws {
         (self.pill, self.folder) = (pill, folder)
@@ -111,11 +115,25 @@ func follow(_ make: @MainActor (_ kind: String, _ folder: URL) throws -> any Sho
     }
 
     func take(_ order: Order) throws {
-        try pill.take(order)
-        films = [pill.start, pill.end].enumerated().compactMap { n, view in view.map { (n + 1, Film(Pills.placed($0))) } }
-        // Once what fades in has.
-        (done, began) = (0, .now + 0.6)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { MainActor.assumeIsolated { self.shoot(isStill: true) } }
+        var awaited = order
+        awaited.waits = true
+        if self.order != awaited {
+            try pill.take(order)
+            films = [pill.start, pill.end].enumerated().compactMap { n, view in view.map { (n + 1, Film(Pills.placed($0))) } }
+            settles = .now + 0.6
+        }
+        self.order = order
+        (done, began) = (0, order.waits == true ? .distantFuture : settles)
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(settles.timeIntervalSinceNow, 0)) {
+            MainActor.assumeIsolated {
+                guard self.order == order else { return }
+                order.waits == true ? self.sayReady() : self.shoot(isStill: true)
+            }
+        }
+    }
+
+    private func sayReady() {
+        if !isReady { (isReady, _) = (true, print("ready")) }
     }
 
     /// What's there now, and in the numbers since the last too, if any was missed.
@@ -131,7 +149,7 @@ func follow(_ make: @MainActor (_ kind: String, _ folder: URL) throws -> any Sho
         }
         if isStill { return print("still") }
         done = number
-        if !isReady { (isReady, _) = (true, print("ready")) }
+        sayReady()
     }
 
     /// A pill of Glance's still has a moment to go.

@@ -7,6 +7,7 @@
 
 import ActivityKit
 import AppKit
+import OSLog
 import SwiftUI
 
 /// The welcome tour's Live Activities in the menu bar, as macOS has its own. What plays is macOS's own pill (see
@@ -16,6 +17,7 @@ import SwiftUI
 @available(macOS 27.3, *)
 @MainActor
 final class TourMenuBar {
+    private static let log = Logger(subsystem: "dev.vibe.Glance", category: "tour")
     private var song: NowPlaying?
     private var shown: PreviewActivity?
     private var pill: (activity: Activity<TourActivity>, state: TourActivity.ContentState)?
@@ -37,6 +39,7 @@ final class TourMenuBar {
     /// Before the first. macOS keeps them whether Glance is open or not, so none is left as it quits.
     func prepare(_ song: NowPlaying) {
         self.song = song
+        ApplePills.prepare(song)
         quits =
             quits
             ?? NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
@@ -81,6 +84,7 @@ final class TourMenuBar {
     func end() {
         show(nil)
         watchesIcons = false
+        ApplePills.stop()
     }
 
     /// It's open, or the pointer is on it, or by it in the menu bar.
@@ -107,19 +111,30 @@ final class TourMenuBar {
     }
 
     private func ask(for kind: TourActivity.Kind, since start: Date) {
-        var state = TourActivity.ContentState(kind, song: song, since: start)
-        let apple = ApplePills(kind)
+        let waited = ApplePills.waiting(for: kind), apple = waited?.pills ?? ApplePills(kind)
+        var state = waited?.state ?? TourActivity.ContentState(kind, song: song, since: start)
         self.apple = apple
         apple?.show(state, song: song)
         following = Task { [weak self] in
-            if let apple, await apple.isThere() { state.film = apple.first() }
+            state.film = await apple?.still()
             guard !Task.isCancelled, let self else { return }
-            // Nothing shows if it's been turned off in System Settings > Menu Bar.
-            guard let activity = try? Activity.request(attributes: TourActivity(kind: kind), content: .init(state: state, staleDate: nil)) else { return }
-            pill = (activity, state)
+            if waited != nil { state.move(kind, song: song, for: Self.settles) }
+            do {
+                pill = (try Activity.request(attributes: TourActivity(kind: kind), content: .init(state: state, staleDate: nil)), state)
+            } catch {
+                return Self.log.error("macOS shows no \(kind.rawValue, privacy: .public): \(error, privacy: .public). \(Self.reason, privacy: .public)")
+            }
             TourPress.pressed = { [weak self] in self?.press($0) }
             follow(after: Self.settles)
         }
+    }
+
+    /// macOS goes by Glance's name, not by which one asks, and has the one in Applications before any other: an older one
+    /// there, which knows nothing of Live Activities, and none shows (the user, 2026-12-25: "no live activities showed").
+    /// They can also be off in System Settings > Menu Bar.
+    private static var reason: String {
+        let taken = NSWorkspace.shared.urlForApplication(withBundleIdentifier: MenuBarLiveActivities.glance)
+        return taken?.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL ? "It takes this for Glance." : "It takes \(taken?.path ?? "nothing") for Glance."
     }
 
     /// How long the first update waits. Each has macOS begin again, so none can come before the pill has, which takes up
@@ -194,6 +209,8 @@ final class TourMenuBar {
         }
         apple?.stop()
         apple = nil
+        // The pointer may well come back to it.
+        if let song { ApplePills.prepare(song) }
         guard let pill else { return }
         self.pill = nil
         Task { await pill.activity.end(nil, dismissalPolicy: .immediate) }

@@ -16,20 +16,60 @@ final class ApplePills {
     private typealias Film = TourActivity.Film
 
     private struct Order: Encodable {
-        var title: String, length: Double, start: Double, stopped: Double?, levels: String?
+        var title: String, length: Double, start: Double, stopped: Double?, levels: String?, waits: Bool?
     }
 
     private let kind: TourActivity.Kind, name = UUID().uuidString, helper: PillsHelper
     private var turn = 0, heard: String?, files = 0
 
+    /// Those with nothing to show yet, each with what it's to show, and when that began. From nothing a helper takes a
+    /// second, and a pointer may be gone by then.
+    private static var waiting: [TourActivity.Kind: (pills: ApplePills, state: TourActivity.ContentState)] = [:]
+    private static var preparing: Task<Void, Never>?
+
+    /// Has one wait for each kind, one after another, and another in its place after a while, as a timer's time is already
+    /// going by.
+    static func prepare(_ song: NowPlaying) {
+        preparing?.cancel()
+        preparing = Task {
+            while true {
+                for kind in TourActivity.Kind.allCases where kind.program != nil && waiting[kind].map({ $0.state.start < .now - 60 }) ?? true {
+                    try? await Task.sleep(for: .seconds(0.15))
+                    guard !Task.isCancelled, let pills = ApplePills(kind) else { return }
+                    let state = TourActivity.ContentState(kind, song: song, since: .now)
+                    pills.show(state, song: song, waits: true)
+                    waiting.updateValue((pills, state), forKey: kind)?.pills.stop()
+                }
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+            }
+        }
+    }
+
+    /// The one that waits, to be shown.
+    static func waiting(for kind: TourActivity.Kind) -> (pills: ApplePills, state: TourActivity.ContentState)? {
+        guard let one = waiting.removeValue(forKey: kind) else { return nil }
+        if !one.pills.helper.isOver { return one }
+        one.pills.stop()
+        return nil
+    }
+
+    /// For good.
+    static func stop() {
+        preparing?.cancel()
+        waiting.values.forEach { $0.pills.stop() }
+        waiting = [:]
+    }
+
     /// Nil if there's no helper for it.
-    init?(_ kind: TourActivity.Kind) {
-        guard let program = kind.program, let helper = PillsHelper(kind.rawValue, folder: Film.folder.appending(path: name), program: program) else { return nil }
+    init?(_ kind: TourActivity.Kind, helpers: URL = PillsHelper.program.deletingLastPathComponent()) {
+        guard let program = kind.program.map({ helpers.appending(path: $0.lastPathComponent) }), let helper = PillsHelper(kind.rawValue, folder: Film.folder.appending(path: name), program: program)
+        else { return nil }
         (self.kind, self.helper) = (kind, helper)
     }
 
     /// Which moment of it to show, and what of.
-    func show(_ state: TourActivity.ContentState, song: NowPlaying?) {
+    func show(_ state: TourActivity.ContentState, song: NowPlaying?, waits: Bool? = nil) {
         let folder = Film.folder.appending(path: name)
         if heard != state.title {
             (heard, files) = (state.title, files + 1)
@@ -38,38 +78,23 @@ final class ApplePills {
         }
         let order = Order(
             title: state.title, length: state.length, start: state.start.timeIntervalSinceReferenceDate, stopped: state.stopped?.timeIntervalSinceReferenceDate,
-            levels: folder.appending(path: "levels-\(files)").path)
+            levels: folder.appending(path: "levels-\(files)").path, waits: waits)
         helper.tell(order)
-    }
-
-    /// Whether there's anything to play. It takes the helper about a second.
-    func isThere() async -> Bool {
-        if helper.isReady { return !helper.isOver }
-        return await helper.says("ready", within: .seconds(2.5))
     }
 
     /// What to play from `now` until the next update.
     func film(at now: Date = .now) -> TourActivity.Film? { film(from: Int((now.timeIntervalSinceReferenceDate * Film.rate).rounded(.down)), step: step) }
 
-    /// The first there is of it, standing still.
-    func first(at now: Date = .now) -> TourActivity.Film? {
-        let due = Int((now.timeIntervalSinceReferenceDate * Film.rate).rounded(.down))
-        // It's filmed ahead of time, so what's due now may never have been.
-        return (0..<Int(Film.rate * 2)).lazy.map { due + $0 }.first { Film(name: name, first: $0).isThere }.flatMap { film(from: $0, step: 0) }
-    }
-
-    /// What it's like after the last order, standing still.
-    func still() async -> TourActivity.Film? {
-        guard helper.isReady else { return nil }
-        return await helper.says("still", within: .seconds(1.5)) ? film(from: 0, step: 0) : nil
-    }
+    /// What it's like after the last order, standing still. It takes the helper about a second from nothing, and no time
+    /// if it waited.
+    func still() async -> TourActivity.Film? { await helper.says("still", within: .seconds(2.5)) ? film(from: 0, step: 0) : nil }
 
     /// Every other picture will do for what only creeps.
     private var step: Int { (kind.moves ?? 0) <= 0.5 ? 1 : 2 }
 
     /// As many each time, whether they move or not: macOS would have any more of them come in over the last.
     private func film(from first: Int, step: Int) -> TourActivity.Film? {
-        guard helper.isReady, !helper.isOver, Film(name: name, first: first).isThere else { return nil }
+        guard !helper.isOver, Film(name: name, first: first).isThere else { return nil }
         turn += 1
         return Film(name: name, first: first, count: max(Int(((kind.moves ?? 0) * Film.rate).rounded()) / self.step, 1), step: step, turn: turn)
     }
