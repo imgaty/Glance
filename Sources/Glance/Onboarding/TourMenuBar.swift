@@ -9,9 +9,10 @@ import ActivityKit
 import AppKit
 import SwiftUI
 
-/// The welcome tour's Live Activities in the menu bar, as macOS has its own: a Live Activity of Glance's, whose pill
-/// and card macOS draws there (see `TourActivity`), or, for what macOS only announces, macOS's own banner, on the
-/// tour's display (see `TourBanner`). Not before macOS 27.3, whose menu bar has none.
+/// The welcome tour's Live Activities in the menu bar, as macOS has its own. What plays is macOS's own pill (see
+/// `TourSong`). The rest macOS shows only for Apple's own programs, so each is a Live Activity of Glance's, whose pill and
+/// card macOS draws there (see `TourActivity`), or, for what macOS only announces, macOS's own banner, on the tour's
+/// display (see `TourBanner`). Not before macOS 27.3, whose menu bar has none.
 @available(macOS 27.3, *)
 @MainActor
 final class TourMenuBar {
@@ -20,6 +21,8 @@ final class TourMenuBar {
     private var pill: (activity: Activity<TourActivity>, state: TourActivity.ContentState)?
     /// What's in it, as Apple's own code draws it.
     private var apple: ApplePills?
+    /// What plays, as macOS has been told.
+    private var told: TourSong?
     private var banner: TourBanner?
     /// The last ones, while they still go: macOS has one at a time.
     private var going: [TourBanner] = []
@@ -65,7 +68,13 @@ final class TourMenuBar {
         (banner, shown) = (nil, activity)
         guard let activity else { return }
         watchesIcons = true
-        if let kind = TourActivity.Kind(activity) { ask(for: kind, since: start) } else { announce(activity) }
+        if activity == .announcement, let song, let told = TourSong(song) {
+            play(told)
+        } else if let kind = TourActivity.Kind(activity) {
+            ask(for: kind, since: start)
+        } else {
+            announce(activity)
+        }
     }
 
     /// For good.
@@ -77,11 +86,25 @@ final class TourMenuBar {
     /// It's open, or the pointer is on it, or by it in the menu bar.
     var isHeld: Bool {
         if banner?.hasPointer == true { return true }
-        guard pill != nil else { return false }
+        guard pill != nil || told != nil else { return false }
         return Self.hasPointer || Self.isOpen
     }
 
     // MARK: Pills
+
+    /// macOS's own pill for it, or, if there's no telling macOS, one like the others.
+    private func play(_ told: TourSong) {
+        self.told = told
+        following = Task { [weak self] in
+            let isThere = await told.isThere()
+            guard !Task.isCancelled, let self else { return }
+            guard isThere else {
+                takePillAway()
+                return ask(for: .playing, since: .now)
+            }
+            MenuBarLiveActivities.shared.tour(true, showing: MenuBarLiveActivities.nowPlayingPill)
+        }
+    }
 
     private func ask(for kind: TourActivity.Kind, since start: Date) {
         var state = TourActivity.ContentState(kind, song: song, since: start)
@@ -123,8 +146,6 @@ final class TourMenuBar {
         guard let pill else { return }
         let kind = pill.activity.attributes.kind
         self.pill?.state.move(kind, song: song)
-        // Another song.
-        if let state = self.pill?.state, state.title != pill.state.title { apple?.show(state, song: song) }
         self.pill?.state.film = apple?.film()
         guard let state = self.pill?.state else { return }
         Task { await pill.activity.update(.init(state: state, staleDate: nil)) }
@@ -165,6 +186,12 @@ final class TourMenuBar {
     }
 
     private func takePillAway() {
+        if let told {
+            // Unless the tour is over, which has the Mac's own back already.
+            if MenuBarLiveActivities.tours { MenuBarLiveActivities.shared.tour(true) }
+            told.leave(after: .seconds(0.6))
+            self.told = nil
+        }
         apple?.stop()
         apple = nil
         guard let pill else { return }

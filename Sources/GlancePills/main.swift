@@ -13,7 +13,7 @@ import SwiftUI
 // layers, and no program but Apple's own may have macOS show theirs (the user, 2026-12-25: "if they change apple's
 // owns, ours still looks like theirs"). What it shows comes from Glance as a line of JSON at a time (see `Order`); with
 // the last of them it's over. It says "ready" once there's something to play, and "still" and which picture, right after
-// each order.
+// each order. As "song" it films nothing: it has macOS take the order's song for what plays (see `Song`).
 let arguments = CommandLine.arguments
 guard arguments.count == 3 else { exit(64) }
 setvbuf(stdout, nil, _IONBF, 0)
@@ -64,24 +64,35 @@ app.setActivationPolicy(.prohibited)
 }
 
 do {
-    let reel = try MainActor.assumeIsolated { try Reel(arguments[1], in: URL(fileURLWithPath: arguments[2], isDirectory: true)) }
+    let isSong = arguments[1] == "song"
+    let (reel, song) = try MainActor.assumeIsolated {
+        (isSong ? nil : try Reel(arguments[1], in: URL(fileURLWithPath: arguments[2], isDirectory: true)), isSong ? Song() : nil)
+    }
     Thread.detachNewThread {
         while let line = readLine() {
             guard let order = try? JSONDecoder().decode(Order.self, from: Data(line.utf8)) else { continue }
             DispatchQueue.main.async {
-                do { try MainActor.assumeIsolated { try reel.take(order) } } catch {
+                do {
+                    try MainActor.assumeIsolated {
+                        try reel?.take(order)
+                        song?.take(order)
+                    }
+                } catch {
                     print("can't: \(error)")
                     exit(1)
                 }
             }
         }
-        // Glance has shut it, or is gone. The pill still has a moment to go.
-        DispatchQueue.main.async { MainActor.assumeIsolated { reel.stop() } }
-        sleep(3)
+        // Glance has shut it, or is gone. A pill of Glance's still has a moment to go. macOS's own has gone by then, and until
+        // this quits, macOS goes on taking it for what plays, even stopped, and the play key with it.
+        if let reel {
+            DispatchQueue.main.async { MainActor.assumeIsolated { reel.stop() } }
+            sleep(3)
+        }
         try? FileManager.default.removeItem(atPath: arguments[2])
         exit(0)
     }
-    RunLoop.main.add(Timer(timeInterval: 1 / 60, repeats: true) { _ in MainActor.assumeIsolated { reel.shoot() } }, forMode: .common)
+    if let reel { RunLoop.main.add(Timer(timeInterval: 1 / 60, repeats: true) { _ in MainActor.assumeIsolated { reel.shoot() } }, forMode: .common) }
     app.run()
 } catch {
     print("can't: \(error)")

@@ -147,6 +147,19 @@ back to Glance's own drawing of it in `TourLiveViews.swift`. `build.sh` builds
 the helper by itself, for arm64e, as Apple's programs are, which the package
 manager can't.
 
+### Why the tour's song is told to macOS
+
+macOS shows its own pill and player for anything that says it plays, so the
+tour's song takes no film and nothing of Glance's: `GlancePills` tells macOS
+about it, as any player does. It isn't Glance that does, as macOS takes a
+program that has played for what plays until it quits, even once it has
+stopped. Nothing sounds, what the Mac really plays goes on, and Glance leaves
+the tour's song out of the notch's own player.
+
+A made-up call can be told to macOS too, but for each one macOS pauses what
+plays and opens FaceTime. For the other kinds, macOS only takes the word of its
+own apps.
+
 ### Why build.sh makes optimized debug builds
 
 A release build optimizes Glance as one whole module, which compiles all of it

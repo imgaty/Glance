@@ -204,7 +204,6 @@ func published(_ value: Any, as type: Any.Type) -> Any {
 }
 
 func state<T>(_ value: T) -> Any { LazyState<T>(_initialValue: value) }
-func state(of object: AnyObject) -> Any { _openExistential(object as Any, do: state) }
 
 func followed(_ object: AnyObject) throws -> Any {
     func followed<T: ObservableObject>(_ object: T) -> Any { ObservedObject<T>(wrappedValue: object) }

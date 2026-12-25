@@ -8,14 +8,13 @@
 import AppKit
 import MediaCoreUI
 import MobileTimerSupport
-import NowPlayingUI
 import ShazamKitUI
 import SwiftUI
 import SwiftUIHands
 
 /// Which moment to show, and what of, as Glance asks for it (`ApplePills`).
 struct Order: Codable {
-    var title = "", length = 0.0
+    var title = "", artist: String?, album: String?, length = 0.0
     /// When its clock began and since when it's stopped, in seconds of `Date`'s own.
     var start = Date.now.timeIntervalSinceReferenceDate
     var stopped: Double?
@@ -44,7 +43,6 @@ struct Order: Codable {
         case "shortcut": try ShortcutPill()
         case "airDrop": try AirDropPill()
         case "recognition": try ShazamPill(ahead)
-        case "playing": try MusicPill(ahead)
         default: throw Missing(name: kind)
         }
     }
@@ -186,7 +184,7 @@ struct Order: Codable {
     func take(_ order: Order) {}
 }
 
-// MARK: - Music Recognition's and Now Playing's
+// MARK: - Music Recognition's
 
 /// A made-up sound, told reading by reading to what draws it.
 @MainActor private final class Sound {
@@ -238,46 +236,4 @@ struct Order: Codable {
     }
 
     func take(_ order: Order) { sound.take(order) }
-}
-
-@MainActor private final class MusicPill: Pill {
-    private(set) var start = AnyView(EmptyView()), end: AnyView?
-    private let types = GlancePills.types(in: "/NowPlayingUI"), bars = WaveformState.SamplingMode.ValueProvider.SixBar(value: (0, 0, 0, 0, 0, 0)), sound: Sound
-    private var wave: WaveformViewModel?, picture: String?, songs = 0
-
-    init(_ ahead: Double) throws { sound = Sound(ahead) { [bars] in bars.update(to: $0) } }
-
-    func take(_ order: Order) throws {
-        sound.take(order)
-        // Playing something of one's own is no more than what that is.
-        let playing = unsafeBitCast(WaveformState.SamplingMode.custom(.init(sixBarProvider: bars)), to: WaveformState.self)
-        let now = order.stopped == nil ? playing : WaveformState.paused
-        if let wave, order.picture == picture { return wave.updateState(to: now) }
-        (picture, songs) = (order.picture, songs + 1)
-        let cover = "glance-cover-\(songs)"
-        order.picture.flatMap(NSImage.init(contentsOfFile:))?.setName(cover)
-        let seed = Self.seed(cover), wave = WaveformViewModel(model: .init(pid: nil, artworkSeed: seed), state: now, useArtwork: true)
-        self.wave = wave
-        let controller = try object(types.find("NowPlayingActivitySurfaceController")), context = NowPlayingActivityContext.default
-        let art = try object(
-            types.find("NowPlayingLeadingActivitySurface.ViewModel"), ["artworkViewModel": ArtworkViewModel(model: .init(seed: seed), placeholder: nil), "controller": controller])
-        let moves = try object(
-            types.find("NowPlayingTrailingActivitySurface.ViewModel.WaveformAnimationState"), ["isPlaying": true, "artworkSeed": Optional(seed) as Any, "_shouldAnimate": true])
-        let bars = try object(
-            types.find("NowPlayingTrailingActivitySurface.ViewModel"),
-            [
-                "waveformViewModel": wave, "controller": controller, "waveformAudioTapCoordinator": WaveformAudioTapCoordinator.shared,
-                "screenState": object(types.find("ScreenState"), ["_isScreenAwake": true]), "_waveformState": moves,
-            ])
-        start = try view(types.find("NowPlayingLeadingActivitySurface"), ["__viewModel": state(of: art), "context": context])
-        end = try view(types.find("NowPlayingTrailingActivitySurface"), ["__viewModel": state(of: bars), "context": context])
-    }
-
-    /// A picture by its name: the letters, then which of its two cases it is.
-    private static func seed(_ name: String) -> MediaArtworkSeed {
-        let room = UnsafeMutableRawPointer.allocate(byteCount: 24, alignment: 16)
-        room.initializeMemory(as: String.self, to: name)
-        (room + 16).storeBytes(of: 1, as: UInt8.self)
-        return room.assumingMemoryBound(to: MediaArtworkSeed.self).pointee
-    }
 }

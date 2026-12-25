@@ -100,9 +100,11 @@ final class MenuBarLiveActivities {
     /// The apps hidden while the notch shows Live Activities: those Glance knows, but those kept;
     /// those whose pills have shown with `Notch` chosen, as no switch is theirs; and AirDrop's while
     /// the notch shows AirDrop.
-    nonisolated static func hidden(seen: Set<String>, in defaults: UserDefaults = .standard) -> Set<String> {
+    nonisolated static func hidden(
+        seen: Set<String>, in defaults: UserDefaults = .standard, tours: Bool = tours, tourPill: String? = tourPill
+    ) -> Set<String> {
         // The tour shows its own, made up, and none of the Mac's beside them (the user, 2026-12-24).
-        if tours { return known.union(seen).subtracting(apart).union([airDrop]) }
+        if tours { return known.union(seen).subtracting(apart).union([airDrop]).filter { $0 != tourPill } }
         let others = LiveActivityPlace.current(in: defaults) == .notch ? seen : []
         var apps = known.union(others).subtracting(apart).subtracting(kept(in: defaults))
         if MenuBarDenyList.hides(true, in: defaults) { apps.insert(airDrop) }
@@ -111,11 +113,13 @@ final class MenuBarLiveActivities {
 
     /// While the welcome tour shows its own Live Activities, in the notch or in the menu bar.
     nonisolated(unsafe) private(set) static var tours = false
+    /// The one of macOS's own pills that shows what the tour has made up (see `TourSong`), if any does now.
+    nonisolated(unsafe) private(set) static var tourPill: String?
 
     /// Nothing changes until hiding has begun, which it never does in a test: the list is the Mac's own.
-    func tour(_ isOn: Bool) {
-        guard timer != nil, isOn != Self.tours else { return }
-        Self.tours = isOn
+    func tour(_ isOn: Bool, showing pill: String? = nil) {
+        guard timer != nil, isOn != Self.tours || pill != Self.tourPill else { return }
+        (Self.tours, Self.tourPill) = (isOn, pill)
         check()
     }
 

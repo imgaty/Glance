@@ -957,6 +957,8 @@ final class NowPlaying: ObservableObject {
                     answerQueue(songs)
                     continue
                 }
+                // The welcome tour's, made up: what the Mac really played stays, and is said again once that's over.
+                if let app = report["app"] as? String, TourSong.players.contains(app) { continue }
                 report["app"] = Self.app(of: report)
                 if let id = (report["libraryID"] as? NSNumber)?.int64Value { report["libraryID"] = LibrarySong.id(from: id) }
                 if let artwork = report["artwork"] as? String { latestArtwork = artwork }
