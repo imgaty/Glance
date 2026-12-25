@@ -30,6 +30,8 @@ struct TourActivity: ActivityAttributes {
         /// which move from one to the next.
         var moves: [Double] = []
         var sound = Sound()
+        /// macOS's own pill, for as long as there is one. Else GlanceLive draws it.
+        var film: Film?
         /// A song's cover or a shortcut's icon, and a color for each bar. macOS takes no more than 4 KB in all.
         var picture: Data?
         var colors: [UInt32] = []
@@ -53,6 +55,28 @@ struct TourActivity: ActivityAttributes {
             let first = reading * Self.bars
             return (first..<first + Self.bars).map { bars.indices.contains($0) ? Double(bars[$0]) / 255 : 0 }
         }
+    }
+
+    /// Pictures of what Apple's own code draws in macOS's pill, a file for each end (see `ApplePills`), to be played from
+    /// one update to the next.
+    struct Film: Codable, Hashable {
+        /// A second.
+        static let rate = 30.0
+        /// In Glance's caches, which GlanceLive may read: its own home is its sandbox.
+        static let folder = URL(filePath: String(cString: getpwuid(getuid()).pointee.pw_dir), directoryHint: .isDirectory)
+            .appending(path: "Library/Caches/dev.vibe.Glance/Pills/Film", directoryHint: .isDirectory)
+
+        var name: String
+        /// The first picture's number, counted since `Date` began, or nothing for one that stands still; how many there are,
+        /// and how many numbers apart.
+        var first: Int
+        var count = 1
+        var step = 1
+        /// How many updates there have been.
+        var turn = 0
+
+        func file(_ picture: Int, side: Int) -> URL { Self.folder.appending(path: "\(name)/\(first + picture * step)-\(side).png") }
+        var isThere: Bool { FileManager.default.fileExists(atPath: file(0, side: 1).path) }
     }
 
     enum Button: String { case pause, stop, previous, next }

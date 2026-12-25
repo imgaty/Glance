@@ -1,0 +1,18 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64e-macos ]
+install-name:    '/System/Library/PrivateFrameworks/MediaCoreUI.framework/Versions/A/MediaCoreUI'
+swift-abi-version: 7
+exports:
+  - targets:     [ arm64e-macos ]
+    symbols:     [ '_$s11MediaCoreUI13WaveformStateO12SamplingModeO13ValueProviderC06sixBarI0A2G03SixK0C_tcfC',
+                   '_$s11MediaCoreUI13WaveformStateO12SamplingModeO13ValueProviderC6SixBarC5valueAI0B8Graphics7CGFloatV_A5Mt_tcfC',
+                   '_$s11MediaCoreUI13WaveformStateO12SamplingModeO13ValueProviderC6SixBarC6update2toy0B8Graphics7CGFloatV_A5Nt_tF',
+                   '_$s11MediaCoreUI13WaveformStateO12SamplingModeO13ValueProviderC6SixBarCMa',
+                   '_$s11MediaCoreUI13WaveformStateO12SamplingModeO13ValueProviderC6SixBarCMn',
+                   '_$s11MediaCoreUI13WaveformStateO12SamplingModeO13ValueProviderCMa',
+                   '_$s11MediaCoreUI13WaveformStateO12SamplingModeO6customyA2E13ValueProviderCcAEmFWC',
+                   '_$s11MediaCoreUI13WaveformStateO12SamplingModeOMa',
+                   '_$s11MediaCoreUI13WaveformStateO6pausedyA2CmFWC',
+                   '_$s11MediaCoreUI13WaveformStateOMa' ]
+...

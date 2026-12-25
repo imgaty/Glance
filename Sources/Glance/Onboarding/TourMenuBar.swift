@@ -18,6 +18,8 @@ final class TourMenuBar {
     private var song: NowPlaying?
     private var shown: PreviewActivity?
     private var pill: (activity: Activity<TourActivity>, state: TourActivity.ContentState)?
+    /// What's in it, as Apple's own code draws it.
+    private var apple: ApplePills?
     private var banner: TourBanner?
     /// The last ones, while they still go: macOS has one at a time.
     private var going: [TourBanner] = []
@@ -82,12 +84,19 @@ final class TourMenuBar {
     // MARK: Pills
 
     private func ask(for kind: TourActivity.Kind, since start: Date) {
-        let state = TourActivity.ContentState(kind, song: song, since: start)
-        // Nothing shows if it's been turned off in System Settings > Menu Bar.
-        guard let activity = try? Activity.request(attributes: TourActivity(kind: kind), content: .init(state: state, staleDate: nil)) else { return }
-        pill = (activity, state)
-        TourPress.pressed = { [weak self] in self?.press($0) }
-        follow(after: Self.settles)
+        var state = TourActivity.ContentState(kind, song: song, since: start)
+        let apple = ApplePills(kind)
+        self.apple = apple
+        apple?.show(state, song: song)
+        following = Task { [weak self] in
+            if let apple, await apple.isThere() { state.film = apple.first() }
+            guard !Task.isCancelled, let self else { return }
+            // Nothing shows if it's been turned off in System Settings > Menu Bar.
+            guard let activity = try? Activity.request(attributes: TourActivity(kind: kind), content: .init(state: state, staleDate: nil)) else { return }
+            pill = (activity, state)
+            TourPress.pressed = { [weak self] in self?.press($0) }
+            follow(after: Self.settles)
+        }
     }
 
     /// How long the first update waits. Each has macOS begin again, so none can come before the pill has, which takes up
@@ -114,6 +123,9 @@ final class TourMenuBar {
         guard let pill else { return }
         let kind = pill.activity.attributes.kind
         self.pill?.state.move(kind, song: song)
+        // Another song.
+        if let state = self.pill?.state, state.title != pill.state.title { apple?.show(state, song: song) }
+        self.pill?.state.film = apple?.film()
         guard let state = self.pill?.state else { return }
         Task { await pill.activity.update(.init(state: state, staleDate: nil)) }
     }
@@ -134,11 +146,27 @@ final class TourMenuBar {
         } else {
             self.pill?.state.stopped = .now
         }
-        update()
-        follow(after: pill.activity.attributes.kind.moves ?? 0)
+        guard let apple else {
+            update()
+            return follow(after: pill.activity.attributes.kind.moves ?? 0)
+        }
+        following?.cancel()
+        self.pill?.state.move(pill.activity.attributes.kind, song: song)
+        guard let state = self.pill?.state else { return }
+        apple.show(state, song: song)
+        following = Task { [weak self] in
+            // As it now stands, then on from there.
+            let still = await apple.still()
+            guard !Task.isCancelled, let self, self.pill?.activity.id == pill.activity.id else { return }
+            self.pill?.state.film = still
+            if let state = self.pill?.state { await pill.activity.update(.init(state: state, staleDate: nil)) }
+            follow(after: Self.settles)
+        }
     }
 
     private func takePillAway() {
+        apple?.stop()
+        apple = nil
         guard let pill else { return }
         self.pill = nil
         Task { await pill.activity.end(nil, dismissalPolicy: .immediate) }

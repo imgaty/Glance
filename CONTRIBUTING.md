@@ -29,7 +29,7 @@ from macOS.
 ├── Resources/
 │   ├── AppIcon.icon/         # The app icon's layers, for Icon Composer
 │   ├── Info.plist            # Info.plist, with the update feed and key
-│   ├── GlanceLive-*          # The Live Activity extension's Info.plist
+│   ├── GlanceLive*           # The Live Activity extension's plist and sandbox
 │   └── GlanceShare-*         # The Share extension's Info.plist and sandbox
 ├── Sources/
 │   ├── Glance/
@@ -41,6 +41,7 @@ from macOS.
 │   │   ├── Settings/         # The Settings window and pages
 │   │   └── Tray/             # The tray: files dropped and what's copied
 │   ├── GlanceLive/           # The tour's Live Activities in the menu bar
+│   ├── GlancePills/          # Runs Apple's own code for what's in them
 │   ├── GlanceShare/          # Glance Tray, in the Share menu
 │   ├── NowPlayingHelper/     # Reads Now Playing inside perl
 │   └── SystemBannerUI/       # What draws macOS's banners, to link with
@@ -128,6 +129,23 @@ widget extension, `GlanceLive`, says what's in it. Both have
 macOS takes no more than 4 KB for each, picture and all, leaves out a side of
 the pill that's too narrow, and shows nothing while updates come faster than it
 can draw them.
+
+### Why GlancePills runs code from Apple's own apps
+
+What's in macOS's own pills is drawn by Clock, AirDrop and the other apps they
+come from, and macOS lets only Apple's apps have it show theirs. So that the
+tour's look as macOS's do, after every update of macOS too, a helper calls the
+same views. It makes a copy of each app's program that can be loaded as a
+library, from the Mac it's on and again with every new macOS, and nothing of
+Apple's comes with Glance. It finds the views, and what they're given, by the
+names they have there.
+
+An app's Live Activity can't hold Apple's views, as some draw in layers, so the
+helper films them a little ahead of time, and `GlanceLive` plays the pictures
+from one update to the next. If a macOS update renames something, that pill falls
+back to Glance's own drawing of it in `TourLiveViews.swift`. `build.sh` builds
+the helper by itself, for arm64e, as Apple's programs are, which the package
+manager can't.
 
 ### Why build.sh makes optimized debug builds
 

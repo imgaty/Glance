@@ -52,6 +52,28 @@ cp "$PRODUCTS/GlancePowerHelper" "$APP/Contents/Library/HelperTools/"
 cp Resources/dev.vibe.Glance.PowerControl.plist "$APP/Contents/Library/LaunchDaemons/"
 # The Now Playing helper, which the app loads into /usr/bin/perl.
 cp "$PRODUCTS/libGlanceNowPlaying.dylib" "$FRAMEWORKS/"
+# What runs Apple's own code for the tour's menu bar pills (see Sources/GlancePills). It's built as Apple's programs are, for
+# arm64e, which the package manager can't do, and only when it changes.
+build_pills() {
+    local from=Sources/GlancePills weakly=()
+    for framework in $from/Apple/*.framework; do weakly+=(-Xlinker -weak_framework -Xlinker ${framework:t:r}); done
+    xcrun clang -arch arm64e -mmacosx-version-min=27.3 -O2 -c $from/Support.c -o "$1.o"
+    xcrun swiftc -swift-version 5 -module-name GlancePills -target arm64e-apple-macos27.3 -import-objc-header $from/Support.h \
+        -I $from/Apple -F $from/Apple $weakly $from/*.swift "$1.o" -o "$1"
+    rm "$1.o"
+}
+PILLS=${PRODUCTS:h}/GlancePills
+PILLS_SOURCES=$({
+    functions build_pills
+    xcrun --show-sdk-build-version
+    find Sources/GlancePills -type f -print0 | sort -z | xargs -0 shasum
+} | shasum)
+if [[ ! -x "$PILLS" || "$(cat "$PILLS.sources" 2>/dev/null)" != "$PILLS_SOURCES" ]]; then
+    build_pills "$PILLS"
+    print -r -- "$PILLS_SOURCES" >"$PILLS.sources"
+fi
+mkdir -p "$APP/Contents/Helpers"
+cp "$PILLS" "$APP/Contents/Helpers/"
 # Sparkle, for Check for Updates…. Glance isn't sandboxed, so it needs none of Sparkle's XPC services.
 ditto "$PRODUCTS/Sparkle.framework" "$FRAMEWORKS/Sparkle.framework"
 rm -rf "$FRAMEWORKS/Sparkle.framework/Versions/B/XPCServices" "$FRAMEWORKS/Sparkle.framework/XPCServices"
@@ -146,8 +168,8 @@ fi
 
 # Sign with the Apple Development identity when there is one: unlike an ad-hoc signature it
 # stays the same across builds, so macOS remembers permissions such as controlling Spotify.
-# Inside out: Sparkle's helpers, Sparkle, the Now Playing helper, the extensions in their sandbox,
-# then the app around them.
+# Inside out: Sparkle's helpers, Sparkle, the Now Playing helper, the extensions in their sandbox, the
+# other helpers, then the app around them.
 IDENTITY=$(security find-identity -v -p codesigning | grep -m1 -o '"Apple Development[^"]*"' | tr -d '"' || true)
 sign() { codesign --force --sign "${IDENTITY:--}" "$@" >/dev/null 2>&1; }
 SPARKLE="$FRAMEWORKS/Sparkle.framework/Versions/B"
@@ -156,7 +178,8 @@ sign "$SPARKLE/Updater.app"
 sign "$FRAMEWORKS/Sparkle.framework"
 sign "$FRAMEWORKS/libGlanceNowPlaying.dylib"
 sign --entitlements Resources/GlanceShare.entitlements "$SHARE"
-sign --entitlements Resources/GlanceShare.entitlements "$LIVE"
+sign --entitlements Resources/GlanceLive.entitlements "$LIVE"
+sign --identifier dev.vibe.Glance.Pills "$APP/Contents/Helpers/GlancePills"
 sign --identifier dev.vibe.Glance.PowerControl "$APP/Contents/Library/HelperTools/GlancePowerHelper"
 sign "$APP"
 echo "Built $APP"

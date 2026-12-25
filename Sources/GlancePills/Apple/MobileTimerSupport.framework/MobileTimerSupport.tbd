@@ -1,0 +1,10 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64e-macos ]
+install-name:    '/System/Library/PrivateFrameworks/MobileTimerSupport.framework/Versions/A/MobileTimerSupport'
+swift-abi-version: 7
+exports:
+  - targets:     [ arm64e-macos ]
+    symbols:     [ '_$s18MobileTimerSupport22StopwatchAutoFormatterVACycfC',
+                   '_$s18MobileTimerSupport22StopwatchAutoFormatterVMa' ]
+...

@@ -1,0 +1,27 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+// swift-module-flags: -target arm64e-apple-macos27.0 -enable-objc-interop -enable-library-evolution -swift-version 5 -module-name MediaCoreUI
+import CoreFoundation
+import Swift
+import SwiftUI
+public enum WaveformState {
+  public enum SamplingMode {
+    @_hasMissingDesignatedInitializers public class ValueProvider {
+      public class SixBar {
+        public init(value: (CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat))
+        final public func update(to newValue: (CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat, CoreFoundation.CGFloat))
+        @objc deinit
+      }
+      public init(sixBarProvider: MediaCoreUI.WaveformState.SamplingMode.ValueProvider.SixBar)
+      @objc deinit
+    }
+    case live
+    case motionless
+    case unavailable
+    case custom(MediaCoreUI.WaveformState.SamplingMode.ValueProvider)
+  }
+  case buffering
+  case hidden
+  case paused
+  case playing(_ mode: MediaCoreUI.WaveformState.SamplingMode)
+}

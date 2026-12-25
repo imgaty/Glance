@@ -1,0 +1,12 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64e-macos ]
+install-name:    '/System/Library/PrivateFrameworks/ShazamKitUI.framework/Versions/A/ShazamKitUI'
+swift-abi-version: 7
+exports:
+  - targets:     [ arm64e-macos ]
+    symbols:     [ '_$s11ShazamKitUI27ListeningWaveformDataSourceV12DisplayStyleO7sixBarsyA2EmFWC',
+                   '_$s11ShazamKitUI27ListeningWaveformDataSourceV12DisplayStyleOMa',
+                   '_$s11ShazamKitUI27ListeningWaveformDataSourceV12displayStyleA2C07DisplayI0O_tcfC',
+                   '_$s11ShazamKitUI27ListeningWaveformDataSourceVMa' ]
+...

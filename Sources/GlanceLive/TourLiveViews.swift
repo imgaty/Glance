@@ -46,7 +46,11 @@ struct TourLiveStart: View {
     static func full(_ side: CGFloat) -> CGFloat { side / 0.8 }
 
     var body: some View {
-        content.environment(\.colorScheme, .dark)
+        Group {
+            // A recording's dot is alone: the room to its right is its other end's.
+            if let reel = Reel(state.film, .start, trims: activity.kind != .screenRecording) { reel.spaced(0, activity.kind == .screenRecording ? 12 : 0) } else { content }
+        }
+        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private var content: some View {
@@ -79,7 +83,7 @@ struct TourLiveEnd: View {
     private func full(_ side: CGFloat) -> CGFloat { TourLiveStart.full(side) }
 
     var body: some View {
-        content.environment(\.colorScheme, .dark)
+        Group { if let reel = Reel(state.film, .end) { reel } else { content } }.environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private var content: some View {
@@ -103,6 +107,85 @@ extension View {
     /// With `before` and `after` points beside it, as they're seen in the pill.
     fileprivate func spaced(_ before: CGFloat, _ after: CGFloat) -> some View {
         padding(.leading, TourLiveStart.full(before)).padding(.trailing, TourLiveStart.full(after))
+    }
+}
+
+/// One end of macOS's own pill as Apple's code draws it, played picture by picture. What's in an app's Live Activity goes
+/// one way each update, so its pictures are all there from the start, each seen only for as long as it's due, and as they
+/// are, a second set waits for the next ones, as the bars' do (`Waveform`).
+@available(macOS 27.3, *)
+private struct Reel: View {
+    enum Side: Int { case start = 1, end }
+
+    private struct Shot {
+        var picture: CGImage?
+        /// In seconds since the update came. Without either it's never seen, or for good.
+        var begins, ends: Double?
+    }
+
+    private let film: TourActivity.Film
+    private let shots: [Shot]
+    private let size: CGSize
+    /// What's short of those 3 points, on that side.
+    private let short: (edge: Edge.Set, by: CGFloat)
+
+    /// Nil if there's nothing to play. Outside each end of an app's pill macOS leaves 3 points of its own, which its own
+    /// pills' don't get, so they're off the pictures' if it `trims` them: what's clear of them, and the rest from beside them.
+    init?(_ film: TourActivity.Film?, _ side: Side, trims: Bool = true) {
+        guard let film else { return nil }
+        var off = 6
+        var shots: [Shot] = [], last: Data?
+        for n in 0..<film.count {
+            let file = try? Data(contentsOf: film.file(n, side: side.rawValue)), at = Double(n * film.step) / TourActivity.Film.rate
+            guard let file, file != last, let source = CGImageSourceCreateWithData(file as CFData, nil), let picture = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                shots.append(Shot())
+                continue
+            }
+            if let shown = shots.lastIndex(where: { $0.picture != nil }) { shots[shown].ends = at }
+            if n == 0 { off = trims ? min(off, Self.margin(picture, side)) : 0 }
+            shots.append(
+                Shot(picture: picture.cropping(to: CGRect(x: side == .start ? off : 0, y: 0, width: picture.width - off, height: picture.height)), begins: at))
+            last = file
+        }
+        guard let first = shots.lazy.compactMap(\.picture).first else { return nil }
+        // Two of its dots a point.
+        short = (side == .start ? .leading : .trailing, trims ? TourLiveStart.full(CGFloat(6 - off) / 2) : 0)
+        (self.film, self.shots, size) = (film, shots, CGSize(width: TourLiveStart.full(CGFloat(first.width) / 2), height: TourLiveStart.full(CGFloat(first.height) / 2)))
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<2, id: \.self) { set in
+                let isOn = film.turn % 2 == set
+                ForEach(shots.indices, id: \.self) { n in
+                    let shot = shots[n], begins = shot.begins ?? 0
+                    Self.image(shot.picture).resizable()
+                        .mask { Self.shutter(opens: isOn && shot.begins != nil, at: isOn ? begins > 0 ? begins : nil : Self.stays) }
+                        .mask { Self.shutter(opens: !isOn || shot.ends == nil, at: isOn ? shot.ends.map { $0 + Self.stays } : Self.stays * 2) }
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .padding(short.edge, -short.by)
+        // Or each update would fade from one picture to the next, though it's the same.
+        .animation(nil, value: film)
+    }
+
+    /// How many of its dots are clear from top to bottom on the outside.
+    private static func margin(_ picture: CGImage, _ side: Side) -> Int {
+        let dots = NSBitmapImageRep(cgImage: picture), across = side == .start ? Array(0..<dots.pixelsWide) : (0..<dots.pixelsWide).reversed()
+        return across.prefix { x in (0..<dots.pixelsHigh).allSatisfy { (dots.colorAt(x: x, y: $0)?.alphaComponent ?? 0) < 0.02 } }.count
+    }
+
+    /// Each is still there as the next comes, or there would be a moment with neither. Those of a set that's done are ready
+    /// for the next time only once they've gone.
+    private static let stays = 0.002
+
+    private static func image(_ picture: CGImage?) -> Image { picture.map { Image(decorative: $0, scale: 2) } ?? Image(size: CGSize(width: 1, height: 1)) { _ in } }
+
+    /// Opens or shuts `at` so many seconds into the update, or at once.
+    static func shutter(opens: Bool, at time: Double?) -> some View {
+        Rectangle().opacity(opens ? 1 : 0).animation(time.map { .linear(duration: 0.001).delay($0) }, value: opens)
     }
 }
 
@@ -414,8 +497,8 @@ private struct Waveform: View {
                         let begins = Sound.every * Double(reading)
                         bars(state.sound.heights(isOn ? reading : Sound.readings + reading - 1))
                             .animation(isOn ? isPlaying ? .easeOut(duration: 0.08).delay(begins) : Self.sinks : nil, value: state.sound)
-                            .mask { shutter(opens: isOn && (isPlaying || reading == 0), at: isOn && reading > 0 ? begins : nil) }
-                            .mask { shutter(opens: !isOn || !isPlaying || reading == Sound.readings - 1, at: isOn ? begins + Sound.every : nil) }
+                            .mask { Reel.shutter(opens: isOn && (isPlaying || reading == 0), at: isOn && reading > 0 ? begins : nil) }
+                            .mask { Reel.shutter(opens: !isOn || !isPlaying || reading == Sound.readings - 1, at: isOn ? begins + Sound.every : nil) }
                     }
                 }
             }
@@ -437,11 +520,6 @@ private struct Waveform: View {
             }
         }
         .frame(width: side, height: side)
-    }
-
-    /// Opens or shuts `at` so many seconds into the update, or at once.
-    private func shutter(opens: Bool, at time: Double?) -> some View {
-        Rectangle().opacity(opens ? 1 : 0).animation(time.map { .linear(duration: 0.001).delay($0) }, value: opens)
     }
 }
 

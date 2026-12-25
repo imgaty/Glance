@@ -1,0 +1,13 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+// swift-module-flags: -target arm64e-apple-macos27.0 -enable-objc-interop -enable-library-evolution -swift-version 5 -module-name ShazamKitUI
+import Swift
+import SwiftUI
+public struct ListeningWaveformDataSource {
+  public enum DisplayStyle {
+    case fiveBars
+    case sixBars
+  }
+  public init(displayStyle: ShazamKitUI.ListeningWaveformDataSource.DisplayStyle)
+  public func update(with levels: [Swift.Float])
+}

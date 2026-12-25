@@ -1,0 +1,35 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+// swift-module-flags: -target arm64e-apple-macos27.0 -enable-objc-interop -enable-library-evolution -swift-version 5 -module-name NowPlayingUI
+import CoreFoundation
+import MediaCoreUI
+import Swift
+import SwiftUI
+public enum MediaArtworkSeed {
+  case artworkToken(_ token: Swift.String)
+  case bundleImage(_ name: Swift.String)
+}
+public struct MediaSessionModel {
+  public struct ArtworkModel {
+    public init(seed: NowPlayingUI.MediaArtworkSeed?)
+  }
+  public struct Waveform {
+    public init(pid: Swift.Int32?, artworkSeed: NowPlayingUI.MediaArtworkSeed?)
+  }
+}
+@_hasMissingDesignatedInitializers final public class ArtworkViewModel {
+  public init(model: NowPlayingUI.MediaSessionModel.ArtworkModel, placeholder: Swift.String?)
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class WaveformViewModel {
+  public init(model: NowPlayingUI.MediaSessionModel.Waveform, state: MediaCoreUI.WaveformState, useArtwork: Swift.Bool)
+  final public func updateState(to state: MediaCoreUI.WaveformState)
+  @objc deinit
+}
+public struct NowPlayingActivityContext {
+  public static var `default`: NowPlayingUI.NowPlayingActivityContext { get }
+}
+@_hasMissingDesignatedInitializers final public class WaveformAudioTapCoordinator {
+  public static var shared: NowPlayingUI.WaveformAudioTapCoordinator { get }
+  @objc deinit
+}
