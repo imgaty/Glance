@@ -568,12 +568,12 @@ struct OnboardingTourTests {
             let at = Int(y) * bend.bytesPerRow + Int(x) * 4
             return CGSize(width: CGFloat(data[at]) - ShadowBlurView.still, height: CGFloat(data[at + 1]) - ShadowBlurView.still)
         }
-        let edge = moved(card.midX, card.maxY + 1), further = moved(card.midX, card.maxY + 8)
-        #expect(edge.height < -95 && abs(edge.width) < 4 && further.height < -20 && further.height > edge.height / 2)
-        #expect(moved(card.midX, card.minY - 1).height > 95 && moved(card.minX - 1, card.midY).width > 95 && moved(card.maxX + 1, card.midY).width < -95)
+        let edge = moved(card.midX, card.maxY + 1), further = moved(card.midX, card.maxY + 4)
+        #expect(edge.height < -50 && abs(edge.width) < 4 && further.height < -10 && further.height > edge.height * 0.7)
+        #expect(moved(card.midX, card.minY - 1).height > 50 && moved(card.minX - 1, card.midY).width > 50 && moved(card.maxX + 1, card.midY).width < -50)
         // Round a corner too, and never along it, which twisted what's there.
         let slant = 0.5.squareRoot(), inset = 36 * (1 - slant) - 3 * slant, corner = moved(card.minX + inset, card.maxY - inset)
-        #expect(corner.width > 35 && corner.height < -35 && abs(corner.width + corner.height) < 12)
+        #expect(corner.width > 12 && corner.height < -12 && abs(corner.width + corner.height) < 8)
         let past = OpenShadow.lens.reach + 2
         #expect(moved(card.midX, card.maxY + past) == .zero && moved(card.minX - past, card.midY) == .zero && moved(4, 4) == .zero)
         // Everything out there shows once and in order, so nothing moving past runs backwards.

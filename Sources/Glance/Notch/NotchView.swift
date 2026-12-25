@@ -2598,16 +2598,17 @@ struct OpenShadow: View {
     /// words by the edge still read. Without the wide blur macOS lays over it, which spreads the
     /// colors around into a haze ("the blur has color, it should be transparent").
     static let softens: CGFloat = 1
-    /// What's behind also bends on its way under the edge, as things do through a thick rim of glass: drawn in
-    /// toward the notch, this far at the edge itself, from this far out, so it's pressed closer together the
-    /// nearer it gets. The rim is as wide as Liquid Glass's own on something this large, measured on 27.4, but
-    /// everything out there shows once and in order. With Liquid Glass's own curve, which folds what's in its rim
-    /// over, whatever moved past doubled and ran backwards there (the user, 2026-12-25: "it looks weird in action").
-    static let lens = (amount: 14.0 as CGFloat, reach: 20.0 as CGFloat)
+    /// What's behind also bends on its way under the edge, as things do through a rim of glass: drawn in toward
+    /// the notch, this far at the edge itself, from this far out, on the round curve of Liquid Glass's own rim,
+    /// measured on 27.4: barely at first, then more and more. Always toward the notch, so everything out there
+    /// shows once and in order. Drawn the other way, whatever moved past the sides doubled and ran backwards there
+    /// (the user, 2026-12-25: "it looks weird in action"); wider and stronger, 14 over 20, it pressed whole lines
+    /// of text flat ("before was better").
+    static let lens = (amount: 10.0 as CGFloat, reach: 12.0 as CGFloat)
     /// How much of `lens.amount` it bends this far from the edge.
     static func lens(at distance: CGFloat) -> CGFloat {
         let left = 1 - min(max(distance / lens.reach, 0), 1)
-        return left * left
+        return 1 - (1 - left * left).squareRoot()
     }
     /// The open player's height on the Mac's island, and its compact's.
     private static let measuredOpen: CGFloat = 153.1
@@ -2711,14 +2712,14 @@ final class ShadowBlurView: NSView {
         blur.setValue(ShadowBlurView.name, forKey: "name")
         blur.setValue(0, forKey: "inputRadius")
         blur.setValue(true, forKey: "inputNormalizeEdges")
-        // Blurred first, then bent, so what's pressed together at the edge doesn't flicker as it moves. Without
-        // the bend's filter, there's only the blur.
+        // Bent first, then blurred: the other way round, the bend pressed the blur's own soft fade into a hard
+        // line (the user, 2026-12-25). Without the bend's filter, there's only the blur.
         let bend = filterType.perform(NSSelectorFromString("filterWithType:"), with: "displacementMap")?.takeUnretainedValue() as? NSObject
         bend?.setValue(ShadowBlurView.bendName, forKey: "name")
         bend?.setValue(ShadowBlurView.bendName, forKey: "inputSourceSublayerName")
         bend?.setValue(0, forKey: "inputAmount")
         bend?.setValue(NSValue(point: CGPoint(x: ShadowBlurView.still / 255, y: ShadowBlurView.still / 255)), forKey: "inputOffset")
-        backdrop.filters = [blur, bend].compactMap { $0 }
+        backdrop.filters = [bend, blur].compactMap { $0 }
         backdrop.isHidden = true
         return backdrop
     }()
