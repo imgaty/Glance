@@ -87,10 +87,11 @@ private struct TourSkipping: View {
     }
 }
 
-/// The open notch closed by a click off it.
+/// The open notch closed by a click off it, where the pointer fades (the user, 2026-12-25: "dont move the cursor
+/// back, after it clicks just fade it out").
 private struct TourClosing: View {
     var body: some View {
-        TourClick(tip: CGPoint(x: 34, y: 50), stays: 1.3, staysOver: true) { scene in
+        TourClick(tip: CGPoint(x: 34, y: 50), stays: 1.3) { scene in
             TourPicture.notch(open: 1 - scene.open, height: 36) { TourPlayer().opacity(min(max(1 - scene.open * 2, 0), 1)) }
         }
     }

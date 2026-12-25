@@ -13,7 +13,8 @@ import SwiftUI
 /// 2026-12-24: "make every animation on a section at least 2 colors, white and blue, if that looks too saturated,
 /// add one shade of gray and only one").
 enum TourPicture {
-    static let gray = Color(white: 0.5)
+    /// Dark, so the white and the blue stand out from it (the user, 2026-12-25).
+    static let gray = Color(white: 0.34)
     /// As tall as three lines of a card's words under their title, with the button under them, so a picture
     /// goes from the top of the card to its bottom (the user, 2026-12-23), and as wide for that as the
     /// trackpad in Trackpad settings.
@@ -479,13 +480,12 @@ struct TourScreenshot: View {
 /// every few seconds, which is how they'd go.
 struct TourBars: View {
     let allowed: Bool
-    @ObservedObject var song: NowPlaying
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showing = false
 
     var body: some View {
         let moves = (allowed || showing) && !reduceMotion
-        TourSound(song: song, moves: moves)
+        TourCalmBars(moves: moves)
             .frame(width: 62 * TourPicture.scale, height: 45 * TourPicture.scale)
             .frame(width: TourPicture.size.width, height: TourPicture.size.height)
             .overlay { TourPicture.outline }
@@ -503,23 +503,33 @@ struct TourBars: View {
 
 }
 
-/// The bars themselves, as large as their place.
-private struct TourSound: View {
-    @ObservedObject var song: NowPlaying
+/// The bars themselves, as large as their place, rising and falling slowly: with every beat of a song, as in the
+/// notch, bars this large never rest (the user, 2026-12-25: "too agitated, make them slower and more smooth").
+struct TourCalmBars: View {
     let moves: Bool
+    /// When they began to move, out of the dots they rest as.
+    @State private var began = Date.now
+
+    /// From one height to the next at an even pace, so they never stop on the way.
+    private static let step = 1.0 / 12
 
     var body: some View {
-        Beating(every: 1.0 / WaveformGlyph.demoRate, paused: !moves) { now in
-            bars(moves ? Self.levels(of: song, at: now) : WaveformGlyph.resting)
-                .animation(moves ? WaveformGlyph.readingCurve : WaveformGlyph.settling, value: now)
+        Beating(every: Self.step, paused: !moves) { now in
+            bars(moves ? Self.levels(at: now.timeIntervalSinceReferenceDate, since: now.timeIntervalSince(began)) : WaveformGlyph.resting)
+                .animation(moves ? .linear(duration: Self.step) : WaveformGlyph.settling, value: now)
         }
+        .onChange(of: moves) { if moves { began = .now } }
     }
 
-    /// Those the notch will have once it's allowed, its own still at rest.
-    static func levels(of song: NowPlaying, at now: Date) -> [Float] {
-        guard var sound = song.picturedSound else { return WaveformGlyph.resting }
-        sound.isSilent = false
-        return sound.levels(at: now.timeIntervalSinceReferenceDate)
+    /// Two slow waves through the bars, one the other way, taller in the middle; `since` they began, over the first second.
+    static func levels(at time: Double, since: Double = .infinity) -> [Float] {
+        let there = TourFlight.ease(0, 1, since)
+        return (0..<AudioLevels.bands).map { band in
+            let place = Double(band), middle = Double(AudioLevels.bands - 1) / 2
+            let wave = 0.65 * sin(time * 2 * .pi / 2.8 - place * 0.9) + 0.35 * sin(time * 2 * .pi / 4.3 + place * 1.7)
+            let tall = 1 - 0.3 * abs(place - middle) / middle
+            return Float(there * tall * (0.56 + 0.34 * wave))
+        }
     }
 
     private func bars(_ levels: [Float]) -> some View {
@@ -532,6 +542,16 @@ private struct TourSound: View {
                     .position(x: bar.midX, y: bar.midY)
             }
         }
+    }
+}
+
+/// What the tour's song sounds like.
+@MainActor private enum TourSound {
+    /// Those the notch will have once it's allowed, its own still at rest.
+    static func levels(of song: NowPlaying, at now: Date) -> [Float] {
+        guard var sound = song.picturedSound else { return WaveformGlyph.resting }
+        sound.isSilent = false
+        return sound.levels(at: now.timeIntervalSinceReferenceDate)
     }
 }
 
@@ -581,8 +601,8 @@ struct TourPlayers: View {
     }
 }
 
-/// The kinds of Live Activities, each an icon: the one that shows now in blue, the rest white. Pointed at, one
-/// shows.
+/// The kinds of Live Activities, each an icon: the one that shows now in blue, the rest gray (the user, 2026-12-25:
+/// "colored only when selected"). Pointed at, one shows.
 struct TourActivities: View {
     @ObservedObject var round: TourRound
 
@@ -608,7 +628,7 @@ struct TourActivities: View {
 
     private func kind(_ activity: PreviewActivity) -> some View {
         let isLit = round.shown == activity, look = Self.look(of: activity)
-        return icon(activity, tint: isLit ? .blue : .white)
+        return icon(activity, tint: isLit ? .blue : TourPicture.gray)
             .animation(.easeInOut(duration: 0.25), value: isLit)
             .fixedSize()
             .frame(width: Self.side, height: Self.side)

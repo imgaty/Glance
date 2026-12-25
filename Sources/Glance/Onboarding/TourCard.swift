@@ -250,7 +250,7 @@ struct TourCard: View {
         switch progress.step {
         // Theirs are of each way.
         case .open, .songs, .close, .pages: EmptyView()
-        case .sound: TourBars(allowed: !lessons.song.isUnheard, song: lessons.song)
+        case .sound: TourBars(allowed: !lessons.song.isUnheard)
         case .lyrics: TourLyrics(song: lessons.song)
         case .players: TourPlayers()
         case .drop: if let photo = lessons.photo { TourPhoto(file: photo, moved: lessons.dragged) }
@@ -339,7 +339,8 @@ struct TourText: View {
 }
 
 /// Under the words that say where Live Activities show, the way to the other place: they go across at once, back
-/// and forth for as long as it takes to pick. A link rather than a switch of any kind (the user, 2026-12-24).
+/// and forth for as long as it takes to pick. A link rather than a switch of any kind (the user, 2026-12-24), in as few
+/// words as say it ("too cluttered", 2026-12-25).
 struct TourPlaces: View {
     let inMenuBar: Bool
     let choose: (LiveActivityPlace) -> Void
@@ -366,7 +367,7 @@ struct TourPlaces: View {
                     .imageScale(.small)
                     .rotationEffect(.degrees(inMenuBar ? 180 : 0))
                     .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.75), value: inMenuBar)
-                Text(inMenuBar ? "Switch to notch" : "Switch to menu bar")
+                Text(inMenuBar ? "Use notch" : "Use menu bar")
                     .contentTransition(.opacity)
                     .animation(.easeInOut(duration: 0.25), value: inMenuBar)
             }
