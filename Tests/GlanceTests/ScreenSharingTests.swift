@@ -344,6 +344,11 @@ struct ScreenSharingTests {
         #expect(SharingPillCover.expected(on: CGRect(x: 2304, y: 0, width: 1920, height: 1080), among: Self.bars) == nil)
         let empty = SharingPillCover.Bar(frame: CGRect(x: 0, y: 0, width: 2304, height: 30), itemsStart: nil, pill: nil)
         #expect(SharingPillCover.expected(on: Self.main, among: [empty]) == nil)
+        // Read as the displays change, its items where they were before: no place, as no window can go there.
+        for start in [-382.0, 6, 2400] {
+            let stale = SharingPillCover.Bar(frame: CGRect(x: 0, y: 0, width: 2304, height: 30), itemsStart: start, pill: nil)
+            #expect(SharingPillCover.expected(on: Self.main, among: [stale]) == nil, "\(start)")
+        }
     }
 
     @Test("A cover goes up where the pill comes as the microphone records, waits for it, fits it, stays as it fades out, and goes with it")

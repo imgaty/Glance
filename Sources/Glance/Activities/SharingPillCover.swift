@@ -480,12 +480,14 @@ final class SharingPillCover {
     /// Where a display's pill comes as it's made: its covered place is 7 to 56 points left of the status
     /// items, 46 wide with its outline (read 2026-12-13 on both displays, menu bars 30 and 33 tall), so
     /// that and a few points more to its left, for a wider one, the menu bar's height but for its last
-    /// point, where a window right under it has the line round it.
+    /// point, where a window right under it has the line round it. Nil if none of that is on the display,
+    /// as while the displays change and the items are read where they were: no window can go there.
     nonisolated static func expected(on display: CGRect, among bars: [Bar]) -> CGRect? {
         guard let bar = bars.first(where: { $0.itemsStart != nil && display.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }),
             let start = bar.itemsStart
         else { return nil }
-        return CGRect(x: start - 62, y: bar.frame.minY, width: 56, height: bar.frame.height - 1).intersection(display)
+        let place = CGRect(x: start - 62, y: bar.frame.minY, width: 56, height: bar.frame.height - 1).intersection(display)
+        return place.isEmpty ? nil : place
     }
 
     /// Every display's pills.

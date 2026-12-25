@@ -86,6 +86,23 @@ struct NowPlayingDemoTests {
         #expect(player.options == seeded)
     }
 
+    @Test("A button pressed once what reads the Mac's player has quit does nothing, and Glance goes on")
+    func readerGone() throws {
+        // It follows the Mac's player, but never starts to: what's pressed goes no further than this pipe.
+        let player = NowPlaying(), asked = Pipe(), end = asked.fileHandleForReading.fileDescriptor
+        player.commands = asked.fileHandleForWriting
+        player.togglePlayPause()
+        var said = [UInt8](repeating: 0, count: 16)
+        _ = fcntl(end, F_SETFL, O_NONBLOCK)
+        let count = read(end, &said, said.count)
+        #expect(String(decoding: said.prefix(max(count, 0)), as: UTF8.self) == "toggle\n")
+        try asked.fileHandleForReading.close()
+        // Without it, the press below ends whatever program this is in.
+        try #require(fcntl(asked.fileHandleForWriting.fileDescriptor, F_GETNOSIGPIPE) == 1)
+        player.togglePlayPause()
+        #expect(!player.isPlaying)
+    }
+
     @Test("A demo report never registers a made-up source in the user's app list")
     func sourceIsolation() {
         let app = "dev.vibe.Glance.tests.player." + UUID().uuidString

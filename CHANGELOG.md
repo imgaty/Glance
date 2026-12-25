@@ -51,6 +51,8 @@
   two live activities showing.
 - Fixed a black square in the menu bar over the hidden microphone while part of
   the screen was being recorded.
+- Fixed Glance quitting by itself when an app started using the microphone just
+  as your displays were changing, such as when you plug one in.
 - Changed AirPods, Beats or their case running low to show beside the camera,
   as they do connecting, and to extend with their name only when clicked or
   pointed at.
@@ -615,6 +617,9 @@
 
 - Fixed the progress bar moving in small jumps, twice a second. It now moves
   smoothly.
+
+- Fixed Glance quitting by itself when you pressed a player button in the few
+  seconds after it had lost what's playing on your Mac. It now finds it again.
 
 - Fixed the progress bar sometimes jumping back and then forward again as a
   song was paused, or ahead and back as it was played again. It now stays

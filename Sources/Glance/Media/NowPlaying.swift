@@ -126,7 +126,10 @@ final class NowPlaying: ObservableObject {
 
     private var helper: Process?
     /// Where the helper reads what it's asked, and `receive` what it answers.
-    var commands: FileHandle?
+    var commands: FileHandle? {
+        // Asked anything once it has quit, as it's a few seconds before it's back, it would take Glance with it.
+        didSet { if let commands { _ = fcntl(commands.fileDescriptor, F_SETNOSIGPIPE, 1) } }
+    }
     private var buffer = Data()
 
     /// Presentation fixtures can apply reports without polling real players or following their audio.
