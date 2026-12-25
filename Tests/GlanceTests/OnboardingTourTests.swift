@@ -413,7 +413,14 @@ struct OnboardingTourTests {
             var state = TourActivity.ContentState(kind, song: song, since: start)
             let size = try JSONEncoder().encode(TourActivity(kind: kind)).count + JSONEncoder().encode(state).count
             #expect(!state.title.isEmpty && size < 4096, "\(kind) is \(size)")
-            #expect(state.moves.isEmpty == (kind.moves == nil) && state.moves.allSatisfy { (0...1).contains($0) }, "\(kind) has \(state.moves)")
+            // All of them are parts of something, but for a voice's, its seconds.
+            let most = kind == .voiceMemo ? 6 : 1.0
+            #expect(state.moves.isEmpty == (kind.moves == nil) && state.moves.allSatisfy { (0...most).contains($0) }, "\(kind) has \(state.moves)")
+            // Whatever moves does so by as much as it's meant to, however late macOS is asked.
+            let first = state.moves
+            state.move(kind, song: song, now: start + 30)
+            if kind == .voiceMemo { #expect(abs(state.moves[0] - first[0] - 0.4) < 0.001) }
+            if kind == .screenRecording { #expect(first == [1] && state.moves == [0.8]) }
             guard kind != .playing else { continue }
             #expect(state.start == start)
             state.stopped = start + 3

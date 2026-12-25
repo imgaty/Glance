@@ -185,12 +185,14 @@ extension TourActivity.Kind {
         }
     }
 
-    /// How often what moves on it does, in seconds; the bars as often as each is on its way.
+    /// How often what moves on it does, in seconds: the bars as often as each is on its way, and a recording's dot as
+    /// macOS's own does, dimmer and back.
     var moves: Double? {
         switch self {
-        case .playing, .recognition: 0.4
+        case .playing, .recognition, .voiceMemo: 0.4
+        case .screenRecording: 0.75
         case .stopwatch: 1
-        case .call, .timer, .airDrop, .voiceMemo, .screenRecording, .shortcut: nil
+        case .call, .timer, .airDrop, .shortcut: nil
         }
     }
 }
@@ -226,9 +228,15 @@ extension TourActivity.ContentState {
             (title, detail, length) = (song.title, song.artist, song.duration)
             (start, stopped) = (now - song.position(at: now), song.isPlaying ? nil : now)
             moves = Self.heights(song, at: now)
-        case .recognition: moves = song.map { Self.heights($0, at: now) } ?? []
+        case .recognition:
+            // After its bars, its sign: swollen and back again, each in 1.05 seconds. Where it's to be as the next comes.
+            moves = song.map { Self.heights($0, at: now) } ?? Array(repeating: 0, count: AudioLevels.bands)
+            moves.append((1 - cos((elapsed(now) + 0.4) / 1.05333 * .pi)) / 2)
         case .stopwatch: moves = [(elapsed(now) + 1).rounded(.down) / 60]
-        case .call, .timer, .airDrop, .voiceMemo, .screenRecording, .shortcut: break
+        // From where it was, not the time: the first comes late, and it would all rush by.
+        case .voiceMemo: moves = [(moves.first ?? elapsed(now)) + 0.4]
+        case .screenRecording: moves = [moves.first == 1 ? 0.8 : 1]
+        case .call, .timer, .airDrop, .shortcut: break
         }
     }
 

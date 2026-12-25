@@ -26,7 +26,8 @@ struct TourActivity: ActivityAttributes {
         var start: Date
         /// Since when it's stopped, if it is.
         var stopped: Date?
-        /// How far round its hand is, or how far up each of its bars, which move from one to the next.
+        /// How far round its hand is, how far up each of its bars and, after them, how swollen its sign, how bright its dot,
+        /// or how many seconds of a voice there are, which move from one to the next.
         var moves: [Double] = []
         /// A song's cover or a shortcut's icon, and a color for each bar. macOS takes no more than 4 KB in all.
         var picture: Data?
