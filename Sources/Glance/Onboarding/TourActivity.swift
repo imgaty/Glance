@@ -26,9 +26,10 @@ struct TourActivity: ActivityAttributes {
         var start: Date
         /// Since when it's stopped, if it is.
         var stopped: Date?
-        /// How far round its hand is, how far up each of its bars and, after them, how swollen its sign, how bright its dot,
-        /// or how many seconds of a voice there are, which move from one to the next.
+        /// How far round its hand is, how swollen its sign, how bright its dot, or how many seconds of a voice there are,
+        /// which move from one to the next.
         var moves: [Double] = []
+        var sound = Sound()
         /// A song's cover or a shortcut's icon, and a color for each bar. macOS takes no more than 4 KB in all.
         var picture: Data?
         var colors: [UInt32] = []
@@ -36,7 +37,28 @@ struct TourActivity: ActivityAttributes {
         func elapsed(_ now: Date = .now) -> Double { max((stopped ?? now).timeIntervalSince(start), 0) }
     }
 
+    /// Bars of sound, from one update of it to the next.
+    struct Sound: Codable, Hashable {
+        static let bars = 6, readings = 5
+        /// How many seconds each reading is there, 4,096 samples of the 48,000 a second, and how many all of them are.
+        static let every = 4096.0 / 48000, lasts = every * Double(readings)
+        /// How many updates there have been.
+        var turn = 0
+        /// Which reading the next one begins with, of all there are.
+        var next = 0
+        /// How far up each bar is, from nothing to 255: in this one's readings, one after another, and in the next one's but its last.
+        var bars = Data()
+
+        func heights(_ reading: Int) -> [Double] {
+            let first = reading * Self.bars
+            return (first..<first + Self.bars).map { bars.indices.contains($0) ? Double(bars[$0]) / 255 : 0 }
+        }
+    }
+
     enum Button: String { case pause, stop, previous, next }
+
+    /// How many seconds a voice goes on for in each update.
+    static let voiceUpdates = 0.5
 
     let kind: Kind
 }

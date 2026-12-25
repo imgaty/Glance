@@ -87,15 +87,25 @@ final class TourMenuBar {
         guard let activity = try? Activity.request(attributes: TourActivity(kind: kind), content: .init(state: state, staleDate: nil)) else { return }
         pill = (activity, state)
         TourPress.pressed = { [weak self] in self?.press($0) }
-        // What moves on it goes from one reading to the next: macOS keeps a picture of it, not the views. Each has macOS
-        // begin again, so none comes before the pill has, which takes up to a second.
-        guard let every = kind.moves else { return }
+        follow(after: Self.settles)
+    }
+
+    /// How long the first update waits. Each has macOS begin again, so none can come before the pill has, which takes up
+    /// to a second.
+    static let settles = 1.6
+
+    /// Updates it from here on: macOS keeps a picture of it, not the views, so what moves goes from one update to the next.
+    /// Each begins where the last one ends, so they come as they're due, not one wait after another.
+    private func follow(after first: Double) {
+        following?.cancel()
+        guard let activity = pill?.activity, let every = activity.attributes.kind.moves else { return }
         following = Task { [weak self] in
-            try? await Task.sleep(for: .seconds((1.6 / every).rounded(.up) * every))
-            while !Task.isCancelled {
-                guard let self, self.pill?.activity.id == activity.id else { return }
-                if self.pill?.state.stopped == nil { self.update() }
-                try? await Task.sleep(for: .seconds(every))
+            var due = ContinuousClock.now + .seconds(first)
+            while true {
+                try? await Task.sleep(until: due, tolerance: .zero, clock: .continuous)
+                guard !Task.isCancelled, let self, pill?.activity.id == activity.id, pill?.state.stopped == nil else { return }
+                update()
+                due = max(due + .seconds(every), .now)
             }
         }
     }
@@ -125,6 +135,7 @@ final class TourMenuBar {
             self.pill?.state.stopped = .now
         }
         update()
+        follow(after: pill.activity.attributes.kind.moves ?? 0)
     }
 
     private func takePillAway() {
@@ -185,14 +196,15 @@ extension TourActivity.Kind {
         }
     }
 
-    /// How often what moves on it does, in seconds: the bars as often as each is on its way, and a recording's dot as
-    /// macOS's own does, dimmer and back.
+    /// How long what moves on it does so for in each update, in seconds: a recording's dot as long as macOS's own takes to
+    /// get dimmer, or back.
     var moves: Double? {
         switch self {
-        case .playing, .recognition, .voiceMemo: 0.4
+        case .playing, .recognition: TourActivity.Sound.lasts
+        case .voiceMemo: TourActivity.voiceUpdates
         case .screenRecording: 0.75
-        case .stopwatch: 1
-        case .call, .timer, .airDrop, .shortcut: nil
+        case .timer, .stopwatch: 1
+        case .call, .airDrop, .shortcut: nil
         }
     }
 }
@@ -216,32 +228,43 @@ extension TourActivity.ContentState {
             let shown = ShortcutShown(run: .fixture())
             (title, detail, picture) = (shown.run.shortcut.name, shown.status, shown.shownLook.tile.flatMap(Self.small))
         }
-        move(kind, song: song)
+        move(kind, song: song, for: TourMenuBar.settles)
     }
 
-    /// As it is now.
-    mutating func move(_ kind: TourActivity.Kind, song: NowPlaying?, now: Date = .now) {
+    /// As it is now, and where what moves is to be as the next update comes, `time` seconds from now.
+    mutating func move(_ kind: TourActivity.Kind, song: NowPlaying?, now: Date = .now, for time: Double? = nil) {
+        let next = elapsed(now) + (stopped == nil ? time ?? kind.moves ?? 0 : 0)
         switch kind {
         case .playing:
             guard let song else { return }
-            if title != song.title { picture = song.artwork.flatMap(Self.small) }
+            if title != song.title { (picture, sound.next) = (song.artwork.flatMap(Self.small), 0) }
             (title, detail, length) = (song.title, song.artist, song.duration)
             (start, stopped) = (now - song.position(at: now), song.isPlaying ? nil : now)
-            moves = Self.heights(song, at: now)
+            hear(song.picturedSound, now)
+        case .stopwatch: moves = [next / 60]
+        case .timer: moves = [min(next / length, 1)]
+        // These go on from where they were, whatever the time: the first update comes late, and they would rush by.
         case .recognition:
-            // After its bars, its sign: swollen and back again, each in 1.05 seconds. Where it's to be as the next comes.
-            moves = song.map { Self.heights($0, at: now) } ?? Array(repeating: 0, count: AudioLevels.bands)
-            moves.append((1 - cos((elapsed(now) + 0.4) / 1.05333 * .pi)) / 2)
-        case .stopwatch: moves = [(elapsed(now) + 1).rounded(.down) / 60]
-        // From where it was, not the time: the first comes late, and it would all rush by.
-        case .voiceMemo: moves = [(moves.first ?? elapsed(now)) + 0.4]
+            moves = [(moves.first ?? 0) + TourActivity.Sound.lasts]
+            hear(song?.picturedSound, now)
+        case .voiceMemo: moves = [(moves.first ?? elapsed(now)) + TourActivity.voiceUpdates]
         case .screenRecording: moves = [moves.first == 1 ? 0.8 : 1]
-        case .call, .timer, .airDrop, .shortcut: break
+        case .call, .airDrop, .shortcut: break
         }
     }
 
-    private static func heights(_ song: NowPlaying, at now: Date) -> [Double] {
-        (song.picturedSound ?? PicturedSound()).levels(at: now.timeIntervalSinceReferenceDate).map { Double($0) }
+    /// On to the next readings, or down to nothing while it's stopped, with those it goes on with after that.
+    private mutating func hear(_ heard: PicturedSound?, _ now: Date) {
+        typealias Sound = TourActivity.Sound
+        let heard = heard ?? PicturedSound()
+        // Counted from the song's own start, which moves on with each pause.
+        let first = sound.next > 0 ? sound.next : Int(max(now.timeIntervalSinceReferenceDate - heard.start, 0) / Sound.every)
+        func readings(_ range: Range<Int>) -> [UInt8] {
+            range.flatMap { heard.levels(at: heard.start + (Double($0) + 0.5) * Sound.every) }.map { UInt8(min(max($0, 0), 1) * 255) }
+        }
+        let after = stopped == nil ? first + Sound.readings : first
+        let now = stopped == nil ? readings(first..<after) : Array(repeating: 0, count: Sound.readings * Sound.bars)
+        sound = Sound(turn: sound.turn + 1, next: after, bars: Data(now + readings(after..<after + Sound.readings - 1)))
     }
 
     /// One for each bar.

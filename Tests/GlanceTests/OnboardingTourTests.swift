@@ -408,6 +408,7 @@ struct OnboardingTourTests {
     @Test("What macOS is asked to show in the menu bar fits in what it takes, and says what the notch does")
     func askedOfMacOS() throws {
         guard #available(macOS 27.3, *) else { return }
+        typealias Sound = TourActivity.Sound
         let song = NowPlaying.demo(.tour, looksUpSong: false), start = Date.now - 5
         for kind in TourActivity.Kind.allCases {
             var state = TourActivity.ContentState(kind, song: song, since: start)
@@ -415,20 +416,40 @@ struct OnboardingTourTests {
             #expect(!state.title.isEmpty && size < 4096, "\(kind) is \(size)")
             // All of them are parts of something, but for a voice's, its seconds.
             let most = kind == .voiceMemo ? 6 : 1.0
-            #expect(state.moves.isEmpty == (kind.moves == nil) && state.moves.allSatisfy { (0...most).contains($0) }, "\(kind) has \(state.moves)")
-            // Whatever moves does so by as much as it's meant to, however late macOS is asked.
-            let first = state.moves
+            #expect((state.moves.isEmpty && state.sound.bars.isEmpty) == (kind.moves == nil), "\(kind) has \(state.moves)")
+            #expect(state.moves.allSatisfy { (0...most).contains($0) }, "\(kind) has \(state.moves)")
+            // Whatever moves does so by as much as it's meant to, however late macOS is asked, and a clock's hand and ring
+            // are where they're to be a second later.
+            let first = state
             state.move(kind, song: song, now: start + 30)
-            if kind == .voiceMemo { #expect(abs(state.moves[0] - first[0] - 0.4) < 0.001) }
-            if kind == .screenRecording { #expect(first == [1] && state.moves == [0.8]) }
+            if kind == .voiceMemo { #expect(abs(state.moves[0] - first.moves[0] - TourActivity.voiceUpdates) < 0.001) }
+            if kind == .recognition { #expect(abs(state.moves[0] - first.moves[0] - TourActivity.Sound.lasts) < 0.001) }
+            if kind == .screenRecording { #expect(first.moves == [1] && state.moves == [0.8]) }
+            if kind == .stopwatch { #expect(abs(state.moves[0] - 31 / 60) < 0.001) }
+            if kind == .timer { #expect(abs(state.moves[0] - 31 / 300) < 0.001) }
+            // The bars begin where the last ones said, or each would jump there.
+            let hasBars = kind == .playing || kind == .recognition
+            #expect(first.sound.bars.count == (hasBars ? (2 * Sound.readings - 1) * Sound.bars : 0) && state.sound.turn == first.sound.turn + (hasBars ? 1 : 0))
+            for reading in 0..<Sound.readings - 1 { #expect(state.sound.heights(reading) == first.sound.heights(Sound.readings + reading)) }
             guard kind != .playing else { continue }
             #expect(state.start == start)
             state.stopped = start + 3
             #expect(state.elapsed() == 3)
+            state.move(kind, song: song, now: start + 40)
+            if kind == .stopwatch { #expect(abs(state.moves[0] - 3 / 60) < 0.001) }
         }
         // A song's is as far along as the song.
         let playing = TourActivity.ContentState(.playing, song: song, since: start)
         #expect(playing.title == song.title && playing.length == song.duration && abs(playing.elapsed() - song.position(at: .now)) < 0.5)
+        // Paused, its bars go down to nothing, and then on from where they were.
+        var paused = playing
+        song.togglePlayPause()
+        paused.move(.playing, song: song)
+        #expect(paused.stopped != nil && (0..<Sound.readings).allSatisfy { paused.sound.heights($0).allSatisfy { $0 == 0 } } && paused.sound.next == playing.sound.next)
+        song.togglePlayPause()
+        var again = paused
+        again.move(.playing, song: song, now: .now + 3)
+        #expect(again.stopped == nil && again.sound.heights(0) == paused.sound.heights(Sound.readings) && again.sound.heights(0) == playing.sound.heights(Sound.readings))
         // However much there is in a cover, macOS takes it.
         var random = SystemRandomNumberGenerator()
         let noise = try #require(NSBitmapImageRep(
