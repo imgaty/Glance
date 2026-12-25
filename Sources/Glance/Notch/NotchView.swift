@@ -2598,6 +2598,15 @@ struct OpenShadow: View {
     /// words by the edge still read. Without the wide blur macOS lays over it, which spreads the
     /// colors around into a haze ("the blur has color, it should be transparent").
     static let softens: CGFloat = 1
+    /// What's behind also bends in a thin rim right round the notch, as it does in the rim of Liquid
+    /// Glass, measured on 27.4: the way through the edge of a round lens, steep at the very edge and gone
+    /// within the rim. This far and over this many points on Apple's small glass (60 over 20 on large).
+    static let lens = (amount: 18.0 as CGFloat, reach: 9.0 as CGFloat)
+    /// How much of `lens.amount` it bends this far from the edge.
+    static func lens(at distance: CGFloat) -> CGFloat {
+        let left = 1 - min(max(distance / lens.reach, 0), 1)
+        return 1 - (1 - left * left).squareRoot()
+    }
     /// The open player's height on the Mac's island, and its compact's.
     private static let measuredOpen: CGFloat = 153.1
     private static let measuredClosed: CGFloat = 34.5
@@ -2627,10 +2636,12 @@ struct CastShadow<Outline: Shape>: View {
         shape.fill(.black)
             .offset(y: OpenShadow.drop)
             .blur(radius: OpenShadow.blur)
-            // Drawn past the notch's frame, where the blur and the drop take it, but never inside it.
+            // Drawn past the notch's frame, where the blur and the drop take it, but not inside it, only a
+            // point under its edge: both edges are softened, and a thin line without shadow showed between them.
             .mask {
                 Rectangle().padding(-OpenShadow.room)
                     .overlay { shape.fill(.black).blendMode(.destinationOut) }
+                    .overlay { shape.stroke(.black, lineWidth: 2) }
                     .compositingGroup()
             }
             .opacity(dark)
@@ -2655,9 +2666,9 @@ private struct EasedShadowBlur<Outline: Shape>: View, Animatable {
     var body: some View { ShadowBlur(shape: shape, amount: amount, stands: stands) }
 }
 
-/// What's behind the open notch's shadow, blurred, as much as the shadow is dark there: a backdrop
-/// like the glass's own (see `GlassBlur`), through a blur that varies over it, `amount` of it from 0
-/// to 1. It reaches `OpenShadow.room` past the notch on every side, and shows nothing under the notch
+/// What's behind the open notch's shadow, bent and blurred, as much as the shadow is dark there: a
+/// backdrop like the glass's own (see `GlassBlur`), through a blur that varies over it, `amount` of it
+/// from 0 to 1. It reaches `OpenShadow.room` past the notch on every side, and shows nothing under the notch
 /// itself.
 private struct ShadowBlur<Outline: Shape>: NSViewRepresentable {
     let shape: Outline
@@ -2678,7 +2689,12 @@ final class ShadowBlurView: NSView {
     private var amount = 0.0
     private var drawn: CGPath?
     private let outline = CAShapeLayer()
-    private static let name = "shadowBlur"
+    private static let name = "shadowBlur", bendName = "shadowBend"
+    /// Which way and how far it bends where: the bend's filter reads it from this layer.
+    private let map = CALayer()
+    private var colors: CGColorSpace?
+    /// What the map holds where nothing moves, of 255.
+    static let still: CGFloat = 128
     /// The picture of how much it blurs where is drawn this small, being soft all over.
     private static let detail: CGFloat = 0.25
 
@@ -2693,7 +2709,13 @@ final class ShadowBlurView: NSView {
         blur.setValue(ShadowBlurView.name, forKey: "name")
         blur.setValue(0, forKey: "inputRadius")
         blur.setValue(true, forKey: "inputNormalizeEdges")
-        backdrop.filters = [blur]
+        // Bent first, then blurred. Without the bend's filter, there's only the blur.
+        let bend = filterType.perform(NSSelectorFromString("filterWithType:"), with: "displacementMap")?.takeUnretainedValue() as? NSObject
+        bend?.setValue(ShadowBlurView.bendName, forKey: "name")
+        bend?.setValue(ShadowBlurView.bendName, forKey: "inputSourceSublayerName")
+        bend?.setValue(0, forKey: "inputAmount")
+        bend?.setValue(NSValue(point: CGPoint(x: ShadowBlurView.still / 255, y: ShadowBlurView.still / 255)), forKey: "inputOffset")
+        backdrop.filters = [bend, blur].compactMap { $0 }
         backdrop.isHidden = true
         return backdrop
     }()
@@ -2703,7 +2725,13 @@ final class ShadowBlurView: NSView {
         wantsLayer = true
         guard let backdrop else { return }
         outline.fillRule = .evenOdd
+        // A point on under the notch's edge: both edges are softened, and what's behind showed through
+        // between them, unbent, as a thin line (the user, 2026-12-25).
+        outline.strokeColor = .black
+        outline.lineWidth = 2
         backdrop.mask = outline
+        map.name = Self.bendName
+        if backdrop.filters?.count == 2 { backdrop.addSublayer(map) }
         layer?.addSublayer(backdrop)
     }
 
@@ -2732,13 +2760,19 @@ final class ShadowBlurView: NSView {
         backdrop.isHidden = amount <= 0.01 || notch.width <= 0 || notch.height <= 0
         guard !backdrop.isHidden else { return }
         backdrop.setValue(OpenShadow.softens * amount, forKeyPath: "filters.\(Self.name).inputRadius")
+        // The map runs both ways from still, so it holds half of this each way.
+        if map.superlayer != nil { backdrop.setValue(OpenShadow.lens.amount * 2 * amount, forKeyPath: "filters.\(Self.bendName).inputAmount") }
         let path = shape(notch)
         // No further than it reaches: a card has far more room to move in than it takes up.
         let reach = path.boundingBoxOfPath.insetBy(dx: -OpenShadow.room, dy: -OpenShadow.room).intersection(bounds)
-        guard path != drawn || backdrop.frame != reach, !reach.isEmpty else { return }
-        drawn = path
+        // In the display's own colors, or it's converted to them and moves things by other amounts.
+        let colors = window?.screen?.colorSpace?.cgColorSpace ?? CGColorSpaceCreateDeviceRGB()
+        guard path != drawn || backdrop.frame != reach || colors != self.colors, !reach.isEmpty else { return }
+        (drawn, self.colors) = (path, colors)
         backdrop.frame = reach
         outline.frame = backdrop.bounds
+        outline.contentsScale = window?.backingScaleFactor ?? 2
+        map.frame = backdrop.bounds
         var there = CGAffineTransform(translationX: -reach.minX, y: -reach.minY)
         guard let inside = path.copy(using: &there) else { return }
         let around = CGMutablePath(rect: backdrop.bounds, transform: nil)
@@ -2747,6 +2781,7 @@ final class ShadowBlurView: NSView {
         if let picture = Self.picture(around: inside, in: reach.size, stands: stands) {
             backdrop.setValue(picture, forKeyPath: "filters.\(Self.name).inputMaskImage")
         }
+        if map.superlayer != nil { map.contents = Self.bend(around: inside, in: reach.size, stands: stands, colors: colors) }
     }
 
     /// How much it blurs where, as a picture, white for whole: the shadow itself, whole at the darkest
@@ -2788,6 +2823,80 @@ final class ShadowBlurView: NSView {
             }
         }
         return context.makeImage()
+    }
+
+    /// How far it bends where, as a picture: red for how far to the right what's shown there comes from,
+    /// green for how far above, straight away from the notch, as far as `OpenShadow.lens` has it.
+    static func bend(around path: CGPath, in size: CGSize, stands: Bool = false, colors: CGColorSpace = CGColorSpaceCreateDeviceRGB()) -> CGImage? {
+        let width = Int(size.width.rounded(.up)), height = Int(size.height.rounded(.up)), line = width
+        let rim = path.boundingBoxOfPath.insetBy(dx: -OpenShadow.lens.reach - 1, dy: -OpenShadow.lens.reach - 1).integral
+            .intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        guard width > 2, height > 2, !rim.isEmpty else { return nil }
+        var near = [UInt8](repeating: 0, count: line * height)
+        // The outline softened: how much of it is left at a pixel says how far it is, and its slope which way.
+        let drawn = near.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(
+                data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: line, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return false }
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            // Only round the notch: the rest is left as it is.
+            context.clip(to: rim)
+            let aside = size.width * 2
+            context.setShadow(offset: CGSize(width: aside, height: 0), blur: soft * 2, color: CGColor(gray: 1, alpha: 1))
+            context.translateBy(x: -aside, y: 0)
+            // Carried on up past the top of the screen, as the blur is.
+            let notch = path.boundingBoxOfPath, past = OpenShadow.lens.reach * 4
+            let above = CGPath(rect: CGRect(x: notch.minX, y: notch.minY - past, width: notch.width, height: past + 1), transform: nil)
+            context.addPath(stands ? path : path.union(above))
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fillPath()
+            return true
+        }
+        guard drawn else { return nil }
+        // Each pixel's four bytes at once, still to begin with: red, green, blue, and one that isn't used.
+        func pixel(_ right: Float, _ up: Float) -> UInt32 { UInt32(Float(still) + right) | UInt32(Float(still) + up) << 8 | 0xFFFF_0000 }
+        var bent = [UInt32](repeating: pixel(0, 0).littleEndian, count: width * height)
+        let strength = strength
+        near.withUnsafeBufferPointer { near in
+            bent.withUnsafeMutableBufferPointer { bent in
+                for row in Int(rim.minY)..<Int(rim.maxY) {
+                    for column in Int(rim.minX)..<Int(rim.maxX) {
+                        let at = row * line + column, shade = near[at]
+                        // Well inside the notch, or past the lens.
+                        guard shade > 0, shade < 255, strength[Int(shade)] > 0 else { continue }
+                        let left = near[column > 0 ? at - 1 : at], right = near[column < width - 1 ? at + 1 : at]
+                        let over = near[row > 0 ? at - line : at], under = near[row < height - 1 ? at + line : at]
+                        let x = Float(left) - Float(right), y = Float(under) - Float(over), slope = (x * x + y * y).squareRoot()
+                        guard slope > 0 else { continue }
+                        let far = strength[Int(shade)] / slope
+                        bent[at] = pixel(x * far, y * far).littleEndian
+                    }
+                }
+            }
+        }
+        return CGDataProvider(data: bent.withUnsafeBytes { Data($0) } as CFData).flatMap {
+            CGImage(
+                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: colors,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: $0, decode: nil, shouldInterpolate: true,
+                intent: .defaultIntent)
+        }
+    }
+
+    /// How soft the outline is made to read how far each pixel is from it: still told apart at the lens's end.
+    private static let soft = OpenShadow.lens.reach / 2
+
+    /// How far it bends, up to 127, for each of the 256 shades of the softened outline: half at the edge
+    /// itself, less the further out.
+    private static let strength: [Float] = (0..<256).map { shade in
+        // The distance at which a soft edge is that shade, found by halving.
+        var from: CGFloat = 0, to = soft * 4
+        for _ in 0..<24 {
+            let middle = (from + to) / 2
+            if 0.5 * (1 - erf(middle / (soft * 2.0.squareRoot()))) > CGFloat(shade) / 255 { from = middle } else { to = middle }
+        }
+        return Float(OpenShadow.lens(at: from) * (still - 1))
     }
 }
 
