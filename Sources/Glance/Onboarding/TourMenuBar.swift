@@ -5,23 +5,19 @@
 //  Created by Gaty on 23/12/2026.
 //
 
+import ActivityKit
 import AppKit
 import SwiftUI
 
-/// A Live Activity in the menu bar itself, for the welcome tour to show it where it would be with Menu Bar
-/// picked: left of every icon, as far from them as macOS's own Live Activities are, and coming and going as those do.
-///
-/// An item of Glance's own holds its room there, with nothing in it: macOS 27.4 shows a picture of what's in an
-/// item, which left out the pill's black (the user, 2026-12-24: "the menubar preview breaks"). So the pill is over
-/// it, in a window on each display with a menu bar. What macOS only announces is its own banner, on the tour's
-/// display (see `TourBanner`).
+/// The welcome tour's Live Activities in the menu bar, as macOS has its own: a Live Activity of Glance's, whose pill
+/// and card macOS draws there (see `TourActivity`), or, for what macOS only announces, macOS's own banner, on the
+/// tour's display (see `TourBanner`). Not before macOS 27.3, whose menu bar has none.
+@available(macOS 27.3, *)
 @MainActor
 final class TourMenuBar {
-    /// The tour's, for the pill of what's playing.
-    var song: NowPlaying?
-    private var room: NSStatusItem?
+    private var song: NowPlaying?
     private var shown: PreviewActivity?
-    private var pills: [TourPill] = []
+    private var pill: (activity: Activity<TourActivity>, state: TourActivity.ContentState)?
     private var banner: TourBanner?
     /// The last ones, while they still go: macOS has one at a time.
     private var going: [TourBanner] = []
@@ -30,92 +26,133 @@ final class TourMenuBar {
         didSet { if watchesIcons != oldValue { watchesIcons ? MenuBarItems.shared.watch() : MenuBarItems.shared.unwatch() } }
     }
     private var following: Task<Void, Never>?
-    private var leaving: Task<Void, Never>?
     private var presses: Task<Void, Never>?
-    private var size = CGSize.zero
-    private var card: (opened: TourPillCard, pill: TourPill)?
-    private var clicks: [Any] = []
-    /// How far its room begins from the end of the menu bar, the same on every display and for every size.
-    private var edge: CGFloat?
+    private var quits: NSObjectProtocol?
 
-    /// Nil takes it away. Its room stays for the next one, so nothing beside it moves in between. `start` is when a
-    /// call, a timer or a recording began.
+    /// Before the first. macOS keeps them whether Glance is open or not, so none is left as it quits.
+    func prepare(_ song: NowPlaying) {
+        self.song = song
+        quits =
+            quits
+            ?? NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { Self.clear(waits: true) }
+            }
+    }
+
+    /// Takes away any that's there, such as one left by a Glance that never got to quit.
+    static func clear(waits: Bool = false) {
+        let left = Activity<TourActivity>.activities, gone = DispatchSemaphore(value: 0)
+        guard !left.isEmpty else { return }
+        Task.detached {
+            for one in left { await one.end(nil, dismissalPolicy: .immediate) }
+            gone.signal()
+        }
+        if waits { _ = gone.wait(timeout: .now() + 0.5) }
+    }
+
+    /// Nil takes it away. `start` is when a call, a timer or a recording began.
     func show(_ activity: PreviewActivity?, since start: Date = .now) {
         guard activity != shown else { return }
         following?.cancel()
-        leaving?.cancel()
         presses?.cancel()
-        fold()
-        pills.forEach { $0.leave() }
+        takePillAway()
         if let banner {
             going.append(banner)
             banner.leave { [weak self] in self?.going.removeAll { $0 === banner } }
         }
-        (pills, banner, shown) = ([], nil, activity)
-        if activity != nil { watchesIcons = true }
-        guard let activity, let pill = pill(activity, since: start) else {
-            leave(after: 0.7)
-            if let activity { announce(activity) }
-            return
-        }
-        size = NSHostingView(rootView: pill).fittingSize
-        let isNew = room == nil
-        if let room { room.length = size.width } else { room = NSStatusBar.system.statusItem(withLength: size.width) }
-        // Only to be there: nothing opens from it.
-        room?.button?.isEnabled = false
+        (banner, shown) = (nil, activity)
+        guard let activity else { return }
+        watchesIcons = true
+        if let kind = TourActivity.Kind(activity) { ask(for: kind, since: start) } else { announce(activity) }
+    }
+
+    /// For good.
+    func end() {
+        show(nil)
+        watchesIcons = false
+    }
+
+    /// It's open, or the pointer is on it, or by it in the menu bar.
+    var isHeld: Bool {
+        if banner?.hasPointer == true { return true }
+        guard pill != nil else { return false }
+        return Self.hasPointer || Self.isOpen
+    }
+
+    // MARK: Pills
+
+    private func ask(for kind: TourActivity.Kind, since start: Date) {
+        let state = TourActivity.ContentState(kind, song: song, since: start)
+        // Nothing shows if it's been turned off in System Settings > Menu Bar.
+        guard let activity = try? Activity.request(attributes: TourActivity(kind: kind), content: .init(state: state, staleDate: nil)) else { return }
+        pill = (activity, state)
+        TourPress.pressed = { [weak self] in self?.press($0) }
+        // What moves on it goes from one reading to the next: macOS keeps a picture of it, not the views. Each has macOS
+        // begin again, so none comes before the pill has, which takes up to a second.
+        guard let every = kind.moves else { return }
         following = Task { [weak self] in
-            if isNew { await self?.settle() }
-            guard !Task.isCancelled else { return }
-            self?.place(pill) { self?.press($0, activity, since: start) }
-            // It goes where the icons beside it push it.
-            while self != nil {
-                try? await Task.sleep(for: .seconds(0.4))
-                guard !Task.isCancelled else { return }
-                self?.follow()
+            try? await Task.sleep(for: .seconds((1.6 / every).rounded(.up) * every))
+            while !Task.isCancelled {
+                guard let self, self.pill?.activity.id == activity.id else { return }
+                if self.pill?.state.stopped == nil { self.update() }
+                try? await Task.sleep(for: .seconds(every))
             }
         }
     }
 
-    /// It's open, or the pointer is on it.
-    var isHeld: Bool { card != nil || banner?.hasPointer == true || pills.contains { $0.frame.contains(NSEvent.mouseLocation) } }
-
-    // MARK: Opened
-
-    /// Pressed, it opens under itself, and folds pressed again, or anywhere but on its card.
-    private func press(_ pill: TourPill, _ activity: PreviewActivity, since start: Date) {
-        let wasOpen = card?.pill === pill
-        fold()
-        guard !wasOpen else { return }
-        let opened = TourPillOpened(activity, since: start, song: song) { [weak self] in self?.fold() }
-        card = (TourPillCard(opened, under: pill.frame, on: pill.screen, menuBar: NotchController.resting(on: pill.screen).menuBar), pill)
-        pill.isOpen = true
-        clicks = [
-            NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.foldOutside() } },
-            NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-                MainActor.assumeIsolated { self?.foldOutside() }
-                return event
-            },
-        ].compactMap { $0 }
+    private func update() {
+        guard let pill else { return }
+        let kind = pill.activity.attributes.kind
+        self.pill?.state.move(kind, song: song)
+        guard let state = self.pill?.state else { return }
+        Task { await pill.activity.update(.init(state: state, staleDate: nil)) }
     }
 
-    private func foldOutside() {
+    /// Its buttons change only what's made up.
+    private func press(_ button: TourActivity.Button) {
+        guard let pill else { return }
+        guard button != .stop else { return takePillAway() }
+        if pill.activity.attributes.kind == .playing, let song {
+            switch button {
+            case .previous: song.previous()
+            case .next: song.next()
+            default: song.togglePlayPause()
+            }
+        } else if let stopped = pill.state.stopped {
+            self.pill?.state.start += Date.now.timeIntervalSince(stopped)
+            self.pill?.state.stopped = nil
+        } else {
+            self.pill?.state.stopped = .now
+        }
+        update()
+    }
+
+    private func takePillAway() {
+        guard let pill else { return }
+        self.pill = nil
+        Task { await pill.activity.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    /// In the part of the menu bar that has them.
+    private static var hasPointer: Bool {
         let pointer = NSEvent.mouseLocation
-        guard let card, !card.opened.frame.contains(pointer), !card.pill.frame.contains(pointer) else { return }
-        fold()
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) else { return false }
+        let resting = NotchController.resting(on: screen), far = resting.size.width / 2
+        guard pointer.y > screen.frame.maxY - resting.menuBar else { return false }
+        return NotchController.readsRightToLeft ? pointer.x < resting.centerX - far : pointer.x > resting.centerX + far
     }
 
-    private func fold() {
-        card?.opened.fold()
-        card?.pill.isOpen = false
-        card = nil
-        clicks.forEach(NSEvent.removeMonitor)
-        clicks = []
+    /// A pill's card is a window of the menu bar's own program, taller than the menu bar.
+    private static var isOpen: Bool {
+        let agents = Set(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.MenuBarAgent").map(\.processIdentifier))
+        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+        return windows.contains {
+            guard let owner = $0[kCGWindowOwnerPID] as? pid_t, agents.contains(owner), let bounds = $0[kCGWindowBounds] as? [String: CGFloat] else { return false }
+            return (bounds["Height"] ?? 0) > 50 && (bounds["Width"] ?? 0) < 600
+        }
     }
 
-    private func pill(_ activity: PreviewActivity, since start: Date) -> AnyView? {
-        if activity == .announcement { return song.map { AnyView(NowPlayingPill().environmentObject($0)) } }
-        return MenuBarPill(activity, since: start).map { AnyView($0) }
-    }
+    // MARK: Banners
 
     private func announce(_ activity: PreviewActivity) {
         following = Task { [weak self] in
@@ -128,194 +165,107 @@ final class TourMenuBar {
             banner = TourBanner(activity, on: screen)
         }
     }
+}
 
-    /// For good: what's beside it closes up as it goes.
-    func end() {
-        show(nil)
-        watchesIcons = false
-        leave(after: 0)
-    }
-
-    private func leave(after wait: Double) {
-        leaving?.cancel()
-        leaving = Task { [weak self] in
-            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-            guard !Task.isCancelled, let self, let room = self.room else { return }
-            NSStatusBar.system.removeStatusItem(room)
-            (self.room, self.edge) = (nil, nil)
+@available(macOS 27.3, *)
+extension TourActivity.Kind {
+    /// Nil for what macOS doesn't have in the menu bar itself.
+    init?(_ activity: PreviewActivity) {
+        switch activity {
+        case .announcement: self = .playing
+        case .call: self = .call
+        case .timer: self = .timer
+        case .stopwatch: self = .stopwatch
+        case .airDrop: self = .airDrop
+        case .voiceMemo: self = .voiceMemo
+        case .screenRecording: self = .screenRecording
+        case .recognition: self = .recognition
+        case .shortcut: self = .shortcut
+        case .lowBattery, .charging, .device, .focus, .level, .screenSharing, .alarm, .control: return nil
         }
     }
 
-    // MARK: Its place
-
-    /// macOS gives the room its place a moment after it's asked for: once it's twice the same, it's that.
-    private func settle() async {
-        for _ in 0..<20 {
-            try? await Task.sleep(for: .seconds(0.02))
-            guard !Task.isCancelled else { return }
-            let before = edge
-            edge = measured
-            if edge != nil, edge == before { return }
+    /// How often what moves on it does, in seconds; the bars as often as each is on its way.
+    var moves: Double? {
+        switch self {
+        case .playing, .recognition: 0.4
+        case .stopwatch: 1
+        case .call, .timer, .airDrop, .voiceMemo, .screenRecording, .shortcut: nil
         }
-    }
-
-    /// Nil until it's up in a menu bar.
-    private var measured: CGFloat? {
-        guard let frame = room?.button?.window?.frame, let screen = NSScreen.screens.first(where: { $0.frame.intersects(frame) }),
-            frame.maxY > screen.frame.maxY - 2
-        else { return nil }
-        // Whatever macOS leaves around what's in it.
-        return (NotchController.readsRightToLeft ? frame.midX - screen.frame.minX : screen.frame.maxX - frame.midX) - size.width / 2
-    }
-
-    /// Its middle on a display, or nil for none: not over a full-screen app, but for the tour's own display.
-    private func place(on screen: NSScreen, full: Set<String>) -> CGPoint? {
-        let resting = NotchController.resting(on: screen), isTours = screen == NSScreen.screens.first
-        guard isTours || !full.contains(screen.notchID) else { return nil }
-        let notch = resting.centerX - resting.size.width / 2...resting.centerX + resting.size.width / 2
-        let x = Self.middle(
-            size.width, edge: edge, on: screen.frame.minX...screen.frame.maxX, notch: notch, isMirrored: NotchController.readsRightToLeft, always: isTours)
-        return x.map { CGPoint(x: $0, y: screen.frame.maxY - resting.menuBar / 2) }
-    }
-
-    /// How far across a menu bar the middle of one as wide as that is, as far from the end of every one, and nil
-    /// where that would be under the notch. With `always` it's right beside the notch then, as it is while macOS
-    /// has no room for it.
-    static func middle(
-        _ width: CGFloat, edge: CGFloat?, on bar: ClosedRange<CGFloat>, notch: ClosedRange<CGFloat>, isMirrored: Bool, always: Bool
-    ) -> CGFloat? {
-        let beside = isMirrored ? notch.lowerBound - width / 2 - 8 : notch.upperBound + width / 2 + 8
-        guard let edge else { return always ? beside : nil }
-        let x = isMirrored ? bar.lowerBound + edge + width / 2 : bar.upperBound - edge - width / 2
-        guard isMirrored ? x > beside : x < beside else { return x }
-        return always ? beside : nil
-    }
-
-    /// The displays with a menu bar.
-    private static var screens: [NSScreen] { NSScreen.screensHaveSeparateSpaces ? NSScreen.screens : Array(NSScreen.screens.prefix(1)) }
-
-    private func place(_ pill: AnyView, pressed: @escaping (TourPill) -> Void) {
-        let full = NotchSpace.fullScreenDisplays()
-        pills = Self.screens.compactMap { screen in place(on: screen, full: full).map { TourPill(pill, size: size, on: screen, at: $0) } }
-        pills.forEach {
-            $0.pressed = pressed
-            $0.come()
-        }
-    }
-
-    private func follow() {
-        // Less than a point is only macOS rounding its room for another size.
-        guard let now = measured, abs(now - (edge ?? .infinity)) > 1 else { return }
-        edge = now
-        for pill in pills { place(on: pill.screen, full: []).map(pill.move) }
     }
 }
 
-/// One in its place in a display's menu bar: over that, and under the notch.
-///
-/// It comes in as macOS 27.4 brings an item into the menu bar, and leaves as it takes one out (read from
-/// MenuBarAgent's `MenuBarItemTransition`): from half its size and seen through, about its middle, on a spring that goes
-/// a little over.
+/// What each says, as it does on the notch.
+@available(macOS 27.3, *)
 @MainActor
-final class TourPill {
-    let screen: NSScreen
-    private let size: CGSize
-    private let presence = Presence()
-    private let window: TourPanel
-    /// Over the menu bar and its items. The notch itself is one above.
-    static let level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
-    static let spring = Animation.spring(response: 0.35, dampingFraction: 0.75)
-    /// Until it's gone, as good as.
-    private static let leaves = 0.5
-    /// Room round it for how far it goes over.
-    private static let margin: CGFloat = 4
-
-    final class Presence: ObservableObject {
-        @Published var isIn = false
-        @Published fileprivate var isOpen = false
+extension TourActivity.ContentState {
+    init(_ kind: TourActivity.Kind, song: NowPlaying?, since start: Date) {
+        self.init(title: "", start: start)
+        switch kind {
+        case .playing: colors = song?.flow(from: .artwork).map { Self.colors(of: $0.bars) } ?? []
+        case .call: title = ActivityTurns.call(since: start).name
+        case .timer: (title, length) = (String(localized: "Timer"), 300)
+        case .stopwatch: title = String(localized: "Stopwatch")
+        case .airDrop: (title, detail) = ("AirDrop", ExpandedAirDropView.from(ActivityTurns.airDrop))
+        case .voiceMemo: title = String(localized: "Voice Memo")
+        case .screenRecording: title = String(localized: "Screen Recording")
+        case .recognition: (title, detail, colors) = (String(localized: "Music Recognition"), String(localized: "Listening…"), [0x0088FF])
+        case .shortcut:
+            let shown = ShortcutShown(run: .fixture())
+            (title, detail, picture) = (shown.run.shortcut.name, shown.status, shown.shownLook.tile.flatMap(Self.small))
+        }
+        move(kind, song: song)
     }
 
-    /// Its card is open under it.
-    var isOpen: Bool {
-        get { presence.isOpen }
-        set { presence.isOpen = newValue }
-    }
-    /// Wherever it's pressed, as the button goes down.
-    var pressed: (TourPill) -> Void = { _ in }
-
-    private final class Pressed: NSHostingView<TourPillView> {
-        var act: () -> Void = {}
-
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { act() }
-    }
-
-    init(_ content: some View, size: CGSize, on screen: NSScreen, at place: CGPoint, level: NSWindow.Level = TourPill.level) {
-        (self.screen, self.size) = (screen, size)
-        let view = Pressed(rootView: TourPillView(content: AnyView(content), presence: presence))
-        view.sizingOptions = []
-        window = TourPanel(frame: Self.frame(size, at: place), content: view)
-        // All of it takes the click, not what's drawn alone; but for a test's.
-        window.ignoresMouseEvents = level != Self.level
-        window.becomesKeyOnlyIfNeeded = true
-        window.setAccessibilityElement(false)
-        window.level = level
-        window.orderFrontRegardless()
-        // Drawn small and clear once, for it to come from there.
-        window.displayIfNeeded()
-        view.act = { [weak self] in self.map { $0.pressed($0) } }
-    }
-
-    private static func frame(_ size: CGSize, at place: CGPoint) -> CGRect {
-        CGRect(x: place.x - size.width / 2, y: place.y - size.height / 2, width: size.width, height: size.height).insetBy(dx: -margin, dy: -margin)
-    }
-
-    func come() { presence.isIn = true }
-
-    /// Where it's seen.
-    var frame: CGRect { window.frame.insetBy(dx: Self.margin, dy: Self.margin) }
-
-    func move(to place: CGPoint) {
-        NSAnimationContext.runAnimationGroup {
-            $0.duration = 0.25
-            window.animator().setFrame(Self.frame(size, at: place), display: true)
+    /// As it is now.
+    mutating func move(_ kind: TourActivity.Kind, song: NowPlaying?, now: Date = .now) {
+        switch kind {
+        case .playing:
+            guard let song else { return }
+            if title != song.title { picture = song.artwork.flatMap(Self.small) }
+            (title, detail, length) = (song.title, song.artist, song.duration)
+            (start, stopped) = (now - song.position(at: now), song.isPlaying ? nil : now)
+            moves = Self.heights(song, at: now)
+        case .recognition: moves = song.map { Self.heights($0, at: now) } ?? []
+        case .stopwatch: moves = [(elapsed(now) + 1).rounded(.down) / 60]
+        case .call, .timer, .airDrop, .voiceMemo, .screenRecording, .shortcut: break
         }
     }
 
-    func leave() {
-        window.ignoresMouseEvents = true
-        presence.isIn = false
-        // Held until it's gone.
-        Task { [window] in
-            try? await Task.sleep(for: .seconds(Self.leaves))
-            window.orderOut(nil)
+    private static func heights(_ song: NowPlaying, at now: Date) -> [Double] {
+        (song.picturedSound ?? PicturedSound()).levels(at: now.timeIntervalSinceReferenceDate).map { Double($0) }
+    }
+
+    /// One for each bar.
+    private static func colors(of strip: CGImage) -> [UInt32] {
+        let strip = NSBitmapImageRep(cgImage: strip)
+        return (0..<AudioLevels.bands).compactMap { band in
+            let x = Int((Double(band) + 0.5) / Double(AudioLevels.bands) * Double(strip.pixelsWide))
+            guard let color = strip.colorAt(x: x, y: strip.pixelsHigh / 2)?.usingColorSpace(.sRGB) else { return nil }
+            return [color.redComponent, color.greenComponent, color.blueComponent].reduce(0) { $0 << 8 | UInt32(($1 * 255).rounded()) }
         }
     }
-}
 
-private struct TourPillView: View {
-    let content: AnyView
-    @ObservedObject var presence: TourPill.Presence
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        content.fixedSize()
-            .compositingGroup()
-            // Open, its black gives way to the menu bar's own highlight, and what's in it to an arrow back.
-            .opacity(presence.isOpen ? 0 : 1)
-            .overlay {
-                Capsule().fill(.white.opacity(0.18)).frame(height: 24)
-                    .overlay { Image(systemName: "chevron.up").font(.system(size: 14, weight: .medium)).foregroundStyle(.white) }
-                    .opacity(presence.isOpen ? 1 : 0)
-            }
-            .animation(presence.isOpen ? TourPillCard.opens : TourPillCard.folds, value: presence.isOpen)
-            .scaleEffect(presence.isIn || reduceMotion ? 1 : 0.5)
-            .opacity(presence.isIn ? 1 : 0)
-            .animation(TourPill.spring, value: presence.isIn)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .environment(\.activityPreview, true)
-            .environment(\.colorScheme, .dark)
-            .accessibilityHidden(true)
+    /// Small enough to go with the rest. A JPEG, as macOS takes a second longer over a HEIC, and with no color profile,
+    /// which alone would be too large.
+    static func small(_ image: NSImage) -> Data? {
+        for (side, quality) in [(72, 0.6), (72, 0.45), (56, 0.45), (40, 0.4)] {
+            guard
+                let small = CGContext(
+                    data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue), let whole = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            else { return nil }
+            small.interpolationQuality = .high
+            // Over a larger one, which an icon's round corners, clear and so black in a JPEG, then show.
+            let square = CGRect(x: 0, y: 0, width: side, height: side)
+            small.draw(whole, in: square.insetBy(dx: -square.width / 4, dy: -square.width / 4))
+            small.draw(whole, in: square)
+            let data = NSMutableData()
+            guard let drawn = small.makeImage(), let file = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(file, drawn, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+            if CGImageDestinationFinalize(file), data.length < 2400 { return data as Data }
+        }
+        return nil
     }
 }
 
@@ -323,13 +273,16 @@ private struct TourPillView: View {
 /// display. With the pointer on it, it's as much in use; the room round it takes nothing.
 @MainActor
 final class TourBanner {
+    /// Over the menu bar and its items. The notch itself is one above.
+    static let level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
+
     private let window: TourPanel
     private let view: NSView
     private let go: (@escaping () -> Void) -> Void
     private var monitors: [Any] = []
 
     /// Nil for what macOS has in the menu bar itself, or doesn't announce.
-    init?(_ activity: PreviewActivity, on screen: NSScreen, level: NSWindow.Level = TourPill.level) {
+    init?(_ activity: PreviewActivity, on screen: NSScreen, level: NSWindow.Level = TourBanner.level) {
         guard #available(macOS 27.3, *), let banner = MacBanner(activity) else { return nil }
         let view = NotchHostingView(rootView: banner.view)
         view.sizingOptions = []
@@ -345,7 +298,7 @@ final class TourBanner {
         window.level = level
         window.orderFrontRegardless()
         // A test's is out of reach.
-        guard level == TourPill.level else { return }
+        guard level == Self.level else { return }
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp]
         monitors = [
             NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in MainActor.assumeIsolated { self?.takeClicks() } },

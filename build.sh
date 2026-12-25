@@ -42,8 +42,9 @@ APP=build/Glance.app
 PLIST="$APP/Contents/Info.plist"
 FRAMEWORKS="$APP/Contents/Frameworks"
 SHARE="$APP/Contents/PlugIns/GlanceShare.appex"
+LIVE="$APP/Contents/PlugIns/GlanceLive.appex"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$FRAMEWORKS" "$SHARE/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$FRAMEWORKS" "$SHARE/Contents/MacOS" "$LIVE/Contents/MacOS" "$LIVE/Contents/Resources"
 cp "$PRODUCTS/Glance" "$APP/Contents/MacOS/Glance"
 # Optional power control, registered only after the user chooses to enable it.
 mkdir -p "$APP/Contents/Library/HelperTools" "$APP/Contents/Library/LaunchDaemons"
@@ -79,25 +80,31 @@ compile_resources() {
     xcrun actool Resources/AppIcon.icon --compile "$1" --platform macosx \
         --target-device mac --minimum-deployment-target 26.0 --app-icon AppIcon \
         --output-partial-info-plist build/AppIcon-Info.plist >/dev/null
-    # What Glance can do in Shortcuts and Spotlight, as Xcode lists it for an app of its own: the
-    # compiler writes down what the actions' file declares, and a tool turns that into the list
-    # macOS reads.
-    local actions=$PWD/Sources/Glance/App/GlanceIntents.swift work=$PWD/build/Actions
-    local sdk=$(xcrun --show-sdk-path) toolchain=${$(xcrun --find swiftc):h:h:h} target=arm64-apple-macos26.0
+    # What Glance can do in Shortcuts and Spotlight, and the buttons of its Live Activities in the menu
+    # bar, which are listed for the extension they're in too.
+    local live=Sources/Glance/Onboarding/TourActivity.swift
+    list_actions "$1" Glance 26.0 Sources/Glance/App/GlanceIntents.swift "$live" && list_actions "$1/GlanceLive" GlanceLive 27.3 "$live"
+}
+# As Xcode lists them for an app of its own: the compiler writes down what the actions' files declare,
+# and a tool turns that into the list macOS reads. Into a folder, for a module, from a macOS on.
+list_actions() {
+    local out=$1 module=$2 least=$3 work=$PWD/build/Actions
+    local sdk=$(xcrun --show-sdk-path) toolchain=${$(xcrun --find swiftc):h:h:h} target=arm64-apple-macos$least
+    shift 3
     rm -rf "$work"
-    mkdir -p "$work"
+    mkdir -p "$work" "$out"
     plutil -extract constValueProtocols json -o "$work/protocols.json" "$toolchain/usr/share/swift/SwiftConstantValues/AppIntents.json"
-    xcrun swiftc -swift-version 5 -module-name Glance -parse-as-library -target "$target" -sdk "$sdk" \
-        -c "$actions" -o "$work/actions.o" -emit-const-values -emit-const-values-path "$work/actions.swiftconstvalues" \
+    xcrun swiftc -swift-version 5 -module-name "$module" -parse-as-library -wmo -target "$target" -sdk "$sdk" \
+        -c "$@" -o "$work/actions.o" -emit-const-values -emit-const-values-path "$work/actions.swiftconstvalues" \
         -Xfrontend -const-gather-protocols-file -Xfrontend "$work/protocols.json"
-    print -r -- "$actions" >"$work/sources"
+    print -rl -- "$PWD/"${^@} >"$work/sources"
     print -r -- "$work/actions.swiftconstvalues" >"$work/values"
-    xcrun appintentsmetadataprocessor --output "$1" --toolchain-dir "$toolchain" --module-name Glance \
+    xcrun appintentsmetadataprocessor --output "$out" --toolchain-dir "$toolchain" --module-name "$module" \
         --sdk-root "$sdk" --xcode-version "$(xcodebuild -version | sed -n 's/^Build version //p')" \
-        --platform-family macOS --deployment-target 26.0 --target-triple "$target" \
+        --platform-family macOS --deployment-target "$least" --target-triple "$target" \
         --source-file-list "$work/sources" --swift-const-vals-list "$work/values" --force >/dev/null 2>&1
     rm -rf "$work"
-    [[ -f "$1/Metadata.appintents/extract.actionsdata" ]]
+    [[ -f "$out/Metadata.appintents/extract.actionsdata" ]]
 }
 if $RELEASE; then
     compile_resources "$APP/Contents/Resources"
@@ -106,9 +113,10 @@ else
     # when the catalogs, the icon, the actions, the steps above or Xcode's SDK change.
     COMPILED=.build/app/resources
     SOURCES=$({
-        functions compile_resources
+        functions compile_resources list_actions
         xcrun --show-sdk-build-version
-        find Resources/*.xcstrings Resources/AppIcon.icon Sources/Glance/App/GlanceIntents.swift -type f -print0 | sort -z | xargs -0 shasum
+        find Resources/*.xcstrings Resources/AppIcon.icon Sources/Glance/App/GlanceIntents.swift \
+            Sources/Glance/Onboarding/TourActivity.swift -type f -print0 | sort -z | xargs -0 shasum
     } | shasum)
     if [[ "$(cat "$COMPILED.sources" 2>/dev/null)" != "$SOURCES" ]]; then
         rm -rf "$COMPILED" "$COMPILED.sources"
@@ -118,11 +126,17 @@ else
     fi
     ditto "$COMPILED" "$APP/Contents/Resources"
 fi
-# Glance Tray in the Share menu, an app extension, at the app's own version.
-cp "$PRODUCTS/GlanceShare" "$SHARE/Contents/MacOS/GlanceShare"
-cp Resources/GlanceShare-Info.plist "$SHARE/Contents/Info.plist"
-for key in CFBundleShortVersionString CFBundleVersion; do
-    /usr/libexec/PlistBuddy -c "Set :$key $(/usr/libexec/PlistBuddy -c "Print :$key" "$PLIST")" "$SHARE/Contents/Info.plist"
+mv "$APP/Contents/Resources/GlanceLive/Metadata.appintents" "$LIVE/Contents/Resources/"
+rmdir "$APP/Contents/Resources/GlanceLive"
+# Glance Tray in the Share menu, and what's in Glance's Live Activities in the menu bar: app extensions,
+# at the app's own version.
+for extension in "$SHARE" "$LIVE"; do
+    name=${extension:t:r}
+    cp "$PRODUCTS/$name" "$extension/Contents/MacOS/$name"
+    cp "Resources/$name-Info.plist" "$extension/Contents/Info.plist"
+    for key in CFBundleShortVersionString CFBundleVersion; do
+        /usr/libexec/PlistBuddy -c "Set :$key $(/usr/libexec/PlistBuddy -c "Print :$key" "$PLIST")" "$extension/Contents/Info.plist"
+    done
 done
 if ! $RELEASE; then
     # Lets the running app find its way back here for the Rebuild menu item.
@@ -132,8 +146,8 @@ fi
 
 # Sign with the Apple Development identity when there is one: unlike an ad-hoc signature it
 # stays the same across builds, so macOS remembers permissions such as controlling Spotify.
-# Inside out: Sparkle's helpers, Sparkle, the Now Playing helper, the Share extension in its
-# sandbox, then the app around them.
+# Inside out: Sparkle's helpers, Sparkle, the Now Playing helper, the extensions in their sandbox,
+# then the app around them.
 IDENTITY=$(security find-identity -v -p codesigning | grep -m1 -o '"Apple Development[^"]*"' | tr -d '"' || true)
 sign() { codesign --force --sign "${IDENTITY:--}" "$@" >/dev/null 2>&1; }
 SPARKLE="$FRAMEWORKS/Sparkle.framework/Versions/B"
@@ -142,6 +156,7 @@ sign "$SPARKLE/Updater.app"
 sign "$FRAMEWORKS/Sparkle.framework"
 sign "$FRAMEWORKS/libGlanceNowPlaying.dylib"
 sign --entitlements Resources/GlanceShare.entitlements "$SHARE"
+sign --entitlements Resources/GlanceShare.entitlements "$LIVE"
 sign --identifier dev.vibe.Glance.PowerControl "$APP/Contents/Library/HelperTools/GlancePowerHelper"
 sign "$APP"
 echo "Built $APP"
@@ -176,6 +191,8 @@ if $RUN; then
     $RESET || touch "$(getconf DARWIN_USER_TEMP_DIR)dev.vibe.Glance.relaunch"
     # -a: also match ancestors, since Rebuild runs this script as a child of Glance itself.
     pkill -a -x Glance 2>/dev/null || true
+    # macOS keeps the extension running, as it was built before.
+    pkill -a -x GlanceLive 2>/dev/null || true
     # Wait for the old copy to exit, or `open` just re-activates it.
     while pgrep -a -x Glance >/dev/null; do sleep 0.1; done
     if $RESET; then reset_glance; fi

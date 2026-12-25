@@ -348,32 +348,35 @@ struct TourPlaces: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button {
-                choose(inMenuBar ? .notch : .menuBar)
-            } label: {
-                HStack(spacing: 5) {
-                    // Half a turn, after which it looks as it did.
-                    Image(systemName: "arrow.left.arrow.right")
-                        .imageScale(.small)
-                        .rotationEffect(.degrees(inMenuBar ? 180 : 0))
-                        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.75), value: inMenuBar)
-                    Text(inMenuBar ? "Switch to notch" : "Switch to menu bar")
-                        .contentTransition(.opacity)
-                        .animation(.easeInOut(duration: 0.25), value: inMenuBar)
-                }
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.tint)
-                .frame(height: TourCard.button)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
+            if TourRound.hasMenuBar { places }
             Spacer(minLength: 8)
             Button("Continue", action: goOn)
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
                 .fixedSize()
         }
+    }
+    private var places: some View {
+        Button {
+            choose(inMenuBar ? .notch : .menuBar)
+        } label: {
+            HStack(spacing: 5) {
+                // Half a turn, after which it looks as it did.
+                Image(systemName: "arrow.left.arrow.right")
+                    .imageScale(.small)
+                    .rotationEffect(.degrees(inMenuBar ? 180 : 0))
+                    .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.75), value: inMenuBar)
+                Text(inMenuBar ? "Switch to notch" : "Switch to menu bar")
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.25), value: inMenuBar)
+            }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.tint)
+            .frame(height: TourCard.button)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
     }
 }
 

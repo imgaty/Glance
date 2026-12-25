@@ -21,7 +21,6 @@ final class TourRound: ObservableObject {
     private var song: NowPlaying?
     private var pointed: PreviewActivity?
     private var task: Task<Void, Never>?
-    private let bar = TourMenuBar()
 
     /// Those with nothing to be pressed while they only show beside the camera, what's playing first (the user,
     /// 2026-12-24: "so play has more priority in the list"). A screen recording stands in for the battery on a Mac
@@ -32,9 +31,13 @@ final class TourRound: ObservableObject {
         .voiceMemo, .stopwatch, .recognition, .shortcut,
     ]
 
+    /// macOS's menu bar has none of its own before.
+    static let hasMenuBar = if #available(macOS 27.3, *) { true } else { false }
+
     /// Has the menu bar show one since a time, or none until the next, or none for good. A test's own does it
     /// elsewhere.
     struct MenuBar {
+        var prepare: (NowPlaying) -> Void = { _ in }
         var show: (PreviewActivity?, Date) -> Void
         var end: () -> Void
         /// It's open, or has the pointer on it: it stays for as long.
@@ -48,7 +51,12 @@ final class TourRound: ObservableObject {
     init(holds: Double = 2.8, rests: Double = 0.35) {
         self.holds = holds
         self.rests = rests
-        menuBar = MenuBar(show: bar.show, end: bar.end, isHeld: { [bar] in bar.isHeld })
+        if #available(macOS 27.3, *) {
+            let bar = TourMenuBar()
+            menuBar = MenuBar(prepare: bar.prepare, show: bar.show, end: bar.end, isHeld: { bar.isHeld })
+        } else {
+            menuBar = MenuBar(show: { _, _ in }, end: {})
+        }
     }
 
     func play(on model: NotchModel, song: NowPlaying, inMenuBar: Bool = false) {
@@ -57,7 +65,7 @@ final class TourRound: ObservableObject {
         self.inMenuBar = inMenuBar
         // Do Not Disturb, whose moon stands for every Focus on the card.
         let focus = FocusChange(name: String(localized: "Focus"), symbol: "moon.fill", state: .on, stateText: String(localized: "On"))
-        bar.song = song
+        menuBar.prepare(song)
         (turns, self.song) = (ActivityTurns(model: model, rests: rests, holds: holds, width: 460, focus: focus.alert(kind: .focus)), song)
         // The AirPods turn in 3D: read before it's their turn.
         Task { _ = await DeviceTurn.prepare(.airpodsPro2) }

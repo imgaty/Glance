@@ -84,6 +84,8 @@
 	<string>Glance uses your microphone for the call waveform and, when you choose Recognize Music, to identify songs. For music recognition, ShazamKit sends an audio signature to Shazam.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSServices</key>
 	<array>
 		<dict>

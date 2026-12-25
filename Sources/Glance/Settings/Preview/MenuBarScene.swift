@@ -439,27 +439,3 @@ struct MenuBarPill: View {
         }
     }
 }
-
-// MARK: - A card
-
-/// The glass MenuBarAgent puts the card a pill opens to in, read from its code on macOS 27.3: SwiftUI's own
-/// `_Glass.regular` that doesn't adapt to what's behind, without a shadow. Not public, so linked weakly
-/// and used only where it's there, as `FadingGlass` is; the regular glass elsewhere.
-enum BannerGlass {
-    static let card: Glass = {
-        let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
-        let parts = ["$s7SwiftUI6_GlassV7regularACvgZ", "$s7SwiftUI6_GlassV8adaptiveyACSbF", "$s7SwiftUI6_GlassV15excludingShadowyACSbF"]
-        guard parts.allSatisfy({ dlsym(all, $0) != nil }), FadingGlass.laidOutAsGlass else { return .regular }
-        return Glass.privateRegular().privateAdaptive(false).privateExcludingShadow(true)
-    }()
-}
-
-/// SwiftUI's own, for `BannerGlass`, public only because a weak link needs it.
-extension Glass {
-    @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV7regularACvgZ")
-    public static func privateRegular() -> Glass
-    @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV8adaptiveyACSbF")
-    public func privateAdaptive(_ on: Bool) -> Glass
-    @_weakLinked @_silgen_name("$s7SwiftUI6_GlassV15excludingShadowyACSbF")
-    public func privateExcludingShadow(_ on: Bool) -> Glass
-}

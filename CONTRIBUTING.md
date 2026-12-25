@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 24 December 2026`
+`Created: 11 October 2026` | `Last updated: 25 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -29,6 +29,7 @@ from macOS.
 ├── Resources/
 │   ├── AppIcon.icon/         # The app icon's layers, for Icon Composer
 │   ├── Info.plist            # Info.plist, with the update feed and key
+│   ├── GlanceLive-*          # The Live Activity extension's Info.plist
 │   └── GlanceShare-*         # The Share extension's Info.plist and sandbox
 ├── Sources/
 │   ├── Glance/
@@ -39,6 +40,7 @@ from macOS.
 │   │   ├── Player/           # The player and its controls
 │   │   ├── Settings/         # The Settings window and pages
 │   │   └── Tray/             # The tray: files dropped and what's copied
+│   ├── GlanceLive/           # The tour's Live Activities in the menu bar
 │   ├── GlanceShare/          # Glance Tray, in the Share menu
 │   ├── NowPlayingHelper/     # Reads Now Playing inside perl
 │   └── SystemBannerUI/       # What draws macOS's banners, to link with
@@ -116,6 +118,16 @@ rather than drawings of them, and the folder has what building with it takes:
 its interface, and the names of the parts Glance uses. It's linked weakly, so
 Glance opens without it on an earlier macOS. To use one more part of it, add its
 name to `SystemBannerUI.tbd` and to `MacBanners.names`, or Glance won't link.
+
+### Why the welcome tour has an extension of its own
+
+From macOS 27.3, the tour's Live Activities in the menu bar are real ones: macOS
+draws the pill, places it, and opens its card. An app only asks for one, and a
+widget extension, `GlanceLive`, says what's in it. Both have
+`TourActivity.swift`, which in the extension's folder is a link to Glance's own.
+macOS takes no more than 4 KB for each, picture and all, leaves out a side of
+the pill that's too narrow, and shows nothing while updates come faster than it
+can draw them.
 
 ### Why build.sh makes optimized debug builds
 

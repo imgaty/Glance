@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 24 December 2026`
+`Created: 11 October 2026` | `Last updated: 25 December 2026`
 
 <br>
 
@@ -989,8 +989,8 @@
 - Changed the welcome to fold into a drop that flies into the notch and
   splashes, and each lesson's card to pour out of it and back.
 - Added trying Live Activities in the welcome tour: they open, their buttons
-  work on what the tour made up, and **Switch to menu bar** shows them as macOS
-  does, with the Mac's own hidden meanwhile.
+  work on what the tour made up, and from macOS 27.3 **Switch to menu bar** has
+  macOS itself show them, with the Mac's own hidden meanwhile.
 - Changed the welcome tour's buttons to say **Allow** where macOS asks next, and
   macOS's questions to show on the display the tour is on.
 - Added moving Glance to Applications by itself: opened from anywhere else, it

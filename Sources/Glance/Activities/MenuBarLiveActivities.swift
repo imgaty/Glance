@@ -77,9 +77,12 @@ final class MenuBarLiveActivities {
     /// elsewhere: on the list from the start, before any pill of theirs has shown.
     nonisolated static let known: Set<String> = [nowPlayingPill, capture, voiceMemos, musicRecognition, shortcutsPill, controlPill]
 
-    /// Pills this never hides: Clock's (see `kept`); and AirDrop's and a call's, which go on the list
-    /// and come off it apart.
-    nonisolated static let apart: Set<String> = [clockPill, airDrop, CallLiveActivity.bundle]
+    /// The welcome tour's own (see `TourActivity`).
+    nonisolated static let glance = "dev.vibe.Glance"
+
+    /// Pills this never hides: Clock's (see `kept`), and Glance's own; and AirDrop's and a call's, which go on the
+    /// list and come off it apart.
+    nonisolated static let apart: Set<String> = [clockPill, glance, airDrop, CallLiveActivity.bundle]
 
     /// The pills left showing. Clock's always: Glance reads a ringing alarm from its pill alone, and
     /// with it hidden the alarm would show nowhere, not even as a notification. The others while

@@ -382,7 +382,7 @@ struct OnboardingTourTests {
         try await settle("Never came round again") { pills.filter { $0 == .call }.count == 2 }
         #expect(zip(pills, pills.dropFirst()).allSatisfy { $0 == nil || $1 == nil })
         #expect(TourRound.activities.allSatisfy { pills.contains($0) })
-        if #available(macOS 27.3, *) { #expect(TourRound.activities.allSatisfy { $0 == .announcement || MenuBarPill.has($0) != MacBanners.has($0) }) }
+        if #available(macOS 27.3, *) { #expect(TourRound.activities.allSatisfy { (TourActivity.Kind($0) != nil) != MacBanners.has($0) }) }
         #expect(model.call == nil && model.timer == nil && model.stopwatch == nil && model.alert == nil)
         round.point(at: .device, true)
         try await settle("No AirPods under the menu bar") { pills.last == .device }
@@ -405,33 +405,32 @@ struct OnboardingTourTests {
         #expect(pills.last == .some(nil) && ended == 2)
     }
 
-    @Test("A pill's card is centered under it, a point under the menu bar, and never against the display's sides")
-    func pillCard() {
-        let screen = CGRect(x: 100, y: 50, width: 1512, height: 982), size = CGSize(width: 260, height: 73)
-        func card(_ middle: CGFloat) -> CGRect { TourPillCard.frame(size, under: CGRect(x: middle - 30, y: 0, width: 60, height: 22), on: screen, menuBar: 37) }
-        #expect(card(900) == CGRect(x: 770, y: 1032 - 37 - 1 - 73, width: 260, height: 73))
-        #expect(card(1600).maxX == screen.maxX - 8 && card(110).minX == screen.minX + 8)
-        // Every one with a pill has something to open to, no wider than macOS lets one be.
-        let song = NowPlaying.demo(.tour, looksUpSong: false)
-        for activity in TourRound.activities where activity == .announcement || MenuBarPill.has(activity) {
-            let size = NSHostingView(rootView: TourPillOpened(activity, since: .now, song: song)).fittingSize
-            #expect(TourPillCard.widths.contains(size.width) && (TourPillCard.least...180).contains(size.height), "\(activity) is \(size)")
+    @Test("What macOS is asked to show in the menu bar fits in what it takes, and says what the notch does")
+    func askedOfMacOS() throws {
+        guard #available(macOS 27.3, *) else { return }
+        let song = NowPlaying.demo(.tour, looksUpSong: false), start = Date.now - 5
+        for kind in TourActivity.Kind.allCases {
+            var state = TourActivity.ContentState(kind, song: song, since: start)
+            let size = try JSONEncoder().encode(TourActivity(kind: kind)).count + JSONEncoder().encode(state).count
+            #expect(!state.title.isEmpty && size < 4096, "\(kind) is \(size)")
+            #expect(state.moves.isEmpty == (kind.moves == nil) && state.moves.allSatisfy { (0...1).contains($0) }, "\(kind) has \(state.moves)")
+            guard kind != .playing else { continue }
+            #expect(state.start == start)
+            state.stopped = start + 3
+            #expect(state.elapsed() == 3)
         }
-    }
-
-    @Test("In the menu bar one is as far from the end on every display, and never under the notch")
-    func besideTheIcons() {
-        let bar: ClosedRange<CGFloat> = 0...1512, notch: ClosedRange<CGFloat> = 663...849
-        func middle(_ edge: CGFloat?, mirrored: Bool = false, always: Bool = true) -> CGFloat? {
-            TourMenuBar.middle(64, edge: edge, on: bar, notch: notch, isMirrored: mirrored, always: always)
-        }
-        #expect(middle(400) == 1080 && middle(400, mirrored: true) == 432)
-        #expect(TourMenuBar.middle(46, edge: 400, on: 1512...3816, notch: 2571...2757, isMirrored: false, always: false) == 3393)
-        // No room for it left of the icons, or none given by macOS.
-        for edge: CGFloat? in [600, 1400, nil] {
-            #expect(middle(edge) == 889 && middle(edge, mirrored: true) == 623)
-            #expect(middle(edge, always: false) == nil)
-        }
+        // A song's is as far along as the song.
+        let playing = TourActivity.ContentState(.playing, song: song, since: start)
+        #expect(playing.title == song.title && playing.length == song.duration && abs(playing.elapsed() - song.position(at: .now)) < 0.5)
+        // However much there is in a cover, macOS takes it.
+        var random = SystemRandomNumberGenerator()
+        let noise = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 300, pixelsHigh: 300, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 1200, bitsPerPixel: 32))
+        for at in 0..<300 * 1200 { noise.bitmapData?[at] = at % 4 == 3 ? 255 : UInt8.random(in: 0...255, using: &random) }
+        let cover = NSImage(size: CGSize(width: 300, height: 300))
+        cover.addRepresentation(noise)
+        #expect((1...2400).contains(TourActivity.ContentState.small(cover)?.count ?? 0))
     }
 
     @Test("What flies speeds up, goes on at that speed and slows down again, and gets all the way")

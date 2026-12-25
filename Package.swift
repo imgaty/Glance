@@ -34,6 +34,12 @@ let package = Package(
             name: "GlanceShare", path: "Sources/GlanceShare",
             swiftSettings: [.unsafeFlags(["-application-extension"])],
             linkerSettings: [.unsafeFlags(["-application-extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]),
+        // The welcome tour's Live Activities in the menu bar, for macOS to draw there: a widget extension, put into the
+        // app by build.sh. TourActivity.swift, which says what one is, is Glance's own file, linked to.
+        .executableTarget(
+            name: "GlanceLive", path: "Sources/GlanceLive",
+            swiftSettings: [.unsafeFlags(["-application-extension"])],
+            linkerSettings: [.unsafeFlags(["-application-extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]),
         .testTarget(name: "GlanceTests", dependencies: ["Glance"], path: "Tests/GlanceTests", swiftSettings: [banners]),
     ]
 )
