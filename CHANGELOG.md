@@ -1023,8 +1023,8 @@
 - Changed the welcome tour's buttons to say **Allow** where macOS asks next, and
   macOS's questions to show on the display the tour is on.
 - Changed the welcome tour to need each permission it asks for: if you turn one
-  down, **Allow** asks again. **Skip** goes past all that's left to learn, but
-  not past a permission.
+  down, **Allow** asks again. **Skip** goes past one step at a time, but not past
+  a permission.
 - Changed the tick after a step of the welcome tour to show for a second,
   whatever the step.
 - Fixed the waveform in the welcome tour jumping each time it started again.

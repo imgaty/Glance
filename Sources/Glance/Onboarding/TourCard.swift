@@ -377,7 +377,7 @@ struct TourCard: View {
         } else {
             HStack(spacing: TourBack.gap) {
                 if lessons.canGoBack { TourBack(action: lessons.goBack) }
-                Button("Skip", action: lessons.skip)
+                Button("Skip", action: lessons.goOn)
                     .buttonStyle(.glass)
             }
         }

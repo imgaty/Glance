@@ -147,15 +147,8 @@ final class TourLessons {
         }
     }
 
-    /// Past this one and all that's still to be taught, but never what macOS has to allow, nor what's picked at the end
-    /// (the user, 2026-12-26: "the skip button ... should just skip the teaching of the mechanics").
-    func skip() {
-        guard let place = steps.firstIndex(of: progress.step) else { return }
-        steps = Array(steps[...place]) + steps[(place + 1)...].filter { !$0.teaches }
-        goOn()
-    }
-
-    /// To the next, once all this one needs is allowed.
+    /// To the next, once all this one needs is allowed. Skip does no more than that (the user, 2026-12-26: "make skip
+    /// skip only that step and skip to the next, not to the next permission").
     func goOn() {
         guard !progress.asking else { return }
         next?.cancel()

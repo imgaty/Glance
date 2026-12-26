@@ -88,9 +88,8 @@ click opens one there too. **Use notch** brings them back: yours show wherever
 they are as you go on. Until then the Mac's own stay out of the menu
 bar.
 
-**Allow** means macOS asks next. **Skip** goes past all that's left to learn,
-but not past a permission or choosing where Live Activities show, and the arrow
-beside them goes back to the step before.
+**Allow** means macOS asks next. **Skip** goes on to the next step, and the arrow
+beside them goes back to the one before. A permission can't be skipped.
 
 <br>
 

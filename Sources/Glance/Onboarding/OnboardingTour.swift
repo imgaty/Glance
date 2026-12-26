@@ -81,9 +81,6 @@ enum TourStep: CaseIterable {
     /// Something to do once it's asked for: the rest only show what was allowed at work.
     var hasLesson: Bool { ![.sound, .players, .screenshots].contains(self) }
 
-    /// It teaches how the notch works, which is all that can be skipped (the user, 2026-12-26).
-    var teaches: Bool { hasLesson && ![.activities, .ready].contains(self) }
-
     /// Something to pick or turn on, with the keyboard too: a switch is gray without it.
     var takesKeyboard: Bool { [.activities, .ready].contains(self) }
 }

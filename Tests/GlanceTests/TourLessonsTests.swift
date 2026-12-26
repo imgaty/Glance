@@ -230,8 +230,8 @@ struct TourLessonsTests {
         #expect(tour.lessons.canGoBack)
     }
 
-    @Test("Skip passes all that's taught, but nothing macOS has to allow, which nothing else passes either")
-    func skipsOnlyLessons() async throws {
+    @Test("Skip goes on to the very next step, and nothing goes past what macOS has to allow")
+    func skipsOneStep() async throws {
         _ = NSApplication.shared
         Preferences.registerDefaults()
         var allowed: Set<Permissions.Permission> = []
@@ -239,22 +239,25 @@ struct TourLessonsTests {
         let lessons = TourLessons(permissions: Permissions(), access: access, dragged: {}, ended: {})
         lessons.start()
         defer { lessons.end() }
-        let asks = lessons.steps.filter { !$0.asksFirst.isEmpty }
-        lessons.skip()
-        for step in asks {
-            #expect(lessons.progress.step == step && lessons.progress.asking)
+        let steps = TourStep.all(.here)
+        #expect(lessons.steps == steps && steps.contains { !$0.asksFirst.isEmpty })
+        for (step, next) in zip(steps, steps.dropFirst()) {
+            #expect(lessons.progress.step == step && lessons.progress.asking == !step.asksFirst.isEmpty)
+            if lessons.progress.asking {
+                lessons.goOn()
+                #expect(lessons.progress.step == step)
+                allowed.formUnion(step.asksFirst)
+                #expect(lessons.progress.look(lessons.permissions, dialogs: []))
+                lessons.progress.goOn(lessons.permissions)
+            }
             lessons.goOn()
-            lessons.skip()
-            #expect(lessons.progress.step == step)
-            allowed.formUnion(step.asksFirst)
-            #expect(lessons.progress.look(lessons.permissions, dialogs: []))
-            lessons.progress.goOn(lessons.permissions)
-            lessons.goOn()
+            #expect(lessons.progress.step == next)
         }
-        #expect(lessons.progress.step == .activities && lessons.steps.last == .ready)
-        // What was skipped isn't come back to, but the one it was skipped at is.
-        while lessons.canGoBack { lessons.goBack() }
-        #expect(lessons.progress.step == .open)
+        // What was skipped can be come back to, one at a time as well.
+        for step in steps.dropLast().reversed() where step.hasLesson {
+            lessons.goBack()
+            #expect(lessons.progress.step == step)
+        }
     }
 
     @Test("Each Live Activity lights in a color of its own")
