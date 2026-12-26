@@ -23,11 +23,10 @@ struct OnboardingTourTests {
     private final class Answers {
         var states: [Permissions.Permission: Permissions.State] = [:]
         var asked: [Permissions.Permission] = []
-        var asksAgain = false
 
         @MainActor func tour() -> TourProgress {
             let progress = TourProgress()
-            progress.access = TourAccess(dialogs: { [] }, asksAgain: { [self] _ in asksAgain }) { [self] in
+            progress.access = TourAccess(dialogs: { [] }) { [self] in
                 states[$1] ?? .notDetermined
             } ask: { [self] in
                 asked.append($1)
@@ -36,7 +35,7 @@ struct OnboardingTourTests {
         }
     }
 
-    @Test("Continue waits for each of macOS's dialogs, whichever way it's answered, and only then goes on")
+    @Test("Each of macOS's dialogs is waited for, however long, and the next comes once one is allowed")
     func waitsForAnswers() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
         func at(_ seconds: Double, dialog: Bool) -> Bool { tour.look(permissions, dialogs: dialog ? [Self.other] : [], now: start + seconds) }
@@ -47,52 +46,46 @@ struct OnboardingTourTests {
         tour.goOn(permissions, now: start)
         #expect(answers.asked == [.music])
         #expect(!at(0.5, dialog: true) && tour.locked)
-        // However long it takes.
         #expect(!at(500, dialog: true) && tour.locked)
-        (answers.states[.music], answers.asksAgain) = (.granted, true)
         // Answered, but Music's second question is just behind it.
         #expect(!at(500.3, dialog: false))
         #expect(!at(502, dialog: false) && tour.locked)
-        // But one that never came isn't waited for forever.
-        #expect(at(503.5, dialog: false))
         #expect(!at(502.5, dialog: true) && tour.locked)
-        // With that answered too, Spotify's comes at the very next look.
-        answers.asksAgain = false
+        // With that allowed too, Spotify's comes at the very next look.
+        answers.states[.music] = .granted
         #expect(at(502.75, dialog: false))
-        tour.answered(permissions)
+        tour.goOn(permissions)
         #expect(answers.asked == [.music, .spotifyControl] && tour.locked)
-        answers.states[.spotifyControl] = .denied
+        answers.states[.spotifyControl] = .granted
         _ = tour.look(permissions, dialogs: [Self.other])
         #expect(tour.look(permissions, dialogs: [], now: .now + 1))
-        tour.answered(permissions)
-        #expect(!tour.asking && !tour.locked && tour.settled == [.players])
-        // Turned down, it isn't asked again: its switch is there.
+        tour.goOn(permissions)
+        #expect(!tour.asking && !tour.locked)
+        // Nor is it asked for again.
         tour.arrive(at: .players, permissions)
         #expect(!tour.asking)
     }
 
-    @Test("The button says Allow only where macOS asks next")
-    func allowOrContinue() {
+    @Test("Turned down, it's asked for again for as long as it takes: nothing goes on without it")
+    func required() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
-        tour.arrive(at: .players, permissions)
-        #expect(tour.asksNext)
-        // Neither question comes: a press asks the second, and one more only goes on.
-        tour.goOn(permissions, now: start)
-        #expect(!tour.look(permissions, dialogs: [], now: start + 9) && !tour.locked && tour.asksNext)
-        tour.goOn(permissions, now: start + 10)
-        #expect(!tour.look(permissions, dialogs: [], now: start + 20) && !tour.locked && !tour.asksNext)
-        #expect(answers.asked == [.music, .spotifyControl])
-        // Hidden, its question is brought back, once.
         tour.arrive(at: .sound, permissions)
-        tour.goOn(permissions, now: start)
-        var hidden = Self.other
-        hidden.covered = true
-        _ = tour.look(permissions, dialogs: [hidden], now: start + 1)
-        #expect(!tour.locked && tour.asksNext)
-        #expect(tour.fetch() == hidden && !tour.asksNext)
+        for time in [0.0, 100, 200] {
+            tour.goOn(permissions, now: start + time)
+            #expect(tour.locked)
+            _ = tour.look(permissions, dialogs: [Self.other], now: start + time + 1)
+            answers.states[.audio] = .denied
+            #expect(!tour.look(permissions, dialogs: [], now: start + time + 1.5) && tour.asking && !tour.locked)
+        }
+        #expect(answers.asked == [.audio, .audio, .audio])
+        // Turned on in System Settings instead, it needs no more asking.
+        answers.states[.audio] = .granted
+        #expect(tour.look(permissions, dialogs: [], now: start + 300))
+        tour.goOn(permissions)
+        #expect(!tour.asking && answers.asked.count == 3)
     }
 
-    @Test("A question that never came doesn't hold the tour up for good")
+    @Test("A question that never came can be asked for again, and one that comes late is waited for")
     func neverAsked() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
         // Turned down before: that isn't the answer to this one.
@@ -100,32 +93,30 @@ struct OnboardingTourTests {
         tour.arrive(at: .sound, permissions)
         tour.goOn(permissions, now: start)
         #expect(!tour.look(permissions, dialogs: [], now: start + 2) && tour.locked)
-        #expect(!tour.look(permissions, dialogs: [], now: start + 9) && !tour.locked)
+        #expect(!tour.look(permissions, dialogs: [], now: start + 9) && !tour.locked && tour.asking)
+        #expect(!tour.look(permissions, dialogs: [Self.other], now: start + 10) && tour.locked)
+        _ = tour.look(permissions, dialogs: [], now: start + 11)
         tour.goOn(permissions)
-        #expect(!tour.asking)
+        #expect(tour.asking && answers.asked == [.audio, .audio])
     }
 
     private static let other = PermissionDialog(number: 1, level: 8)
     private static let accessibility = PermissionDialog(number: 2, level: 0, accessibility: true)
 
-    @Test("A dialog behind another app's window never locks the tour: Continue brings it back, then goes on")
+    @Test("A dialog behind another app's window never locks the tour: Allow brings it back")
     func hiddenDialog() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour(), start = Date.now
         var hidden = Self.other
         hidden.covered = true
         tour.arrive(at: .sound, permissions)
         tour.goOn(permissions, now: start)
-        _ = tour.look(permissions, dialogs: [Self.other], now: start + 1)
-        #expect(tour.locked && tour.fetch() == nil)
-        _ = tour.look(permissions, dialogs: [hidden], now: start + 2)
-        #expect(!tour.locked && tour.fetch() == hidden)
-        // Back in sight, it's waited for again.
-        _ = tour.look(permissions, dialogs: [Self.other], now: start + 3)
-        #expect(tour.locked)
-        _ = tour.look(permissions, dialogs: [hidden], now: start + 4)
-        #expect(!tour.locked && tour.fetch() == nil)
-        tour.goOn(permissions)
-        #expect(!tour.asking && !tour.locked)
+        for time in [1.0, 3] {
+            _ = tour.look(permissions, dialogs: [Self.other], now: start + time)
+            #expect(tour.locked && tour.hidden == nil)
+            _ = tour.look(permissions, dialogs: [hidden], now: start + time + 1)
+            #expect(!tour.locked && tour.hidden == hidden)
+        }
+        #expect(answers.asked == [.audio])
     }
 
     @Test("Only the dialog for what was asked holds the tour up")
@@ -211,7 +202,7 @@ struct OnboardingTourTests {
     @Test("Live Activities' card says where they show now, and only there do its words change")
     func places() {
         let notch = TourWords(.activities), bar = TourWords(.activities, inMenuBar: true)
-        #expect(notch.title != bar.title && notch.text == bar.text && notch.closes == bar.closes)
+        #expect(notch.title != bar.title && notch.text == bar.text)
         #expect(TourWords.steps.contains(notch) && TourWords.steps.contains(bar))
         for step in TourStep.allCases where step != .activities { #expect(TourWords(step, inMenuBar: true) == TourWords(step)) }
     }
@@ -224,11 +215,10 @@ struct OnboardingTourTests {
                 let lessons = TourLessons(
                     permissions: .shared,
                     access: TourAccess(dialogs: { [] }) { _, _ in
-                        .notDetermined
+                        taught ? .granted : .notDetermined
                     } ask: { _, _ in
                     }, dragged: {}, ended: {})
                 lessons.progress.arrive(at: step, .shared)
-                if taught { lessons.progress.show() }
                 let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true), place = TourCardPlace()
                 place.out = true
                 let host = NSHostingView(rootView: TourCard(progress: lessons.progress, model: model, place: place, lessons: lessons))

@@ -147,10 +147,17 @@ final class TourLessons {
         }
     }
 
-    /// Past this one, whether or not it was done.
-    func skip() { goOn() }
+    /// Past this one and all that's still to be taught, but never what macOS has to allow, nor what's picked at the end
+    /// (the user, 2026-12-26: "the skip button ... should just skip the teaching of the mechanics").
+    func skip() {
+        guard let place = steps.firstIndex(of: progress.step) else { return }
+        steps = Array(steps[...place]) + steps[(place + 1)...].filter { !$0.teaches }
+        goOn()
+    }
 
-    private func goOn() {
+    /// To the next, once all this one needs is allowed.
+    func goOn() {
+        guard !progress.asking else { return }
         next?.cancel()
         guard let place = steps.firstIndex(of: progress.step), let after = steps[(place + 1)...].first(where: shows) else { return end() }
         arrive(at: after)
@@ -166,15 +173,15 @@ final class TourLessons {
 
     private func before(_ step: TourStep) -> TourStep? { steps.firstIndex(of: step).flatMap { steps[..<$0].last(where: shows) } }
 
-    /// Once answered, what's only asked for has nothing else to show.
-    private func shows(_ step: TourStep) -> Bool {
-        step.hasLesson || !progress.settled.contains(step) && !progress.access.missing(at: step, permissions).isEmpty
-    }
+    /// Once allowed, what's only asked for has nothing else to show.
+    private func shows(_ step: TourStep) -> Bool { step.hasLesson || !progress.access.missing(at: step, permissions).isEmpty }
 
-    private func goOn(after wait: Double) {
+    /// Done, or allowed: its tick shows, for as long as every other's, and the next step comes.
+    private func tick() {
+        (progress.done, progress.missed) = (true, false)
         next?.cancel()
         next = Task {
-            try? await Task.sleep(for: .seconds(wait))
+            try? await Task.sleep(for: .seconds(Self.ticks))
             guard !Task.isCancelled else { return }
             goOn()
         }
@@ -202,16 +209,14 @@ final class TourLessons {
 
     // MARK: What's done at the notch
 
-    /// How long what was done stays in sight before the next step.
-    private static let look = 0.7
-    /// The words take a moment to come, and to be read.
-    private static let reading = 3.2
+    /// How long a step's tick shows, whatever the step was (the user, 2026-12-26: "a fixed timer ... no step should
+    /// overflow it"): drawn, and seen.
+    static let ticks = 1.0
 
     private func did() {
         guard !progress.done else { return }
         hops?.cancel()
-        (progress.done, progress.missed) = (true, false)
-        goOn(after: progress.step == .lyrics ? Self.reading : Self.look)
+        tick()
     }
 
     private func turned(open isOpen: Bool) {
@@ -259,7 +264,7 @@ final class TourLessons {
 
     /// Has macOS ask, or, with its question lost behind another window, brings that back.
     func ask() {
-        if let dialog = progress.fetch() { return OnboardingWindowController.bringForward(dialog) }
+        if let dialog = progress.hidden { return OnboardingWindowController.bringForward(dialog) }
         progress.goOn(permissions)
         settle()
     }
@@ -267,19 +272,15 @@ final class TourLessons {
     /// Whether macOS is still asking, and what was answered.
     func look(_ dialogs: [PermissionDialog]) {
         guard progress.look(permissions, dialogs: dialogs) else { return }
-        progress.asked ? progress.answered(permissions) : progress.show()
+        progress.goOn(permissions)
         settle()
     }
 
-    /// Answered: on to what it was for.
+    /// All of it allowed: on to what it was for.
     private func settle() {
         guard !progress.asking else { return }
-        let step = progress.step
         song.isUnheard = progress.access.read(permissions, .audio) != .granted
-        // Turned down, there's nothing to show for it.
-        guard step.asksFirst.contains(where: { progress.access.read(permissions, $0) == .granted }) else { return goOn() }
-        progress.done = true
-        goOn(after: Self.look * 1.4)
+        tick()
     }
 
     /// Read out by VoiceOver, which stays wherever it was.

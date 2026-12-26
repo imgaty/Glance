@@ -33,12 +33,12 @@ final class TourHelloPlace: ObservableObject {
     /// When the lessons' card comes out of its splash, which that draws from there on, by the flight's own time.
     var handsOver: Double { flight.takesOver + TourFlight.pours }
 
-    /// Works out its way up before it's asked to leave: to the lessons, or all of it, with nothing after.
-    func prepare(whole: Bool = false) async -> TourFrames {
-        let flight = flight, ends = whole ? flight.ends : handsOver, height = height
+    /// Works out its way up before it's asked to leave.
+    func prepare() async -> TourFrames {
+        let flight = flight, ends = handsOver, height = height
         if let made, made.height == height, made.ends == ends { return made.frames }
         let frames = await Task.detached(priority: .userInitiated) {
-            TourFrames(lasts: ends * TourFlight.pace + (whole ? 0 : 1.0 / 60), goes: !whole) { TourFlightShape(flight: flight, time: $0 / TourFlight.pace).path(in: .zero) }
+            TourFrames(lasts: ends * TourFlight.pace + 1.0 / 60, goes: true) { TourFlightShape(flight: flight, time: $0 / TourFlight.pace).path(in: .zero) }
         }.value
         made = (height, ends, frames)
         return frames
@@ -62,7 +62,6 @@ final class TourHelloPlace: ObservableObject {
 struct TourHello: View {
     @ObservedObject var place: TourHelloPlace
     let start: () -> Void
-    let skip: () -> Void
     /// Since it left.
     @State private var time = 0.0
     @ObservedObject private var accessibility = SystemAccessibility.shared
@@ -129,11 +128,6 @@ struct TourHello: View {
                 .controlSize(.extraLarge)
                 .keyboardShortcut(.defaultAction)
                 .padding(.top, 27)
-            Button("Skip", action: skip)
-                .buttonStyle(.plain)
-                .foregroundStyle(.white.opacity(0.62))
-                .keyboardShortcut(.cancelAction)
-                .padding(.top, 14)
         }
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)

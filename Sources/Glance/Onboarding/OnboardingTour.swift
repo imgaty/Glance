@@ -81,6 +81,9 @@ enum TourStep: CaseIterable {
     /// Something to do once it's asked for: the rest only show what was allowed at work.
     var hasLesson: Bool { ![.sound, .players, .screenshots].contains(self) }
 
+    /// It teaches how the notch works, which is all that can be skipped (the user, 2026-12-26).
+    var teaches: Bool { hasLesson && ![.activities, .ready].contains(self) }
+
     /// Something to pick or turn on, with the keyboard too: a switch is gray without it.
     var takesKeyboard: Bool { [.activities, .ready].contains(self) }
 }
@@ -109,14 +112,10 @@ struct TourWords: Hashable {
     let text: String
     /// Those it names, for the picture.
     let ways: [TourWay]
-    /// Beside the title, the button out of the tour altogether: but for where macOS has something to ask, as only
-    /// its answer leads on.
-    let closes: Bool
 
     /// `page`: the one the notch is open to. `inMenuBar`: Live Activities are, and not in the notch.
     @MainActor
     init(_ step: TourStep, page: NotchPage = .player, inMenuBar: Bool = false) {
-        closes = step.hasLesson && step != .ready
         ways = TourWay.all(for: step, page: page)
         switch step {
         case .open:
@@ -183,7 +182,7 @@ struct TourWords: Hashable {
 
     /// The same step, with its swipe made somewhere else.
     init(missed words: TourWords) {
-        (closes, ways) = (words.closes, [])
+        ways = []
         title = words.title
         text = String(localized: "Move the pointer onto the notch first.")
     }
@@ -255,15 +254,14 @@ struct PermissionDialog: Equatable {
 @MainActor
 struct TourAccess {
     var dialogs: () -> [PermissionDialog] = PermissionDialog.shown
-    /// Another question for the same is up, or on its way: Music asks twice, the second just after the first.
-    var asksAgain: (Permissions.Permission) -> Bool = { $0 == .music && MusicLibraryAccess.isAsking }
     var read: (Permissions, Permissions.Permission) -> Permissions.State
     var ask: (Permissions, Permissions.Permission) -> Void
 
     static let real = TourAccess { permissions, permission in
         switch permission {
         case .audio: permissions.audio
-        case .music: permissions.musicControl
+        // Two questions, the second just after the first.
+        case .music: permissions.musicControl == .granted ? MusicLibraryAccess.answer : permissions.musicControl
         case .spotify: permissions.spotify
         case .spotifyControl: permissions.spotifyControl
         case .accessibility: permissions.accessibility
@@ -289,102 +287,71 @@ final class TourProgress: ObservableObject {
     @Published var done = false
     /// A swipe was made somewhere else than on the notch.
     @Published var missed = false
-    /// The step says why it needs something, before it teaches what for.
+    /// The step says why it needs something, until all of it is allowed (the user, 2026-12-26: "it should always be
+    /// required to accept each permission").
     @Published private(set) var asking = false
     /// macOS is asking, or System Settings is open for it.
     @Published private(set) var asked = false
-    /// The dialog for what was asked is up, and can be seen: nothing goes on until it's answered (the user,
-    /// 2026-12-22).
-    @Published private(set) var dialogUp = false
-    /// It's behind another app's window: Allow brings it back.
+    /// Its dialog is behind another app's window: Allow brings it back.
     @Published private(set) var covered: PermissionDialog?
-    /// It was brought back once and is still covered, so it isn't waited for.
-    private var fetched = false
-    /// What was asked for has been answered, or macOS never asked.
-    @Published private var acknowledged = false
-    /// Asked for one after the other, the first of them now.
-    private var left: [Permissions.Permission] = []
-    /// Steps whose question was answered, either way: they aren't asked again.
-    private(set) var settled: Set<TourStep> = []
+    /// The one asked for last at this step: it can be allowed any time after, in System Settings too.
+    @Published private(set) var current: Permissions.Permission?
     private var seen = false
     /// Since when no dialog has been up, the asking itself at the latest.
     private var clear = Date.distantPast
 
-    var locked: Bool { asking && asked && covered == nil && (dialogUp || !acknowledged) }
-    /// Whether the next press has macOS ask, or brings its question back, rather than only go on.
-    var asksNext: Bool { !asked || covered != nil && !fetched || left.count > 1 }
+    /// Nothing goes on until macOS's question is answered (the user, 2026-12-22).
+    var locked: Bool { asking && asked && covered == nil }
 
     func arrive(at step: TourStep, _ permissions: Permissions) {
         self.step = step
-        (done, missed, asked) = (false, false, false)
-        left = settled.contains(step) ? [] : access.missing(at: step, permissions)
-        asking = !left.isEmpty
+        (done, missed, asked, covered, current) = (false, false, false, nil, nil)
+        asking = !access.missing(at: step, permissions).isEmpty
     }
 
-    /// Asks for the first, and once that's answered goes on: for the next, or to what they're for.
+    /// Asks for the first that's missing, or with none left, goes on to what they're for.
     func goOn(_ permissions: Permissions, now: Date = .now) {
         guard asking, !locked else { return }
-        if asked { left.removeFirst() }
-        let missing = access.missing(at: step, permissions)
-        left.removeAll { !missing.contains($0) }
-        guard let first = left.first else { return show() }
+        (asked, covered, seen, clear) = (false, nil, false, now)
+        current = access.missing(at: step, permissions).first
+        guard let current else { return asking = false }
         asked = true
-        (acknowledged, seen, clear) = (false, false, now)
-        (dialogUp, covered, fetched) = (false, nil, false)
-        access.ask(permissions, first)
+        access.ask(permissions, current)
     }
 
-    /// The dialog to bring back rather than go on, once.
-    func fetch() -> PermissionDialog? {
-        guard asked, let covered, !fetched else { return nil }
-        fetched = true
-        return covered
-    }
-
-    /// The one asked for was answered: on, without waiting for a press.
-    func answered(_ permissions: Permissions) {
-        acknowledged = true
-        (dialogUp, covered) = (false, nil)
-        goOn(permissions)
-    }
-
-    /// Shows what it's for, whatever the answers were.
-    func show() {
-        settled.insert(step)
-        (asking, asked, left) = (false, false, [])
-        (dialogUp, covered) = (false, nil)
-    }
+    /// The dialog to bring back rather than ask again.
+    var hidden: PermissionDialog? { asked ? covered : nil }
 
     /// Looks again at whether macOS is still asking, and what was answered. Whether to go on by itself.
     func look(_ permissions: Permissions, dialogs: [PermissionDialog], now: Date = .now) -> Bool {
-        guard asking, let permission = left.first else { return false }
-        // Accessibility's, for something else, isn't this one's.
-        let mine = dialogs.first { !$0.accessibility }
-        let dialog = mine != nil
-        if dialogUp != dialog { dialogUp = dialog }
-        let hidden = mine?.covered == true ? mine : nil
-        if covered != hidden { covered = hidden }
-        let state = access.read(permissions, permission)
+        guard asking else { return false }
         // Allowed from elsewhere, it needs no asking.
-        guard asked else { return access.missing(at: step, permissions).isEmpty }
-        guard !dialog else {
+        guard let current else { return access.missing(at: step, permissions).isEmpty }
+        // Accessibility's, for something else, isn't this one's.
+        let mine = dialogs.first { !$0.accessibility }, hides = mine?.covered == true ? mine : nil
+        if covered != hides { covered = hides }
+        guard mine == nil else {
+            // However late it came.
+            if !asked { asked = true }
             (seen, clear) = (true, now)
             return false
         }
         let quiet = now.timeIntervalSince(clear)
-        let answer =
-            switch state {
-            case .granted, .notInstalled: true
-            // Turned down before, that's forgotten first, which takes a moment. And with no question seen, its list
-            // may be about to open (see `PermissionList`).
-            case .denied: seen
-            case .notDetermined: false
-            }
+        switch access.read(permissions, current) {
         // The next question comes as soon as this one's gone (the user, 2026-12-24: "the spotify prompt takes more
         // time to show than the others").
-        guard !answer else { return quiet > (access.asksAgain(permission) ? 3 : 0.2) }
-        // A question that never came, as with an app that doesn't open, isn't waited for forever.
-        if !acknowledged, quiet > (seen ? 3 : 8) { acknowledged = true }
+        case .granted, .notInstalled:
+            if quiet > 0.2 {
+                asked = false
+                return true
+            }
+        // Turned down, it's still needed: Allow is there again, which has macOS forget that and ask anew. One turned
+        // down before is forgotten first, and with no question seen, its list may be about to open (see
+        // `PermissionList`).
+        case .denied where seen: if asked, quiet > 0.2 { asked = false }
+        // Nor is a question that never came waited for forever, as with an app that doesn't open.
+        case .denied, .notDetermined: if asked, quiet > (seen ? 3 : 8) { asked = false }
+        }
         return false
     }
 }

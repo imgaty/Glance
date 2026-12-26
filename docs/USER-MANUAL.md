@@ -76,9 +76,9 @@ buttons, or ⌥⇧1 and ⌥⇧2. A swipe it teaches counts with the pointer anyw
 the display. What your Mac or your settings have no use for is left out, such as
 the swipes without a trackpad.
 
-What needs a permission says why first, then macOS asks. Whatever you answer,
-the tour goes on. To change the permissions later, use
-**Settings > General > Permissions**.
+What needs a permission says why first, then macOS asks. The tour goes on once
+you've allowed it: if you turn it down, **Allow** asks again. To change the
+permissions later, use **Settings > General > Permissions**.
 
 Near the end, Live Activities show in the notch one after another, made up.
 Point at a symbol on the card to see that one, open it as you would any other,
@@ -88,10 +88,9 @@ click opens one there too. **Use notch** brings them back: yours show wherever
 they are as you go on. Until then the Mac's own stay out of the menu
 bar.
 
-**Allow** means macOS asks next, and **Continue** only goes on. **Skip** goes
-past a step, or past the whole tour from its first page, and the arrow beside
-them goes back to the step before. What a skipped step would have asked for,
-macOS asks the first time Glance needs it.
+**Allow** means macOS asks next. **Skip** goes past all that's left to learn,
+but not past a permission or choosing where Live Activities show, and the arrow
+beside them goes back to the step before.
 
 <br>
 

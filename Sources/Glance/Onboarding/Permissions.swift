@@ -306,7 +306,12 @@ final class Permissions: ObservableObject {
         var turnedDown: [String] = []
         switch permission {
         case .audio: if audio == .denied { turnedDown = [Self.audioReset] }
-        case .music: if musicControl == .denied { turnedDown = [Self.automationReset, Self.libraryReset] }
+        case .music:
+            if musicControl == .denied {
+                turnedDown = [Self.automationReset, Self.libraryReset]
+            } else if MusicLibraryAccess.answer == .denied {
+                turnedDown = [Self.libraryReset]
+            }
         case .spotify:
             if spotifyControl == .denied { turnedDown.append(Self.automationReset) }
             if accessibility == .denied { turnedDown.append(Self.accessibilityReset) }
@@ -441,7 +446,7 @@ final class Permissions: ObservableObject {
     nonisolated private static let screenService = "kTCCServiceScreenCapture"
     nonisolated fileprivate static let libraryService = "kTCCServiceMediaLibrary"
 
-    private static func state(_ code: Int32) -> State {
+    nonisolated fileprivate static func state(_ code: Int32) -> State {
         switch code {
         case 0: .granted
         case 1: .denied
@@ -544,32 +549,34 @@ enum ScreenCapture {
 /// library, asking as they're first read. Glance leaves them be until Music is turned on in the
 /// welcome tour or in Settings, so macOS never asks out of nowhere.
 enum MusicLibraryAccess {
-    private static let state = OSAllocatedUnfairLock<Bool?>(initialState: nil)
-    private static let asking = OSAllocatedUnfairLock(initialState: false)
-    /// From it being asked for to its answer.
-    static var isAsking: Bool { asking.withLock { $0 } }
+    private static let known = OSAllocatedUnfairLock<Permissions.State?>(initialState: nil)
 
-    /// Tests, run by another app, read what that app may.
-    static var isAllowed: Bool {
-        guard Bundle.main.bundleIdentifier == "dev.vibe.Glance" else { return true }
-        return state.withLock { known in
-            if let known { return known }
-            let allowed = Permissions.preflight(Permissions.libraryService) == 0
-            known = allowed
-            return allowed
+    /// What macOS said last; not installed, with nothing of Music's there to ask about. Tests, run by another app, may.
+    static var answer: Permissions.State {
+        guard Bundle.main.bundleIdentifier == "dev.vibe.Glance" else { return .granted }
+        return known.withLock { known in
+            let answer = known ?? Permissions.state(Permissions.preflight(Permissions.libraryService))
+            known = answer
+            return answer
         }
     }
+    static var isAllowed: Bool { answer == .granted }
 
-    static func allowed() { state.withLock { $0 = true } }
-    static func forgotten() { state.withLock { $0 = false } }
+    static func allowed() { known.withLock { $0 = .granted } }
+    static func forgotten() { known.withLock { $0 = .notDetermined } }
 
     /// macOS asks as the folder is read, which waits for the answer.
     static func request() {
         guard !isAllowed else { return }
-        asking.withLock { $0 = true }
         DispatchQueue.global().async {
-            if (try? FileManager.default.contentsOfDirectory(atPath: MusicLyrics.cache.path)) != nil { allowed() }
-            asking.withLock { $0 = false }
+            let answer: Permissions.State
+            do {
+                _ = try FileManager.default.contentsOfDirectory(atPath: MusicLyrics.cache.path)
+                answer = .granted
+            } catch {
+                answer = (error as? CocoaError)?.code == .fileReadNoPermission ? .denied : .notInstalled
+            }
+            known.withLock { $0 = answer }
         }
     }
 }

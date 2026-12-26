@@ -101,8 +101,6 @@ final class OnboardingWindowController {
                     lessons.start()
                 }
             }
-        } skip: { [weak self] in
-            self?.goUp(place, still: true) { self?.leave() }
         }
         let hello = TourPanel(frame: screen.frame, content: NotchHostingView(rootView: view))
         self.hello = hello
@@ -137,34 +135,28 @@ final class OnboardingWindowController {
         _ = await place.prepare()
     }
 
-    /// The card goes up, and the notch is where it ends: from the moment it's touched, or once all is `still`,
-    /// where that's only made then.
-    private func goUp(_ place: TourHelloPlace, still: Bool = false, then landed: @escaping () -> Void) {
+    /// The card goes up, and the notch is where it ends, from the moment it's touched.
+    private func goUp(_ place: TourHelloPlace, then landed: @escaping () -> Void) {
         guard place.phase == .here else { return }
         self.way?.cancel()
         let way = place.flight, isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         flight = Task {
-            let frames = isStill ? nil : await place.prepare(whole: still)
+            let frames = isStill ? nil : await place.prepare()
             guard !Task.isCancelled, place.phase == .here else { return }
             // One clock for all of it.
             let begins = TourRun.soon
             place.leaves(frames, at: begins)
-            if !isStill, !still { pours = begins + place.handsOver * TourFlight.pace }
+            if !isStill { pours = begins + place.handsOver * TourFlight.pace }
             await Self.wait(until: begins + (isStill ? 0.3 : way.takesOver * TourFlight.pace))
             guard !Task.isCancelled else { return }
             // Under the notch from here on, which takes over from it as it swells.
             let left = hello
             hello = nil
             left?.level = level(Self.behindNotch)
-            if !still { landed() }
+            landed()
             // The card draws the rest of the splash with itself, as one, from when it comes out of it: there's nothing
             // left of it here by then.
-            let rest = still ? way.ends - way.takesOver : TourFlight.pours + 0.1
-            try? await Task.sleep(for: .seconds(isStill ? 0.12 : rest * TourFlight.pace))
-            if still {
-                landed()
-                try? await Task.sleep(for: .seconds(0.12))
-            }
+            try? await Task.sleep(for: .seconds(isStill ? 0.12 : (TourFlight.pours + 0.1) * TourFlight.pace))
             left?.orderOut(nil)
         }
     }
@@ -301,7 +293,7 @@ final class OnboardingWindowController {
         window.contentView?.setAccessibilityHidden(false)
         window.ignoresMouseEvents = pictured != nil || window === guide
         window.orderFrontRegardless()
-        // Return and Escape are its own from the start, whatever app was in use.
+        // Return is its own from the start, whatever app was in use.
         takeKeyboard()
     }
 
@@ -364,7 +356,7 @@ final class OnboardingWindowController {
                 keepUnder(dialogs)
                 lessons?.look(dialogs)
                 looks += 1
-                if lessons?.progress.asked == true, looks % 6 == 0 { permissions.refresh() }
+                if lessons?.progress.current != nil, looks % 6 == 0 { permissions.refresh() }
                 takeClicks()
                 try? await Task.sleep(for: .milliseconds(250))
             }
@@ -378,7 +370,7 @@ final class OnboardingWindowController {
     private func keepUnder(_ dialogs: [PermissionDialog]) {
         guard let window, window.isVisible, hello != nil || isHung else { return }
         let low = dialogs.first { $0.level < Self.front.rawValue }
-        let asked = lessons?.progress.asked == true
+        let asked = lessons?.progress.current != nil
         let level = level(Self.level(under: low ?? dialogs.first, asked: asked, inSettings: inSettings))
         if window.level != level { window.level = level }
         guard let low else { return fetchedAt = .distantPast }

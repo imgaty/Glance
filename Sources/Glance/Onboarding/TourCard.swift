@@ -268,7 +268,7 @@ struct TourCard: View {
             place: place, closed: model.closedSize, pushed: max(model.metrics.height, clear) - model.closedSize.height, width: Self.width,
             window: Self.window, served: true
         ) {
-            content.frame(width: Self.width).overlay(alignment: .topTrailing) { close }
+            content.frame(width: Self.width)
         }
         .animation(NotchMotion.island, value: clear)
     }
@@ -356,9 +356,9 @@ struct TourCard: View {
     /// nothing to be done, on past what it says.
     @ViewBuilder private var buttons: some View {
         if progress.step == .activities {
-            TourPlaces(inMenuBar: activities == .menuBar, choose: lessons.choose, goBack: lessons.goBack) { lessons.skip() }
+            TourPlaces(inMenuBar: activities == .menuBar, choose: lessons.choose, goBack: lessons.goBack, goOn: lessons.goOn)
         } else if progress.step == .ready {
-            TourSwitch(goBack: lessons.goBack) { lessons.skip() }
+            TourSwitch(goBack: lessons.goBack, goOn: lessons.goOn)
         } else if progress.asking {
             if progress.locked {
                 HStack(spacing: 8) {
@@ -369,7 +369,7 @@ struct TourCard: View {
             } else {
                 HStack(spacing: TourBack.gap) {
                     if lessons.canGoBack { TourBack(action: lessons.goBack) }
-                    Button(progress.asksNext ? "Allow" : "Continue") { lessons.ask() }
+                    Button("Allow") { lessons.ask() }
                         .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
                 }
@@ -377,29 +377,9 @@ struct TourCard: View {
         } else {
             HStack(spacing: TourBack.gap) {
                 if lessons.canGoBack { TourBack(action: lessons.goBack) }
-                Button("Skip") { lessons.skip() }
+                Button("Skip", action: lessons.skip)
                     .buttonStyle(.glass)
             }
-        }
-    }
-
-    @ViewBuilder private var close: some View {
-        if words.closes {
-            Button {
-                lessons.end()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .frame(width: 24, height: 24)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.cancelAction)
-            .accessibilityLabel(Text("Close"))
-            // The cross itself is in line with the button under it, and level with the title.
-            .padding(.trailing, Self.room - 7.5)
-            .padding(.top, Self.room - 6)
         }
     }
 }
@@ -438,8 +418,6 @@ struct TourText: View {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
                 .contentTransition(.opacity)
-                // Clear of the button beside it.
-                .padding(.trailing, words.closes ? 22 : 0)
             Text(words.text)
                 .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(bright ? 1 : 0.62))

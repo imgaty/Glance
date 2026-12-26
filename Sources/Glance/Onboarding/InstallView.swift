@@ -225,7 +225,6 @@ extension TourWords {
     }
 
     private init(title: String, text: String) {
-        (self.title, self.text, closes) = (title, text, false)
-        ways = []
+        (self.title, self.text, ways) = (title, text, [])
     }
 }
