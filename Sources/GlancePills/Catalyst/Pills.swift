@@ -62,16 +62,23 @@ import UIKit
 
     private func call(from caller: CNContact, named name: String, since start: Date) throws -> AnyObject {
         let kind = try core.find("FTNMockCall")
-        guard
-            let provider = (NSClassFromString("TUCallProvider") as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue().perform(
-                NSSelectorFromString("initWithIdentifier:"), with: "com.apple.telephonyutilities.callservicesd.FaceTimeProvider")?.takeUnretainedValue(),
+        // Apple's own word on what a FaceTime call can do, which its card has the buttons for.
+        let providers = (NSClassFromString("TUCallProviderManager") as? NSObject.Type)?.perform(NSSelectorFromString("defaultProviders"))?.takeUnretainedValue() as? [NSObject]
+        guard let provider = providers?.first(where: { $0.value(forKey: "isFaceTimeProvider") as? Bool == true }),
             let status = (try field("_status", of: kind).type as? any Publishes.Type)?.value
-        else { throw Missing(name: "TUCallProvider") }
+        else { throw Missing(name: "TUCallProviderManager") }
+        // It turns into a video call only with someone who has an address. Nobody has this one.
+        let address = (NSClassFromString("TUHandle") as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue().perform(
+            NSSelectorFromString("initWithDestinationID:"), with: "mailto:caller@example.com")?.takeUnretainedValue()
+        guard let address else { throw Missing(name: "TUHandle") }
+        // Voices only. With neither those nor video it's SharePlay with nobody calling, which has a sign of its own.
+        let voices = number(try field("avMode", of: kind).type, 1)
         return try object(
             kind,
             [
                 "_uniqueProxyIdentifier": "tour", "_status": number(status, 1), "_contacts": [caller], "_suggestedDisplayName": Optional(name) as Any, "_provider": provider,
-                "_dateConnected": Optional(start) as Any, "isHostedOnCurrentDevice": true,
+                "_handle": Optional(address) as Any,
+                "_dateConnected": Optional(start) as Any, "isHostedOnCurrentDevice": true, "avMode": voices,
             ])
     }
 
