@@ -124,7 +124,8 @@ final class TourBlackView: NSView {
 }
 
 /// The words on the tour's black, moved and faded along with it by WindowServer too, so they keep up with it however
-/// busy Glance is.
+/// busy Glance is. What changes in them has to be seen from within `content`, by what it observes: told from out here,
+/// it changes with no transition.
 struct TourServed<Content: View>: NSViewRepresentable {
     let run: TourRun?
     /// Whether they're there without one.
@@ -138,13 +139,16 @@ struct TourServed<Content: View>: NSViewRepresentable {
         view.show(run, shows: shows)
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: TourServedView, context: Context) -> CGSize? { nsView.fittingSize }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: TourServedView, context: Context) -> CGSize? { nsView.size }
 
     private func root(_ context: Context) -> AnyView { AnyView(content.environment(\.self, context.environment)) }
 }
 
 final class TourServedView: NSHostingView<AnyView> {
     private var run: TourRun?
+    /// Asked for once, as every step's card is one size: asked for as one step gives way to the next, SwiftUI has that one
+    /// there at once, over the one that fades.
+    private(set) lazy var size = fittingSize
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 

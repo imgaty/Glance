@@ -225,9 +225,6 @@ struct TourCard: View {
     @ObservedObject var model: NotchModel
     @ObservedObject var place: TourCardPlace
     let lessons: TourLessons
-    @AppStorage(Preferences.liveActivityPlace) private var activities = LiveActivityPlace.notch
-    /// Which of a step's ways the picture shows, one after the other.
-    @State private var turn = 0
 
     /// The room around what's on it, the same on all four sides, to what's drawn rather than to its frames,
     /// and as much between a picture and its words (the user, 2026-12-23).
@@ -258,8 +255,6 @@ struct TourCard: View {
         return stride(from: 236, to: 340, by: 4).first { width in width >= least && said.allSatisfy { TourText.height(of: $0, width: width) <= most } } ?? max(least.rounded(.up), 340)
     }
 
-    private var words: TourWords { TourWords(progress.step, page: model.page, inMenuBar: activities == .menuBar) }
-
     var body: some View {
         // Under Live Activities one after another it's clear of the tallest all along: pointed at, none slips
         // from under the pointer.
@@ -268,42 +263,56 @@ struct TourCard: View {
             place: place, closed: model.closedSize, pushed: max(model.metrics.height, clear) - model.closedSize.height, width: Self.width,
             window: Self.window, served: true
         ) {
-            content.frame(width: Self.width)
+            TourLesson(progress: progress, model: model, place: place, lessons: lessons).frame(width: Self.width)
         }
         .animation(NotchMotion.island, value: clear)
-    }
-
-    private var content: some View {
-        let words = words
-        return ZStack(alignment: .top) {
-            lesson(words)
-                // As Live Activities go to the other place, only its words change.
-                .id(progress.step == .activities ? TourWords(.activities) : words)
-                .transition(Self.turn)
-        }
-        .animation(.easeInOut(duration: 0.25), value: words)
     }
 
     /// One gives way to the next: it fades, and the next comes in as it goes, so their words never show
     /// through each other.
     static let turn = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeInOut(duration: 0.25).delay(0.15)), removal: .opacity.animation(.easeInOut(duration: 0.15)))
+}
+
+/// What the card says and shows, which sees by itself what step it is: told by the card, from outside what hosts it (see
+/// `TourServed`), one step cut to the next (the user, 2026-12-26: "transition between steps of the onboarding was lost").
+private struct TourLesson: View {
+    @ObservedObject var progress: TourProgress
+    @ObservedObject var model: NotchModel
+    @ObservedObject var place: TourCardPlace
+    let lessons: TourLessons
+    @AppStorage(Preferences.liveActivityPlace) private var activities = LiveActivityPlace.notch
+    /// Which of a step's ways the picture shows, one after the other.
+    @State private var turn = 0
+
+    private var words: TourWords { TourWords(progress.step, page: model.page, inMenuBar: activities == .menuBar) }
+
+    var body: some View {
+        let words = words
+        return ZStack(alignment: .top) {
+            lesson(words)
+                // As Live Activities go to the other place, only its words change.
+                .id(progress.step == .activities ? TourWords(.activities) : words)
+                .transition(TourCard.turn)
+        }
+        .animation(.easeInOut(duration: 0.25), value: words)
+    }
 
     // MARK: A step
 
     private func lesson(_ words: TourWords) -> some View {
         // The title level with the picture's top and the button with its bottom, so nothing moves from one
         // card to the next, however long the words.
-        HStack(alignment: .top, spacing: Self.room) {
+        HStack(alignment: .top, spacing: TourCard.room) {
             ZStack {
                 if progress.done {
-                    TourCheck().transition(Self.turn)
+                    TourCheck().transition(TourCard.turn)
                 } else if words.ways.isEmpty {
-                    picture.transition(Self.turn)
+                    picture.transition(TourCard.turn)
                 } else {
                     let shown = min(turn, words.ways.count - 1)
                     // From its start as the card comes out, which is made before (see `OnboardingWindowController.ready`).
-                    TourWayPicture(way: words.ways[shown]).id([place.times, shown]).transition(Self.turn)
+                    TourWayPicture(way: words.ways[shown]).id([place.times, shown]).transition(TourCard.turn)
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: progress.done)
@@ -322,11 +331,11 @@ struct TourCard: View {
                     .allowsHitTesting(!progress.done)
                     .accessibilityHidden(progress.done)
                     .animation(.easeInOut(duration: 0.2), value: progress.done)
-                    .frame(maxWidth: .infinity, minHeight: Self.button, alignment: .trailing)
+                    .frame(maxWidth: .infinity, minHeight: TourCard.button, alignment: .trailing)
             }
-            .frame(width: Self.column, height: TourPicture.size.height, alignment: .top)
+            .frame(width: TourCard.column, height: TourPicture.size.height, alignment: .top)
         }
-        .padding(Self.room)
+        .padding(TourCard.room)
         .task(id: place.out ? words.ways : []) {
             guard place.out else { return }
             turn = 0

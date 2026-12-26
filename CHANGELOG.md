@@ -1028,6 +1028,7 @@
 - Changed the tick after a step of the welcome tour to show for a second,
   whatever the step.
 - Fixed the waveform in the welcome tour jumping each time it started again.
+- Fixed the welcome tour cutting from one step to the next instead of fading.
 - Added moving Glance to Applications by itself: opened from anywhere else, it
   offers to at the notch, where you drag its icon up to **Applications**.
 - Changed releases from a disk image to a zip.

@@ -710,6 +710,51 @@ struct OnboardingTourTests {
         #expect(view.alphaValue == 1 && view.layer?.animation(forKey: "words") == nil)
     }
 
+    @Test("One step's words fade out before the next one's come in")
+    func stepsFade() async throws {
+        Preferences.registerDefaults()
+        let access = TourAccess(dialogs: { [] }, read: { _, _ in .granted }, ask: { _, _ in })
+        let lessons = TourLessons(permissions: .shared, access: access, dragged: {}, ended: {})
+        lessons.start()
+        defer { lessons.end() }
+        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true), place = TourCardPlace()
+        place.out = true
+        let host = NotchHostingView(rootView: TourCard(progress: lessons.progress, model: model, place: place, lessons: lessons))
+        host.sizingOptions = []
+        // Nothing fades out of a window: in one behind the wallpaper, taking nothing from the real pointer.
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let panel = TourPanel(frame: CGRect(origin: screen.frame.origin, size: TourCard.window), content: host)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
+        panel.ignoresMouseEvents = true
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        /// How much of the title shows: as much as whatever is drawn in its place, with all that's in.
+        func light() -> Float {
+            guard let root = host.layer, place.frame.height > 0 else { return 0 }
+            let title = CGRect(
+                x: place.frame.minX + TourCard.room * 2 + TourPicture.size.width - 4, y: place.frame.minY + TourCard.room - 8, width: TourCard.column + 8, height: 28)
+            func most(_ layer: CALayer, _ through: Float) -> Float {
+                let shows = layer.isHidden ? 0 : through * layer.opacity
+                let own = layer.contents != nil && title.contains(layer.convert(layer.bounds, to: root)) ? shows : 0
+                return (layer.sublayers ?? []).reduce(own) { max($0, most($1, shows)) }
+            }
+            return most(root, 1)
+        }
+        try await settle("No title on the card") { light() > 0.9 }
+        // Another step should the Mac have been too busy to draw this one's fade.
+        var least: Float = 1
+        for turn in 0..<6 where least > 0.4 {
+            turn.isMultiple(of: 2) ? lessons.goOn() : lessons.goBack()
+            let since = ContinuousClock.now
+            while .now - since < .seconds(0.5) {
+                least = min(least, light())
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        #expect(least < 0.4)
+        try await settle("The next step's title never came") { light() > 0.9 }
+    }
+
     @Test("A drawing holds still while desktops slide, and goes on from there")
     func holds() {
         let clock = TourLoop<Double, EmptyView>.Clock(), start = Date(timeIntervalSinceReferenceDate: 1000)
