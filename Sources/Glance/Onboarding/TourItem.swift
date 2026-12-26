@@ -17,6 +17,9 @@ import SwiftUI
 final class TourItem: NSObject, @MainActor NSStatusItemExpandedInterfaceDelegate {
     private let item: NSStatusItem, pill: ApplePill
     private var card: PillCard?
+    private var clicks: [Any] = []
+    /// When a click last closed the card.
+    private var closed: ContinuousClock.Instant?
 
     init(_ pill: ApplePill) {
         self.pill = pill
@@ -71,16 +74,43 @@ final class TourItem: NSObject, @MainActor NSStatusItemExpandedInterfaceDelegate
     // MARK: Its card, as macOS says
 
     func statusItem(_ item: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+        // The click that closes it is never one that opens it again.
+        if let closed, .now - closed < .seconds(0.3) { return session.cancel() }
         guard let window = item.button?.window, let screen = window.screen, let size = pill.card?.size else { return session.cancel() }
         pill.isOpen = true
         // macOS's own light behind it, which it leaves to who opens.
         item.button?.isHighlighted = true
         card = PillCard(pill, size, under: window.frame, on: screen.frame)
+        watchClicks()
+    }
+
+    /// macOS tells of no click once it's open, not even on the pill, and leaves closing it to who opened it.
+    private func watchClicks() {
+        let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        clicks = [
+            NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in MainActor.assumeIsolated { self?.close() } },
+            NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
+                MainActor.assumeIsolated {
+                    // One on the card is the card's.
+                    guard let self, self.card?.has(event.window) != true else { return }
+                    self.close()
+                }
+                return event
+            },
+        ].compactMap { $0 }
+    }
+
+    private func close() {
+        guard let session = item.expandedInterfaceSession else { return }
+        closed = .now
+        session.cancel()
     }
 
     func statusItemDidEndExpandedInterfaceSession(_ item: NSStatusItem, animated: Bool) { fold(animated: animated) }
 
     private func fold(animated: Bool) {
+        clicks.forEach(NSEvent.removeMonitor)
+        clicks = []
         pill.isOpen = false
         item.button?.isHighlighted = false
         card?.close(animated: animated)
@@ -187,6 +217,8 @@ private final class PillCard {
         whole.wantsLayer = true
         window.orderFrontRegardless()
     }
+
+    func has(_ window: NSWindow?) -> Bool { window === self.window }
 
     /// As one layer: in SwiftUI, what's lighter than the glass under it would turn dark as it fades.
     func close(animated: Bool) {
