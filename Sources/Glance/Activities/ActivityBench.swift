@@ -891,9 +891,11 @@ final class ActivityBench {
     }
 
     /// One of macOS's own desktop pictures, as a photo sent over AirDrop would be.
-    static func photo() -> NSImage? {
+    static func photo() -> NSImage? { photoFile.flatMap { NSImage(contentsOf: $0) } }
+
+    static let photoFile: URL? = {
         let folder = URL(fileURLWithPath: "/System/Library/Desktop Pictures/.thumbnails")
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return files.lazy.compactMap { NSImage(contentsOf: $0) }.first
-    }
+        return files.first { NSImage(contentsOf: $0) != nil }
+    }()
 }

@@ -8,6 +8,7 @@
 import Contacts
 import SwiftUI
 import UIKit
+import os
 
 @MainActor extension Pills {
     static func make(_ kind: String) throws -> any Pill {
@@ -24,6 +25,9 @@ import UIKit
 @MainActor private final class CallPill: Pill {
     private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
     private let mac: [String: Any.Type], notice: [String: Any.Type], core: [String: Any.Type], tests: [String: Any.Type]
+    /// What the waveform on its card follows.
+    private let voices: NSObject
+    private var order = Order()
 
     init() throws {
         // The app that shows it, which says how big things are.
@@ -33,9 +37,27 @@ import UIKit
         }
         (mac, notice) = (GlancePills.types(in: "/FaceTimeMac"), GlancePills.types(in: "/FaceTimeNotificationUI"))
         (core, tests) = (GlancePills.types(in: "/FaceTimeNotificationCore"), GlancePills.types(in: "/CommunicationsUICore"))
+        // Apple's code has a call that's really going on listened to for it, and no waveform without one. This listens to
+        // nobody, and is told what's heard as it would be, as often.
+        let voices = try object(notice.find("AudioPowerSpectrumViewModel"), ["logger": Logger(), "participantsToken": Optional((local: 0, remote: 1)) as Any])
+        guard let voices = voices as? NSObject, voices.responds(to: #selector(Listener.frequencyController(_:spectrumChanged:forParticipantWithStreamToken:))) else {
+            throw Missing(name: "AudioPowerSpectrumViewModel")
+        }
+        self.voices = voices
+        Timer.scheduledTimer(withTimeInterval: 1 / 15, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.speak() } }
+    }
+
+    /// They speak, you speak, both, neither.
+    private func speak() {
+        guard order.shows == true else { return }
+        let turn = Int(order.gone / 2.5) % 4, heard = Speech.pitches(at: order.gone), nothing = heard.map { _ in 0 as NSNumber }
+        for (voice, speaks) in [turn == 1 || turn == 2, turn == 0 || turn == 2].enumerated() {
+            unsafeBitCast(voices, to: Listener.self).frequencyController(nil, spectrumChanged: speaks ? heard : nothing, forParticipantWithStreamToken: voice)
+        }
     }
 
     func take(_ order: Order) throws {
+        self.order = order
         let caller = CNMutableContact(), name = PersonNameComponentsFormatter().personNameComponents(from: order.title)
         (caller.givenName, caller.familyName) = (name?.givenName ?? order.title, name?.familyName ?? "")
         let center = try made("FTNMockCallCenter", in: core, "$s24FaceTimeNotificationCore17FTNMockCallCenterCACycfC")
@@ -98,6 +120,8 @@ import UIKit
             boxed(presenter, "25CallConfirmationPresenter"), Unmanaged.passRetained(facade).toOpaque(), isLocked.assumingMemoryBound(to: UnsafeRawPointer?.self),
             Unmanaged.passRetained(features).toOpaque())
         guard let made else { throw Missing(name: "\(type)") }
+        let waveform = try field("_waveformViewModel", of: type)
+        put(Optional(voices as AnyObject) as Any, as: waveform.type, at: made + waveform.at)
         return Unmanaged<AnyObject>.fromOpaque(made).takeRetainedValue()
     }
 
@@ -131,6 +155,32 @@ import UIKit
         box.storeBytes(of: unsafeBitCast(Swift.type(of: object) as Any.Type, to: UnsafeRawPointer.self), toByteOffset: 24, as: UnsafeRawPointer.self)
         box.storeBytes(of: try table(object, name), toByteOffset: 32, as: UnsafeRawPointer.self)
         return UnsafeRawPointer(box)
+    }
+}
+
+/// Who's told how loud each pitch of a voice is, as the call's sound comes in.
+@objc private protocol Listener {
+    @objc(frequencyController:spectrumChanged:forParticipantWithStreamToken:)
+    func frequencyController(_ controller: AnyObject?, spectrumChanged loudness: [NSNumber], forParticipantWithStreamToken voice: Int)
+}
+
+/// Someone made up, speaking.
+private enum Speech {
+    /// How loud, an eighth of a second each.
+    private static let heard: [Float] = [0.2, 0.35, 0.7, 0.5, 0.9, 0.6, 0.3, 0.15, 0.4, 0.8, 1, 0.65, 0.45, 0.25, 0.55, 0.85, 0.5, 0.3, 0.2, 0.12]
+    /// How loud each pitch of a voice is beside the others, from the lowest: what Apple's own meter for calls gives for a
+    /// spoken sentence, on average. Nothing to 1 is the 50 decibels a call's waveform shows.
+    private static let pitches: [Float] = [
+        0.39, 0.41, 0.44, 0.42, 0.39, 0.4, 0.5, 0.64, 0.9, 0.94, 0.65, 0.83, 0.83, 0.82, 0.74, 0.67, 0.61, 0.5, 0.48, 0.47, 0.46, 0.43, 0.39, 0.2, 0.14, 0.2, 0.06, 0, 0, 0,
+    ]
+
+    static func loudness(at time: Double) -> Float { heard[Int(max(time, 0) * 8) % heard.count] }
+
+    /// What that meter would give, a little of it each word's own.
+    static func pitches(at time: Double) -> [NSNumber] {
+        // On average it's half as loud as at its loudest.
+        let louder = 20 * log10(loudness(at: time) / 0.5) / 50
+        return pitches.enumerated().map { NSNumber(value: $1 == 0 ? 0 : min(max($1 + louder + 0.15 * Float(sin(time * 7 + Double($0 * $0))), 0), 1)) }
     }
 }
 
@@ -200,8 +250,6 @@ private struct Asked { let what: () -> AnyObject? }
 /// times as much, less if it's mostly loud.
 private final class Recorder: NSObject {
     var order = Order()
-    /// Someone speaking, an eighth of a second each.
-    private static let heard: [Float] = [0.2, 0.35, 0.7, 0.5, 0.9, 0.6, 0.3, 0.15, 0.4, 0.8, 1, 0.65, 0.45, 0.25, 0.55, 0.85, 0.5, 0.3, 0.2, 0.12]
 
     @objc var punchInTime: Double { 0 }
     @objc var recordingStartTime: Double { 0 }
@@ -216,8 +264,8 @@ private final class Recorder: NSObject {
 
     @objc(getAmplitudes:count:startTime:endTime:)
     func amplitudes(_ into: UnsafeMutablePointer<Float>, count: Int32, start: Double, end: Double) -> Bool {
-        let gone = order.gone, part = Int(((start + end) / 2 * 8).rounded(.down))
-        into[0] = start < gone && part >= 0 ? Self.heard[part % Self.heard.count] / 6 : 0
+        let gone = order.gone, middle = (start + end) / 2
+        into[0] = start < gone && middle >= 0 ? Speech.loudness(at: middle) / 6 : 0
         return end <= gone
     }
 }

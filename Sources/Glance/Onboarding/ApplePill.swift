@@ -59,10 +59,9 @@ final class ApplePill {
         @MainActor fileprivate var title: String {
             switch self {
             case .call: ActivityTurns.call(since: .now).name
-            case .timer: name
-            case .airDrop: ExpandedAirDropView.from(ActivityTurns.airDrop)
+            case .airDrop: ActivityTurns.airDrop.sender
             case .shortcut: ShortcutRun.fixture().shortcut.name
-            case .stopwatch, .voiceMemo, .screenRecording, .recognition: ""
+            case .timer, .stopwatch, .voiceMemo, .screenRecording, .recognition: ""
             }
         }
     }
@@ -75,7 +74,7 @@ final class ApplePill {
     struct CardButton { var name: String, place: CGRect, press: () -> Void }
 
     /// Which moment to show, and what of (see `GlancePills`).
-    private struct Order: Encodable { var title: String, length: Double, start: Double, stopped: Double?, levels: String?, shows: Bool }
+    private struct Order: Encodable { var title: String, length: Double, start: Double, stopped: Double?, picture: String?, levels: String?, shows: Bool }
 
     let kind: Kind
     private(set) var pill: Layer?
@@ -147,8 +146,8 @@ final class ApplePill {
     private func tell() {
         helper.tell(
             Order(
-                title: kind.title, length: 300, start: start.timeIntervalSinceReferenceDate, stopped: stopped?.timeIntervalSinceReferenceDate, levels: levels?.path,
-                shows: shows))
+                title: kind.title, length: 300, start: start.timeIntervalSinceReferenceDate, stopped: stopped?.timeIntervalSinceReferenceDate,
+                picture: kind == .airDrop ? ActivityBench.photoFile?.path : nil, levels: levels?.path, shows: shows))
     }
 
     /// The number of the pill's layer or the card's, how wide and how high it is, or where the card's buttons are.

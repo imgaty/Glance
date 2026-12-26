@@ -21,7 +21,7 @@ struct Order: Decodable {
     /// When its clock began and since when it's stopped, in seconds of `Date`'s own.
     var start = Date.now.timeIntervalSinceReferenceDate
     var stopped: Double?
-    /// Files: a song's cover, and how far up each of six bars of sound is, reading after reading.
+    /// Files: a song's cover or a photo that's sent, and how far up each of six bars of sound is, reading after reading.
     var picture: String?, levels: String?
     /// It's to be seen, and its card there to be opened, not only be ready.
     var shows: Bool?

@@ -47,11 +47,13 @@ import WidgetKit
         let model = try types.find("TimerModel"), all = try types.find("TimerObservableModel"), isRunning = order.stopped == nil
         let left = max(order.length - order.gone, 0), due = Date.now.addingTimeInterval(left), own = try object(named: "MTMutableTimer")
         own.setValue(id, forKey: "timerID")
+        // What Clock calls one that nobody has named.
+        let name = own.value(forKey: "displayTitle") as? String ?? ""
         let timer = try object(
             model,
             [
                 // Two is stopped, three running.
-                "_timerState": number(field("_timerState", of: model).type, isRunning ? 3 : 2), "_duration": order.length, "_label": Optional(order.title) as Any,
+                "_timerState": number(field("_timerState", of: model).type, isRunning ? 3 : 2), "_duration": order.length, "_label": Optional(name) as Any,
                 "_fireDate": Optional(due) as Any, "mtTimer": own,
             ])
         let timers = try list([timer], as: field("_timers", of: all).type)
@@ -59,7 +61,7 @@ import WidgetKit
         let clock = try object(all, ["_timers": timers, "_activeTimers": timers, "viewModel": object(about.find("TimerViewModel"))])
         let now = try object(
             about.find("TimerContext"),
-            ["timerId": id.uuidString, "id": id.uuidString, "duration": order.length, "remainingTime": left, "fireDate": Optional(due) as Any, "title": order.title])
+            ["timerId": id.uuidString, "id": id.uuidString, "duration": order.length, "remainingTime": left, "fireDate": Optional(due) as Any, "title": name])
         let activity = try activity(of: filled(about.find("TimerActivityAttributes"), ["estimatedEndDate": due, "context": now]), now)
         let provider = try Provider(of: filled(types.find("TimerElementProvider"), [:]))
         (start, end) = try provider.pill(activity) { $0.around(timer).around(clock) }
@@ -137,11 +139,11 @@ import WidgetKit
 /// for.
 @MainActor private final class AirDropPill: Pill {
     private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
-    private let types: [String: Any.Type], transfer: AnyObject, progress = Progress(totalUnitCount: 100), provider: Provider
+    private let types: [String: Any.Type], transfer: AnyObject, progress = Progress(totalUnitCount: 1000), provider: Provider
+    private var order = Order()
 
     init() throws {
         types = try Pills.app("AirDropUI")
-        progress.completedUnitCount = 40
         // With the Mac locked there's neither a picture nor a button.
         let kind = try types.find("AirDropTransferSession"), lock = try pick(published("_lockState", of: kind), "unlocked")
         transfer = try object(
@@ -161,17 +163,29 @@ import WidgetKit
         guard let method = class_getInstanceMethod(type(of: all), #selector(NSObject.init)) else { throw Missing(name: "\(type(of: all)).init") }
         method_setImplementation(method, imp_implementationWithBlock(make))
         provider = try Provider(of: filled(types.find("AppDelegate"), ["_sessionsController": owned(all)]))
+        Timer.scheduledTimer(withTimeInterval: 1 / 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.order.shows == true { self?.goOn() } }
+        }
     }
 
+    /// Something large, that's never all there.
+    private func goOn() { progress.completedUnitCount = Int64(1000 * min(1 - exp(-(order.gone + 4) / 20), 0.98)) }
+
     func take(_ order: Order) throws {
+        self.order = order
+        goOn()
+        // Who sends it, in AirDrop's own words, and what.
+        let from = String(format: NSLocalizedString("AirDropUISubtitleFormat", comment: ""), order.title), photo = order.picture.flatMap(NSImage.init(contentsOfFile:))
         let sharing = GlancePills.types(in: "/Sharing"), kind: Any.Type = type(of: transfer), place = Unmanaged.passUnretained(transfer).toOpaque()
         let cancel = try filled(sharing.find("SFAirDrop.DeclineAction"), ["id": "tour", "buttonConfiguration": pick(sharing.find("SFAirDrop.ButtonConfiguration"), "symbol", ["systemName": "xmark"])])
-        let going = try pick(published("_transferState", of: kind), "transferring", ["progress": progress, "transferDescription": order.title, "cancelAction": cancel])
-        for (name, value) in ["_transferState": going, "_localizedTransferDescription": Optional(order.title) as Any] {
+        let going = try pick(published("_transferState", of: kind), "transferring", ["progress": progress, "transferDescription": from, "cancelAction": cancel])
+        for (name, value) in [
+            "_transferState": going, "_localizedTransferDescription": Optional(from) as Any, "_previewImage": photo as Any, "_shouldDisplayPreviewImage": photo != nil,
+        ] {
             put(try GlancePills.published(value, as: published(name, of: kind)), at: place + (try field(name, of: kind).at))
         }
         changed(transfer)
-        let now = try filled(types.find("AirDropActivityAttributes.ContentState"), ["totalUnitCount": 100, "completedUnitCount": 40])
+        let now = try filled(types.find("AirDropActivityAttributes.ContentState"), ["totalUnitCount": 1000, "completedUnitCount": Int(progress.completedUnitCount)])
         let activity = try activity(of: filled(types.find("AirDropActivityAttributes"), ["transferIdentifier": "tour"]), now)
         (start, end) = try provider.pill(activity)
         card = try provider.card(activity)

@@ -18,7 +18,7 @@ struct ApplePillTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "Glance-apple-pill-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     /// Which moment it's asked to show.
-    private struct Order: Decodable { var title: String, start: Double, stopped: Double?, levels: String?, shows: Bool }
+    private struct Order: Decodable { var title: String, start: Double, stopped: Double?, picture: String?, levels: String?, shows: Bool }
 
     private func told() -> [Order] {
         let lines = (try? String(contentsOf: folder.appending(path: "told"), encoding: .utf8))?.split(separator: "\n") ?? []
@@ -51,7 +51,7 @@ struct ApplePillTests {
         #expect(pill.pill == .init(number: 7, size: CGSize(width: 64.5, height: 24)))
         try await settle("No card") { pill.buttons.count == 2 && told().count == 2 }
         #expect(pill.card == .init(number: 8, size: CGSize(width: 260, height: 60)))
-        #expect(told().map(\.shows) == [false, true] && told()[1].title == String(localized: "Timer"))
+        #expect(told().map(\.shows) == [false, true] && told().allSatisfy { $0.title.isEmpty && $0.picture == nil })
         #expect(abs(told()[1].start - start.timeIntervalSinceReferenceDate) < 0.001 && told()[1].stopped == nil)
         let first = NotchController.readsRightToLeft ? 62.0 : 16
         #expect(pill.buttons[0].place == CGRect(x: first, y: 11, width: 38, height: 38) && pill.buttons[0].name == String(localized: "Pause"))
@@ -91,6 +91,17 @@ struct ApplePillTests {
             pill.stop()
             try FileManager.default.removeItem(at: folder)
         }
+    }
+
+    @Test("AirDrop's is told who sends, as the rest is in its own words, and has a photo to show")
+    func sends() async throws {
+        guard #available(macOS 27.3, *) else { return }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pill = try pill(.airDrop, "echo 'pill 7 51.0 24.0'")
+        #expect(await pill.isThere())
+        let told = try #require(told().first), photo = try #require(told.picture)
+        #expect(told.title == ActivityTurns.airDrop.sender && NSImage(contentsOfFile: photo) != nil)
+        pill.stop()
     }
 
     @Test("One that macOS no longer has isn't waited for, and one that quits later is let go")
