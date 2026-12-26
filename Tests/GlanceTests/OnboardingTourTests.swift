@@ -657,6 +657,31 @@ struct OnboardingTourTests {
         #expect(backdrop.isHidden)
     }
 
+    @Test("A card takes its shadow along as it folds, so nothing of it is left where the card was, and has it whole again the next time")
+    func shadowFolds() async throws {
+        _ = NSApplication.shared
+        let place = TourCardPlace(), size = CGSize(width: 480, height: 280)
+        let card = HangingCard(place: place, closed: CGSize(width: 185, height: 32), pushed: 0, width: 300, window: size) { Color.clear.frame(width: 300, height: 100) }
+        let panel = TourPanel(frame: CGRect(origin: CGPoint(x: 200, y: 200), size: size), content: NSHostingView(rootView: card))
+        (panel.ignoresMouseEvents, panel.isReleasedWhenClosed) = (true, false)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        func find(in view: NSView) -> ShadowBlurView? { view as? ShadowBlurView ?? view.subviews.lazy.compactMap { find(in: $0) }.first }
+        /// How wide it is in the window, and whether it shows.
+        func shadow() -> (wide: CGFloat, shows: Bool) {
+            guard let content = panel.contentView, let layer = find(in: content)?.layer, let around = layer.sublayers?.first, let all = content.layer else { return (0, false) }
+            return (around.convert(around.bounds, to: all).width, !around.isHidden)
+        }
+        for _ in 0..<2 {
+            place.out = true
+            try await settle("Its shadow never came") { shadow().shows }
+            #expect(shadow().wide > 300)
+            place.out = false
+            try await settle("Its shadow stayed as wide as the card") { shadow().wide < 150 && !shadow().shows }
+        }
+    }
+
     @Test("One that isn't made up has the notch before the tour's, and none comes while it's open")
     func roundWaits() async throws {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)

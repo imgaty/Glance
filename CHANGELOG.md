@@ -1003,8 +1003,8 @@
   macOS's own player, and in the menu bar all the others look just as macOS's
   own do, even once a macOS update changes those.
 - Added an arrow to the welcome tour's cards that goes back a step.
-- Fixed the corners that showed, and the jumps, as the welcome and the tour's
-  cards flowed into the notch and out of it.
+- Fixed the corners and the outline that showed, and the jumps, as the welcome
+  and the tour's cards flowed into the notch and out of it.
 - Fixed the welcome tour sliding away with the desktop as you go to another: it
   stays where it is on the display, as the notch does.
 - Fixed the welcome freezing on its way into the notch as you go to another

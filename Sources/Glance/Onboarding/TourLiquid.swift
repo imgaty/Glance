@@ -252,6 +252,7 @@ struct TourFlight {
     let isThere: Bool
     /// The ball it folds into.
     let radius: CGFloat
+    static func radius(of card: CGRect) -> CGFloat { min(40, card.height / 2.6) }
     let trip: TourTrip
     /// When it touches, and how far down its middle is then.
     let touch: Double
@@ -273,7 +274,7 @@ struct TourFlight {
 
     init(card: CGRect, corner: CGFloat, notch: CGSize, center: CGFloat, isThere: Bool) {
         (self.card, self.corner, self.notch, self.center, self.isThere) = (card, corner, notch, center, isThere)
-        radius = min(40, card.height / 2.6)
+        radius = Self.radius(of: card)
         level = (isThere ? notch.height : 0) + radius * 0.86
         // It would go on a little further, so it has some of its speed left to spread with. From close by, it dips
         // first, as before a jump.

@@ -158,11 +158,17 @@ struct HangingCard<Content: View>: View {
         let still = place.out || reduceMotion ? TourShape(rect: card, corner: TourCard.corner) : .resting(closed, x: middle)
         let alone = TourPourShape(card: card, corner: TourCard.corner, notch: closed, center: middle, turn: reduceMotion ? 1 : turn, alone: true)
         let spreads = reduceMotion ? 0 : TourPour(card: card, corner: TourCard.corner, notch: closed, center: middle).spreads * TourFlight.pace
+        // Not measured yet, it has nothing to fold into.
+        let folds = !place.out && !reduceMotion && height > 0
         ZStack(alignment: .top) {
             // The open notch's own (the user, 2026-12-23: "a backdrop blur and shadow like on the notch itself"), round
-            // the card where it stays: following it all the way, its blur was worked out anew for every frame.
+            // the card where it stays: following it all the way, its blur was worked out anew for every frame. As the
+            // card folds, it folds too, under it, as the welcome's does: only fading, it left the card's outline there
+            // for a tenth of a second more (the user, 2026-12-26: "remove it").
             CastShadow(shape: TourShape(rect: card, corner: TourCard.corner), dark: isLit ? OpenShadow.opacity : 0, blurs: !accessibility.opaque, stands: true)
-                .animation(isLit ? .easeInOut(duration: 0.35).delay(spreads == 0 ? 0 : spreads + 0.2) : .easeIn(duration: 0.1), value: isLit)
+                .animation(isLit ? .easeInOut(duration: 0.35).delay(spreads == 0 ? 0 : spreads + 0.2) : .easeOut(duration: 0.12), value: isLit)
+                .scaleEffect(folds ? TourFlight.radius(of: card) * 2 / width : 1, anchor: UnitPoint(x: 0.5, y: card.midY / window.height))
+                .animation(folds ? .easeOut(duration: 0.12) : nil, value: folds)
             TourBlack(still: still, run: reduceMotion ? nil : place.run)
                 .opacity(place.out || !reduceMotion ? 1 : 0)
                 // Only as it fades: on its way it would go from one shape to the other out of sight, under the liquid.
