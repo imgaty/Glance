@@ -52,6 +52,8 @@ enum Pills {
     /// least.
     static let height = 24.0, margin = 3.0, widest = 112.0, least = 40.0
     static let card = (width: 260.0...408, height: 60.0, corner: 24.0, margin: 5.0)
+    /// How black macOS has a pill, by the same program's code: what's under the menu bar shows through.
+    static let black = 0.7
 
     /// The types of one of Apple's apps, whose own words and drawings its views then find.
     static func app(_ name: String, in folder: String = "/System/Library/CoreServices", kind: String = "app") throws -> [String: Any.Type] {
@@ -67,7 +69,7 @@ enum Pills {
             pill.end.map(placed)
         }
         .padding(.horizontal, margin)
-        .background(.black, in: .capsule)
+        .background(.black.opacity(black), in: .capsule)
     }
 
     /// Either end as it is in a pill: macOS has words stand where the menu bar's own do, with all that's beside them, and
