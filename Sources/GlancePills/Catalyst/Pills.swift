@@ -70,16 +70,16 @@ import os
                 "_state": pick(mac.find("ActivityManager.State"), "active"), "callCenter": center, "callConfirmationPresenter": presenter,
                 "_viewModels": one(models, UUID(), pick(notice.find("NotificationType"), "call", holding: model)),
             ])
-        // As round as the pill's end, 3 points in from it.
-        start = try view(mac.find("ActivityCompactLeadingView"), ["manager": manager, "avatarSize": Pills.height - 2 * Pills.margin])
+        // As high as there's room for.
+        let room = try Pills.room("compactLeading")
+        start = try view(mac.find("ActivityCompactLeadingView"), ["manager": manager, "avatarSize": room.most.height - room.margins.top - room.margins.bottom])
         end = try view(mac.find("ActivityCompactTrailingView"), ["manager": manager])
         // It's one of three places its card can be in.
-        let place = try filled(notice.find("ContextValue"), ["context": pick(notice.find("ContextValue.Context"), "menuBar")]), kept = room(for: type(of: place))
-        put(place, at: kept)
+        let place = try filled(notice.find("ContextValue"), ["context": pick(notice.find("ContextValue.Context"), "menuBar")]), there = kept(place)
         let set = try function("$s7SwiftUI17EnvironmentValuesV020FaceTimeNotificationB0E12contextValueAD07ContextI0Vvs")
         card = AnyView(
             try view(mac.find("ActivityExpandedView"), ["manager": manager, "_contextValue": surroundings(place)])
-                .transformEnvironment(\.self) { around in withUnsafeMutablePointer(to: &around) { swift_set(set, kept, $0) } })
+                .transformEnvironment(\.self) { around in withUnsafeMutablePointer(to: &around) { swift_set(set, there, $0) } })
     }
 
     private func call(from caller: CNContact, named name: String, since start: Date) throws -> AnyObject {

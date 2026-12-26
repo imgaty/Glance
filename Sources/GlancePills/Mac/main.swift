@@ -11,5 +11,11 @@ import AppKit
 // `Song`).
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
-follow { kind, _ in if kind == "song" { Song() } else { try Stage(Pills.make(kind)) } }
+follow { kind, _ in
+    switch kind {
+    case "song": Song()
+    case "menuBar": try MenuBarPill()
+    default: try Stage(Pills.make(kind))
+    }
+}
 app.run()

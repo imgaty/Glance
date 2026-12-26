@@ -15,6 +15,9 @@ final class PillsHelper {
     /// For Apple's code that's the iPad's too, which can't be in one program with the Mac's.
     nonisolated static let catalyst = Bundle.main.bundleURL.appending(path: "Contents/Helpers/GlancePillsCatalyst")
 
+    /// One of its own for its files.
+    static func folder() -> URL { FileManager.default.temporaryDirectory.appending(path: "Glance-pill-\(UUID().uuidString)", directoryHint: .isDirectory) }
+
     /// Every line it says, as it says it.
     var heard: (String) -> Void = { _ in }
     /// It's gone, and nobody stopped it.
@@ -25,10 +28,11 @@ final class PillsHelper {
     private var half = ""
     private var waiting: [UUID: (word: String, answer: CheckedContinuation<Bool, Never>)] = [:]
 
-    /// Nil if there's no running it. `folder` is for its files, and it takes that away once it's done.
-    init?(_ kind: String, folder: URL, program: URL = PillsHelper.program) {
+    /// Nil if there's no running it. `folder` is for its files, and it takes that away once it's done. `rooms` is how much
+    /// room the menu bar has for what it draws, for those that draw something there (see `ApplePills`).
+    init?(_ kind: String, folder: URL, program: URL = PillsHelper.program, rooms: String? = nil) {
         guard FileManager.default.isExecutableFile(atPath: program.path) else { return nil }
-        (helper.executableURL, helper.arguments) = (program, [kind, folder.path])
+        (helper.executableURL, helper.arguments) = (program, [kind, folder.path] + [rooms].compactMap { $0 })
         (helper.standardInput, helper.standardOutput, helper.standardError) = (orders, answers, FileHandle.nullDevice)
         answers.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let said = String(decoding: handle.availableData, as: UTF8.self)

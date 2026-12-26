@@ -25,20 +25,29 @@ struct MacActivitiesTests {
     @Test(
         "This macOS still has every Live Activity of the tour's, and the card each opens to", .enabled(if: isBuilt, "Glance isn't built"),
         .timeLimit(.minutes(1)))
-    func all() async throws {
+    func everyone() async throws {
         guard #available(macOS 27.3, *) else { return }
-        // Side by side, on a Mac that may be busy with the other tests.
-        let pills = ApplePill.Kind.allCases.compactMap { ApplePill($0, helpers: Self.helpers) }
+        let all = ApplePills(helpers: Self.helpers)
+        var pills: [ApplePill] = []
         defer { pills.forEach { $0.stop() } }
-        pills.forEach { $0.show(since: .now) }
-        // A pill with nothing in it doesn't come, and every card has something to press.
-        func isThere(_ pill: ApplePill) -> Bool { pill.pill != nil && pill.card != nil && !pill.buttons.isEmpty }
-        _ = await eventually(timeout: .seconds(20)) { pills.allSatisfy(isThere) }
+        for kind in ApplePill.Kind.allCases { if let pill = await all.next(kind, nil, since: .now) { pills.append(pill) } }
+        all.forget()
+        // Side by side, on a Mac that may be busy with the other tests. A pill with nothing in it doesn't come, and every card has
+        // something to press.
+        _ = await eventually(timeout: .seconds(20)) { pills.allSatisfy { $0.pill != nil && !$0.buttons.isEmpty } }
+        // By its own code it opens as it's pressed, and closes at a click elsewhere.
+        var place = ApplePill.Place.coming
+        place.isSeen = false
+        pills.forEach { $0.click(.pill, at: place) }
+        _ = await eventually(timeout: .seconds(10)) { pills.allSatisfy(\.isOpen) }
+        let opened = Set(pills.filter(\.isOpen).map(\.kind))
+        pills.forEach { $0.click(.elsewhere) }
+        _ = await eventually(timeout: .seconds(10)) { !pills.contains(where: \.isOpen) }
         let gone = Set(TourRound.activities + [.charging, .screenRecording]).filter { activity in
             // macOS's own pill: told of a song here, it would show it.
             if activity == .announcement { return NSWorkspace.shared.urlForApplication(withBundleIdentifier: MenuBarLiveActivities.nowPlayingPill) == nil }
             guard let kind = ApplePill.Kind(activity) else { return MacBanner(activity) == nil }
-            return !pills.contains { $0.kind == kind && isThere($0) }
+            return !pills.contains { $0.kind == kind && $0.pill != nil && !$0.buttons.isEmpty && opened.contains(kind) && !$0.isOpen }
         }
         #expect(gone.isEmpty, "\(ProcessInfo.processInfo.operatingSystemVersionString) no longer has: \(gone.map { "\($0)" }.sorted().joined(separator: ", "))")
     }

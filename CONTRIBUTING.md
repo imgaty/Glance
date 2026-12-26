@@ -123,20 +123,24 @@ name to `SystemBannerUI.tbd` and to `MacBanners.names`, or Glance won't link.
 macOS lets only Apple's own programs have it show a view of theirs in a pill.
 What any other app puts in a Live Activity, macOS keeps as pictures, which can't
 hold Apple's views or move as they do. A menu bar item can hold anything, so the
-tour has one for each pill (`TourItem`). macOS places it, brings it in, opens it
-and takes it away as it does any other. It also asks for a copy of it for the
-menu bar of each other display. That's private, and without it those copies
-stand still.
+tour has one for each pill (`TourItem`). macOS places it, brings it in, says
+when it's pressed and takes it away as it does any other. It also asks for a
+copy of it for the menu bar of each other display. That's private, and without
+it those copies stand still.
 
 ### Why GlancePills runs code from Apple's own apps
 
 What's in macOS's own pills, and on the cards they open to, is drawn by Clock,
-AirDrop and the other apps they come from. So that the tour's look and move as
-macOS's do, after every update of macOS too, a helper calls the functions macOS
-calls for them, with a Live Activity that's made up. It makes a copy of each
-app's program that can be loaded as a library, from the Mac it's on and again
-with every new macOS, and nothing of Apple's comes with Glance. It finds the
-functions, and what they're given, by the names they have there.
+AirDrop and the other apps they come from. All that's round it is
+MenuBarAgent's, the program that runs the menu bar: a pill's black and its
+arrow, its card's window and glass, and how they open and close. So that the
+tour's look and move as macOS's do, after every update of macOS too, helpers
+call the functions macOS calls for both, with a Live Activity that's made up.
+They make a copy of each program that can be loaded as a library, from the Mac
+they're on and again with every new macOS, and nothing of Apple's comes with
+Glance. They find the functions, and what they're given, by the names they have
+there. A few of MenuBarAgent's have no name, and are found by which functions
+call them, never by their address, as that changes with every update.
 
 There are two programs of it, as a call's pill and Voice Memos' come from iPad
 code, which macOS runs through Mac Catalyst, and one program can't load that and
@@ -147,15 +151,16 @@ translation it isn't allowed. The second one shuts itself off from all three
 before anything else, so no question comes up and it stands still while it
 waits.
 
-Each pill and card runs in the helper, in a layer Glance shows as it runs. What
-Glance sets itself is only what MenuBarAgent, macOS's own menu bar, sets round
-the real ones: how high a pill is and the room in it, the arrow while it's open,
-and its card's corners and glass. Those can't be asked for, so a new design of
-macOS's may need them read again. The buttons on a card are only seen: Glance
-has its own over them, as pressing Apple's could reach what's really going on,
-such as your own stopwatch.
+Each pill has two helpers running, one for its app and one for the menu bar. The
+app's draws in layers, the menu bar's puts those in the pill and on its card,
+and Glance's menu bar item shows the pill as it runs there. The card is a window
+of the menu bar helper's own. Glance only says where the pill is and what was
+pressed, and sets no size, color or motion. The real menu bar goes on as it is:
+what MenuBarAgent takes it over with is never called. The buttons on a card are
+only seen: there are some of Glance's own over them, as pressing Apple's could
+reach what's really going on, such as your own stopwatch.
 
-If a macOS update renames something, that pill doesn't show, and
+If a macOS update changes what the helpers go by, that pill doesn't show, and
 `MacActivitiesTests` names it. `build.sh` builds both programs by itself, for
 arm64e, as Apple's are, which the package manager can't.
 

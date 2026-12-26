@@ -19,6 +19,7 @@ final class TourMenuBar {
     private static let log = Logger(subsystem: "dev.vibe.Glance", category: "tour")
     private var song: NowPlaying?
     private var shown: PreviewActivity?
+    private let pills = ApplePills()
     private var pill: ApplePill?
     private var item: TourItem?
     /// What plays, as macOS has been told.
@@ -36,7 +37,7 @@ final class TourMenuBar {
     /// Before the first.
     func prepare(_ song: NowPlaying) {
         self.song = song
-        ApplePill.prepare(song)
+        pills.prepare(song)
     }
 
     /// Nil takes it away. `start` is when a call, a timer or a recording began.
@@ -65,7 +66,7 @@ final class TourMenuBar {
     func end() {
         show(nil)
         watchesIcons = false
-        ApplePill.forget()
+        pills.forget()
     }
 
     /// It's open, or the pointer is on it, or by it in the menu bar.
@@ -91,12 +92,13 @@ final class TourMenuBar {
     }
 
     private func show(_ kind: ApplePill.Kind, since start: Date) {
-        pill = ApplePill.next(kind, song)
-        pill?.leaves = { [weak self] in self?.takePillAway() }
-        pill?.show(since: start)
-        following = Task { [weak self, pill] in
+        following = Task { [weak self, pills, song] in
+            let pill = await pills.next(kind, song, since: start)
+            guard !Task.isCancelled, let self else { return pill?.stop() ?? () }
+            self.pill = pill
+            pill?.leaves = { [weak self] in self?.takePillAway() }
             let isThere = await pill?.isThere() == true
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled else { return }
             guard isThere, let pill else {
                 Self.log.error("This macOS has no \(kind.rawValue, privacy: .public) of its own")
                 return takePillAway()
@@ -112,10 +114,10 @@ final class TourMenuBar {
             told.leave(after: .seconds(0.6))
         }
         item?.remove()
-        pill?.stop(after: .seconds(0.6))
+        pill?.stop(after: .seconds(1))
         (told, item, pill) = (nil, nil, nil)
         // The pointer may well come back to it.
-        if let song { ApplePill.prepare(song) }
+        if let song { pills.prepare(song) }
     }
 
     /// In the part of the menu bar that has them.

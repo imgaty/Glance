@@ -20,12 +20,14 @@ const struct mach_header_64 *library_named(const char *end) {
     return NULL;
 }
 
-const int32_t *swift_types(const struct mach_header_64 *library, size_t *count) {
+static const int32_t *list(const struct mach_header_64 *library, const char *section, size_t *count) {
     unsigned long size = 0;
-    const int32_t *types = (const int32_t *)getsectiondata(library, "__TEXT", "__swift5_types", &size);
+    const int32_t *list = (const int32_t *)getsectiondata(library, "__TEXT", section, &size);
     *count = size / sizeof(int32_t);
-    return types;
+    return list;
 }
+const int32_t *swift_types(const struct mach_header_64 *library, size_t *count) { return list(library, "__swift5_types", count); }
+const int32_t *swift_protocols(const struct mach_header_64 *library, size_t *count) { return list(library, "__swift5_protos", count); }
 
 typedef struct { const void *type; size_t state; } Response;
 typedef Response (*Accessor)(size_t);
@@ -53,6 +55,18 @@ void *swift_given(const void *function, const void *type) { return ((Given)funct
 typedef void (*Set)(const void *, SELF void *) SWIFT;
 void swift_set(const void *function, const void *to, void *value) { ((Set)function)(to, value); }
 
+extern const void *swift_conformsToProtocol(const void *type, const void *protocol);
+const void *swift_does(const void *type, const void *protocol) { return swift_conformsToProtocol(type, protocol); }
+
+typedef void *(*Called)(const void *, const void *, const void *, const void *, SELF const void *) SWIFT;
+typedef void (*Giving)(__attribute__((swift_indirect_result)) void *, const void *, const void *, const void *, const void *, SELF const void *) SWIFT;
+#define SIGNED(function, kind) ((kind)ptrauth_sign_unauthenticated(ptrauth_strip(function, ptrauth_key_asia), ptrauth_key_function_pointer, ptrauth_function_pointer_type_discriminator(kind)))
+void *swift_call(const void *function, const void *of, void *result, const void *one, const void *two, const void *three, const void *four) {
+    if (!result) return SIGNED(function, Called)(one, two, three, four, of);
+    SIGNED(function, Giving)(result, one, two, three, four, of);
+    return NULL;
+}
+
 typedef void *(*NewModel)(void *, const void *, const void *, const void *, const void *, void *, const void *, const void *, void *, SELF const void *) SWIFT;
 void *new_call_model(const void *function, const void *type, void *call, const void *as_call, const void *center, const void *reminder, const void *presenter, void *facade, const void *const is_locked[2], void *features) {
     return ((NewModel)function)(call, as_call, center, reminder, presenter, facade, is_locked[0], is_locked[1], features, type);
@@ -63,8 +77,7 @@ typedef void (*Injector)(void *, uint32_t, const void *);
 void set_case(void *value, uint32_t tag, const void *type) {
     // The last of what an enum's type can do with a value, after its eleven words for any type's and two more of an enum's.
     const char *witnesses = ptrauth_strip(((const void *const *)type)[-1], ptrauth_key_asda);
-    const void *function = ptrauth_strip(*(const void *const *)(witnesses + 13 * sizeof(void *)), ptrauth_key_asia);
-    ((Injector)ptrauth_sign_unauthenticated(function, ptrauth_key_function_pointer, ptrauth_function_pointer_type_discriminator(Injector)))(value, tag, type);
+    SIGNED(*(const void *const *)(witnesses + 13 * sizeof(void *)), Injector)(value, tag, type);
 }
 
 extern int sandbox_init(const char *profile, uint64_t flags, char **error);

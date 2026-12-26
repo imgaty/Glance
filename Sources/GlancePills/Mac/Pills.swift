@@ -150,7 +150,7 @@ import WidgetKit
             kind,
             [
                 "transferIdentifier": "tour", "_progress": progress, "_lockState": lock, "systemApertureIsEnabled": true, "_transferAccepted": true, "_numTotalItems": 1,
-                "_transferState": pick(published("_transferState", of: kind), "created"), "_jindoLayoutMaxWidth": CGFloat(Pills.card.width.upperBound),
+                "_transferState": pick(published("_transferState", of: kind), "created"), "_jindoLayoutMaxWidth": Pills.room("banner").most.width,
             ])
         let all = try object(
             types.find("AirDropTransferSessionsController"),

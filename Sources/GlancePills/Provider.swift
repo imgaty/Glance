@@ -37,13 +37,7 @@ import SwiftUI
     }
 
     private func half(_ name: String, _ activity: AnyObject?, _ told: [String: [String: Any]], _ round: (AnyView) -> AnyView) throws -> AnyView {
-        let height = Pills.height - 2 * Pills.margin
-        let sizes = try filled(
-            Self.registry.find("IntegratedMetrics_V1"),
-            [
-                "cornerRadius": height / 2, "minimumSize": CGSize(width: 0, height: height), "maximumSize": CGSize(width: Pills.widest, height: height),
-                "resizeAnimation": Spring(),
-            ])
+        let sizes = try filled(Self.registry.find("IntegratedMetrics_V1"), Pills.room(name).metrics)
         let group = try Found("IntegratedViewGroup_V1<", in: ask("integratedViewGroup", with: "ElementRegistryIntegratedContext_V1", activity, ["_integratedMetrics": sizes]))
         guard let group, let view = Mirror(reflecting: group.view).descendant(name) as? any View else { throw Missing(name: "\(type).\(name)") }
         for (name, fields) in told {
@@ -59,12 +53,7 @@ import SwiftUI
     }
 
     private func whole(_ activity: AnyObject?, _ name: String?, _ round: (AnyView) -> AnyView) throws -> AnyView {
-        let sizes = try filled(
-            Self.registry.find("BannerMetrics_V1"),
-            [
-                "cornerRadius": Pills.card.corner, "layoutMargins": EdgeInsets(all: Pills.card.margin), "minimumSize": CGSize(width: Pills.card.width.lowerBound, height: Pills.card.height),
-                "maximumSize": CGSize(width: Pills.card.width.upperBound, height: 160), "resizeAnimation": Spring(),
-            ])
+        let sizes = try filled(Self.registry.find("BannerMetrics_V1"), Pills.room("banner").metrics)
         let card = try ask("bannerView", with: "ElementRegistryBannerContext_V1", activity, ["_bannerMetrics": sizes])
         guard let name else { return round(card) }
         guard let inside = Found(name, in: card), let view = inside.view as? any View else { throw Missing(name: "\(type).\(name)") }

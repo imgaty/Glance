@@ -7,15 +7,17 @@
 
 import SwiftUI
 
-// GlancePills <kind> <folder>: runs one of macOS's own menu bar pills and the card that opens from it, by Apple's own code,
-// live, for the welcome tour. No program but Apple's own may have macOS show theirs, and what an ordinary app's Live
-// Activity shows macOS keeps as a picture, so Glance has a menu bar item of its own show what goes on here, as it goes on:
-// it's told the number of the layer it's drawn in (the user, 2026-12-25: "call what apple does so this ... is survivable
-// regardless of future updates to the design or animations"). What it shows comes from Glance as a line of JSON at a time
-// (see `Order`); with the last of them it's over. There are two of it, as Apple's code for the Mac and its code from the
-// iPad can't be in one program: what's in `Mac`, and what's in `Catalyst`.
+// GlancePills <kind> <folder> [<rooms>]: runs one of macOS's own menu bar pills and the card that opens from it, by Apple's
+// own code, live, for the welcome tour. No program but Apple's own may have macOS show theirs, and what an ordinary app's
+// Live Activity shows macOS keeps as a picture, so Glance has a menu bar item of its own show what goes on here, as it goes
+// on: it's told the number of the layer it's drawn in (the user, 2026-12-25: "call what apple does so this ... is survivable
+// regardless of future updates to the design or animations"). As on a real one, an app draws what's in both, in the `rooms`
+// it's told of, and the menu bar's code does all the rest: that's the kind "menuBar" (see `MenuBarPill`), which says how much
+// room there is. What to show comes from Glance as a line of JSON at a time; with the last of them it's over. There are two of
+// it, as Apple's code for the Mac and its code from the iPad can't be in one program: what's in `Mac`, and what's in
+// `Catalyst`.
 
-/// Which moment to show, and what of, as Glance asks for it (`ApplePills`).
+/// Which moment to show, and what of, as Glance asks for it (`ApplePill`).
 struct Order: Decodable {
     var title = "", artist: String?, album: String?, length = 0.0
     /// When its clock began and since when it's stopped, in seconds of `Date`'s own.
@@ -26,13 +28,16 @@ struct Order: Decodable {
     /// It's to be seen, and its card there to be opened, not only be ready.
     var shows: Bool?
 
+    init() {}
+    init(_ line: Data) throws { self = try JSONDecoder().decode(Self.self, from: line) }
+
     /// How long it's gone on for.
     var gone: Double { max((stopped ?? Date.now.timeIntervalSinceReferenceDate) - start, 0) }
 }
 
 /// What shows what Glance asks for.
 @MainActor protocol Show: AnyObject {
-    func take(_ order: Order) throws
+    func take(_ line: Data) throws
     /// Glance has nothing more to ask. How many seconds it still goes on for.
     func end() -> UInt32
 }
@@ -46,14 +51,41 @@ struct Order: Decodable {
     func take(_ order: Order) throws
 }
 
+/// How much room the menu bar has for one part of what an app draws in it, as macOS's own code for it says (see
+/// `MenuBarPill`): how large it is at least and at most, how round, how far in from its sides what's in it begins, how far
+/// down words stand, and how it grows.
+struct Room: Codable {
+    struct Margins: Codable { var top, leading, bottom, trailing: CGFloat }
+    struct Growth: Codable { var response, dampingRatio: Double }
+    var least: CGSize, most: CGSize, corner: CGFloat, margins: Margins, baseline: CGFloat?, growth: Growth?
+
+    /// As macOS tells an app of it.
+    var metrics: [String: Any] {
+        [
+            "cornerRadius": corner, "layoutMargins": EdgeInsets(top: margins.top, leading: margins.leading, bottom: margins.bottom, trailing: margins.trailing), "minimumSize": least,
+            "maximumSize": most, "resizeAnimation": growth.map { Spring(response: $0.response, dampingRatio: $0.dampingRatio) } ?? Spring(),
+        ]
+    }
+
+    /// The view as macOS has one in there: no larger and no smaller, in the middle but for words, and with corners that go by
+    /// the room's.
+    @MainActor func around(_ view: AnyView) throws -> AnyView {
+        let sizes = try filled(Provider.registry.find("HostedSizingContext"), ["minimumSize": least, "maximumSize": most])
+        let layout = try filled(Provider.registry.find("HostedFrameLayout"), ["context": sizes, "firstTextBaselineFromTop": baseline as Any])
+        guard let layout = layout as? any Layout else { throw Missing(name: "HostedFrameLayout") }
+        func placed(by layout: some Layout) -> AnyView { AnyView(AnyLayout(layout) { view }.containerShape(.rect(cornerRadius: corner))) }
+        return placed(by: layout)
+    }
+}
+
 enum Pills {
-    /// The room macOS gives a pill and its card, which only the menu bar's own program knows (`MenuBarAgentSettings` on
-    /// macOS 27.4): how high a pill is, what's round and between its ends, and how wide either is at most and both are at
-    /// least.
-    static let height = 24.0, margin = 3.0, widest = 112.0, least = 40.0
-    static let card = (width: 260.0...408, height: 60.0, corner: 24.0, margin: 5.0)
-    /// How black macOS has a pill, by the same program's code: what's under the menu bar shows through.
-    static let black = 0.7
+    /// By macOS's own names for them: "compactLeading" and "compactTrailing" are the ends of a pill, and "banner" is its card.
+    nonisolated(unsafe) fileprivate(set) static var rooms: [String: Room] = [:]
+
+    static func room(_ name: String) throws -> Room {
+        guard let room = rooms[name] else { throw Missing(name: "room.\(name)") }
+        return room
+    }
 
     /// The types of one of Apple's apps, whose own words and drawings its views then find.
     static func app(_ name: String, in folder: String = "/System/Library/CoreServices", kind: String = "app") throws -> [String: Any.Type] {
@@ -61,62 +93,13 @@ enum Pills {
         Home.be(app)
         return types(in: try Library.load("\(app)/Contents/MacOS/\(name)"))
     }
-
-    /// All of it, on macOS's black.
-    @MainActor static func whole(_ pill: any Pill) -> some View {
-        Ends {
-            placed(pill.start)
-            pill.end.map(placed)
-        }
-        .padding(.horizontal, margin)
-        .background(.black.opacity(black), in: .capsule)
-    }
-
-    /// Either end as it is in a pill: macOS has words stand where the menu bar's own do, with all that's beside them, and
-    /// anything else in the middle.
-    private static func placed(_ end: AnyView) -> AnyView {
-        func placed(by layout: some Layout) -> AnyView { AnyView(AnyLayout(layout) { end }) }
-        return layout.map { placed(by: $0) } ?? AnyView(end.frame(height: height))
-    }
-
-    /// macOS's own, for words that stand 16.5 from the top.
-    private static let layout: (any Layout)? = {
-        let least = CGSize(width: 0, height: height), most = CGSize(width: CGFloat.infinity, height: height)
-        return MainActor.assumeIsolated {
-            guard let sizes = try? filled(Provider.registry.find("HostedSizingContext"), ["minimumSize": least, "maximumSize": most]) else { return nil }
-            return try? filled(Provider.registry.find("HostedFrameLayout"), ["context": sizes, "firstTextBaselineFromTop": Optional(CGFloat(16.5)) as Any]) as? any Layout
-        }
-    }()
 }
 
-/// Side by side in the middle, an end with nothing in it taking no room, nor any beside it. With nothing in either there's
-/// no pill.
-private struct Ends: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = sizes(subviews)
-        return CGSize(width: sizes.width > 0 ? max(sizes.width, Pills.least) : 0, height: Pills.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let sizes = sizes(subviews)
-        var x = bounds.midX - sizes.width / 2
-        for (view, size) in zip(subviews, sizes.ends) {
-            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
-            if size.width > 0 { x += size.width + Pills.margin }
-        }
-    }
-
-    private func sizes(_ subviews: Subviews) -> (ends: [CGSize], width: CGFloat) {
-        let ends = subviews.map { $0.sizeThatFits(.unspecified) }, there = ends.map(\.width).filter { $0 > 0 }
-        return (ends, there.reduce(0, +) + Pills.margin * Double(max(there.count - 1, 0)))
-    }
-}
-
-/// A pill and its card, each going on in a layer of its own once it's to be seen. It says the layer's number and size, and
-/// where the card's buttons are, and again when they change.
+/// Both ends of a pill and its card, each going on in a layer of its own once it's to be seen. It says each layer's number and
+/// size, where the card's buttons are, and what its glass is to be tinted with, and again when they change.
 @MainActor final class Stage: Show {
     private let pill: any Pill
-    private var layers: [String: Live] = [:], buttons: [CGRect] = []
+    private var layers: [String: Live] = [:], buttons: [CGRect] = [], tint = ""
 
     init(_ pill: any Pill) {
         self.pill = pill
@@ -125,49 +108,67 @@ private struct Ends: Layout {
 
     /// From left to right, each as x, y, width and height.
     private func find() {
-        let now = (layers["card"]?.buttons ?? []).sorted { $0.minX < $1.minX }
+        let now = (layers["banner"]?.buttons ?? []).sorted { $0.minX < $1.minX }
         guard now != buttons else { return }
         buttons = now
         print("buttons \(now.map { [$0.minX, $0.minY, $0.width, $0.height].map(Double.init) })")
     }
 
-    func take(_ order: Order) throws {
-        try pill.take(order)
-        show(Pills.whole(pill), as: "pill", order)
-        if let card = pill.card { show(card.frame(minWidth: Pills.card.width.lowerBound, minHeight: Pills.card.height), as: "card", order) }
+    /// The card, whose app may have asked macOS for a tint, as an app does.
+    private func card() throws -> AnyView? {
+        guard let card = pill.card else { return nil }
+        let name = "BannerViewBackgroundTintPreferenceKey"
+        guard let key = try Provider.registry.find(name) as? any PreferenceKey.Type else { throw Missing(name: name) }
+        func heard<Key: PreferenceKey>(_: Key.Type) -> AnyView {
+            AnyView(card.backgroundPreferenceValue(Key.self) { [weak self] asked in Color.clear.onChange(of: asked as? Color.Resolved, initial: true) { self?.say($1) } })
+        }
+        return heard(key)
     }
 
-    private func show(_ view: some View, as name: String, _ order: Order) {
-        guard order.shows == true else {
+    private func say(_ tint: Color.Resolved?) {
+        let said = tint.map { "tint \($0.red) \($0.green) \($0.blue) \($0.opacity)" } ?? ""
+        guard said != self.tint else { return }
+        self.tint = said
+        print(said)
+    }
+
+    func take(_ line: Data) throws {
+        let order = try Order(line)
+        try pill.take(order)
+        for (name, view) in try [("compactLeading", pill.start), ("compactTrailing", pill.end), ("banner", card())] {
+            guard let view = try view.map(Pills.room(name).around) else { continue }
             // Laid out once, it has all it takes.
-            Live.ready(view)
-            return
+            guard order.shows == true else {
+                Live.ready(view)
+                continue
+            }
+            let layer = layers[name] ?? Live { print("\(name) \($0) \($1.width) \($1.height)") }
+            layers[name] = layer
+            layer.show(view)
         }
-        // Nothing but its margins is no pill.
-        let layer = layers[name] ?? Live { if $1.width > Pills.least { print("\(name) \($0) \($1.width) \($1.height)") } }
-        layers[name] = layer
-        layer.show(view)
     }
 
     func end() -> UInt32 { 0 }
 }
 
+/// For what isn't as it's taken to be in this macOS: it says what, and nothing of it is shown.
+func give(up error: any Error) -> Never {
+    print("can't: \(error)")
+    exit(1)
+}
+
 /// Has what `make` gives show what Glance asks for, as long as Glance is there.
 func follow(_ make: @MainActor (_ kind: String, _ folder: URL) throws -> any Show) {
     let arguments = CommandLine.arguments
-    guard arguments.count == 3 else { exit(64) }
+    guard arguments.count > 2 else { exit(64) }
     setvbuf(stdout, nil, _IONBF, 0)
     let folder = URL(fileURLWithPath: arguments[2], isDirectory: true)
-    @Sendable func give(up error: any Error) -> Never {
-        print("can't: \(error)")
-        exit(1)
-    }
     do {
+        if arguments.count > 3 { Pills.rooms = try JSONDecoder().decode([String: Room].self, from: Data(arguments[3].utf8)) }
         let show = try MainActor.assumeIsolated { try make(arguments[1], folder) }
         Thread.detachNewThread {
             while let line = readLine() {
-                guard let order = try? JSONDecoder().decode(Order.self, from: Data(line.utf8)) else { continue }
-                DispatchQueue.main.async { do { try MainActor.assumeIsolated { try show.take(order) } } catch { give(up: error) } }
+                DispatchQueue.main.async { do { try MainActor.assumeIsolated { try show.take(Data(line.utf8)) } } catch { give(up: error) } }
             }
             // Glance has shut it, or is gone.
             sleep(DispatchQueue.main.sync { MainActor.assumeIsolated { show.end() } })

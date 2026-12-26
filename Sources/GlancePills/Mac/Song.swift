@@ -38,7 +38,8 @@ import MediaPlayer
         }
     }
 
-    func take(_ order: Order) {
+    func take(_ line: Data) throws {
+        let order = try Order(line)
         let isPlaying = order.stopped == nil
         // The same one as long as it's the same cover, or macOS fetches it again.
         if let file = order.picture, file != cover?.file, let picture = NSImage(contentsOfFile: file) {
