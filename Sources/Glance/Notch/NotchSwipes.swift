@@ -52,7 +52,7 @@ final class NotchSwipes: @unchecked Sendable {
     private var owner: ObjectIdentifier?
 
     /// The fingers the notch has on a trackpad, from three of them landing with the pointer on it until
-    /// they've all lifted.
+    /// they've all lifted. Two that scroll already go on to, as anywhere else, when a third touches.
     private struct Hand {
         let swipes: MacSwipes
         let owner: ObjectIdentifier
@@ -62,6 +62,8 @@ final class NotchSwipes: @unchecked Sendable {
 
     /// Each trackpad tells on a thread of its own: one hand at a time.
     private let hand = OSAllocatedUnfairLock<Hand?>(uncheckedState: nil)
+    /// Two fingers going together on each trackpad.
+    private let pairs = OSAllocatedUnfairLock<[ObjectIdentifier: FingerSwipe]>(uncheckedState: [:])
     /// The pointer is on a notch, so the trackpads are read.
     @MainActor private var reads = false
     /// The scroll under way is of three fingers the notch has, or glides on from them.
@@ -157,9 +159,12 @@ final class NotchSwipes: @unchecked Sendable {
     /// third finger lands, once and for all of it.
     func touched(_ fingers: [Trackpads.Finger], at time: Double, on pad: Trackpads.Pad) {
         let least = pad.swipes.least
+        let scrolls = pairs.withLockUnchecked { $0[ObjectIdentifier(pad.swipes), default: FingerSwipe(least: 2)].goesOn(with: fingers, at: time) }
         hand.withLockUnchecked { hand in
             // With the tap on, the notch's swipes come from there.
-            if hand == nil, lock.withLock({ thread == nil }), FingerSwipe.together(fingers).count >= least, let owner = CGEvent(source: nil).flatMap({ claimant(of: $0.location) }) {
+            if hand == nil, !scrolls, lock.withLock({ thread == nil }), FingerSwipe.together(fingers).count >= least,
+                let owner = CGEvent(source: nil).flatMap({ claimant(of: $0.location) })
+            {
                 hand = Hand(swipes: pad.swipes, owner: owner, swipe: FingerSwipe(least: least))
             }
             guard var now = hand, now.swipes === pad.swipes else { return }
@@ -169,7 +174,7 @@ final class NotchSwipes: @unchecked Sendable {
             }
             for motion in now.swipe.read(fingers, at: time) { tell(motion, to: now.owner) }
             hand = fingers.isEmpty ? nil : now
-            if fingers.isEmpty { Trackpads.shared.giveBack() }
+            if fingers.isEmpty { Trackpads.shared.giveBack(afterGlide: now.swipe.kind != .swipe) }
         }
         let isNotchs = hand.withLockUnchecked { $0 != nil }
         let change: Bool? = theirs.withLock { down in
@@ -182,12 +187,15 @@ final class NotchSwipes: @unchecked Sendable {
     }
 
     /// With its swipes held back, macOS has three fingers scroll what's under them. The notch goes by the
-    /// fingers themselves, so that scroll is none of its own, nor what it glides on for.
-    @MainActor func isTheirs(_ scroll: NSEvent) -> Bool {
-        if hand.withLockUnchecked({ $0 != nil }) {
-            scrollsAlong = true
-        } else if scroll.momentumPhase.isEmpty, scroll.phase == .began || scroll.phase == .mayBegin || scroll.phase.isEmpty {
-            scrollsAlong = false
+    /// fingers themselves, so that scroll is none of its own, nor what it glides on for, until it turns out
+    /// that two of them scroll beside one that rests. With `onceSure`, it's its own until they swipe.
+    @MainActor func isTheirs(_ scroll: NSEvent, onceSure: Bool = false) -> Bool {
+        guard scroll.momentumPhase.isEmpty else { return scrollsAlong }
+        switch hand.withLockUnchecked({ $0?.swipe.kind }) {
+        case .swipe: scrollsAlong = true
+        case .unknown: scrollsAlong = !onceSure
+        case .scroll: scrollsAlong = false
+        case nil: if scroll.phase == .began || scroll.phase == .mayBegin || scroll.phase.isEmpty { scrollsAlong = false }
         }
         return scrollsAlong
     }

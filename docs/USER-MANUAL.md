@@ -206,7 +206,7 @@ rests as, and stays in sight. Unlocked, it comes back as it was.
 | Click | Opens the notch, and the player and the tray then stay open until you click anywhere outside the notch, right up to its edge; or extends a device or a Focus showing; click and hold, if a hold time is set |
 | Swipe down with two fingers, or up with `Natural scrolling` off | Closes the notch, and ends what only says how something went, such as `No song found.`; on the closed notch, swipes its live activity away, but not a call or a recording (see [Live Activities](#live-activities)) |
 | Swipe left or right with two fingers | Changes songs; on the tray, scrolls it; on a live activity's own view, does nothing |
-| Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches |
+| Swipe left or right with three fingers, on the open notch | Goes one page along the notch's pages, stretching the notch and what's in it with your fingers and easing into place as you let go; past either end, only stretches, or scrolls a tray with more than fits |
 | Hold Shift and scroll sideways | Goes one page along the notch's pages; a mouse's wheel scrolls a tray with more than fits instead, and, scrolled on past the row's end, goes back a page |
 | Right-click | On an item in the tray, shows the item's menu; the notch itself has no menu |
 | Drag something near the notch and hold it there a moment | Opens the tray, to drop it there |

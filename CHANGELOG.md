@@ -956,6 +956,11 @@
   it after another app takes it.
 - Fixed the tray's row stopping dead as two fingers lifted off the trackpad,
   instead of gliding on and slowing to a stop.
+- Fixed the tray's row stopping under your fingers as one more touched the
+  trackpad, and not moving at all when you slid slowly or started a little up
+  or down. A slow swipe now closes the notch or changes songs too.
+- Changed three fingers going toward the tray's end, where there's no page to
+  go on to, to scroll its row as two do.
 - Fixed `Keep in Tray` showing as chosen as soon as something was dragged onto
   the notch, and staying so after the drag left it. `Keep in Tray` and
   `AirDrop` now light up only while the drag is over them.

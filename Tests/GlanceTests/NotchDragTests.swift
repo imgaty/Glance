@@ -53,11 +53,31 @@ struct NotchDragTests {
     private static let up = [CGPoint](repeating: CGPoint(x: 0, y: -8), count: 8)
     private static let across = [CGPoint](repeating: CGPoint(x: 6, y: 0), count: 6)
 
-    private func scroll(phase: Int64, dy: Int32) throws -> NSEvent {
-        let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: 0, wheel3: 0))
+    private func scroll(phase: Int64, glide: Int64 = 0, dx: Int32 = 0, dy: Int32) throws -> NSEvent {
+        let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0))
         event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
         event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+        event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: glide)
         return try #require(NSEvent(cgEvent: event))
+    }
+
+    /// The open tray, with that many items in its row.
+    private func tray(of count: Int = 14) async throws -> Notch {
+        let notch = try notch()
+        notch.drag(by: Self.down)
+        try await Task.sleep(for: .seconds(1))
+        notch.model.go(to: .tray, animated: false)
+        notch.model.trayItems = count
+        return notch
+    }
+
+    /// Two fingers over it, by so many points at a time across and down, and what it glides on for once they lift.
+    private func slide(_ notch: Notch, by steps: [(dx: Int32, dy: Int32)], glide: [Int32] = []) throws {
+        notch.panel.onScroll?(try scroll(phase: 1, dy: 0))
+        for step in steps { notch.panel.onScroll?(try scroll(phase: 2, dx: step.dx, dy: step.dy)) }
+        notch.panel.onScroll?(try scroll(phase: 4, dy: 0))
+        for (index, dx) in glide.enumerated() { notch.panel.onScroll?(try scroll(phase: 0, glide: index == 0 ? 1 : 2, dx: dx, dy: 0)) }
+        if !glide.isEmpty { notch.panel.onScroll?(try scroll(phase: 0, glide: 3, dy: 0)) }
     }
 
     @Test("Dragged down it opens under the button, and letting go leaves it open and at rest")
@@ -124,5 +144,54 @@ struct NotchDragTests {
         #expect(notch.model.state == .open && notch.model.stretch == 0)
         try swipe(10)
         #expect(notch.model.state != .open)
+    }
+
+    @Test("The tray's row and the notch follow two fingers from their first point, however slowly they go")
+    func slowly() async throws {
+        let notch = try await tray()
+        defer { notch.controller.tearDown() }
+        try slide(notch, by: Array(repeating: (-1, 0), count: 60))
+        #expect(notch.model.trayScroll == 60)
+        // And the notch, closing.
+        try slide(notch, by: Array(repeating: (0, 1), count: 60))
+        #expect(notch.model.state != .open)
+    }
+
+    @Test("Started a little up or down, a slide goes along the row all the same", arguments: [3, -3])
+    func crooked(start: Int32) async throws {
+        let notch = try await tray()
+        defer { notch.controller.tearDown() }
+        try slide(notch, by: [(-1, start), (-2, start)] + Array(repeating: (-10, 0), count: 12))
+        #expect(notch.model.trayScroll >= 120)
+        #expect(notch.model.state == .open)
+    }
+
+    @Test("A light flick glides, one with nothing to scroll to doesn't")
+    func flicks() async throws {
+        let notch = try await tray()
+        defer { notch.controller.tearDown() }
+        try slide(notch, by: [(-2, 0)], glide: [-20, -15, -10, -5])
+        #expect(notch.model.trayScroll == 52)
+        notch.model.trayItems = 2
+        notch.model.trayScroll = 0
+        try slide(notch, by: [(-8, 0), (-8, 0)], glide: [-20, -15, -10, -5])
+        #expect(notch.model.trayScroll == 0)
+    }
+
+    @Test("Three fingers take the row along toward its end, where there's no page, and turn back to the player")
+    func threeFingers() async throws {
+        let notch = try await tray()
+        defer { notch.controller.tearDown() }
+        let on: CGFloat = NotchController.scrollsNaturally != NotchController.readsRightToLeft ? 0.05 : -0.05
+        func swipe(_ way: CGFloat) { for _ in 0..<5 { notch.controller.swipe(.moved(way)) } }
+        notch.controller.swipe(.began)
+        swipe(on)
+        #expect(abs(notch.model.trayScroll - 0.25 * NotchController.swipeTravel) < 0.01 && notch.model.pageStretch == 0)
+        notch.controller.swipe(.ended(flick: true))
+        // Let go as it goes, it glides on.
+        #expect(notch.model.trayScroll > 0.25 * NotchController.swipeTravel && notch.model.page == .tray)
+        notch.controller.swipe(.began)
+        swipe(-on)
+        #expect(notch.model.page == .player)
     }
 }

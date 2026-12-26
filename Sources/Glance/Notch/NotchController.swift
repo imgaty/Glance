@@ -179,8 +179,9 @@ final class NotchController {
     private var shortcutWatch: AnyCancellable?
     /// Songs reported in the first moments are what was already playing, not new ones.
     private let createdAt = Date.now
-    /// A trackpad gesture's direction, settled by its first movement.
+    /// Which way a swipe goes: a drag's or a finger's on the display by its first movement, two fingers' on the trackpad by `slide`.
     private var scrollAxis: Axis?
+    private var slide = SwipeAxis()
     /// The scroll going on began over the lyrics, so it goes through them, momentum and all.
     private var scrollingLyrics = false
     private var swipe: CGFloat = 0
@@ -1841,10 +1842,15 @@ final class NotchController {
         // Sideways the way the page reads, as with a scroll; down is positive.
         let across = Self.readsRightToLeft ? from.x - p.x : p.x - from.x
         let down = from.y - p.y
+        timeRow(by: across)
+        swipeMoved(down: down, right: across, scroll: CGPoint(x: across, y: down), turnsPages: false)
+    }
+
+    /// How fast what may take the tray's row along goes.
+    private func timeRow(by across: CGFloat) {
         let passed = max(Date.now.timeIntervalSince(dragTold), 1 / 240)
         dragTold = .now
         if passed < 0.1 { dragSpeed += (across / passed - dragSpeed) * 0.5 }
-        swipeMoved(down: down, right: across, scroll: CGPoint(x: across, y: down), turnsPages: false)
     }
 
     /// How far the button goes before it's dragging, as AppKit's own drags start.
@@ -1854,10 +1860,7 @@ final class NotchController {
     private func endDrag() -> Bool {
         defer { (dragFrom, dragging, pressBeganClosed) = (nil, false, dragging ? false : pressBeganClosed) }
         guard dragging else { return false }
-        if model.state == .open, model.page == .tray, scrollAxis == .horizontal, trayReach > 0 {
-            // Held still before it's let go, the row stays where it is.
-            glideTray(at: Date.now.timeIntervalSince(dragTold) < 0.08 ? dragSpeed : 0)
-        }
+        if overRow, scrollAxis == .horizontal { letRowGo() }
         swipeEnded()
         return true
     }
@@ -1967,6 +1970,11 @@ final class NotchController {
         default:
             break
         }
+    }
+
+    /// Held still before it's let go, the row stays where it is.
+    private func letRowGo() {
+        glideTray(at: Date.now.timeIntervalSince(dragTold) < 0.08 ? dragSpeed : 0)
     }
 
     /// The tray's row let go of by a finger: it glides on as far as the finger's speed carries it,
@@ -2951,7 +2959,7 @@ final class NotchController {
     // MARK: Scroll: pull down to open, push up to dismiss, swipe sideways to skip
 
     private func scrolled(_ event: NSEvent) {
-        guard !model.activityControlsHidden, !locked, !NotchSwipes.shared.isTheirs(event) else {
+        guard !model.activityControlsHidden, !locked, !NotchSwipes.shared.isTheirs(event, onceSure: overRow) else {
             if event.phase == .ended || event.phase == .cancelled { swipeEnded() }
             return
         }
@@ -2998,7 +3006,7 @@ final class NotchController {
         let switches = turnsPages(event.modifierFlags.contains(.shift))
         // A mouse's wheel on a tray with more than fits scrolls its row, as a wheel scrolls any row on
         // a Mac: down or with Shift, toward its end; up, back. A notch at a time, gliding there.
-        if onTray, event.phase.isEmpty, trayReach > 0 {
+        if overRow, event.phase.isEmpty {
             let along = sideways != 0 ? sideways : event.scrollingDeltaY
             return wheelTray(by: along * (event.hasPreciseScrollingDeltas ? 1 : 24), switches: switches)
         }
@@ -3019,13 +3027,14 @@ final class NotchController {
         }
 
         switch event.phase {
-        case .began, .mayBegin:
-            swipeBegan()
-        case .changed:
+        case .began, .mayBegin, .changed:
+            if event.phase != .changed { swipeBegan() }
+            guard down != 0 || right != 0 else { return }
+            scrollAxis = slide.read(right: right, down: down, overRow: overRow && !switches, at: event.timestamp)
             let scroll = CGPoint(x: sideways, y: event.scrollingDeltaY)
             swipeMoved(down: down, right: right, scroll: scroll, turnsPages: switches)
         default:
-            if onTray, scrollAxis == .horizontal, !switches {
+            if overRow, slide.whole == .horizontal, !switches {
                 // Let go: it glides on if the fingers were still moving; if they'd stopped, it
                 // just settles.
                 trayGliding = true
@@ -3061,7 +3070,10 @@ final class NotchController {
                     case .close: along > across
                     case .pages: turnsPages(event.modifierFlags.contains(.shift))
                     }
-                if swipe.counts == true { swipeBegan() }
+                if swipe.counts == true {
+                    swipeBegan()
+                    scrollAxis = across > along ? .horizontal : .vertical
+                }
             }
             awaySwipe = swipe
             guard swipe.counts == true, model.state == .open else { break }
@@ -3102,11 +3114,13 @@ final class NotchController {
         swipe = 0
         pullFired = false
         scrollAxis = nil
+        slide = SwipeAxis()
     }
 
     /// The fingers moved: `down` and `right` the way the notch and its pages go, as `scrolled`
     /// says, or along with a finger on the display; `scroll` as far as the tray's row scrolls under
-    /// them, as any row on this Mac does. Their first movement settles which way the swipe goes.
+    /// them, as any row on this Mac does. Their first movement settles which way the swipe goes, but for
+    /// two fingers on the trackpad (see `SwipeAxis`).
     private func swipeMoved(down: CGFloat, right: CGFloat, scroll: CGPoint, turnsPages: Bool) {
         if scrollAxis == nil {
             guard abs(down) + abs(right) > 2 else { return }
@@ -3120,7 +3134,7 @@ final class NotchController {
         if scrollAxis == .horizontal {
             // The row scrolls the way everything else does on this Mac, rather than the notch leaning.
             // With nothing more to scroll to, it has nowhere to go, and leans.
-            if model.state == .open, model.page == .tray, trayReach > 0 {
+            if overRow {
                 stretch(sideways: false)
                 return scrollTray(by: scroll.x)
             }
@@ -3326,7 +3340,8 @@ final class NotchController {
 
     /// Three fingers or more on the notch. Sideways on the open one, the page follows them, and turns
     /// to the next one along the row past a point on the way; with no other page, or closed, it only
-    /// leans. Up and down, it's as with two. Let go, it bounces back into place.
+    /// leans. On the tray with more than fits, its row goes along where there's no page that way. Up
+    /// and down, it's as with two. Let go, it bounces back into place.
     func swipe(_ motion: NotchSwipes.Motion) {
         guard !model.activityControlsHidden else {
             if case .ended = motion { swipeEnded() }
@@ -3335,10 +3350,18 @@ final class NotchController {
         switch motion {
         case .began:
             swipeBegan()
+            dragSpeed = 0
+            // What of it scrolled the row before it was sure.
+            if overRow { settleTray() }
         case .moved(let share):
             // Toward the page on the right counts down, as with a scroll.
             let points = Self.scrolled(share) * Self.swipeTravel
             let right = Self.readsRightToLeft ? points : -points
+            if takesRow(swipe + right) {
+                swipe += right
+                timeRow(by: -right)
+                return scrollTray(by: -right)
+            }
             guard model.state == .open, pageRow.count > 1 else {
                 across += right
                 return stretch(sideways: true)
@@ -3351,9 +3374,16 @@ final class NotchController {
             // Flicked, without getting that far.
             if !pullFired, model.state == .open, let flick, turnPage(by: Self.flickStep(flick, natural: Self.scrollsNaturally, rightToLeft: Self.readsRightToLeft)) {
                 Opening.tap(.alignment)
+            } else if takesRow(swipe) {
+                letRowGo()
             }
             swipeEnded()
         }
+    }
+
+    /// Whether three fingers going this way take the tray's row along: past the last page, they turn none.
+    private func takesRow(_ swipe: CGFloat) -> Bool {
+        overRow && swipe != 0 && !pullFired && NotchModel.spot(after: model.spot, by: Self.pageStep(swipe), in: pageRow) == nil
     }
 
     /// How many points a whole three-finger swipe is, on the scale of a scroll's.
@@ -3489,8 +3519,11 @@ final class NotchController {
         model.settleTray(reach: trayReach)
     }
 
+    /// The open tray, with more in its row than fits.
+    private var overRow: Bool { model.state == .open && model.page == .tray && trayReach > 0 }
+
     private var trayReach: CGFloat {
-        Shelf.reach(count: Tray.shared.items.count, in: model.trayWidth)
+        Shelf.reach(count: model.trayItems, in: model.trayWidth)
     }
 
     /// Two fingers sideways: left for the next song, right for the previous one, in every language,

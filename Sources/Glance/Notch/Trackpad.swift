@@ -50,6 +50,11 @@ final class Trackpads: @unchecked Sendable {
     private var running: CFArray?
     private var wanted = false
     private var held: Pad?
+    /// Counts the glides waited for.
+    private var glides = 0
+    /// No fingers are held any more, but what they scrolled may still glide.
+    private let gliding = OSAllocatedUnfairLock(initialState: false)
+    private static let longestGlide = 4.0
 
     init(heard: @escaping @Sendable ([Finger], _ time: Double, Pad) -> Void) { self.heard = heard }
 
@@ -65,6 +70,7 @@ final class Trackpads: @unchecked Sendable {
     func hold(_ pad: Pad, fingers: Int) {
         queue.async { [self] in
             guard running != nil else { return heard([], lastLook.withLock { $0 }, pad) }
+            endGlide()
             pad.swipes.hold(fingers: fingers)
             guard held == nil else { return }
             held = pad
@@ -72,7 +78,27 @@ final class Trackpads: @unchecked Sendable {
         }
     }
 
-    func giveBack() { queue.async { [self] in letGo() } }
+    /// Now, or where the fingers scrolled, once that has glided to its end or another lands: macOS stops a scroll, and
+    /// its glide, whenever its swipes are turned off or on.
+    func giveBack(afterGlide: Bool) {
+        queue.async { [self] in
+            guard afterGlide, held != nil else { return letGo() }
+            endGlide()
+            gliding.withLock { $0 = true }
+            let glide = glides
+            queue.asyncAfter(deadline: .now() + Self.longestGlide) { [self] in if glides == glide { letGo() } }
+        }
+    }
+
+    /// Another finger, as what the last ones scrolled may still glide.
+    private func landed() {
+        queue.async { [self] in if gliding.withLock({ $0 }) { letGo() } }
+    }
+
+    private func endGlide() {
+        glides += 1
+        gliding.withLock { $0 = false }
+    }
 
     /// Before Glance quits, macOS has its swipes again.
     func quit() {
@@ -83,6 +109,7 @@ final class Trackpads: @unchecked Sendable {
     }
 
     private func letGo() {
+        endGlide()
         held?.swipes.giveBack()
         held = nil
         settle()
@@ -137,6 +164,7 @@ final class Trackpads: @unchecked Sendable {
     fileprivate func hear(_ device: Device, _ touches: UnsafeRawPointer?, _ count: Int, at time: Double) {
         guard let pad = pads.withLockUnchecked({ $0[device] }), let fingers = Self.fingers(in: touches, count: count, on: pad.size) else { return }
         lastLook.withLock { $0 = time }
+        if !fingers.isEmpty, gliding.withLock({ $0 }) { landed() }
         heard(fingers, time, pad)
     }
 
@@ -282,30 +310,38 @@ final class MacSwipes: @unchecked Sendable {
 }
 
 /// Three fingers or more going one way together, followed as macOS follows its own swipes with them: how far they
-/// go before it starts, how much more a fast one counts, how long a whole one is and when one let go is a flick
-/// are its own, read from the gesture code of macOS 27.4.
+/// go before it starts, how much more a fast one counts, how long a whole one is, when one let go is a flick and how
+/// long a finger lands, lifts and rests are its own, read from the gesture code of macOS 27.4.
 struct FingerSwipe {
     /// In millimeters, and millimeters a second.
     static let starts = 2.0, whole = 65.0, fast = 15.0
     static let power = 0.2
     /// How long one let go is taken to go on for.
     static let glides = 0.5
+    /// In seconds: how far apart fingers land together, how long one can be gone without having lifted, and how long
+    /// all of them are still for to have rested.
+    static let landing = 0.09, lost = 0.045, rest = 0.25
     /// Fingertips next to each other are never further apart up and down than this; a thumb resting under them is.
     static let reach = 30.0
 
+    /// What the fingers do, told once they've gone far enough since the last of them landed, for as long as they neither
+    /// lift nor rest: swipe together, or something of macOS's, as two that scroll beside one that rests.
+    enum Kind { case unknown, swipe, scroll }
+
     /// How many fingers it takes.
     let least: Int
+    private(set) var kind = Kind.unknown
+    /// One is under way: let go, what's left of its fingers makes no other until they've lifted or rested.
     private var isOn = false
     private var sideways = true
     private var last: [Int32: Trackpads.Finger] = [:]
     private var time = 0.0
-    private var gone = CGVector.zero
-    /// Each finger's own way so far, before it starts.
-    private var each: [Int32: CGVector] = [:]
+    /// When the last of them landed, or it started; when they last went on; and when there were last enough of them.
+    private var began = 0.0, wentOn = 0.0, wereEnough = 0.0
+    /// How far they've gone before it starts, together and each, and since they last went on.
+    private var gone = CGVector.zero, each: [Int32: CGVector] = [:], crept = CGVector.zero
     /// How far this one has come, of a whole swipe, and how fast it's going, in those a second.
     private var progress = 0.0, speed = 0.0
-    /// Fingers left on after one was let go make no other: the hand has to leave first.
-    private var over = false
 
     init(least: Int = 3) { self.least = least }
 
@@ -317,28 +353,50 @@ struct FingerSwipe {
 
     /// What the fingers did since the last look.
     mutating func read(_ all: [Trackpads.Finger], at now: Double) -> [NotchSwipes.Motion] {
-        let fingers = Self.together(all), since = now - time
-        defer { (last, time) = (Dictionary(fingers.map { ($0.id, $0) }) { $1 }, now) }
-        guard fingers.count >= least, !over else {
-            defer { (isOn, gone, each, progress, speed) = (false, .zero, [:], 0, 0) }
-            over = !all.isEmpty && (over || isOn)
-            return isOn ? [.ended(flick: flick)] : []
+        let fingers = Self.together(all), since = now - time, before = last
+        (last, time) = (Dictionary(fingers.map { ($0.id, $0) }) { $1 }, now)
+        if fingers.count >= least { wereEnough = now }
+        if isOn, fingers.count < 2 || now - wereEnough > Self.lost {
+            isOn = false
+            return [.ended(flick: flick)]
         }
-        let steps = fingers.compactMap { finger in last[finger.id].map { (finger.id, CGVector(dx: finger.x - $0.x, dy: finger.y - $0.y)) } }
-        guard steps.count >= least, since > 0, since < 0.2 else { return [] }
+        guard fingers.count > 1 else { return [] }
+        let lands = kind == .unknown && fingers.contains { before[$0.id] == nil }
+        if before.count < 2 || !isOn && (lands || now - wentOn > Self.rest) { startOver(at: now) }
+        let steps = fingers.compactMap { finger in before[finger.id].map { (finger.id, CGVector(dx: finger.x - $0.x, dy: finger.y - $0.y)) } }
+        guard steps.count > 1, since > 0, since < 0.2 else { return [] }
         let step = CGVector(dx: steps.map(\.1.dx).reduce(0, +) / Double(steps.count), dy: steps.map(\.1.dy).reduce(0, +) / Double(steps.count))
+        crept = CGVector(dx: crept.dx + step.dx, dy: crept.dy + step.dy)
+        if hypot(crept.dx, crept.dy) > Self.starts / 4 { (wentOn, crept) = (now, .zero) }
         let quick = hypot(step.dx, step.dy) / since, counts = quick > Self.fast ? pow(quick / Self.fast, Self.power) : 1
-        let moved = CGVector(dx: step.dx * counts, dy: step.dy * counts)
-        if isOn { return follow(moved, in: since) }
-        gone = CGVector(dx: gone.dx + moved.dx, dy: gone.dy + moved.dy)
+        let way = CGVector(dx: step.dx * counts, dy: step.dy * counts)
+        if isOn { return steps.count < least ? [] : follow(way, in: since) }
+        guard kind == .unknown else { return [] }
+        gone = CGVector(dx: gone.dx + way.dx, dy: gone.dy + way.dy)
         for (id, step) in steps { each[id, default: .zero] = CGVector(dx: each[id, default: .zero].dx + step.dx, dy: each[id, default: .zero].dy + step.dy) }
         guard max(abs(gone.dx), abs(gone.dy)) > Self.starts else { return [] }
         sideways = abs(gone.dx) >= abs(gone.dy)
-        // A pinch, or two that scroll beside one that rests, isn't a swipe.
+        // A pinch, or two that scroll beside one that rests or drifts, isn't a swipe.
         let along = each.values.map { sideways ? $0.dx * (gone.dx < 0 ? -1 : 1) : $0.dy * (gone.dy < 0 ? -1 : 1) }
-        guard along.filter({ $0 > Self.starts / 4 }).count >= least else { return [] }
-        isOn = true
-        return [.began] + follow(moved, in: since)
+        let mean = along.reduce(0, +) / Double(along.count)
+        guard steps.count >= least, along.filter({ $0 > max(Self.starts / 2, mean) / 2 }).count >= least else {
+            // The last of them to land may only just have set off.
+            if mean > Self.starts * 2, now - began > Self.landing { kind = .scroll }
+            return []
+        }
+        (isOn, kind, began) = (true, .swipe, now)
+        return [.began] + follow(way, in: since)
+    }
+
+    private mutating func startOver(at now: Double) {
+        (kind, began, wentOn, gone, each, crept, progress, speed) = (.unknown, now, now, .zero, [:], .zero, 0, 0)
+    }
+
+    /// Of two that scroll, whether they go on to as another finger lands. macOS has them, unless it landed along with
+    /// them or they've rested since.
+    mutating func goesOn(with fingers: [Trackpads.Finger], at now: Double) -> Bool {
+        _ = read(fingers, at: now)
+        return isOn && now - began > Self.landing && now - wentOn < Self.rest
     }
 
     /// Toward the page on the right is the fingers going left, as macOS has it; down is down.
