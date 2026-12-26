@@ -1022,6 +1022,7 @@
   display, not only over the notch.
 - Changed the welcome tour's buttons to say **Allow** where macOS asks next, and
   macOS's questions to show on the display the tour is on.
+- Fixed the waveform in the welcome tour jumping each time it started again.
 - Added moving Glance to Applications by itself: opened from anywhere else, it
   offers to at the notch, where you drag its icon up to **Applications**.
 - Changed releases from a disk image to a zip.

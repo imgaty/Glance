@@ -550,23 +550,24 @@ struct TourScreenshot: View {
 struct TourBars: View {
     let allowed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showing = false
+    /// Since when they move, out of the dots they rest as.
+    @State private var since: Date?
 
     var body: some View {
-        let moves = (allowed || showing) && !reduceMotion
         // With nothing round them, as wide as the picture (the user, 2026-12-25: "remove the white border around").
-        TourCalmBars(moves: moves)
+        TourCalmBars(since: reduceMotion ? nil : since)
             .frame(width: TourPicture.size.width, height: TourPicture.size.width * 45 / 62)
             .frame(width: TourPicture.size.width, height: TourPicture.size.height)
             .accessibilityHidden(true)
             .task(id: allowed) {
                 while !allowed, !Task.isCancelled {
-                    showing = false
+                    since = nil
                     try? await Task.sleep(for: .seconds(1.2))
                     guard !Task.isCancelled else { return }
-                    showing = true
+                    since = .now
                     try? await Task.sleep(for: .seconds(3.2))
                 }
+                if allowed, since == nil { since = .now }
             }
     }
 
@@ -575,19 +576,18 @@ struct TourBars: View {
 /// The bars themselves, as large as their place, rising and falling slowly: with every beat of a song, as in the
 /// notch, bars this large never rest (the user, 2026-12-25: "too agitated, make them slower and more smooth").
 struct TourCalmBars: View {
-    let moves: Bool
-    /// When they began to move, out of the dots they rest as.
-    @State private var began = Date.now
+    /// When they began to move, out of the dots they rest as: told with them, as a start noticed a moment later drew
+    /// them full for one beat first, each time round (the user, 2026-12-26: "stutters when looping").
+    let since: Date?
 
     /// From one height to the next at an even pace, so they never stop on the way.
     private static let step = 1.0 / 12
 
     var body: some View {
-        Beating(every: Self.step, paused: !moves) { now in
-            bars(moves ? Self.levels(at: now.timeIntervalSinceReferenceDate, since: now.timeIntervalSince(began)) : WaveformGlyph.resting)
-                .animation(moves ? .linear(duration: Self.step) : WaveformGlyph.settling, value: now)
+        Beating(every: Self.step, paused: since == nil) { now in
+            bars(since.map { Self.levels(at: now.timeIntervalSinceReferenceDate, since: now.timeIntervalSince($0)) } ?? WaveformGlyph.resting)
+                .animation(since == nil ? WaveformGlyph.settling : .linear(duration: Self.step), value: now)
         }
-        .onChange(of: moves) { if moves { began = .now } }
     }
 
     /// Two slow waves through the bars, one the other way, taller in the middle; `since` they began, over the first second.
