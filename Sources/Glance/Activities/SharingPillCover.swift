@@ -707,13 +707,16 @@ enum PillBackground {
         return layer
     }
 
-    /// One pixel wide, the top row first: how far each row is from the one shown there, of the whole height.
+    /// One pixel wide, the top row first: how far each row is from the one shown there, of the whole height. The rows that
+    /// aren't solid say it too: macOS goes over from each row of the map into the next, and beside one that says none, the
+    /// last solid one showed what's half as far, a line of the pill.
     static func map(fromAbove: Bool, height: CGFloat, scale: CGFloat, colors: CGColorSpace) -> CGImage? {
         let rows = Int((height * scale).rounded())
         let bytes = (0..<rows).flatMap { row -> [UInt8] in
             let fromTop = (CGFloat(row) + 0.5) / scale
-            guard fromTop > above + apart, fromTop < height - under - apart else { return [0, 0, 0, 255] }
-            return [0, UInt8(((fromAbove ? fromTop - above : height - under - fromTop) / height * 255).rounded()), 255, 255]
+            let far = max(fromAbove ? fromTop - above : height - under - fromTop, 0)
+            let isOver = fromTop > above + apart && fromTop < height - under - apart
+            return [0, UInt8((far / height * 255).rounded()), isOver ? 255 : 0, 255]
         }
         return CGDataProvider(data: Data(bytes) as CFData).flatMap {
             CGImage(

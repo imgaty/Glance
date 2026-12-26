@@ -25,13 +25,14 @@ struct PillBackgroundTests {
                 #expect(map.height == Int(height * scale) && map.colorSpace == colors)
                 for row in 0..<map.height {
                     let place = (Double(row) + 0.5) / scale, red = bytes[row * 4], solid = bytes[row * 4 + 2]
+                    // Where it isn't solid too, or macOS shows a line of the pill between the last row that is and the next.
                     let far = Double(bytes[row * 4 + 1]) / 255 * height
-                    let shown = fromAbove ? place - far : place + far, wanted = fromAbove ? PillBackground.above : height - PillBackground.under
+                    let wanted = max(fromAbove ? place - PillBackground.above : height - PillBackground.under - place, 0)
                     // All of a pill, 24 points tall in the middle, and neither of the rows shown.
                     let isOver = place > PillBackground.above + PillBackground.apart && place < height - PillBackground.under - PillBackground.apart
                     if height > 24, abs(place - height / 2) < 12 { #expect(isOver) }
                     #expect(red == 0 && solid == (isOver ? 255 : 0))
-                    #expect(isOver ? abs(shown - wanted) < 0.1 : far == 0, "row \(row) of \(height) shows \(shown)")
+                    #expect(abs(far - wanted) < 0.1, "row \(row) of \(height) shows what's \(far) away")
                 }
             }
         }
