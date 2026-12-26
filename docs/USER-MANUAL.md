@@ -1427,7 +1427,7 @@ Turning off `Power control` leaves Low Power Mode as it is.
 Once control of Music or Spotify has been confirmed, Glance keeps the last
 answer while that player is closed. It checks again when the player runs or
 Glance comes forward. A player is never opened just to read its permission; only
-asking for it may open it, so macOS can ask.
+asking for it may open it, out of sight, so macOS can ask.
 
 macOS asks for each of these the first time Glance needs it. Where your version
 of macOS doesn't ask for one you turn on, or for one a button you press needs,

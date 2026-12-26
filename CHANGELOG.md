@@ -1118,8 +1118,9 @@
   and in the welcome tour while Spotify was open, even when it was allowed, and
   turning it on doing nothing.
 - Fixed Spotify coming forward as macOS asks whether Glance may control it, and
-  the question showing on Spotify's display. Spotify now stays where it is, and
-  is opened out of sight if it wasn't open.
+  the question showing on Spotify's display. Spotify now stays where it is. If
+  it wasn't open, it opens with no window until you click it in the Dock, even
+  when you had left it in full screen.
 - Fixed nothing opening as Glance asked for `Accessibility` on macOS 27.4, which
   no longer shows a question for it. **System Settings** opens where Glance can
   be allowed, and closes by itself once done.

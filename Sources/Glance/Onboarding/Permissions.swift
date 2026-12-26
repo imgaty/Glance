@@ -244,7 +244,7 @@ final class Permissions: ObservableObject {
                 }
             }
         }
-        guard let opening = Self.opening(isRunning: PlayerScripting.isRunning(app)) else { return DispatchQueue.global().async(execute: ask) }
+        guard let opening = Self.opening(app, isRunning: PlayerScripting.isRunning(app)) else { return DispatchQueue.global().async(execute: ask) }
         NSWorkspace.shared.openApplication(at: url, configuration: opening) { opened, _ in
             if let opened { Self.keepHidden(opened) }
             ask()
@@ -254,11 +254,16 @@ final class Permissions: ObservableObject {
     /// How an app is opened to be asked about; nil for one that runs, which is asked as it is. Opened again,
     /// it came forward, and macOS's question with it, on whatever display its window was (the user,
     /// 2026-12-23).
-    nonisolated static func opening(isRunning: Bool) -> NSWorkspace.OpenConfiguration? {
+    ///
+    /// Hidden isn't enough for Spotify: left in full screen, its window goes back to that as it opens, and
+    /// the display turns to it (the user, 2026-12-26). So it's opened as it opens itself at login when that's
+    /// set to minimized: with no window until it's clicked in the Dock. Spotify never keeps that for next time.
+    nonisolated static func opening(_ app: String, isRunning: Bool) -> NSWorkspace.OpenConfiguration? {
         guard !isRunning else { return nil }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         configuration.hides = true
+        if app == PlayerScripting.spotify { configuration.arguments = ["--minimized"] }
         return configuration
     }
 

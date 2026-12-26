@@ -50,9 +50,18 @@ struct PermissionsTests {
     /// Spotify, open on another display, came forward with macOS's question (the user, 2026-12-23).
     @Test("An app that's open is asked as it is; one that isn't is opened first, out of sight and behind")
     func openedToAsk() throws {
-        #expect(Permissions.opening(isRunning: true) == nil)
-        let opening = try #require(Permissions.opening(isRunning: false))
-        #expect(!opening.activates && opening.hides)
+        for app in [PlayerScripting.spotify, PlayerScripting.music] {
+            #expect(Permissions.opening(app, isRunning: true) == nil)
+            let opening = try #require(Permissions.opening(app, isRunning: false))
+            #expect(!opening.activates && opening.hides)
+        }
+    }
+
+    /// Left in full screen, it went back to that as it opened, in front of everything (the user, 2026-12-26).
+    @Test("Spotify is opened without its window, which nothing else needs")
+    func openedWithoutWindow() throws {
+        #expect(try #require(Permissions.opening(PlayerScripting.spotify, isRunning: false)).arguments == ["--minimized"])
+        #expect(try #require(Permissions.opening(PlayerScripting.music, isRunning: false)).arguments.isEmpty)
     }
 
     @Test("Screenshots are looked for where Screenshot saves them; a folder macOS doesn't guard leaves the Desktop")
