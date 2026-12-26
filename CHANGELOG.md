@@ -1000,8 +1000,9 @@
 - Added trying Live Activities in the welcome tour: they open, their buttons
   work on what the tour made up, and from macOS 27.3 **Use menu bar** has
   macOS itself show them, with the Mac's own hidden meanwhile. The song shows in
-  macOS's own player, and in the menu bar all the others look just as macOS's
-  own do, even once a macOS update changes those.
+  macOS's own player, and in the menu bar all the others look and move just as
+  macOS's own do, and open to the same cards, even once a macOS update changes
+  those.
 - Added an arrow to the welcome tour's cards that goes back a step.
 - Fixed the corners and the outline that showed, and the jumps, as the welcome
   and the tour's cards flowed into the notch and out of it.

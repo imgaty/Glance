@@ -42,6 +42,22 @@ const void *unsigned_pointer(const void *pointer) { return ptrauth_strip(pointer
 extern void *swift_allocObject(const void *type, size_t size, size_t mask);
 void *new_object(const void *type, size_t size, size_t mask) { return swift_allocObject(type, size, mask); }
 
+extern Box swift_allocBox(const void *type);
+Box new_box(const void *type) { return swift_allocBox(type); }
+
+#define SWIFT __attribute__((swiftcall))
+#define SELF __attribute__((swift_context))
+typedef void *(*Given)(SELF const void *) SWIFT;
+void *swift_given(const void *function, const void *type) { return ((Given)function)(type); }
+
+typedef void (*Set)(const void *, SELF void *) SWIFT;
+void swift_set(const void *function, const void *to, void *value) { ((Set)function)(to, value); }
+
+typedef void *(*NewModel)(void *, const void *, const void *, const void *, const void *, void *, const void *, const void *, void *, SELF const void *) SWIFT;
+void *new_call_model(const void *function, const void *type, void *call, const void *as_call, const void *center, const void *reminder, const void *presenter, void *facade, const void *const is_locked[2], void *features) {
+    return ((NewModel)function)(call, as_call, center, reminder, presenter, facade, is_locked[0], is_locked[1], features, type);
+}
+
 typedef void (*Injector)(void *, uint32_t, const void *);
 
 void set_case(void *value, uint32_t tag, const void *type) {
@@ -52,7 +68,10 @@ void set_case(void *value, uint32_t tag, const void *type) {
 }
 
 extern int sandbox_init(const char *profile, uint64_t flags, char **error);
-int ask_for_nothing(void) {
+int keep_to_itself(void) {
     char *error = NULL;
-    return sandbox_init("(version 1)(allow default)(deny mach-lookup (with no-log) (global-name \"com.apple.tccd\") (global-name \"com.apple.tccd.system\"))", 0, &error);
+    return sandbox_init(
+        "(version 1)(allow default)(deny mach-lookup (with no-log) (global-name \"com.apple.tccd\") (global-name \"com.apple.tccd.system\") "
+        "(global-name \"com.apple.translationd\") (global-name-prefix \"com.apple.telephonyutilities.callservicesdaemon\"))",
+        0, &error);
 }

@@ -45,7 +45,7 @@ import MediaPlayer
             cover = (file, MPMediaItemArtwork(boundsSize: picture.size) { _ in picture })
         }
         var song: [String: Any] = [
-            MPMediaItemPropertyTitle: order.title, MPMediaItemPropertyPlaybackDuration: order.length, MPNowPlayingInfoPropertyElapsedPlaybackTime: order.gone(0),
+            MPMediaItemPropertyTitle: order.title, MPMediaItemPropertyPlaybackDuration: order.length, MPNowPlayingInfoPropertyElapsedPlaybackTime: order.gone,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0, MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         song[MPMediaItemPropertyArtist] = order.artist

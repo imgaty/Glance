@@ -69,7 +69,7 @@ final class OnboardingWindowController {
         hello?.orderOut(nil)
         guard let screen = NSScreen.screens.first else { return }
         Self.isOpen = true
-        if #available(macOS 27.3, *) { TourMenuBar.clear() }
+
         self.notches = notches
         if pictured == nil { TourCalm.shared.begin() }
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { inUse = front }

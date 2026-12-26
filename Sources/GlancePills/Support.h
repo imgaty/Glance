@@ -19,7 +19,18 @@ const void *type_named(const uint8_t *name, size_t length, const void *descripti
 /// A pointer without its signature.
 const void *unsigned_pointer(const void *pointer);
 void *new_object(const void *type, size_t size, size_t mask);
+/// Room of its own for what a case of an enum carries, where that's kept apart.
+typedef struct { void *object, *value; } Box;
+Box new_box(const void *type);
 /// Makes what's at `value` that case of an enum.
 void set_case(void *value, uint32_t tag, const void *type);
-/// From here on this program can't ask macOS for any permission, whatever it runs. 0 if that worked.
-int ask_for_nothing(void);
+/// What a function of a Swift type that takes nothing gives, such as one that makes it.
+void *swift_given(const void *function, const void *type);
+/// Has a function of Swift's that sets something of a value set it.
+void swift_set(const void *function, const void *to, void *value);
+/// FaceTime's own model for the notice of a call (see `CallPill`), made by its own function for that. What may be of any type
+/// is handed over by where it is.
+void *new_call_model(const void *function, const void *type, void *call, const void *as_call, const void *center, const void *reminder, const void *presenter, void *facade, const void *const is_locked[2], void *features);
+/// From here on this program reaches neither what asks the user for a permission, nor the Mac's real calls, nor its
+/// translator, which turns it away and which Apple's code for a call would ask again without end. 0 if that worked.
+int keep_to_itself(void);

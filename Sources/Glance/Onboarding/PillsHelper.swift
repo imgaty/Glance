@@ -7,7 +7,7 @@
 
 import Foundation
 
-/// `GlancePills` at work, until it's stopped or Glance is gone: it's told a line of JSON at a time, and answers a word at a
+/// `GlancePills` at work, until it's stopped or Glance is gone: it's told a line of JSON at a time, and answers a line at a
 /// time.
 @MainActor
 final class PillsHelper {
@@ -15,10 +15,14 @@ final class PillsHelper {
     /// For Apple's code that's the iPad's too, which can't be in one program with the Mac's.
     nonisolated static let catalyst = Bundle.main.bundleURL.appending(path: "Contents/Helpers/GlancePillsCatalyst")
 
-    /// Everything it says, as it says it.
+    /// Every line it says, as it says it.
     var heard: (String) -> Void = { _ in }
+    /// It's gone, and nobody stopped it.
+    var quit: () -> Void = {}
     private(set) var isReady = false, isOver = false
     private let helper = Process(), orders = Pipe(), answers = Pipe()
+    /// A line it's still in the middle of.
+    private var half = ""
     private var waiting: [UUID: (word: String, answer: CheckedContinuation<Bool, Never>)] = [:]
 
     /// Nil if there's no running it. `folder` is for its files, and it takes that away once it's done.
@@ -29,9 +33,17 @@ final class PillsHelper {
         answers.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let said = String(decoding: handle.availableData, as: UTF8.self)
             if said.isEmpty { handle.readabilityHandler = nil }
-            Task { @MainActor in self?.hear(said) }
+            // One after another, as they're said.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.hear(said) } }
         }
-        helper.terminationHandler = { [weak self] _ in Task { @MainActor in self?.end() } }
+        helper.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.end()
+                    self?.quit()
+                }
+            }
+        }
         // Told anything once it has quit, it would take Glance with it.
         _ = fcntl(orders.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         guard (try? helper.run()) != nil else { return nil }
@@ -43,7 +55,7 @@ final class PillsHelper {
         try? orders.fileHandleForWriting.write(contentsOf: line)
     }
 
-    /// Whether it says so in time.
+    /// Whether it says a line that begins so in time.
     func says(_ word: String, within time: Duration) async -> Bool {
         guard !isOver else { return false }
         let id = UUID()
@@ -63,10 +75,13 @@ final class PillsHelper {
     }
 
     private func hear(_ said: String) {
-        for word in said.split(separator: "\n").map(String.init) {
+        var lines = (half + said).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        half = lines.removeLast()
+        for line in lines {
+            let word = line.prefix { $0 != " " }
             if word == "ready" { isReady = true }
+            heard(line)
             for (id, one) in waiting where one.word == word { waiting.removeValue(forKey: id)?.answer.resume(returning: true) }
-            heard(word)
         }
     }
 

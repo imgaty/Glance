@@ -10,86 +10,206 @@ import SwiftUI
 import UIKit
 
 @MainActor extension Pills {
-    /// Shows everything `ahead` seconds before it's due.
-    static func make(_ kind: String, ahead: Double) throws -> any Pill {
+    static func make(_ kind: String) throws -> any Pill {
         switch kind {
         case "call": try CallPill()
-        case "voiceMemo": try VoiceMemoPill(ahead)
+        case "voiceMemo": try VoiceMemoPill()
         default: throw Missing(name: kind)
         }
     }
 }
 
-/// FaceTime's, which the phone's calls have too, as it is while one rings.
+/// FaceTime's, which the phone's calls have too, told of one of the calls Apple makes up for its own tests. From that its
+/// own code chooses every word, sign and button.
 @MainActor private final class CallPill: Pill {
-    private(set) var start = AnyView(EmptyView()), end: AnyView?
-    private let types: [String: Any.Type]
+    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
+    private let mac: [String: Any.Type], notice: [String: Any.Type], core: [String: Any.Type], tests: [String: Any.Type]
 
     init() throws {
         // The app that shows it, which says how big things are.
         Home.be("/System/Library/CoreServices/MacInCallService.app")
-        let library = "FaceTimeNotificationUI"
-        guard dlopen("/System/iOSSupport/System/Library/PrivateFrameworks/\(library).framework/\(library)", RTLD_NOW) != nil else { throw Missing(name: library) }
-        types = GlancePills.types(in: "/\(library)")
-        end = try view(types.find("CompactActivityTrailingView"), ["content": pick(types.find("CompactTrailingContent"), "incoming", ["video": false])])
+        for library in ["FaceTimeMac", "CommunicationsUICore"] where dlopen("/System/iOSSupport/System/Library/PrivateFrameworks/\(library).framework/\(library)", RTLD_NOW) == nil {
+            throw Missing(name: library)
+        }
+        (mac, notice) = (GlancePills.types(in: "/FaceTimeMac"), GlancePills.types(in: "/FaceTimeNotificationUI"))
+        (core, tests) = (GlancePills.types(in: "/FaceTimeNotificationCore"), GlancePills.types(in: "/CommunicationsUICore"))
     }
 
     func take(_ order: Order) throws {
         let caller = CNMutableContact(), name = PersonNameComponentsFormatter().personNameComponents(from: order.title)
         (caller.givenName, caller.familyName) = (name?.givenName ?? order.title, name?.familyName ?? "")
+        let center = try made("FTNMockCallCenter", in: core, "$s24FaceTimeNotificationCore17FTNMockCallCenterCACycfC")
+        let presenter = try made("PreviewCallConfirmationPresenter", in: notice, "$s22FaceTimeNotificationUI32PreviewCallConfirmationPresenterCACycfC")
+        let model = try model(of: call(from: caller, named: order.title, since: Date.now.addingTimeInterval(-order.gone)), center, presenter)
+        let kind = try mac.find("ActivityManager"), models = try field("_viewModels", of: kind).type
+        let manager = try object(
+            kind,
+            [
+                "_state": pick(mac.find("ActivityManager.State"), "active"), "callCenter": center, "callConfirmationPresenter": presenter,
+                "_viewModels": one(models, UUID(), pick(notice.find("NotificationType"), "call", holding: model)),
+            ])
         // As round as the pill's end, 3 points in from it.
-        start = try view(
-            types.find("CompactActivityLeadingView"),
-            ["content": pick(types.find("CompactLeadingContent"), "avatar", ["contacts": [caller as CNContact]]), "avatarSize": CGFloat(18)])
+        start = try view(mac.find("ActivityCompactLeadingView"), ["manager": manager, "avatarSize": Pills.height - 2 * Pills.margin])
+        end = try view(mac.find("ActivityCompactTrailingView"), ["manager": manager])
+        // It's one of three places its card can be in.
+        let place = try filled(notice.find("ContextValue"), ["context": pick(notice.find("ContextValue.Context"), "menuBar")]), kept = room(for: type(of: place))
+        put(place, at: kept)
+        let set = try function("$s7SwiftUI17EnvironmentValuesV020FaceTimeNotificationB0E12contextValueAD07ContextI0Vvs")
+        card = AnyView(
+            try view(mac.find("ActivityExpandedView"), ["manager": manager, "_contextValue": surroundings(place)])
+                .transformEnvironment(\.self) { around in withUnsafeMutablePointer(to: &around) { swift_set(set, kept, $0) } })
     }
+
+    private func call(from caller: CNContact, named name: String, since start: Date) throws -> AnyObject {
+        let kind = try core.find("FTNMockCall")
+        guard
+            let provider = (NSClassFromString("TUCallProvider") as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue().perform(
+                NSSelectorFromString("initWithIdentifier:"), with: "com.apple.telephonyutilities.callservicesd.FaceTimeProvider")?.takeUnretainedValue(),
+            let status = (try field("_status", of: kind).type as? any Publishes.Type)?.value
+        else { throw Missing(name: "TUCallProvider") }
+        return try object(
+            kind,
+            [
+                "_uniqueProxyIdentifier": "tour", "_status": number(status, 1), "_contacts": [caller], "_suggestedDisplayName": Optional(name) as Any, "_provider": provider,
+                "_dateConnected": Optional(start) as Any, "isHostedOnCurrentDevice": true,
+            ])
+    }
+
+    private func model(of call: AnyObject, _ center: AnyObject, _ presenter: AnyObject) throws -> AnyObject {
+        let type = try notice.find("CallNotificationViewModel")
+        let reminder = try made("EventKitCallsReminder", in: core, "$s24FaceTimeNotificationCore21EventKitCallsReminderCACycfC")
+        let facade = try made("MockCallCenterFacade", in: tests, "$s20CommunicationsUICore20MockCallCenterFacadeCACycfC")
+        let features = try made("Features", in: tests, "$s20CommunicationsUICore8FeaturesC6sharedACvgZ")
+        let isLocked = room(for: IsLocked.self)
+        put(IsLocked { false }, at: isLocked)
+        let make = try function(
+            "$s22FaceTimeNotificationUI04CallC9ViewModelC4call0H6Center13callsReminder0H21ConfirmationPresenter0hI6Facade17isScreenLockedNow8featuresAC0abC4Core7FTNCall_p_AK0uI0_pAK05CallsK0_pAK0elM0_p20CommunicationsUICore0eiN0CSbycAP8FeaturesCtcfC"
+        )
+        let made = try new_call_model(
+            make, unsafeBitCast(type, to: UnsafeRawPointer.self), Unmanaged.passRetained(call).toOpaque(), table(call, "7FTNCall"), boxed(center, "13FTNCallCenter"),
+            boxed(reminder, "13CallsReminder"),
+            boxed(presenter, "25CallConfirmationPresenter"), Unmanaged.passRetained(facade).toOpaque(), isLocked.assumingMemoryBound(to: UnsafeRawPointer?.self),
+            Unmanaged.passRetained(features).toOpaque())
+        guard let made else { throw Missing(name: "\(type)") }
+        return Unmanaged<AnyObject>.fromOpaque(made).takeRetainedValue()
+    }
+
+    private struct IsLocked { let now: () -> Bool }
+
+    /// By its own function for that.
+    private func made(_ name: String, in types: [String: Any.Type], _ function: String) throws -> AnyObject {
+        guard let made = swift_given(try self.function(function), unsafeBitCast(try types.find(name), to: UnsafeRawPointer.self)) else { throw Missing(name: name) }
+        return Unmanaged<AnyObject>.fromOpaque(made).takeRetainedValue()
+    }
+
+    private func function(_ name: String) throws -> UnsafeRawPointer {
+        guard let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { throw Missing(name: name) }
+        return UnsafeRawPointer(function)
+    }
+
+    /// How an object does what one of FaceTime's protocols asks.
+    private func table(_ object: AnyObject, _ name: String) throws -> UnsafeRawPointer {
+        let conforms = unsafeBitCast(try function("swift_conformsToProtocol"), to: (@convention(c) (UnsafeRawPointer, UnsafeRawPointer) -> UnsafeRawPointer?).self)
+        guard let table = conforms(unsafeBitCast(Swift.type(of: object) as Any.Type, to: UnsafeRawPointer.self), try function("$s24FaceTimeNotificationCore\(name)Mp")) else {
+            throw Missing(name: name)
+        }
+        return table
+    }
+
+    /// The object as Swift hands over what may be of any type that does as the protocol asks.
+    private func boxed(_ object: AnyObject, _ name: String) throws -> UnsafeRawPointer {
+        let box = UnsafeMutableRawPointer.allocate(byteCount: 40, alignment: 16)
+        box.initializeMemory(as: UInt8.self, repeating: 0, count: 40)
+        box.storeBytes(of: Unmanaged.passRetained(object).toOpaque(), as: UnsafeMutableRawPointer.self)
+        box.storeBytes(of: unsafeBitCast(Swift.type(of: object) as Any.Type, to: UnsafeRawPointer.self), toByteOffset: 24, as: UnsafeRawPointer.self)
+        box.storeBytes(of: try table(object, name), toByteOffset: 32, as: UnsafeRawPointer.self)
+        return UnsafeRawPointer(box)
+    }
+}
+
+/// A dictionary of that type with just this in it.
+private func one(_ type: Any.Type, _ key: Any, _ value: Any) throws -> Any {
+    func one<T: ExpressibleByDictionaryLiteral>(_: T.Type) -> Any? {
+        guard let key = key as? T.Key, let value = value as? T.Value else { return nil }
+        return T(dictionaryLiteral: (key, value))
+    }
+    guard let type = type as? any ExpressibleByDictionaryLiteral.Type, let one = one(type) else { throw Missing(name: "\(type)") }
+    return one
 }
 
 /// Voice Memos' own hears the microphone. Here someone made up speaks.
 @MainActor private final class VoiceMemoPill: Pill {
-    let start: AnyView, end: AnyView?
-    private let voice: Voice, ahead: Double
-    private var order = Order()
+    let start: AnyView, end: AnyView?, card: AnyView?
+    private let recorder = Recorder(), clock: NSObject
 
-    init(_ ahead: Double) throws {
-        let voice = Voice()
-        (self.voice, self.ahead) = (voice, ahead)
+    init() throws {
         let types = try Pills.app("VoiceMemos", in: "/System/Applications"), provider = try object(named: "RCActivityWaveformDataProvider")
-        let bars = try types.find("CompactLeadingView"), clock = try types.find("CompactTrailingView")
-        provider.setValue(voice, forKey: "processor")
-        // With the margins it gives them in the menu bar.
-        start = AnyView(Side(voice: voice) { try? view(bars, ["dataProvider": provider, "time": Optional($0) as Any]) }.padding(.horizontal, 4))
-        end = AnyView(Side(voice: voice) { try? view(clock, ["time": Optional($0) as Any]) }.padding(.horizontal, 4))
-        Timer.scheduledTimer(withTimeInterval: 1 / Reel.rate, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
+        if let role = objc_getProtocol("RCTimeController") { class_addProtocol(Recorder.self, role) }
+        provider.setValue(recorder, forKey: "processor")
+        // It lets the time through as often as Voice Memos has it.
+        let follower = try object(
+            types.find("TimeObserverAdapter"), ["timeController": recorder, "timeIntervalGate": filled(types.find("TimeIntervalGate"), ["minimumInterval": 1.0 / 30])])
+        guard let clock = follower as? NSObject, clock.responds(to: #selector(Follower.timeController(_:didChangeCurrentTime:didChangeDuration:))) else { throw Missing(name: "TimeObserverAdapter") }
+        self.clock = clock
+        let heard: [String: Any] = [
+            "upstreamProcessor": Asked { [recorder] in recorder }, "cachedProcessor": Optional(recorder as AnyObject) as Any, "cachedProvider": Optional(provider as AnyObject) as Any,
+        ]
+        let scene = try filled(
+            types.find("RCElementRegistryScene"),
+            [
+                "timeObserver": optional(follower), "waveformDataProvider": optional(object(types.find("WaveformDataProviderAdapter"), heard)),
+                "platterTimeViewDelegate": object(types.find("PlatterTimeViewDelegateAdapter")), "styleProvider": object(named: "RCRecorderStyleProvider"),
+            ])
+        let
+            activity = try GlancePills.activity(
+                of: filled(types.find("RecordingActivityAttributes"), [:]), filled(types.find("RecordingActivityAttributes.ContentState"), ["isRecording": true])), all = try Provider(of: scene)
+        (start, end) = try all.pill(activity)
+        card = try all.card(activity)
+        Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
     }
 
     func take(_ order: Order) {
-        self.order = order
+        recorder.order = order
         tell()
     }
 
-    private func tell() { voice.gone = order.gone(ahead) }
-
-    private struct Side: View {
-        @ObservedObject var voice: Voice
-        let shown: (Double) -> AnyView?
-
-        var body: some View { shown(voice.gone) }
+    /// As its recorder does.
+    private func tell() {
+        let gone = recorder.order.gone
+        unsafeBitCast(clock, to: Follower.self).timeController(recorder, didChangeCurrentTime: gone, didChangeDuration: gone)
     }
 }
 
-/// How loud it was, as Voice Memos asks what listens for it. It makes it six times as much, less if it's mostly loud.
-private final class Voice: NSObject, ObservableObject {
-    @Published var gone = 0.0
-    /// Someone speaking, an eighth of a second each, as Glance has them too (`TourLiveViews`).
+/// Who follows a recorder's time, as that tells it.
+@objc private protocol Follower {
+    @objc(timeController:didChangeCurrentTime:didChangeDuration:)
+    func timeController(_ recorder: AnyObject, didChangeCurrentTime time: Double, didChangeDuration length: Double)
+}
+
+/// A function that's kept in a field: put there by itself, it would be one of any type, which takes another way in.
+private struct Asked { let what: () -> AnyObject? }
+
+/// What records, as Voice Memos' own does: how far it is, and how loud it was, as what listens for it asks. It makes it six
+/// times as much, less if it's mostly loud.
+private final class Recorder: NSObject {
+    var order = Order()
+    /// Someone speaking, an eighth of a second each.
     private static let heard: [Float] = [0.2, 0.35, 0.7, 0.5, 0.9, 0.6, 0.3, 0.15, 0.4, 0.8, 1, 0.65, 0.45, 0.25, 0.55, 0.85, 0.5, 0.3, 0.2, 0.12]
 
     @objc var punchInTime: Double { 0 }
     @objc var recordingStartTime: Double { 0 }
     @objc var runningAverage: Float { 0 }
+    @objc var currentTime: Double { order.gone }
+    @objc var currentDuration: Double { order.gone }
+    @objc var currentRate: Float { 1 }
+    /// It records.
+    @objc var timeControllerState: Int { 2 }
+    @objc func addTimeObserver(_ observer: AnyObject) {}
+    @objc func removeTimeObserver(_ observer: AnyObject) {}
 
     @objc(getAmplitudes:count:startTime:endTime:)
     func amplitudes(_ into: UnsafeMutablePointer<Float>, count: Int32, start: Double, end: Double) -> Bool {
-        let part = Int(((start + end) / 2 * 8).rounded(.down))
+        let gone = order.gone, part = Int(((start + end) / 2 * 8).rounded(.down))
         into[0] = start < gone && part >= 0 ? Self.heard[part % Self.heard.count] / 6 : 0
         return end <= gone
     }

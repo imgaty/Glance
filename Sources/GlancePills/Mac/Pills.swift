@@ -15,62 +15,73 @@ import SwiftUIHands
 import WidgetKit
 
 @MainActor extension Pills {
-    /// Shows everything `ahead` seconds before it's due.
-    static func make(_ kind: String, ahead: Double) throws -> any Pill {
+    static func make(_ kind: String) throws -> any Pill {
         switch kind {
-        case "timer": try TimerPill(ahead)
-        case "stopwatch": try StopwatchPill(ahead)
+        case "timer": try TimerPill()
+        case "stopwatch": try StopwatchPill()
         case "screenRecording": try RecordingPill()
         case "shortcut": try ShortcutPill()
         case "airDrop": try AirDropPill()
-        case "recognition": try ShazamPill(ahead)
+        case "recognition": try ShazamPill()
         default: throw Missing(name: kind)
         }
+    }
+
+    /// Clock's, and the library that says what its Live Activities are of.
+    fileprivate static func clock() throws -> (app: [String: Any.Type], about: [String: Any.Type]) {
+        let app = try app("ClockAngel"), library = "MobileTimerSupport"
+        guard dlopen("/System/Library/PrivateFrameworks/\(library).framework/\(library)", RTLD_NOW) != nil else { throw Missing(name: library) }
+        return (app, types(in: "/\(library)"))
     }
 }
 
 // MARK: - Clock's
 
 @MainActor private final class TimerPill: Pill {
-    private(set) var start = AnyView(EmptyView()), end: AnyView?
-    private let types: [String: Any.Type], all: AnyObject, ahead: Double
+    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
+    private let types: [String: Any.Type], about: [String: Any.Type], id = UUID()
 
-    init(_ ahead: Double) throws {
-        types = try Pills.app("ClockAngel")
-        (all, self.ahead) = (try object(types.find("TimerObservableModel")), ahead)
-    }
+    init() throws { (types, about) = try Pills.clock() }
 
     func take(_ order: Order) throws {
-        let model = try types.find("TimerModel"), isRunning = order.stopped == nil
+        let model = try types.find("TimerModel"), all = try types.find("TimerObservableModel"), isRunning = order.stopped == nil
+        let left = max(order.length - order.gone, 0), due = Date.now.addingTimeInterval(left), own = try object(named: "MTMutableTimer")
+        own.setValue(id, forKey: "timerID")
         let timer = try object(
             model,
             [
                 // Two is stopped, three running.
                 "_timerState": number(field("_timerState", of: model).type, isRunning ? 3 : 2), "_duration": order.length, "_label": Optional(order.title) as Any,
-                "_fireDate": Optional(Date.now.addingTimeInterval(max(order.length - order.gone(ahead), 0))) as Any, "mtTimer": object(named: "MTMutableTimer"),
+                "_fireDate": Optional(due) as Any, "mtTimer": own,
             ])
-        func side(_ name: String) throws -> AnyView {
-            try view(types.find(name), ["_timer": around(model), "_obstructionSize": surroundings(CGSize.zero)]).around(timer).around(all)
-        }
-        (start, end) = (try side("TimerCompactLeadingView"), try side("TimerCompactTrailingView"))
+        let timers = try list([timer], as: field("_timers", of: all).type)
+        // With nothing behind it that would reach the user's own timers.
+        let clock = try object(all, ["_timers": timers, "_activeTimers": timers, "viewModel": object(about.find("TimerViewModel"))])
+        let now = try object(
+            about.find("TimerContext"),
+            ["timerId": id.uuidString, "id": id.uuidString, "duration": order.length, "remainingTime": left, "fireDate": Optional(due) as Any, "title": order.title])
+        let activity = try activity(of: filled(about.find("TimerActivityAttributes"), ["estimatedEndDate": due, "context": now]), now)
+        let provider = try Provider(of: filled(types.find("TimerElementProvider"), [:]))
+        (start, end) = try provider.pill(activity) { $0.around(timer).around(clock) }
+        card = try provider.card(activity) { $0.around(clock) }
     }
 }
 
 /// Clock's own watch tells it the time as it goes by. Here this does.
 @MainActor private final class StopwatchPill: Pill {
-    private(set) var start = AnyView(EmptyView()), end: AnyView?
-    private let types: [String: Any.Type], ahead: Double
+    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
+    private let types: [String: Any.Type], about: [String: Any.Type]
     private var order = Order(), watch: AnyObject?
 
-    init(_ ahead: Double) throws {
-        (types, self.ahead) = (try Pills.app("ClockAngel"), ahead)
+    init() throws {
+        (types, about) = try Pills.clock()
         Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
     }
 
     /// Everything on it that goes by. Not the first of its fields, which holds who follows them all.
     private var time: [String: Any] {
-        let gone = order.gone(ahead), words = Duration.seconds(gone.rounded(.down)).formatted(.time(pattern: .minuteSecond))
-        return ["_totalTimeWithoutMs": words, "_currentTime": words, "_currentTimeWithoutMs": words, "_totalTimeInterval": gone, "_currentTimeInterval": gone]
+        let words = Duration.seconds(order.gone.rounded(.down)).formatted(.time(pattern: .minuteSecond))
+        return ["_totalTimeWithoutMs": words, "_currentTime": words, "_currentTimeWithoutMs": words, "_totalTimeInterval": order.gone, "_currentTimeInterval": order.gone]
     }
 
     func take(_ order: Order) throws {
@@ -80,14 +91,16 @@ import WidgetKit
             model,
             [
                 // One is stopped, two running.
-                "_state": number(state?.value ?? Int.self, order.stopped == nil ? 2 : 1), "_startingDate": Date.now.addingTimeInterval(-order.gone(ahead)), "_lap": 1,
+                "_state": number(state?.value ?? Int.self, order.stopped == nil ? 2 : 1), "_startingDate": Date.now.addingTimeInterval(-order.gone), "_lap": 1,
                 "autoFormatter": StopwatchAutoFormatter(), "msThreshold": 3600.0,
             ].merging(time) { $1 })
         self.watch = watch
-        func side(_ name: String) throws -> AnyView {
-            try view(types.find(name), ["_observableModel": around(model), "_obstructionSize": surroundings(CGSize.zero)]).around(watch)
-        }
-        (start, end) = (try side("StopwatchCompactLeadingView"), try side("StopwatchCompactTrailingView"))
+        let now = try filled(about.find("StopwatchContext"), ["id": "tour"])
+        let activity = try activity(of: object(about.find("StopwatchActivityAttributes"), ["estimatedEndDate": Date.distantFuture, "context": now]), now)
+        let provider = try Provider(of: filled(types.find("StopwatchElementProvider"), [:])), runs = try object(types.find("StopwatchCoordinator"))
+        (start, end) = try provider.pill(activity) { $0.around(watch).around(runs) }
+        // Clock's own would show the user's.
+        card = try provider.card(activity, only: "StopwatchBannerView") { $0.around(watch).around(runs) }
     }
 
     private func tell() {
@@ -100,18 +113,75 @@ import WidgetKit
     }
 }
 
-// MARK: - Screenshot's, Shortcuts' and AirDrop's
+// MARK: - Screenshot's, AirDrop's and Shortcuts'
 
 @MainActor private final class RecordingPill: Pill {
-    let start: AnyView, end: AnyView? = nil
+    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
+    private let types: [String: Any.Type], provider: Provider
 
     init() throws {
-        let types = try Pills.app("screencaptureui")
-        let recording = try pick(types.find("ScreenRecordingActivityAttributes.ContentState.Mode"), "recording", ["startDate": Date.now])
-        start = try view(types.find("CompactLeadingView"), ["mode": recording, "isMenuBar": true, "__tipReady": state(false)])
+        types = try Pills.app("screencaptureui")
+        provider = try Provider(of: filled(types.find("ScreenRecordingLiveActivityScene"), [:]))
     }
 
-    func take(_ order: Order) {}
+    func take(_ order: Order) throws {
+        let recording = try pick(types.find("ScreenRecordingActivityAttributes.ContentState.Mode"), "recording", ["startDate": Date.now.addingTimeInterval(-order.gone)])
+        let now = try filled(types.find("ScreenRecordingActivityAttributes.ContentState"), ["mode": recording])
+        let activity = try activity(of: filled(types.find("ScreenRecordingActivityAttributes"), [:]), now)
+        (start, end) = try provider.pill(activity)
+        card = try provider.card(activity)
+    }
+}
+
+/// AirDrop's own begins with all the transfers there are. Here it's told of one that's made up, and nothing real is looked
+/// for.
+@MainActor private final class AirDropPill: Pill {
+    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
+    private let types: [String: Any.Type], transfer: AnyObject, progress = Progress(totalUnitCount: 100), provider: Provider
+
+    init() throws {
+        types = try Pills.app("AirDropUI")
+        progress.completedUnitCount = 40
+        // With the Mac locked there's neither a picture nor a button.
+        let kind = try types.find("AirDropTransferSession"), lock = try pick(published("_lockState", of: kind), "unlocked")
+        transfer = try object(
+            kind,
+            [
+                "transferIdentifier": "tour", "_progress": progress, "_lockState": lock, "systemApertureIsEnabled": true, "_transferAccepted": true, "_numTotalItems": 1,
+                "_transferState": pick(published("_transferState", of: kind), "created"), "_jindoLayoutMaxWidth": CGFloat(Pills.card.width.upperBound),
+            ])
+        let all = try object(
+            types.find("AirDropTransferSessionsController"),
+            [
+                "_airDropSessionsByID": ["tour": transfer], "_bannerAirDropSession": Optional(transfer) as Any, "_combinedProgress": Optional(progress) as Any,
+                "_inProgressSessionsCount": 1,
+            ])
+        // Made anew, it's that one.
+        let make: @convention(block) (AnyObject) -> Unmanaged<AnyObject> = { _ in .passRetained(all) }
+        guard let method = class_getInstanceMethod(type(of: all), #selector(NSObject.init)) else { throw Missing(name: "\(type(of: all)).init") }
+        method_setImplementation(method, imp_implementationWithBlock(make))
+        provider = try Provider(of: filled(types.find("AppDelegate"), ["_sessionsController": owned(all)]))
+    }
+
+    func take(_ order: Order) throws {
+        let sharing = GlancePills.types(in: "/Sharing"), kind: Any.Type = type(of: transfer), place = Unmanaged.passUnretained(transfer).toOpaque()
+        let cancel = try filled(sharing.find("SFAirDrop.DeclineAction"), ["id": "tour", "buttonConfiguration": pick(sharing.find("SFAirDrop.ButtonConfiguration"), "symbol", ["systemName": "xmark"])])
+        let going = try pick(published("_transferState", of: kind), "transferring", ["progress": progress, "transferDescription": order.title, "cancelAction": cancel])
+        for (name, value) in ["_transferState": going, "_localizedTransferDescription": Optional(order.title) as Any] {
+            put(try GlancePills.published(value, as: published(name, of: kind)), at: place + (try field(name, of: kind).at))
+        }
+        changed(transfer)
+        let now = try filled(types.find("AirDropActivityAttributes.ContentState"), ["totalUnitCount": 100, "completedUnitCount": 40])
+        let activity = try activity(of: filled(types.find("AirDropActivityAttributes"), ["transferIdentifier": "tour"]), now)
+        (start, end) = try provider.pill(activity)
+        card = try provider.card(activity)
+    }
+}
+
+/// What's told by a field that tells who follows it.
+private func published(_ name: String, of kind: Any.Type) throws -> Any.Type {
+    guard let type = try field(name, of: kind).type as? any Publishes.Type else { throw Missing(name: name) }
+    return type.value
 }
 
 /// Shortcuts' own, which draws what's on a shortcut's icon.
@@ -121,22 +191,26 @@ import WidgetKit
 
 /// A widget's, so it's as the widget has macOS lay it out.
 @MainActor private final class ShortcutPill: Pill {
-    let start: AnyView, end: AnyView?
+    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
+    private let types: [String: Any.Type], icons: Any
 
     init() throws {
-        let types = try Pills.app("ShortcutLiveActivityWidgetExtension", in: "/System/Applications/Shortcuts.app/Contents/PlugIns", kind: "appex")
-        func icon<Size: Hashable>(_ size: Size, _ file: URL) -> Any { [size: file] }
-        guard let small = try pick(types.find("IconSize"), "small") as? any Hashable else { throw Missing(name: "IconSize") }
-        let blue = try filled(types.find("IconBackgroundColor"), ["red": CGFloat(0x55) / 255, "green": CGFloat(0xDA) / 255, "blue": CGFloat(0xE1) / 255])
-        let shortcut = try filled(types.find("ShortcutLiveActivityAttributes"), ["iconDataPaths": icon(small, Self.icon()), "iconBackgroundColor": optional(blue)])
-        let run = try filled(types.find("ShortcutLiveActivityState"), ["progressValue": Float(0.4)])
-        let sides = Mirror(reflecting: try island(of: types.find("ShortcutLiveActivityWidget"), shortcut, run))
-        guard let start = sides.descendant("compactLeading") as? AnyView, let end = sides.descendant("compactTrailing") as? AnyView else { throw Missing(name: "compactLeading") }
-        // The 3 points the menu bar leaves outside a widget's.
-        (self.start, self.end) = (AnyView(start.widgetIdiom().padding(.leading, 3)), AnyView(end.widgetIdiom().padding(.trailing, 3)))
+        types = try Pills.app("ShortcutLiveActivityWidgetExtension", in: "/System/Applications/Shortcuts.app/Contents/PlugIns", kind: "appex")
+        let size = try types.find("IconSize"), file = try Self.icon()
+        func icons<Size: Hashable>(_: Size.Type) throws -> Any { try Dictionary(uniqueKeysWithValues: all(size).map { ($0 as! Size, file) }) }
+        guard let sizes = size as? any Hashable.Type else { throw Missing(name: "IconSize") }
+        self.icons = try icons(sizes)
     }
 
-    func take(_ order: Order) {}
+    func take(_ order: Order) throws {
+        let blue = try filled(types.find("IconBackgroundColor"), ["red": CGFloat(0x55) / 255, "green": CGFloat(0xDA) / 255, "blue": CGFloat(0xE1) / 255])
+        let shortcut = try filled(types.find("ShortcutLiveActivityAttributes"), ["title": order.title, "iconDataPaths": icons, "iconBackgroundColor": optional(blue)])
+        let run = try filled(types.find("ShortcutLiveActivityState"), ["progressValue": Float(0.4)])
+        guard let shown = try shown(by: types.find("ShortcutLiveActivityWidget"), shortcut, run) else { throw Missing(name: "ShortcutLiveActivityWidget") }
+        // The 3 points the menu bar leaves outside a widget's.
+        (start, end) = (AnyView(shown.start.widgetIdiom().padding(.leading, 3)), AnyView(shown.end.widgetIdiom().padding(.trailing, 3)))
+        card = AnyView(shown.card.widgetIdiom())
+    }
 
     /// What Shortcuts has its widget show for a new shortcut: the symbol alone, in the view it draws icons with.
     private static func icon() throws -> URL {
@@ -147,7 +221,7 @@ import WidgetKit
             let picture = symbol.cgImage(forProposedRect: nil, context: nil, hints: nil),
             let image = (NSClassFromString("WFImage") as? NSObject.Type)?.perform(NSSelectorFromString("imageWithCGImage:"), with: picture)?.takeUnretainedValue()
         else { throw Missing(name: library) }
-        let icon = try object(named: "WFImageIcon"), types = types(in: "/\(library)"), shown = try types.find("IconView")
+        let icon = try object(named: "WFImageIcon"), types = GlancePills.types(in: "/\(library)"), shown = try types.find("IconView")
         icon.setValue(image, forKey: "image")
         let size = try pick(types.find("IconSize"), "square", ["length": CGFloat(24), "cornerRadiusRatio": pick(types.find("IconCornerRadiusRatio"), "default")])
         let renderer = ImageRenderer(content: try view(shown, ["icon": icon, "size": size, "displayMode": pick(field("displayMode", of: shown).type, "default"), "animated": true]))
@@ -161,43 +235,27 @@ import WidgetKit
 /// WidgetKit's own for what a widget has macOS lay out isn't public. Any other does, as only what's in it is looked at.
 private protocol Layout {}
 
+/// A widget's functions for its pill and its card, each as it's kept. Read bare, either is taken for one of any type.
+private struct LaysPill<A: ActivityAttributes> { let out: (ActivityViewContext<A>) -> any Layout }
+private struct LaysCard<A: ActivityAttributes> { let out: (ActivityViewContext<A>) -> AnyView }
+
 /// What a widget has macOS draw in the menu bar, for a Live Activity of its own.
-@MainActor private func island(of widget: Any.Type, _ attributes: Any, _ state: Any) throws -> DynamicIsland {
-    guard let widget = widget as? any Widget.Type, let attributes = attributes as? any ActivityAttributes, let island = try island(attributes, state, body(widget)) else {
-        throw Missing(name: "\(widget)")
-    }
-    return island
+@MainActor private func shown(by widget: Any.Type, _ attributes: Any, _ state: Any) throws -> (start: AnyView, end: AnyView, card: AnyView)? {
+    guard let widget = widget as? any Widget.Type, let attributes = attributes as? any ActivityAttributes else { return nil }
+    return try shown(attributes, state, body(widget))
 }
 
 @MainActor private func body<W: Widget>(_: W.Type) -> Any { W().body }
 
-@MainActor private func island<A: ActivityAttributes>(_ attributes: A, _ state: Any, _ widget: Any) throws -> DynamicIsland? {
-    guard let widget = widget as? ActivityConfiguration<A>,
-        let context = try filled(ActivityViewContext<A>.self, ["attributes": attributes, "state": state]) as? ActivityViewContext<A>
-    else { return nil }
-    let at = try field("_jindoBuilder", of: ActivityConfiguration<A>.self).at
-    let lay = withUnsafePointer(to: widget) { (UnsafeRawPointer($0) + at).assumingMemoryBound(to: ((ActivityViewContext<A>) -> any Layout).self).pointee }
-    return lay(context) as Any as? DynamicIsland
-}
-
-@MainActor private final class AirDropPill: Pill {
-    let start: AnyView, end: AnyView?
-
-    init() throws {
-        let types = try Pills.app("AirDropUI"), kind = try types.find("AirDropTransferSession"), progress = Progress(totalUnitCount: 100)
-        guard let states = try field("_transferState", of: kind).type as? any Publishes.Type else { throw Missing(name: "_transferState") }
-        let transfer = try object(kind, ["_progress": progress, "_transferState": pick(states.value, "transferring"), "systemApertureIsEnabled": true, "_transferAccepted": true, "_numTotalItems": 1])
-        let all = try object(types.find("AirDropTransferSessionsController"), ["_combinedProgress": Optional(progress) as Any, "_inProgressSessionsCount": 1])
-        let given: [String: Any] = [
-            "_airDropTransferSession": try followed(transfer), "_sessionsController": try followed(all), "shouldShowContactImage": false, "_expanded": State(initialValue: false),
-            "__micaState": state(String?.none), "__progress": state(progress), "__thumbnailImage": state(NSImage?.none), "__isTouchingDownButton": state(false), "dimension": CGFloat(16),
-        ]
-        // Its own sizes and margins: these two fill what they're given.
-        start = AnyView(try view(types.find("AirDropSystemApertureIcon"), given).frame(width: 18, height: 18).padding(.horizontal, 2))
-        end = AnyView(try view(types.find("AirDropSystemApertureProgress"), given).frame(width: 16, height: 16).padding(.horizontal, 2))
+@MainActor private func shown<A: ActivityAttributes>(_ attributes: A, _ state: Any, _ widget: Any) throws -> (start: AnyView, end: AnyView, card: AnyView)? {
+    typealias Context = ActivityViewContext<A>
+    guard let widget = widget as? ActivityConfiguration<A>, let context = try filled(Context.self, ["attributes": attributes, "state": state]) as? Context else { return nil }
+    let pill = try field("_jindoBuilder", of: ActivityConfiguration<A>.self).at, card = try field("_listItemBuilder", of: ActivityConfiguration<A>.self).at
+    return withUnsafeBytes(of: widget) {
+        let island = Mirror(reflecting: ($0.baseAddress! + pill).assumingMemoryBound(to: LaysPill<A>.self).pointee.out(context))
+        guard let start = island.descendant("compactLeading") as? AnyView, let end = island.descendant("compactTrailing") as? AnyView else { return nil }
+        return (start, end, ($0.baseAddress! + card).assumingMemoryBound(to: LaysCard<A>.self).pointee.out(context))
     }
-
-    func take(_ order: Order) {}
 }
 
 // MARK: - Music Recognition's
@@ -209,19 +267,19 @@ private protocol Layout {}
     private static let every = 4096.0 / 48000
     private var levels = Data(), order = Order()
 
-    init(_ ahead: Double, _ hear: @escaping ((CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)) -> Void) {
+    init(_ hear: @escaping ((CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)) -> Void) {
         Timer.scheduledTimer(withTimeInterval: Self.every, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let bars = self?.bars(ahead) else { return }
+                guard let bars = self?.bars() else { return }
                 hear((bars[0], bars[1], bars[2], bars[3], bars[4], bars[5]))
             }
         }
     }
 
-    private func bars(_ ahead: Double) -> [CGFloat] {
+    private func bars() -> [CGFloat] {
         let count = levels.count / 6
         guard order.stopped == nil, count > 0 else { return Array(repeating: 0, count: 6) }
-        let first = Int(order.gone(ahead) / Self.every) % count * 6
+        let first = Int(order.gone / Self.every) % count * 6
         return levels[first..<first + 6].map { CGFloat($0) / 255 }
     }
 
@@ -232,23 +290,26 @@ private protocol Layout {}
 }
 
 @MainActor private final class ShazamPill: Pill {
-    let start: AnyView, end: AnyView?
+    let start: AnyView, end: AnyView?, card: AnyView?
     private let sound: Sound
 
-    init(_ ahead: Double) throws {
-        let types = try Pills.app("MusicRecognitionMac"), sign = try types.find("ListeningAccessoryView"), source = ListeningWaveformDataSource(displayStyle: .sixBars)
+    init() throws {
+        let types = try Pills.app("MusicRecognitionMac"), source = ListeningWaveformDataSource(displayStyle: .sixBars)
         // What listens for its bars has the six of them.
         let kept = UnsafeMutableRawPointer.allocate(byteCount: size(of: ListeningWaveformDataSource.self), alignment: 16)
         kept.initializeMemory(as: ListeningWaveformDataSource.self, to: source)
         let bars = (kept + (try field("processing", of: ListeningWaveformDataSource.self).at)).load(as: WaveformState.SamplingMode.ValueProvider.SixBar.self)
-        sound = Sound(ahead) { bars.update(to: $0) }
+        sound = Sound { bars.update(to: $0) }
 
-        let sizes = try filled(types.find("LiveActivityMetrics"), ["resizeAnimation": Spring(), "layoutMargins": EdgeInsets(), "maximumSize": CGSize(width: 400, height: 200)])
-        let given: [String: Any] = [
-            "role": try pick(field("role", of: sign).type, "compactLeading"), "state": try pick(field("state", of: sign).type, "matching"), "waveformDataSource": source,
-            "_liveActivityPresentation": surroundings(try pick(types.find("LiveActivityPresentation"), "menuBar")), "_liveActivityMetrics": surroundings(sizes),
-        ]
-        (start, end) = (try view(sign, given), try view(types.find("WaveformAccessoryView"), given))
+        let model = try object(types.find("LiveActivitySceneModel"), ["waveformDataSource": source])
+        let provider = try Provider(of: filled(types.find("LiveActivityScene"), ["__model": lazily(model)]))
+        let now = try filled(types.find("MusicRecognitionActivityAttributes.ContentState"), [:])
+        let activity = try activity(of: filled(types.find("MusicRecognitionActivityAttributes"), [:]), now)
+        // Shazam's own say what it's really at, which is nothing.
+        let ends = ["ListeningAccessoryView", "WaveformAccessoryView"]
+        let hears = try Dictionary(uniqueKeysWithValues: ends.map { ($0, ["state": try pick(field("state", of: types.find($0)).type, "matching")]) })
+        (start, end) = try provider.pill(activity, told: hears)
+        card = try provider.card(activity)
     }
 
     func take(_ order: Order) { sound.take(order) }

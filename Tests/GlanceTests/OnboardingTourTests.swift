@@ -387,7 +387,8 @@ struct OnboardingTourTests {
         try await settle("Never came round again") { pills.filter { $0 == .call }.count == 2 }
         #expect(zip(pills, pills.dropFirst()).allSatisfy { $0 == nil || $1 == nil })
         #expect(TourRound.activities.allSatisfy { pills.contains($0) })
-        if #available(macOS 27.3, *) { #expect(TourRound.activities.allSatisfy { (TourActivity.Kind($0) != nil) != MacBanners.has($0) }) }
+        // A song of macOS's own, Apple's code or a banner.
+        if #available(macOS 27.3, *) { #expect(TourRound.activities.allSatisfy { [$0 == .announcement, ApplePill.Kind($0) != nil, MacBanners.has($0)].filter(\.self).count == 1 }) }
         #expect(model.call == nil && model.timer == nil && model.stopwatch == nil && model.alert == nil)
         round.point(at: .device, true)
         try await settle("No AirPods under the menu bar") { pills.last == .device }
@@ -396,75 +397,17 @@ struct OnboardingTourTests {
         try await settle("No stopwatch in the menu bar") { pills.last == .stopwatch }
         let start = since
         round.play(on: model, song: song)
-        // Its room goes with it only now: it stays from one to the next.
-        #expect(pills.last == .some(nil) && ended == 1)
+        // What's ready for the menu bar stays so until the step is over.
+        #expect(pills.last == .some(nil) && ended == 0)
         // The same one, on from the time it was at.
         try await settle("No stopwatch back in the notch") { model.stopwatch == .running(since: start) }
-        let count = pills.count
         round.stop()
-        #expect(pills.count == count)
+        #expect(ended == 1)
         // And stopped there, none is left in it.
         round.play(on: model, song: song, inMenuBar: true)
         try await settle("No call in the menu bar") { pills.last == .call }
         round.stop()
         #expect(pills.last == .some(nil) && ended == 2)
-    }
-
-    @Test("What macOS is asked to show in the menu bar fits in what it takes, and says what the notch does")
-    func askedOfMacOS() throws {
-        guard #available(macOS 27.3, *) else { return }
-        typealias Sound = TourActivity.Sound
-        let song = NowPlaying.demo(.tour, looksUpSong: false), start = Date.now - 5
-        for kind in TourActivity.Kind.allCases {
-            var state = TourActivity.ContentState(kind, song: song, since: start)
-            let size = try JSONEncoder().encode(TourActivity(kind: kind)).count + JSONEncoder().encode(state).count
-            #expect(!state.title.isEmpty && size < 4096, "\(kind) is \(size)")
-            // All of them are parts of something, but for a voice's, its seconds.
-            let most = kind == .voiceMemo ? 6 : 1.0
-            #expect((state.moves.isEmpty && state.sound.bars.isEmpty) == (kind.moves == nil), "\(kind) has \(state.moves)")
-            #expect(state.moves.allSatisfy { (0...most).contains($0) }, "\(kind) has \(state.moves)")
-            // Whatever moves does so by as much as it's meant to, however late macOS is asked, and a clock's hand and ring
-            // are where they're to be a second later.
-            let first = state
-            state.move(kind, song: song, now: start + 30)
-            if kind == .voiceMemo { #expect(abs(state.moves[0] - first.moves[0] - TourActivity.voiceUpdates) < 0.001) }
-            if kind == .recognition { #expect(abs(state.moves[0] - first.moves[0] - TourActivity.Sound.lasts) < 0.001) }
-            if kind == .screenRecording { #expect(first.moves == [1] && state.moves == [0.8]) }
-            if kind == .stopwatch { #expect(abs(state.moves[0] - 31 / 60) < 0.001) }
-            if kind == .timer { #expect(abs(state.moves[0] - 31 / 300) < 0.001) }
-            // The bars begin where the last ones said, or each would jump there.
-            let hasBars = kind == .playing || kind == .recognition
-            #expect(first.sound.bars.count == (hasBars ? (2 * Sound.readings - 1) * Sound.bars : 0) && state.sound.turn == first.sound.turn + (hasBars ? 1 : 0))
-            for reading in 0..<Sound.readings - 1 { #expect(state.sound.heights(reading) == first.sound.heights(Sound.readings + reading)) }
-            guard kind != .playing else { continue }
-            #expect(state.start == start)
-            state.stopped = start + 3
-            #expect(state.elapsed() == 3)
-            state.move(kind, song: song, now: start + 40)
-            if kind == .stopwatch { #expect(abs(state.moves[0] - 3 / 60) < 0.001) }
-        }
-        // A song's is as far along as the song.
-        let playing = TourActivity.ContentState(.playing, song: song, since: start)
-        #expect(playing.title == song.title && playing.length == song.duration && abs(playing.elapsed() - song.position(at: .now)) < 0.5)
-        // Paused, its bars go down to nothing, and then on from where they were.
-        var paused = playing
-        song.togglePlayPause()
-        paused.move(.playing, song: song)
-        #expect(paused.stopped != nil && (0..<Sound.readings).allSatisfy { paused.sound.heights($0).allSatisfy { $0 == 0 } } && paused.sound.next == playing.sound.next)
-        song.togglePlayPause()
-        var again = paused
-        again.move(.playing, song: song, now: .now + 3)
-        #expect(again.stopped == nil && again.sound.heights(0) == paused.sound.heights(Sound.readings) && again.sound.heights(0) == playing.sound.heights(Sound.readings))
-        // However much there is in a cover, macOS takes it.
-        var random = SystemRandomNumberGenerator()
-        let noise = try #require(
-            NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: 300, pixelsHigh: 300, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                colorSpaceName: .deviceRGB, bytesPerRow: 1200, bitsPerPixel: 32))
-        for at in 0..<300 * 1200 { noise.bitmapData?[at] = at % 4 == 3 ? 255 : UInt8.random(in: 0...255, using: &random) }
-        let cover = NSImage(size: CGSize(width: 300, height: 300))
-        cover.addRepresentation(noise)
-        #expect((1...2400).contains(TourActivity.ContentState.small(cover)?.count ?? 0))
     }
 
     @Test("What flies speeds up, goes on at that speed and slows down again, and gets all the way")

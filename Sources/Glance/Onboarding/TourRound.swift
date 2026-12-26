@@ -39,6 +39,7 @@ final class TourRound: ObservableObject {
     struct MenuBar {
         var prepare: (NowPlaying) -> Void = { _ in }
         var show: (PreviewActivity?, Date) -> Void
+        /// The step is over, wherever they showed: nothing's kept ready.
         var end: () -> Void
         /// It's open, or has the pointer on it: it stays for as long.
         var isHeld: () -> Bool = { false }
@@ -77,7 +78,7 @@ final class TourRound: ObservableObject {
         MenuBarLiveActivities.shared.tour(false)
         task?.cancel()
         (task, self.turns, pointed) = (nil, nil, nil)
-        if inMenuBar { menuBar.end() }
+        menuBar.end()
         clearNotch(turns)
         shown = nil
     }
@@ -87,7 +88,7 @@ final class TourRound: ObservableObject {
     private func move(toMenuBar: Bool) {
         guard toMenuBar != inMenuBar, let turns else { return }
         task?.cancel()
-        toMenuBar ? clearNotch(turns) : menuBar.end()
+        toMenuBar ? clearNotch(turns) : menuBar.show(nil, .now)
         inMenuBar = toMenuBar
         go(on: shown ?? Self.activities[0], since: shown == nil ? nil : since)
     }

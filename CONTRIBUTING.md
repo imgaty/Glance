@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 25 December 2026`
+`Created: 11 October 2026` | `Last updated: 26 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -29,7 +29,6 @@ from macOS.
 ├── Resources/
 │   ├── AppIcon.icon/         # The app icon's layers, for Icon Composer
 │   ├── Info.plist            # Info.plist, with the update feed and key
-│   ├── GlanceLive*           # The Live Activity extension's plist and sandbox
 │   └── GlanceShare-*         # The Share extension's Info.plist and sandbox
 ├── Sources/
 │   ├── Glance/
@@ -40,8 +39,7 @@ from macOS.
 │   │   ├── Player/           # The player and its controls
 │   │   ├── Settings/         # The Settings window and pages
 │   │   └── Tray/             # The tray: files dropped and what's copied
-│   ├── GlanceLive/           # The tour's Live Activities in the menu bar
-│   ├── GlancePills/          # Runs Apple's own code for what's in them
+│   ├── GlancePills/          # Runs Apple's own code for the tour's pills
 │   ├── GlanceShare/          # Glance Tray, in the Share menu
 │   ├── NowPlayingHelper/     # Reads Now Playing inside perl
 │   └── SystemBannerUI/       # What draws macOS's banners, to link with
@@ -120,50 +118,55 @@ its interface, and the names of the parts Glance uses. It's linked weakly, so
 Glance opens without it on an earlier macOS. To use one more part of it, add its
 name to `SystemBannerUI.tbd` and to `MacBanners.names`, or Glance won't link.
 
-### Why the welcome tour has an extension of its own
+### Why the welcome tour's pills are menu bar items
 
-From macOS 27.3, the tour's Live Activities in the menu bar are real ones: macOS
-draws the pill, places it, and opens its card. An app only asks for one, and a
-widget extension, `GlanceLive`, says what's in it. Both have
-`TourActivity.swift`, which in the extension's folder is a link to Glance's own.
-macOS takes no more than 4 KB for each, picture and all, leaves out a side of
-the pill that's too narrow, and shows nothing while updates come faster than it
-can draw them.
+macOS lets only Apple's own programs have it show a view of theirs in a pill.
+What any other app puts in a Live Activity, macOS keeps as pictures, which can't
+hold Apple's views or move as they do. A menu bar item can hold anything, so the
+tour has one for each pill (`TourItem`). macOS places it, brings it in, opens it
+and takes it away as it does any other. It also asks for a copy of it for the
+menu bar of each other display. That's private, and without it those copies
+stand still.
 
 ### Why GlancePills runs code from Apple's own apps
 
-What's in macOS's own pills is drawn by Clock, AirDrop and the other apps they
-come from, and macOS lets only Apple's apps have it show theirs. So that the
-tour's look as macOS's do, after every update of macOS too, a helper calls the
-same views. It makes a copy of each app's program that can be loaded as a
-library, from the Mac it's on and again with every new macOS, and nothing of
-Apple's comes with Glance. It finds the views, and what they're given, by the
-names they have there, and has the layout macOS places its own pills with place
-them: what has words stands on the menu bar's line of text, and the rest in the
-middle.
+What's in macOS's own pills, and on the cards they open to, is drawn by Clock,
+AirDrop and the other apps they come from. So that the tour's look and move as
+macOS's do, after every update of macOS too, a helper calls the functions macOS
+calls for them, with a Live Activity that's made up. It makes a copy of each
+app's program that can be loaded as a library, from the Mac it's on and again
+with every new macOS, and nothing of Apple's comes with Glance. It finds the
+functions, and what they're given, by the names they have there.
 
 There are two programs of it, as a call's pill and Voice Memos' come from iPad
 code, which macOS runs through Mac Catalyst, and one program can't load that and
 the Mac's own. `GlancePills` is what's in the `Mac` folder, and
 `GlancePillsCatalyst` what's in `Catalyst`. Apple's code for a call looks its
-caller up in Contacts, so the second one shuts itself off from macOS's
-permissions before anything else, and no question comes up.
+caller up in Contacts, follows the Mac's real calls, and keeps asking for
+translation it isn't allowed. The second one shuts itself off from all three
+before anything else, so no question comes up and it stands still while it
+waits.
 
-An app's Live Activity can't hold Apple's views, as some draw in layers, so the
-helper films them a little ahead of time, and `GlanceLive` plays the pictures
-from one update to the next. If a macOS update renames something, that pill falls
-back to Glance's own drawing of it in `TourLiveViews.swift`. `build.sh` builds
-both programs by itself, for arm64e, as Apple's are, which the package manager
-can't.
+Each pill and card runs in the helper, in a layer Glance shows as it runs. What
+Glance sets itself is only what MenuBarAgent, macOS's own menu bar, sets round
+the real ones: how high a pill is and the room in it, the arrow while it's open,
+and its card's corners and glass. Those can't be asked for, so a new design of
+macOS's may need them read again. The buttons on a card are only seen: Glance
+has its own over them, as pressing Apple's could reach what's really going on,
+such as your own stopwatch.
+
+If a macOS update renames something, that pill doesn't show, and
+`MacActivitiesTests` names it. `build.sh` builds both programs by itself, for
+arm64e, as Apple's are, which the package manager can't.
 
 ### Why the tour's song is told to macOS
 
 macOS shows its own pill and player for anything that says it plays, so the
-tour's song takes no film and nothing of Glance's: `GlancePills` tells macOS
-about it, as any player does. It isn't Glance that does, as macOS takes a
-program that has played for what plays until it quits, even once it has
-stopped. Nothing sounds, what the Mac really plays goes on, and Glance leaves
-the tour's song out of the notch's own player.
+tour's song takes nothing of Glance's: `GlancePills` tells macOS about it, as
+any player does. It isn't Glance that does, as macOS takes a program that has
+played for what plays until it quits, even once it has stopped. Nothing sounds,
+what the Mac really plays goes on, and Glance leaves the tour's song out of the
+notch's own player.
 
 A made-up call can be told to macOS too, but for each one macOS pauses what
 plays and opens FaceTime. For the other kinds, macOS only takes the word of its

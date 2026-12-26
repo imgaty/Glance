@@ -77,7 +77,7 @@ final class MenuBarLiveActivities {
     /// elsewhere: on the list from the start, before any pill of theirs has shown.
     nonisolated static let known: Set<String> = [nowPlayingPill, capture, voiceMemos, musicRecognition, shortcutsPill, controlPill]
 
-    /// The welcome tour's own (see `TourActivity`).
+    /// Glance's own (see `TourSong`).
     nonisolated static let glance = "dev.vibe.Glance"
 
     /// Pills this never hides: Clock's (see `kept`), and Glance's own; and AirDrop's and a call's, which go on the

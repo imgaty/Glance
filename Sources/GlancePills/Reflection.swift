@@ -10,8 +10,8 @@ import Observation
 import SwiftUI
 
 // Apple's types, found by the names Apple gave them in the programs `Library` loads, and values of theirs made from
-// fields by name. Whatever Apple adds gets something ordinary; what's gone or renamed can't be made, and Glance then
-// draws that pill itself.
+// fields by name. Whatever Apple adds gets something ordinary; what's gone or renamed can't be made, and that pill doesn't
+// show (`MacActivitiesTests` tells which).
 
 /// A program's types that aren't generic, by name, without the program's own.
 func types(in library: String) -> [String: Any.Type] {
@@ -73,18 +73,18 @@ private func description(_ type: Any.Type) -> UnsafeRawPointer {
 }
 
 /// An enum's cases, in the order of their tags.
-private func cases(_ type: Any.Type) -> [(name: String, carries: Any.Type?)] {
+private func cases(_ type: Any.Type) -> [(name: String, carries: Any.Type?, isBoxed: Bool)] {
     let about = description(type)
     guard (about + 16).load(as: Int32.self) != 0 else { return [] }
     let list = far(about + 16)
     return (0..<Int(list.load(fromByteOffset: 12, as: UInt32.self))).map { i in
         let record = list + 16 + 12 * i, name = String(cString: far(record + 8).assumingMemoryBound(to: CChar.self))
-        guard (record + 4).load(as: Int32.self) != 0 else { return (name, nil) }
+        guard (record + 4).load(as: Int32.self) != 0 else { return (name, nil, false) }
         let mangled = far(record + 4).assumingMemoryBound(to: UInt8.self)
         // Its own bytes among the letters are followed by an offset, or a pointer.
         var length = 0
         while mangled[length] != 0 { length += (1...0x17).contains(mangled[length]) ? 5 : (0x18...0x1f).contains(mangled[length]) ? 9 : 1 }
-        return (name, type_named(mangled, length, about).map { unsafeBitCast($0, to: Any.Type.self) })
+        return (name, type_named(mangled, length, about).map { unsafeBitCast($0, to: Any.Type.self) }, record.load(as: UInt32.self) & 1 != 0)
     }
 }
 
@@ -100,23 +100,37 @@ func put(_ value: Any, at place: UnsafeMutableRawPointer) {
     _openExistential(value, do: put)
 }
 
-private func value(_ type: Any.Type, at place: UnsafeRawPointer) -> Any {
+/// For a field that takes any of several types, which keeps more than the value.
+func put(_ value: Any, as type: Any.Type, at place: UnsafeMutableRawPointer) {
+    func put<T>(_: T.Type) { if let value = value as? T { place.initializeMemory(as: T.self, to: value) } }
+    unsafeBitCast(type, to: UnsafeRawPointer.self).load(as: Int.self) == 0x303 ? _openExistential(type, do: put) : GlancePills.put(value, at: place)
+}
+
+func value(_ type: Any.Type, at place: UnsafeRawPointer) -> Any {
     func value<T>(_: T.Type) -> Any { place.assumingMemoryBound(to: T.self).pointee }
     return _openExistential(type, do: value)
 }
 
-private func room(for type: Any.Type) -> UnsafeMutableRawPointer {
+func room(for type: Any.Type) -> UnsafeMutableRawPointer {
     let bytes = max(size(of: type), 16), room = UnsafeMutableRawPointer.allocate(byteCount: bytes, alignment: 16)
     room.initializeMemory(as: UInt8.self, repeating: 0, count: bytes)
     return room
 }
 
 /// That case; what it carries is ordinary but for what's given.
-func pick(_ type: Any.Type, _ name: String, _ given: [String: Any] = [:]) throws -> Any {
+func pick(_ type: Any.Type, _ name: String, _ given: [String: Any] = [:], holding held: Any? = nil) throws -> Any {
     let cases = cases(type)
     guard let tag = cases.firstIndex(where: { $0.name == name }) else { throw Missing(name: "\(type).\(name)") }
     let room = room(for: type)
-    if let carries = cases[tag].carries, let value = ordinary(carries, given) { put(value, at: room) }
+    if let carries = cases[tag].carries, let value = held ?? ordinary(carries, given) {
+        if cases[tag].isBoxed {
+            let box = new_box(unsafeBitCast(carries, to: UnsafeRawPointer.self))
+            put(value, as: carries, at: box.value)
+            room.storeBytes(of: box.object, as: UnsafeMutableRawPointer.self)
+        } else {
+            put(value, as: carries, at: room)
+        }
+    }
     set_case(room, UInt32(tag), unsafeBitCast(type, to: UnsafeRawPointer.self))
     return value(type, at: room)
 }
@@ -127,6 +141,9 @@ func number(_ type: Any.Type, _ number: Int) -> Any {
     room.storeBytes(of: number, as: Int.self)
     return value(type, at: room)
 }
+
+/// Each of an enum's that carries nothing.
+func all(_ type: Any.Type) throws -> [Any] { try cases(type).filter { $0.carries == nil }.map { try pick(type, $0.name) } }
 
 /// Nothing, zero, empty or new, or a struct of such but for the fields given. Nil for a class that isn't one of these.
 func ordinary(_ type: Any.Type, _ given: [String: Any] = [:]) -> Any? {
@@ -146,14 +163,17 @@ func ordinary(_ type: Any.Type, _ given: [String: Any] = [:]) -> Any? {
     case is AnyClass: return nil
     default: break
     }
+    if let keeps = type as? any Keeps.Type { return ordinary(keeps.value, given).flatMap(keeps.keeping) }
     if let publishes = type as? any Publishes.Type { return ordinary(publishes.value, given).map { published($0, as: publishes.value) } }
     let room = room(for: type)
     switch unsafeBitCast(type, to: UnsafeRawPointer.self).load(as: Int.self) {
+    // Any of several types, which one not known.
+    case 0x303: return nil
     // An enum, and a struct or a tuple.
     case 0x201:
         if let first = cases(type).first { return try? pick(type, first.name) }
     case 0x200, 0x301:
-        for field in fields(type) { if let value = given[field.name] ?? ordinary(field.type, given) { put(value, at: room + field.at) } }
+        for field in fields(type) { if let value = given[field.name] ?? ordinary(field.type, given) { put(value, as: field.type, at: room + field.at) } }
     default: break
     }
     return value(type, at: room)
@@ -177,7 +197,7 @@ func view(_ type: Any.Type, _ given: [String: Any]) throws -> AnyView {
     let room = room(for: type)
     for field in fields(type) {
         guard let value = given[field.name] ?? ordinary(field.type) else { throw Missing(name: "\(type).\(field.name)") }
-        put(value, at: room + field.at)
+        put(value, as: field.type, at: room + field.at)
     }
     guard let view = value(type, at: room) as? any View else { throw Missing(name: "\(type)") }
     return erased(view)
@@ -192,7 +212,7 @@ func object(_ type: Any.Type, _ given: [String: Any] = [:]) throws -> AnyObject 
         if let publishes = field.type as? any Publishes.Type, let value = given[field.name] {
             put(published(value, as: publishes.value), at: object + field.at)
         } else if let value = given[field.name] ?? ordinary(field.type) {
-            put(value, at: object + field.at)
+            put(value, as: field.type, at: object + field.at)
         }
     }
     return Unmanaged<AnyObject>.fromOpaque(object).retain().takeUnretainedValue()
@@ -209,6 +229,20 @@ func object(named name: String) throws -> NSObject {
 protocol Publishes { static var value: Any.Type { get } }
 extension Published: Publishes { static var value: Any.Type { Value.self } }
 
+/// What a view keeps for itself.
+protocol Keeps {
+    static var value: Any.Type { get }
+    static func keeping(_ value: Any) -> Any?
+}
+extension State: Keeps {
+    static var value: Any.Type { Value.self }
+    static func keeping(_ value: Any) -> Any? { (value as? Value).map { State(initialValue: $0) } }
+}
+extension LazyState: Keeps {
+    static var value: Any.Type { Value.self }
+    static func keeping(_ value: Any) -> Any? { (value as? Value).map { LazyState(_initialValue: $0) } }
+}
+
 func published(_ value: Any, as type: Any.Type) -> Any {
     func published<T>(_: T.Type) -> Any { Published<T>(initialValue: value as! T) }
     return _openExistential(type, do: published)
@@ -216,10 +250,24 @@ func published(_ value: Any, as type: Any.Type) -> Any {
 
 func state<T>(_ value: T) -> Any { LazyState<T>(_initialValue: value) }
 
-func followed(_ object: AnyObject) throws -> Any {
-    func followed<T: ObservableObject>(_ object: T) -> Any { ObservedObject<T>(wrappedValue: object) }
+/// An object as a view, a scene or an app keeps one of its own: of the older kind, and of the newer.
+func owned(_ object: AnyObject) throws -> Any {
+    func owned<T: ObservableObject>(_ object: T) -> Any { StateObject<T>(wrappedValue: object) }
     guard let object = object as? any ObservableObject else { throw Missing(name: "\(type(of: object))") }
-    return followed(object)
+    return owned(object)
+}
+
+func lazily(_ object: AnyObject) throws -> Any {
+    func lazily<T: Observable & AnyObject>(_ object: T) -> Any { state(object) }
+    guard let object = object as? any (Observable & AnyObject) else { throw Missing(name: "\(type(of: object))") }
+    return lazily(object)
+}
+
+/// Objects as a list of their own type.
+func list(_ objects: [AnyObject], as type: Any.Type) throws -> Any {
+    func list<T>(_: T.Type) -> Any? { (objects as? T).map { $0 as Any } }
+    guard let list = _openExistential(type, do: list) else { throw Missing(name: "\(type)") }
+    return list
 }
 
 /// Tells who follows it that it changed.
@@ -228,15 +276,7 @@ func changed(_ object: AnyObject) {
     if let object = object as? any ObservableObject { tell(object) }
 }
 
-/// A view's own way to an object that's round it, and the object put there, whichever of the two kinds it is.
-func around(_ type: Any.Type) throws -> Any {
-    func observed<T: Observable & AnyObject>(_ type: T.Type) -> Any { Environment<T>(type) }
-    func followed<T: ObservableObject>(_: T.Type) -> Any { EnvironmentObject<T>() }
-    if let type = type as? any (Observable & AnyObject).Type { return observed(type) }
-    guard let type = type as? any ObservableObject.Type else { throw Missing(name: "\(type)") }
-    return followed(type)
-}
-
+/// With an object round it for a view that asks for one, of either kind.
 extension AnyView {
     func around(_ object: AnyObject) -> AnyView {
         func observed<T: Observable & AnyObject>(_ object: T) -> AnyView { AnyView(erasing: environment(object)) }

@@ -1,0 +1,9 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64e-macos ]
+install-name:    '/System/Library/PrivateFrameworks/ActivityUIServices.framework/Versions/A/ActivityUIServices'
+swift-abi-version: 7
+exports:
+  - targets:     [ arm64e-macos ]
+    symbols:     [ '_$s18ActivityUIServices011ElementLiveA7ContextCMa', '_$s18ActivityUIServices011ElementLiveA7ContextCMn' ]
+...
