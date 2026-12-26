@@ -90,7 +90,8 @@ bar.
 
 **Allow** means macOS asks next, and **Continue** only goes on. **Skip** goes
 past a step, or past the whole tour from its first page, and the arrow beside
-them goes back to the step before.
+them goes back to the step before. What a skipped step would have asked for,
+macOS asks the first time Glance needs it.
 
 <br>
 
@@ -448,8 +449,9 @@ volume as the volume slider in Sound moves, and muted when the Mac is muted or
 turned all the way down. The speaker stays in place as its waves follow the
 volume.
 
-On a call, the sound button opens the outputs alone. If macOS moves the sound
-back to AirPods you're wearing within a few seconds, as their automatic
+On a call, the sound button shows what the call plays on, such as your AirPods,
+or a speaker for the Mac's own, and opens the outputs alone. If macOS moves the
+sound back to AirPods you're wearing within a few seconds, as their automatic
 switching does while a call plays on them, Glance puts your choice back, twice
 at most. The call's app follows only if its own output is set to its default.
 

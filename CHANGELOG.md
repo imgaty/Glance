@@ -41,6 +41,14 @@
   when you show the desktop.
 - Fixed a call that was already going on as Glance opened counting from then. It
   now shows the call's real length, within half a minute of opening.
+- Fixed the waveform staying still, in music and on a call, after the welcome
+  tour was skipped, as macOS was never asked to let Glance hear what plays. It
+  now asks once there's something to hear, and the waveform moves as soon as you
+  allow it.
+- Fixed the waveform staying still until the next pause when the app playing had
+  only just opened.
+- Changed a call's sound button to show what the call plays on, such as AirPods,
+  as the player's does.
 - Changed the notch to show only the latest thing: something new ends what was
   showing for a moment, such as a new song's name when you change the volume,
   and it no longer comes back afterward. A call coming in, an alarm and a timer

@@ -24,6 +24,10 @@ final class AudioOutput: NSObject, ObservableObject {
         guard let speakerLevel else { return symbol }
         return speakerLevel > 0 ? "speaker.wave.3.fill" : "speaker.slash.fill"
     }
+    /// On a call's button: what it plays on, as Apple's own calls picture it (`audioRouteGlyphFor:`, ConversationKit),
+    /// or for the Mac's speakers a speaker, whatever the volume.
+    var callSymbol: String { Self.callSymbol(symbol) }
+    nonisolated static func callSymbol(_ symbol: String) -> String { symbol.hasPrefix("speaker.") ? "speaker.wave.3.fill" : symbol }
     @Published private(set) var devices: [Device] = []
     @Published private(set) var current = AudioDeviceID(0)
     private var appVolumeWatch: AnyCancellable?

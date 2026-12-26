@@ -579,6 +579,7 @@ struct ExpandedCallView: View {
     var closedDrop: CGFloat = 0
     var actions = CallActions()
     @ObservedObject var microphone = CallMicrophone.shared
+    @ObservedObject private var output = AudioOutput.shared
     @State private var soundPresented = false
     @Environment(\.activityBubbleCenter) private var bubbleCenter
     @Environment(\.colorSchemeContrast) private var contrast
@@ -833,7 +834,9 @@ struct ExpandedCallView: View {
             // Pressed again, it closes the menu it opened, as a menu's title does.
             if let output = actions.output { output(nil) } else { soundPresented.toggle() }
         } glyph: {
-            glyph("speaker.wave.3.fill", symbolShare, side, weight: weight)
+            VariableControlSymbol(symbol: output.callSymbol, value: 1)
+                .font(.system(size: side * symbolShare, weight: weight))
+                .foregroundStyle(.white)
         }
         .background {
             if soundPresented {
@@ -1065,7 +1068,11 @@ final class CallVoices: ObservableObject {
     /// there are bars, as each voice crosses them all.
     private var theirHistory = [CGFloat](repeating: 0, count: CallLook.bars)
     private var yourHistory = [CGFloat](repeating: 0, count: CallLook.bars)
-    private var pipeline: TapPipeline?
+    private let hearing: AppHearing
+    /// Which process makes the call's sound, by its app's bundle.
+    private let process: @Sendable (String?) -> pid_t?
+    private let microphone: MicrophoneAccess
+    private var pipeline: (any Listening)?
     private var voice: CallVoiceLevel?
     private var clock: Timer?
     /// The call's app, and the process of it last tapped for the other person's voice.
@@ -1076,6 +1083,12 @@ final class CallVoices: ObservableObject {
     private var peaks: (theirs: CGFloat, yours: CGFloat, ticks: Int) = (0, 0, 0)
     /// At the bench: both voices made up, turn about, with nothing listened to.
     var madeUp = false
+
+    init(
+        hearing: AppHearing? = nil, microphone: MicrophoneAccess? = nil, process: @escaping @Sendable (String?) -> pid_t? = { CallAudio.pid(ofCallIn: $0) }
+    ) {
+        (self.hearing, self.microphone, self.process) = (hearing ?? AppHearing(), microphone ?? MicrophoneAccess(), process)
+    }
 
     /// How loud each voice is in the popup's bars just now.
     func saw(theirs: CGFloat, yours: CGFloat) {
@@ -1104,9 +1117,9 @@ final class CallVoices: ObservableObject {
     /// about every process there is, each question waiting on macOS's sound service, which held the
     /// notch still for 65 ms at a time as it opened during a call (2026-12-21).
     private func findTheirs() {
-        let bundle = callBundle
+        let bundle = callBundle, process = process
         CallAudio.asking.async {
-            let pid = CallAudio.pid(ofCallIn: bundle)
+            let pid = process(bundle)
             DispatchQueue.main.async { MainActor.assumeIsolated { if let pid, self.listensToCall, self.callBundle == bundle { self.tap(pid) } } }
         }
     }
@@ -1115,14 +1128,17 @@ final class CallVoices: ObservableObject {
     /// as Discord can make it from another of its processes once the call's under way, so which
     /// one is asked again every two seconds (see `tick`).
     private func tap(_ pid: pid_t) {
-        guard pid > 0, pid != tapped else { return }
+        let state = hearing.state(), isNew = pid != tapped
+        // One it couldn't listen to is tried again, as is one it wasn't allowed to when the call began.
+        guard pid > 0, isNew || pipeline == nil && state == .granted else { return }
         pipeline?.stop()
         pipeline = nil
         tapped = pid
-        guard Permissions.audioCapture == .granted else {
-            return CallVoiceLevel.log.notice("Their voice not listened to: audio capture \(String(describing: Permissions.audioCapture), privacy: .public)")
+        guard state == .granted else {
+            if state == .notDetermined { hearing.ask() }
+            return CallVoiceLevel.log.notice("Their voice not listened to: audio capture \(String(describing: state), privacy: .public)")
         }
-        pipeline = TapPipeline(target: .player(pid)) { [weak self] reading in
+        pipeline = hearing.listen(pid) { [weak self] reading in
             guard reading.levels == nil else { return }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -1130,8 +1146,18 @@ final class CallVoices: ObservableObject {
                     self?.theirs = min(CGFloat(reading.loudness) * 1.1, 1)
                 }
             }
+        } _: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { if self?.tapped == pid { self?.pipeline = nil } } }
         }
-        CallVoiceLevel.log.notice("Their voice from process \(pid, privacy: .public) of \(self.callBundle ?? "any calling app", privacy: .public)")
+        if isNew { CallVoiceLevel.log.notice("Their voice from process \(pid, privacy: .public) of \(self.callBundle ?? "any calling app", privacy: .public)") }
+    }
+
+    /// On a call already: it may listen now, or the welcome is over, which on a call asked for nothing itself.
+    func lookAgain() {
+        guard clock != nil, listensToCall else { return }
+        if pipeline == nil { tapped = 0 }
+        findTheirs()
+        startMicrophone(callIn: callBundle)
     }
 
     func stop() {
@@ -1227,12 +1253,12 @@ final class CallVoices: ObservableObject {
     }
 
     private func startMicrophone(callIn bundle: String?) {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        switch microphone.state() {
         case .authorized:
             listenToMicrophone(callIn: bundle)
-        case .notDetermined where !OnboardingWindowController.isOpen:
-            Task { [weak self] in
-                guard await AVCaptureDevice.requestAccess(for: .audio), self?.clock != nil else { return }
+        case .notDetermined where !microphone.waits():
+            Task { [weak self, microphone] in
+                guard await microphone.request(), self?.clock != nil else { return }
                 self?.listenToMicrophone(callIn: bundle)
             }
         default:
@@ -1244,6 +1270,15 @@ final class CallVoices: ObservableObject {
         guard voice == nil else { return }
         voice = CallVoiceLevel(callIn: bundle)
     }
+}
+
+/// Whether the microphone may be listened to, and asking for it, which waits for the welcome to be over. Tests have
+/// their own.
+@MainActor
+struct MicrophoneAccess {
+    var state: () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .audio) }
+    var waits: () -> Bool = { OnboardingWindowController.isOpen }
+    var request: () async -> Bool = { await AVCaptureDevice.requestAccess(for: .audio) }
 }
 
 /// How loud you are on a call in an app other than FaceTime or Phone, for the waveform: the level of

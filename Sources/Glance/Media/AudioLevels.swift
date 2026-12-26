@@ -9,6 +9,22 @@ import Accelerate
 import AppKit
 import CoreAudio
 
+/// What Glance listens to another app through, whether it may, and how it's asked for. Tests have their own, which hear
+/// nothing of the Mac's and ask nothing of it.
+@MainActor
+struct AppHearing {
+    var state: () -> Permissions.State = { Permissions.audioCapture }
+    var ask: () -> Void = { Permissions.shared.askToHear() }
+    /// Listens to what this process plays, until it's stopped. The last is told if it can't.
+    var listen: (pid_t, @escaping (AudioReading) -> Void, @escaping () -> Void) -> any Listening = {
+        TapPipeline(target: .player($0), publish: $1, failed: $2)
+    }
+}
+
+protocol Listening: AnyObject {
+    func stop()
+}
+
 /// How loud the playing app is in six frequency bands, for the waveforms, and its spectrum, for the
 /// colors behind the player. It listens to the player's own sound through a Core Audio process
 /// tap; nothing is recorded or kept. What it hears is shown as it's heard, held back by as long as
@@ -36,23 +52,29 @@ final class AudioLevels: ObservableObject {
         recent.append(spectrum)
     }
 
-    private var pipeline: TapPipeline?
+    private let hearing: AppHearing
+    private var pipeline: (any Listening)?
     private var permissionProbe: TapPipeline?
     private var tappedPID: pid_t = 0
     private var generation: UInt = 0
     private var stopTask: Task<Void, Never>?
     private var last: (pid: pid_t, playing: Bool) = (0, false)
+    /// Listening again after it couldn't, and how many times in a row that's been.
+    private var again: Task<Void, Never>?
+    private var misses = 0
+
+    init(hearing: AppHearing? = nil) { self.hearing = hearing ?? AppHearing() }
 
     /// macOS shows its audio-capture prompt the first time an app starts a tap. This starts one on
-    /// everything the Mac plays, keeps it while the prompt is up (a minute at most), then lets go.
+    /// everything the Mac plays, keeps it while the prompt is up (a minute at least), then lets go.
     /// `Permissions.recheck()` starts the waveform once it's allowed.
     func requestPermission(answered: @escaping () -> Void) {
         guard permissionProbe == nil else { return answered() }
         permissionProbe = TapPipeline(target: .everything) { _ in }
         Task { [weak self] in
             var checks = 0
-            while await Permissions.recheck().audio == .notDetermined, checks < 60 {
-                try? await Task.sleep(for: .seconds(1))
+            while await Permissions.recheck().audio == .notDetermined, checks < 60 || PermissionDialog.shown().contains(where: { !$0.accessibility }) {
+                try? await Task.sleep(for: .seconds(checks < 60 ? 1 : 5))
                 checks += 1
             }
             self?.permissionProbe?.stop()
@@ -63,6 +85,7 @@ final class AudioLevels: ObservableObject {
 
     /// Measures `pid` while it plays; stops a moment after playback pauses.
     func follow(pid: pid_t, playing: Bool) {
+        if pid != last.pid { misses = 0 }
         last = (pid, playing)
         // Apple's player stops listening as it pauses, with one silent report.
         if self.playing, !playing { report(.zero) }
@@ -81,28 +104,54 @@ final class AudioLevels: ObservableObject {
         stopTask = nil
         guard pid != tappedPID || pipeline == nil else { return }
         stop()
-        guard Permissions.audioCapture == .granted else { return }
+        guard hearing.state() == .granted else {
+            if hearing.state() == .notDetermined { hearing.ask() }
+            return
+        }
         tappedPID = pid
         let generation = generation
-        pipeline = TapPipeline(target: .player(pid)) { [weak self] reading in
+        let now: (@escaping @MainActor (AudioLevels) -> Void) -> Void = { [weak self] act in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.generation == generation else { return }
-                    self.receive(reading)
+                    act(self)
                 }
             }
         }
+        pipeline = hearing.listen(pid) { reading in
+            now { $0.receive(reading) }
+        } _: {
+            now { $0.listenAgain() }
+        }
     }
+
+    /// An app just opened can play before macOS knows of its sound, and its bars stayed still for the whole song: it's
+    /// tried again until it can be heard.
+    private func listenAgain() {
+        stop()
+        misses += 1
+        again = Task { [weak self, misses] in
+            try? await Task.sleep(for: misses < 10 ? Self.pause : Self.pause * 10)
+            guard let self, !Task.isCancelled else { return }
+            lookAgain()
+        }
+    }
+    static let pause: Duration = .seconds(1)
+
+    /// What plays now, should it not be listened to yet: the welcome is over, which asks for that itself.
+    func lookAgain() { follow(pid: last.pid, playing: last.playing) }
 
     /// Starts listening as soon as audio capture is allowed, rather than at the next track.
     func permissionChanged() {
         tappedPID = 0
-        follow(pid: last.pid, playing: last.playing)
+        lookAgain()
     }
 
     private func stop() {
         generation &+= 1
         stopTask = nil
+        again?.cancel()
+        again = nil
         pipeline?.stop()
         pipeline = nil
         tappedPID = 0
@@ -113,6 +162,7 @@ final class AudioLevels: ObservableObject {
     /// Bars, beats and spectra have separate clocks. A delayed bar must not replay an older beat.
     /// Spectra count only while the music plays.
     func receive(_ reading: AudioReading) {
+        misses = 0
         if let levels = reading.levels {
             if levels != self.levels { self.levels = levels }
         } else if let spectrum = reading.spectrum {
@@ -156,7 +206,7 @@ struct HeardLater {
 
 /// The tap, the private aggregate device that carries it, and the analysis, on one serial queue.
 /// The audio thread only writes into the ring.
-final class TapPipeline: @unchecked Sendable {
+final class TapPipeline: Listening, @unchecked Sendable {
     enum Target {
         /// The process Now Playing names, and every process sharing its responsible app.
         case player(pid_t)
@@ -183,10 +233,12 @@ final class TapPipeline: @unchecked Sendable {
     private var analyzer: Analyzer?
     private var binned: BinnedFFT?
 
-    init(target: Target, publish: @escaping (AudioReading) -> Void) {
+    init(target: Target, publish: @escaping (AudioReading) -> Void, failed: @escaping () -> Void = {}) {
         self.publish = publish
         queue.async { [self] in
-            if !start(target) { tearDown() }
+            guard !start(target) else { return }
+            tearDown()
+            failed()
         }
     }
 

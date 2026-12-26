@@ -107,7 +107,10 @@ final class Permissions: ObservableObject {
         let audio = state(codes.audio)
         if audio != audioCapture {
             audioCapture = audio
-            if audio == .granted { AudioLevels.shared.permissionChanged() }
+            if audio == .granted {
+                AudioLevels.shared.permissionChanged()
+                CallVoices.shared.lookAgain()
+            }
         }
         // Allowed is read live; turned off in Settings only through TCC.
         let accessibility: State = SpotifyMenu.allowed ? .granted : codes.accessibility == 1 ? .denied : .notDetermined
@@ -146,6 +149,22 @@ final class Permissions: ObservableObject {
         ask(.audio, isAllowed: { await Self.recheck().audio == .granted }) {
             AudioLevels.shared.requestPermission { [weak self] in self?.refresh() }
         }
+    }
+
+    /// The welcome asks for it, saying what for. Left before that, macOS asks as there's first something to hear: without
+    /// it the bars never moved, in music or on a call, and nothing said why (the user, 2026-12-26).
+    func askToHear() {
+        guard Bundle.main.bundleIdentifier == "dev.vibe.Glance", !askedToHear, !OnboardingWindowController.isOpen else { return }
+        askedToHear = true
+        AudioLevels.shared.requestPermission { [weak self] in self?.refresh() }
+    }
+    /// Once while Glance is open.
+    private var askedToHear = false
+
+    /// The welcome is over, however far it came: what goes on now is listened to, or asked for.
+    static func welcomeEnded() {
+        AudioLevels.shared.lookAgain()
+        CallVoices.shared.lookAgain()
     }
 
     /// Music's row asks for both: control first, then the words of its songs, which it keeps.
