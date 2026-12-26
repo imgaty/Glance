@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 25 December 2026`
+`Created: 11 October 2026` | `Last updated: 26 December 2026`
 
 <br>
 
@@ -1077,6 +1077,8 @@
 - Changed `Rebuild` in the menu bar to start Glance over, with the welcome tour.
   Its settings, caches and permissions are erased, and the tray goes to the
   Trash.
+- Fixed `Rebuild` leaving some permissions allowed, so the welcome tour didn't
+  ask for them.
 - Changed the Live Activities page's icon in the sidebar to macOS's own Live
   Activities icon, a clock on blue.
 - Added Glance's icon in the menu bar turning your accent color while a new

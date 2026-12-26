@@ -210,10 +210,17 @@ reset_glance() {
     defaults delete "$id" >/dev/null 2>&1 || true
     # Every permission, so macOS asks for each again, but the one to the Documents folder: this build
     # may be in it, and macOS would ask before Glance has even opened, which an installed copy never does.
-    local service
+    # macOS is told of the new build first. Left to find out by itself, it dropped the old one at the first of
+    # these and knew of no Glance for the rest, so what was allowed stayed so and the tour didn't ask.
+    local service register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+    "$register" -f "$PWD/$APP" || true
     for service in Accessibility AddressBook AppleEvents AudioCapture BluetoothAlways ListenEvent MediaLibrary Microphone \
         PostEvent ScreenCapture SystemPolicyAllFiles SystemPolicyDesktopFolder SystemPolicyDownloadsFolder; do
-        tccutil reset "$service" "$id" >/dev/null 2>&1 || true
+        # Should macOS still have lost sight of it, once more, told of it again.
+        tccutil reset "$service" "$id" >/dev/null 2>&1 || {
+            "$register" -f "$PWD/$APP" || true
+            tccutil reset "$service" "$id" >/dev/null 2>&1 || true
+        }
     done
 }
 
@@ -226,6 +233,8 @@ if $RUN; then
     pkill -a -x Glance 2>/dev/null || true
     # macOS keeps the extension running, as it was built before.
     pkill -a -x GlanceLive 2>/dev/null || true
+    # Nor do its helpers' windows stay behind for the new one's first seconds.
+    pkill -a -f 'Glance\.app/Contents/Helpers/GlancePills' 2>/dev/null || true
     # Wait for the old copy to exit, or `open` just re-activates it.
     while pgrep -a -x Glance >/dev/null; do sleep 0.1; done
     if $RESET; then reset_glance; fi
