@@ -196,8 +196,16 @@ struct ActivityTurns {
         }
     }
 
-    static func call(since start: Date) -> CallShown { CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: .connected(since: start)) }
-    static var airDrop: AirDropShown { AirDropShown(id: "preview", sender: "iPhone", preview: ActivityBench.photo(), fraction: 0.35) }
+    static func call(since start: Date) -> CallShown { CallShown(name: "Alex Morgan", over: "Phone", app: CallAudio.phone, phase: .connected(since: start), canEnd: true) }
+    static var airDrop: AirDropShown { AirDropShown(id: "preview", sender: "iPhone", preview: ActivityBench.photo(), fraction: sent(after: 0)) }
+    /// How much of something large has come: ever more, but never all of it.
+    static func sent(after seconds: Double) -> Double { min(1 - exp(-(max(seconds, 0) + 4) / 20), 0.98) }
+    /// Part of the way through, as its ring says.
+    static var shortcut: ShortcutShown {
+        var run = ShortcutRun.fixture()
+        run.progress = 0.4
+        return ShortcutShown(run: run)
+    }
 
     /// The sound turned up a few steps, as its key does.
     static func turnUpSound() -> Task<Void, Never> {
@@ -237,7 +245,14 @@ struct ActivityTurns {
         case .call:
             await hold(\.call, Self.call(since: start))
         case .airDrop:
+            let coming = Task { [model] in
+                while !Task.isCancelled {
+                    model.airdrop?.fraction = Self.sent(after: Date.now.timeIntervalSince(start))
+                    try? await Task.sleep(for: .seconds(0.15))
+                }
+            }
             await hold(\.airdrop, Self.airDrop)
+            coming.cancel()
         case .timer:
             let timer = NotchTimer.State.running(until: start + 300, total: 300)
             model.timerWing = SystemActivityView.wing(for: .timer(timer), restingHeight: model.closedSize.height)
@@ -251,7 +266,7 @@ struct ActivityTurns {
         case .screenSharing:
             await hold(\.screenSharing, ActivityBench.sharingFixture)
         case .shortcut:
-            await hold(\.shortcut, ShortcutShown(run: .fixture()))
+            await hold(\.shortcut, Self.shortcut)
         case .recognition:
             // Its bars move with the song itself, as they do with what it hears.
             let levels = MusicRecognitionActivity.shared.levels, wasMadeUp = levels.madeUp

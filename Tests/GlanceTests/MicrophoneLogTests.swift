@@ -66,5 +66,9 @@ struct MicrophoneLogTests {
         model.screenRecording = .recording(since: now - 5)
         model.stopRehearsed(.screenRecording)
         #expect(model.screenRecording?.isSaved == true)
+        var ended = 0
+        model.endRehearsed = { ended += 1 }
+        model.madeUpCallActions.end()
+        #expect(ended == 1 && CallMicrophone.madeUp !== CallMicrophone.shared)
     }
 }

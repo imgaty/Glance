@@ -34,6 +34,11 @@ extension NotchModel {
             })
     }
 
+    /// A made-up call's, which never reach a real one: End closes it, and the others do nothing.
+    var madeUpCallActions: CallActions {
+        CallActions(openSource: {}, accept: {}, decline: {}, end: { [weak self] in self?.endRehearsed?() }, output: { _ in })
+    }
+
     /// Stops the recording made up: the screen's is saved, as a real one is, and a voice memo goes.
     func stopRehearsed(_ activity: Activity) {
         guard activity == .screenRecording, let recording = screenRecording, recording.isRecording else { endRehearsed?() ?? (); return }

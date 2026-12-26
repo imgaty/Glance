@@ -77,7 +77,8 @@ struct ShortcutRunMark: View {
                 .islandFade(!leadingOnly)
         }
         .task(id: run.id) {
-            let wait = ShortcutRunLook.ringWait - Date.now.timeIntervalSince(run.startedAt)
+            // No longer than that for one that starts later, by a clock set back since.
+            let wait = min(ShortcutRunLook.ringWait - Date.now.timeIntervalSince(run.startedAt), ShortcutRunLook.ringWait)
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             waited = true
         }

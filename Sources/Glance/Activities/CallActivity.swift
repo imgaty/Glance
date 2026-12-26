@@ -981,6 +981,8 @@ struct ExpandedCallView: View {
 @MainActor
 final class CallMicrophone: ObservableObject {
     static let shared = CallMicrophone(fakes: ActivityBench.scene != nil)
+    /// A made-up call's.
+    static let madeUp = CallMicrophone(fakes: true, fakeAvailable: canMute)
     @Published private(set) var muted = false
     @Published private(set) var available = CallMicrophone.canMute
     /// Muted from the notch, to be unmuted as the call ends.

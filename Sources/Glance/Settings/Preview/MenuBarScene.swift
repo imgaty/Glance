@@ -401,12 +401,7 @@ struct MenuBarPill: View {
         }
     }
 
-    /// Part of the way through, as its ring says.
-    private static let shortcut: ShortcutShown = {
-        var run = ShortcutRun.fixture()
-        run.progress = 0.4
-        return ShortcutShown(run: run)
-    }()
+    private static let shortcut = ActivityTurns.shortcut
 
     /// What Shazam's hearing, made up: nothing is listened to.
     private struct ListeningWave: View {

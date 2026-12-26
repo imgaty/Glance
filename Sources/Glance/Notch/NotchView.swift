@@ -1851,7 +1851,8 @@ struct NotchView: View {
             let visible = shown && model.expanded == .call
             ExpandedCallView(
                 call: call, restingHeight: h, width: ExpandedCallView.width(for: call, restingHeight: h, closedWidth: model.closedSize.width),
-                revealed: visible, closedWidth: grownOrigin(.call)
+                revealed: visible, closedWidth: grownOrigin(.call), actions: activityPreview ? model.madeUpCallActions : CallActions(),
+                microphone: activityPreview ? .madeUp : .shared
             )
             .environment(\.notchControls, visible && !activityPreview)
             .allowsHitTesting(visible)
