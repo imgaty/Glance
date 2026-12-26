@@ -229,4 +229,10 @@ struct TourLessonsTests {
         tour.lessons.skip()
         #expect(tour.lessons.canGoBack)
     }
+
+    @Test("Each Live Activity lights in a color of its own")
+    func colors() {
+        let kinds = TourRound.activities
+        #expect(Set(kinds.map { TourActivities.color(of: $0).description }).count == kinds.count)
+    }
 }
