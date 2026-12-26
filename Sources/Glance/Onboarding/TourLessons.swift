@@ -76,6 +76,7 @@ final class TourLessons {
     }
 
     private func arrive(at step: TourStep) {
+        canGoBack = before(step) != nil
         progress.arrive(at: step, permissions)
         song.isUnheard = progress.access.read(permissions, .audio) != .granted
         ready()
@@ -89,12 +90,22 @@ final class TourLessons {
         // With none to be shown there, its song doesn't come back to it either.
         notch?.rehearses = progress.step == .activities || progress.step == .ready && LiveActivityPlace.current() == .menuBar
         notch?.closesOnClick = progress.step == .close
+        notch?.lessonSwipe =
+            switch progress.step {
+            case .songs: .songs
+            case .close: .close
+            case .pages: .pages
+            default: nil
+            }
         if progress.step == .activities { playActivities() } else { round.stop() }
         if notch?.model.lyrics == true { withAnimation(ToolMotion.open) { notch?.model.lyrics = false } }
         switch progress.step {
         case .songs, .close, .lyrics: open()
         case .pages where !progress.asking: open()
-        case .open: invite()
+        case .open:
+            // Gone back to, it's still open.
+            notch?.closeAfterLesson()
+            invite()
         case .sound, .players, .drop, .screenshots, .pages, .activities, .ready: notch?.closeAfterLesson()
         }
     }
@@ -141,8 +152,23 @@ final class TourLessons {
 
     private func goOn() {
         next?.cancel()
-        guard let place = steps.firstIndex(of: progress.step), steps.indices.contains(place + 1) else { return end() }
-        arrive(at: steps[place + 1])
+        guard let place = steps.firstIndex(of: progress.step), let after = steps[(place + 1)...].first(where: shows) else { return end() }
+        arrive(at: after)
+    }
+
+    /// To the step before, whether or not it was done.
+    func goBack() {
+        guard !progress.locked, let before = before(progress.step) else { return }
+        arrive(at: before)
+    }
+    /// As the step came, for the card to keep it as it goes.
+    private(set) var canGoBack = false
+
+    private func before(_ step: TourStep) -> TourStep? { steps.firstIndex(of: step).flatMap { steps[..<$0].last(where: shows) } }
+
+    /// Once answered, what's only asked for has nothing else to show.
+    private func shows(_ step: TourStep) -> Bool {
+        step.hasLesson || !progress.settled.contains(step) && !progress.access.missing(at: step, permissions).isEmpty
     }
 
     private func goOn(after wait: Double) {
@@ -162,6 +188,7 @@ final class TourLessons {
         notch?.model.lyrics = false
         watches = []
         notch?.closesOnClick = false
+        notch?.lessonSwipe = nil
         steps = []
         ended()
     }
@@ -212,7 +239,7 @@ final class TourLessons {
         did()
     }
 
-    /// Fingers went across somewhere else than on the notch, or between desktops.
+    /// Fingers went across on another display than the notch's, or between desktops.
     func missed() {
         guard [.songs, .close, .pages].contains(progress.step), !progress.done, !progress.missed else { return }
         progress.missed = true
@@ -223,7 +250,10 @@ final class TourLessons {
         }
     }
 
-    func covers(_ point: CGPoint) -> Bool { notch?.covers(point) == true }
+    /// Fingers somewhere else than on the notch, which hears its own. Whether they count there for this step.
+    func scrolled(_ event: NSEvent, at p: CGPoint = NSEvent.mouseLocation) -> Bool { covers(p) || notch?.scrolled(awayWith: event, at: p) == true }
+
+    private func covers(_ point: CGPoint) -> Bool { notch?.covers(point) == true }
 
     // MARK: What macOS has to allow
 

@@ -13,8 +13,9 @@ import AppKit
 /// Space calls, as other notch apps do; without them, the notch just keeps sliding.
 @MainActor
 enum NotchSpace {
-    static func add(_ window: NSWindow) {
-        guard let calls, let space else { return }
+    /// `underLock`: in a second layer, which stays under the lock screen as the notch's goes over it.
+    static func add(_ window: NSWindow, underLock: Bool = false) {
+        guard let calls, let space = underLock ? lowSpace : space else { return }
         let connection = calls.connection(), windows = [window.windowNumber] as CFArray
         calls.add(connection, windows, [space] as CFArray)
         // Taken out of the layer to be hidden, as in full screen, macOS put it on every desktop, where it
@@ -28,8 +29,8 @@ enum NotchSpace {
         return displays.flatMap { ($0["Spaces"] as? [[String: Any]] ?? []).compactMap { ($0["id64"] as? NSNumber)?.uint64Value } }
     }
 
-    static func remove(_ window: NSWindow) {
-        guard let calls, let space, window.windowNumber > 0 else { return }
+    static func remove(_ window: NSWindow, underLock: Bool = false) {
+        guard let calls, let space = underLock ? lowSpace : space, window.windowNumber > 0 else { return }
         calls.remove(calls.connection(), [window.windowNumber] as CFArray, [space] as CFArray)
     }
 
@@ -44,12 +45,20 @@ enum NotchSpace {
     private static var isAboveLockScreen = false
     private static var isAboveDesktops = false
     private(set) static var shownLevel = desktopLevel
+    private(set) static var lowLevel = desktopLevel
 
     private static func setLevel() {
+        guard let calls else { return }
         let level = level(aboveLockScreen: isAboveLockScreen, aboveDesktops: isAboveDesktops)
-        guard let calls, let space, level != shownLevel else { return }
-        shownLevel = level
-        calls.setLevel(calls.connection(), space, level)
+        if let space, level != shownLevel {
+            shownLevel = level
+            calls.setLevel(calls.connection(), space, level)
+        }
+        let low = Self.level(aboveLockScreen: false, aboveDesktops: isAboveDesktops)
+        if let lowSpace, low != lowLevel {
+            lowLevel = low
+            calls.setLevel(calls.connection(), lowSpace, low)
+        }
     }
 
     /// WindowServer's levels for Spaces: the desktop's, and the one loginwindow shows the lock screen
@@ -222,8 +231,10 @@ enum NotchSpace {
         return dlsym(skyLight, "SLSManagedDisplayIsAnimating").map { unsafeBitCast($0, to: IsAnimating.self) }
     }()
 
+    private static let space = make(), lowSpace = make()
+
     /// Made once, shown beside every other Space, and kept for as long as Glance runs.
-    private static let space: UInt64? = {
+    private static func make() -> UInt64? {
         guard let calls else { return nil }
         let connection = calls.connection()
         // 1: a plain Space; other kinds have Finder draw the desktop icons in it.
@@ -234,7 +245,7 @@ enum NotchSpace {
         calls.setLevel(connection, space, desktopLevel)
         calls.show(connection, [space] as CFArray)
         return space
-    }()
+    }
 
     private struct Calls {
         typealias Connection = @convention(c) () -> Int32

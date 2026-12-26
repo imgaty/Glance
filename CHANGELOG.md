@@ -1002,6 +1002,13 @@
   macOS itself show them, with the Mac's own hidden meanwhile. The song shows in
   macOS's own player, and in the menu bar all the others look just as macOS's
   own do, even once a macOS update changes those.
+- Added an arrow to the welcome tour's cards that goes back a step.
+- Fixed the corners that showed, and the jumps, as the welcome and the tour's
+  cards flowed into the notch and out of it.
+- Fixed the welcome tour sliding away with the desktop as you go to another: it
+  stays where it is on the display, as the notch does.
+- Changed the welcome tour's swipes to count with the pointer anywhere on the
+  display, not only over the notch.
 - Changed the welcome tour's buttons to say **Allow** where macOS asks next, and
   macOS's questions to show on the display the tour is on.
 - Added moving Glance to Applications by itself: opened from anywhere else, it

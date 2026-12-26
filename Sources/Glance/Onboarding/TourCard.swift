@@ -49,6 +49,73 @@ final class TourCardPlace: ObservableObject {
     private(set) var times = 0
     /// About to go back into it, from right under it.
     @Published var leaves = false
+    /// The way it's on, or was.
+    @Published private(set) var run: TourRun?
+    /// What it first comes out of the splash of, seen from its own window, and how long that's been in the notch then.
+    var splash: (flight: TourFlight, since: Double)? { didSet { prepare() } }
+    /// Where it stays, under the notch at rest: its ways out of that and back in are worked out before they're needed.
+    fileprivate var stays: (card: CGRect, notch: CGSize)? {
+        didSet { if stays?.card != oldValue?.card || stays?.notch != oldValue?.notch { prepare() } }
+    }
+    private var ways: (out: Task<TourFrames, Never>, back: Task<TourFrames, Never>)?
+    private var made: (out: TourFrames?, back: TourFrames?)
+    private var asked = 0
+
+    private func prepare() {
+        made = (nil, nil)
+        ways?.out.cancel()
+        ways?.back.cancel()
+        asked += 1
+        guard let (out, back) = works, let current = Optional(asked) else { return ways = nil }
+        let ways = (out: Task.detached(priority: .userInitiated) { out() }, back: Task.detached(priority: .userInitiated) { back() })
+        self.ways = ways
+        Task {
+            let frames = await ways.out.value
+            if asked == current { made.out = frames }
+        }
+        Task {
+            let frames = await ways.back.value
+            if asked == current { made.back = frames }
+        }
+    }
+
+    private var works: (out: @Sendable () -> TourFrames, back: @Sendable () -> TourFrames)? {
+        guard let (card, notch) = stays, card.height > 0 else { return nil }
+        let splash = splash, pace = TourFlight.pace, corner = TourCard.corner
+        return (
+            {
+                let pour = TourPour(card: card, corner: corner, notch: notch, center: card.midX, splash: splash?.flight, since: splash?.since ?? 0)
+                let shape = TourPourShape(
+                    card: card, corner: corner, notch: notch, center: card.midX, turn: 0, splash: splash?.flight, since: splash?.since ?? 0)
+                return TourFrames(
+                    lasts: pour.ends * pace, appears: splash != nil, fade: .init(shows: true, after: pour.spreads * pace + 0.17, takes: 0.25),
+                    words: { shape.turned(to: $0 / (pour.ends * pace)).words(card.size) }
+                ) { shape.turned(to: $0 / (pour.ends * pace)).path(in: .zero) }
+            },
+            {
+                let flight = TourFlight(card: card, corner: corner, notch: notch, center: card.midX, isThere: true)
+                let shape = TourPourShape(card: card, corner: corner, notch: notch, center: card.midX, turn: 1)
+                return TourFrames(
+                    lasts: flight.ends * pace, fade: .init(shows: false, after: 0, takes: 0.1), words: { shape.turned(to: 1 + $0 / (flight.ends * pace)).words(card.size) }
+                ) { shape.turned(to: 1 + $0 / (flight.ends * pace)).path(in: .zero) }
+            }
+        )
+    }
+
+    /// Once its way out is worked out.
+    func prepared() async { _ = await ways?.out.value }
+
+    /// Off, from then on, or at once.
+    func go(out: Bool, at begins: Double? = nil) {
+        guard let works else { return }
+        let frames = (out ? made.out : made.back) ?? (out ? works.out() : works.back())
+        run = TourRun(frames: frames, begins: begins ?? TourRun.soon)
+        startsAhead = begins != nil
+    }
+    /// Its way was begun before it's told it's out.
+    fileprivate var startsAhead = false
+
+    func stops() { (run, startsAhead) = (nil, false) }
     /// In the window's points, from its top.
     var frame = CGRect.zero { didSet { if frame != oldValue { moved() } } }
     var moved: () -> Void = {}
@@ -72,8 +139,13 @@ struct HangingCard<Content: View>: View {
     let width: CGFloat
     /// The window it's in, with room for its shadow.
     let window: CGSize
+    /// WindowServer moves its words too, which can't be placed by what's around the card then.
+    var served = false
     @ViewBuilder let content: Content
     @ObservedObject private var accessibility = SystemAccessibility.shared
+    @ObservedObject private var calm = TourCalm.shared
+    /// Its shadow, which comes in last, once no desktops slide.
+    @State private var isLit = false
     @State private var height: CGFloat = 0
     /// How often it has come out and gone back in, and how far along it is (see `TourPourShape`).
     @State private var turn = 0.0
@@ -83,17 +155,19 @@ struct HangingCard<Content: View>: View {
         let middle = window.width / 2, top = closed.height + TourCard.gap
         let card = CGRect(x: middle - width / 2, y: top, width: width, height: height)
         // With Reduce Motion on, it only fades, where it stays.
-        let shape = TourPourShape(card: card, corner: TourCard.corner, notch: closed, center: middle, turn: reduceMotion ? 1 : turn)
+        let still = place.out || reduceMotion ? TourShape(rect: card, corner: TourCard.corner) : .resting(closed, x: middle)
         let alone = TourPourShape(card: card, corner: TourCard.corner, notch: closed, center: middle, turn: reduceMotion ? 1 : turn, alone: true)
+        let spreads = reduceMotion ? 0 : TourPour(card: card, corner: TourCard.corner, notch: closed, center: middle).spreads * TourFlight.pace
         ZStack(alignment: .top) {
-            // The open notch's own (the user, 2026-12-23: "a backdrop blur and shadow like on the notch itself").
-            CastShadow(shape: alone, dark: place.out ? OpenShadow.opacity : 0, blurs: !accessibility.opaque, stands: true)
-                .animation(place.out ? .easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.14 * TourFlight.pace) : .easeIn(duration: 0.1), value: place.out)
-            shape
-                .fill(.black)
+            // The open notch's own (the user, 2026-12-23: "a backdrop blur and shadow like on the notch itself"), round
+            // the card where it stays: following it all the way, its blur was worked out anew for every frame.
+            CastShadow(shape: TourShape(rect: card, corner: TourCard.corner), dark: isLit ? OpenShadow.opacity : 0, blurs: !accessibility.opaque, stands: true)
+                .animation(isLit ? .easeInOut(duration: 0.35).delay(spreads == 0 ? 0 : spreads + 0.2) : .easeIn(duration: 0.1), value: isLit)
+            TourBlack(still: still, run: reduceMotion ? nil : place.run)
                 .opacity(place.out || !reduceMotion ? 1 : 0)
-                .animation(.easeInOut(duration: 0.25), value: place.out)
-            content
+                // Only as it fades: on its way it would go from one shape to the other out of sight, under the liquid.
+                .animation(reduceMotion ? .easeInOut(duration: 0.25) : nil, value: place.out)
+            words
                 .frame(width: width)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
@@ -102,19 +176,25 @@ struct HangingCard<Content: View>: View {
                 }
                 // It spreads and folds with the card, bounce and all, never past its sides.
                 .modifier(TourFold(shape: alone))
-                .opacity(place.out ? 1 : 0)
-                .animation(place.out ? .easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.17 * TourFlight.pace) : .easeIn(duration: 0.1), value: place.out)
+                .opacity(place.out || isServed ? 1 : 0)
+                .animation(place.out ? .easeOut(duration: 0.25).delay(spreads == 0 ? 0 : spreads + 0.17) : .easeIn(duration: 0.1), value: place.out)
                 .offset(y: top)
                 .frame(width: window.width, height: window.height, alignment: .top)
                 .clipShape(alone)
         }
+        .onChange(of: place.out && (isLit || !calm.isSliding), initial: true) { isLit = $1 }
         .onChange(of: place.out, initial: true) { was, out in
+            if !reduceMotion, was != out, !(out && place.startsAhead) { place.go(out: out) }
+            place.startsAhead = false
             let next = (turn / 2).rounded(.down) * 2 + (out ? 1 : 2)
             guard was != out else { return turn = out ? 1 : 0 }
+            // Nothing here follows it then.
+            if isServed { return turn = next }
             let pour = TourPour(card: card, corner: TourCard.corner, notch: closed, center: middle)
             let back = TourFlight(card: card, corner: TourCard.corner, notch: closed, center: middle, isThere: true)
             withAnimation(.linear(duration: (out ? pour.ends : back.ends) * TourFlight.pace)) { turn = next }
         }
+        .onChange(of: card, initial: true) { place.stays = (card, closed) }
         // Moved whole as the notch opens and closes, rather than outlined again all the way.
         .offset(y: pushed)
         .frame(width: window.width, height: window.height, alignment: .top)
@@ -123,6 +203,12 @@ struct HangingCard<Content: View>: View {
         // It takes clicks whether or not it has the keyboard, and looks it.
         .environment(\.controlActiveState, .key)
         .buttonBorderShape(.capsule)
+    }
+
+    private var isServed: Bool { served && !reduceMotion }
+
+    @ViewBuilder private var words: some View {
+        if isServed { TourServed(run: place.run, shows: place.out) { content.frame(width: width) } } else { content }
     }
 }
 
@@ -144,7 +230,7 @@ struct TourCard: View {
     /// The window it's in, with room for its shadow.
     static let window = CGSize(width: width + OpenShadow.room * 2, height: 640)
     fileprivate static let gap: CGFloat = 10
-    fileprivate static let corner: CGFloat = 36
+    nonisolated fileprivate static let corner: CGFloat = 36
     /// Between a step's words and its button, at the least, and how tall that is.
     private static let overButton: CGFloat = 13
     fileprivate static let button: CGFloat = 24
@@ -155,9 +241,9 @@ struct TourCard: View {
     static let column = column(
         for: Set(TourWords.steps),
         least: VStack {
-            TourPlaces(inMenuBar: false, choose: { _ in }, goOn: {})
-            TourPlaces(inMenuBar: true, choose: { _ in }, goOn: {})
-            TourSwitch(goOn: {})
+            TourPlaces(inMenuBar: false, choose: { _ in }, goBack: {}, goOn: {})
+            TourPlaces(inMenuBar: true, choose: { _ in }, goBack: {}, goOn: {})
+            TourSwitch(goBack: {}, goOn: {})
         })
 
     /// Wide enough for these words, and for the buttons under them.
@@ -174,7 +260,7 @@ struct TourCard: View {
         let clear = progress.step == .activities && !place.leaves ? LevelLayout.height(restingHeight: model.closedSize.height) : 0
         HangingCard(
             place: place, closed: model.closedSize, pushed: max(model.metrics.height, clear) - model.closedSize.height, width: Self.width,
-            window: Self.window
+            window: Self.window, served: true
         ) {
             content.frame(width: Self.width).overlay(alignment: .topTrailing) { close }
         }
@@ -264,9 +350,9 @@ struct TourCard: View {
     /// nothing to be done, on past what it says.
     @ViewBuilder private var buttons: some View {
         if progress.step == .activities {
-            TourPlaces(inMenuBar: activities == .menuBar, choose: lessons.choose) { lessons.skip() }
+            TourPlaces(inMenuBar: activities == .menuBar, choose: lessons.choose, goBack: lessons.goBack) { lessons.skip() }
         } else if progress.step == .ready {
-            TourSwitch { lessons.skip() }
+            TourSwitch(goBack: lessons.goBack) { lessons.skip() }
         } else if progress.asking {
             if progress.locked {
                 HStack(spacing: 8) {
@@ -275,13 +361,19 @@ struct TourCard: View {
                 }
                 .transition(.opacity)
             } else {
-                Button(progress.asksNext ? "Allow" : "Continue") { lessons.ask() }
-                    .buttonStyle(.glassProminent)
-                    .keyboardShortcut(.defaultAction)
+                HStack(spacing: TourBack.gap) {
+                    if lessons.canGoBack { TourBack(action: lessons.goBack) }
+                    Button(progress.asksNext ? "Allow" : "Continue") { lessons.ask() }
+                        .buttonStyle(.glassProminent)
+                        .keyboardShortcut(.defaultAction)
+                }
             }
         } else {
-            Button("Skip") { lessons.skip() }
-                .buttonStyle(.glass)
+            HStack(spacing: TourBack.gap) {
+                if lessons.canGoBack { TourBack(action: lessons.goBack) }
+                Button("Skip") { lessons.skip() }
+                    .buttonStyle(.glass)
+            }
         }
     }
 
@@ -303,6 +395,25 @@ struct TourCard: View {
             .padding(.trailing, Self.room - 7.5)
             .padding(.top, Self.room - 6)
         }
+    }
+}
+
+/// The way back to the step before, beside the button that goes on (the user, 2026-12-25: "add a back button to the
+/// onboarding").
+struct TourBack: View {
+    let action: () -> Void
+
+    static let gap: CGFloat = 8
+
+    var body: some View {
+        Button(action: action) {
+            // As tall, with the glass round it, as the button beside it.
+            Image(systemName: "chevron.backward").frame(width: 18, height: 18)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(Text("Go Back"))
+        .help(Text("Go Back"))
     }
 }
 
@@ -344,6 +455,7 @@ struct TourText: View {
 struct TourPlaces: View {
     let inMenuBar: Bool
     let choose: (LiveActivityPlace) -> Void
+    let goBack: () -> Void
     let goOn: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -351,6 +463,7 @@ struct TourPlaces: View {
         HStack(spacing: 0) {
             if TourRound.hasMenuBar { places }
             Spacer(minLength: 8)
+            TourBack(action: goBack).padding(.trailing, TourBack.gap)
             Button("Continue", action: goOn)
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
@@ -383,6 +496,7 @@ struct TourPlaces: View {
 
 /// Whether Glance opens with the Mac, under the last step's words, and out of the tour.
 private struct TourSwitch: View {
+    let goBack: () -> Void
     let goOn: () -> Void
     @ObservedObject private var login = LoginItem.shared
 
@@ -395,6 +509,7 @@ private struct TourSwitch: View {
                 .foregroundStyle(.white)
                 .fixedSize()
             Spacer(minLength: 8)
+            TourBack(action: goBack).padding(.trailing, TourBack.gap)
             Button("Done", action: goOn)
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)

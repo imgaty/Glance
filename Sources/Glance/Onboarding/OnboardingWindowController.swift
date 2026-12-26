@@ -46,6 +46,8 @@ final class OnboardingWindowController {
     private var monitors: [Any] = []
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var switches: AnyCancellable?
+    /// When the first card comes out of the splash the welcome makes, on the display's own clock.
+    private var pours: Double?
     /// The app in use before the tour took the keyboard, or since.
     private var inUse: NSRunningApplication?
 
@@ -69,6 +71,7 @@ final class OnboardingWindowController {
         Self.isOpen = true
         if #available(macOS 27.3, *) { TourMenuBar.clear() }
         self.notches = notches
+        if pictured == nil { TourCalm.shared.begin() }
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { inUse = front }
         notches.beginTour()
         permissions.refresh()
@@ -92,7 +95,7 @@ final class OnboardingWindowController {
             resting: resting.size, center: resting.centerX - screen.frame.minX, hasCamera: resting.camera, screen: screen.frame.size)
         let view = TourHello(place: place) { [weak self] in
             Task {
-                await self?.ready()
+                await self?.ready(place)
                 self?.goUp(place) {
                     self?.notches?.landTour(playing: lessons.song)
                     lessons.start()
@@ -112,14 +115,14 @@ final class OnboardingWindowController {
             // Once it's in, and nothing moves.
             try? await Task.sleep(for: .seconds(0.9))
             guard !Task.isCancelled else { return }
-            await ready()
+            await ready(place)
         }
     }
 
     /// The tour's notch and the card that hangs from it, made and drawn before the welcome goes up to it: made as
     /// it touched the notch, they held its splash up for a third of a second (the user, 2026-12-24: "lagging when
     /// animating between the welcome and onboarding").
-    private func ready() async {
+    private func ready(_ place: TourHelloPlace) async {
         guard let notches, let lessons, notches.tour == nil else { return }
         notches.readyTour(playing: lessons.song)
         guard let notch = notches.tour else { return }
@@ -127,7 +130,11 @@ final class OnboardingWindowController {
         guide?.level = level(Self.behindNotch)
         guide?.orderFrontRegardless()
         CATransaction.flush()
+        // Its way out of the splash the welcome will make, and the welcome's own way there.
+        card.splash = (place.flight.moved(to: TourCard.window.width / 2), place.handsOver - place.flight.touch)
         try? await Task.sleep(for: .milliseconds(30))
+        await card.prepared()
+        _ = await place.prepare()
     }
 
     /// The card goes up, and the notch is where it ends: from the moment it's touched, or once all is `still`,
@@ -136,16 +143,24 @@ final class OnboardingWindowController {
         guard place.phase == .here else { return }
         self.way?.cancel()
         let way = place.flight, isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        place.phase = .gone
         flight = Task {
-            try? await Task.sleep(for: .seconds(isStill ? 0.3 : way.touch * TourFlight.pace))
+            let frames = isStill ? nil : await place.prepare(whole: still)
+            guard !Task.isCancelled, place.phase == .here else { return }
+            // One clock for all of it.
+            let begins = TourRun.soon
+            place.leaves(frames, at: begins)
+            if !isStill, !still { pours = begins + place.handsOver * TourFlight.pace }
+            await Self.wait(until: begins + (isStill ? 0.3 : way.takesOver * TourFlight.pace))
             guard !Task.isCancelled else { return }
             // Under the notch from here on, which takes over from it as it swells.
             let left = hello
             hello = nil
             left?.level = level(Self.behindNotch)
             if !still { landed() }
-            try? await Task.sleep(for: .seconds(isStill ? 0.12 : (way.ends - way.touch) * TourFlight.pace))
+            // The card draws the rest of the splash with itself, as one, from when it comes out of it: there's nothing
+            // left of it here by then.
+            let rest = still ? way.ends - way.takesOver : TourFlight.pours + 0.1
+            try? await Task.sleep(for: .seconds(isStill ? 0.12 : rest * TourFlight.pace))
             if still {
                 landed()
                 try? await Task.sleep(for: .seconds(0.12))
@@ -153,6 +168,9 @@ final class OnboardingWindowController {
             left?.orderOut(nil)
         }
     }
+
+    /// On the display's clock.
+    private static func wait(until time: Double) async { try? await Task.sleep(for: .seconds(max(time - CACurrentMediaTime(), 0))) }
 
     /// The lessons' card, out of the notch once that's out to what it shows.
     private func hang(from notch: NotchController) {
@@ -170,13 +188,19 @@ final class OnboardingWindowController {
             // At once, out of the splash the welcome makes, or as the notch gets there.
             await Task.yield()
             guard !Task.isCancelled else { return }
-            present(guide)
-            guide.level = level(Self.behindNotch)
+            let pours = pours
+            self.pours = nil
+            // Told ahead, it comes out by itself on time, whatever the notch has to do as it opens.
+            if let pours { card.go(out: true, at: pours) }
+            show(guide)
+            if let pours { await Self.wait(until: pours) }
+            guard !Task.isCancelled else { return }
             card.out = true
             listen()
-            try? await Task.sleep(for: .seconds(0.6 * TourFlight.pace))
+            try? await Task.sleep(for: .seconds(0.75 * TourFlight.pace))
             guard !Task.isCancelled else { return }
             isHung = true
+            card.splash = nil
             keepUnder(access.dialogs())
         }
     }
@@ -214,23 +238,21 @@ final class OnboardingWindowController {
         way?.cancel()
         isHung = false
         let isUnder = notches?.tour?.model.state != .open && lessons?.progress.step != .activities
+        // Down to the camera at once, with nothing in it: it's out again, to what's really on, once all is over (the
+        // user, 2026-12-26).
         notches?.tour?.closeAfterLesson()
+        notches?.tour?.fold()
         card.leaves = true
         way = Task {
             // The notch shuts first, the card going up with it: only right under it does it flow back in.
             if !isUnder { try? await Task.sleep(for: .seconds(0.2)) }
             guard !Task.isCancelled else { return }
             guide?.level = level(Self.behindNotch)
-            let back = notches?.tour.map { card.back(into: $0.model.closedSize).touch } ?? 0
+            let back = notches?.tour.map { card.back(into: $0.model.closedSize) }
             card.out = false
-            try? await Task.sleep(for: .seconds(back * TourFlight.pace))
-            guard !Task.isCancelled else { return }
-            // Hit by it, the notch hops, and is back at rest as the last of the splash is.
-            notches?.tour?.hop()
-            try? await Task.sleep(for: .seconds(0.32))
-            guard !Task.isCancelled else { return }
-            notches?.tour?.fold()
-            try? await Task.sleep(for: .seconds(0.4))
+            // Until the last of its splash is still, which is all that moves: a hop of the notch's own cut across it,
+            // with a corner on either side.
+            try? await Task.sleep(for: .seconds((back?.ends ?? 0) * TourFlight.pace))
             guard !Task.isCancelled else { return }
             leave()
         }
@@ -246,9 +268,11 @@ final class OnboardingWindowController {
         monitors = []
         for (center, observer) in observers { center.removeObserver(observer) }
         observers = []
+        TourCalm.shared.end()
         lessons?.tidy()
         (lessons, switches) = (nil, nil)
-        (card.out, card.leaves, isHung) = (false, false, false)
+        (card.out, card.leaves, card.splash, pours, isHung) = (false, false, nil, nil, false)
+        card.stops()
         guide?.orderOut(nil)
         guide = nil
         notches?.tourLanded = nil
@@ -278,6 +302,20 @@ final class OnboardingWindowController {
         window.orderFrontRegardless()
         // Return and Escape are its own from the start, whatever app was in use.
         takeKeyboard()
+    }
+
+    /// Already there, under the notch and out of sight, so only seen now: ordered in again, or Glance made the app in
+    /// use, macOS's slide to another desktop stood still for three frames as the welcome turned into it (its own
+    /// log; the user, 2026-12-26: "when i move workspaces ... it lags"). The keyboard is passed on from the welcome,
+    /// unless another app took it since, as one does on the desktop slid to.
+    private func show(_ guide: TourPanel) {
+        guide.alphaValue = 1
+        guide.contentView?.setAccessibilityHidden(false)
+        if !guide.isVisible {
+            guide.level = level(Self.behindNotch)
+            guide.orderFrontRegardless()
+        }
+        if pictured == nil, NSApp.isActive { guide.makeKey() }
     }
 
     private func takeKeyboard() {
@@ -424,10 +462,11 @@ final class OnboardingWindowController {
 
     private func heard(_ event: NSEvent) {
         guard event.type == .scrollWheel else { return takeClicks() }
+        guard lessons?.scrolled(event) == false else { return }
         guard event.momentumPhase.isEmpty, !event.phase.isEmpty else { return }
         if event.phase == .began { swiped = 0 }
         swiped += abs(event.scrollingDeltaX) + abs(event.scrollingDeltaY)
-        if swiped > 40, lessons?.covers(NSEvent.mouseLocation) == false { lessons?.missed() }
+        if swiped > 40 { lessons?.missed() }
     }
 }
 
@@ -448,6 +487,30 @@ final class TourPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         contentView = content
     }
+
+    /// In a layer like the notch's, on the display rather than on its desktops: joining them all, it slid away with
+    /// each (the user, 2026-12-25: "related to the monitor not the workspace, like the notch").
+    override func orderFrontRegardless() {
+        leaving?.cancel()
+        super.orderFrontRegardless()
+        NotchSpace.add(self, underLock: true)
+    }
+
+    /// Clear at once, and only then gone, still in its layer: taken out of it, macOS puts it on every desktop, and as
+    /// those slid the last of the liquid stood there until they were done (the user, 2026-12-26: "it freezes").
+    override func orderOut(_ sender: Any?) {
+        guard isVisible else { return super.orderOut(sender) }
+        alphaValue = 0
+        ignoresMouseEvents = true
+        leaving?.cancel()
+        leaving = Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled else { return }
+            super.orderOut(nil)
+        }
+    }
+
+    private var leaving: Task<Void, Never>?
 
     /// Its buttons are as bright as in the window in use, even with macOS's dialog, or another app, in use.
     @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }

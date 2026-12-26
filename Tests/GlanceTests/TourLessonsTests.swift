@@ -57,7 +57,10 @@ struct TourLessonsTests {
     }
 
     /// Two fingers, or with Shift held.
-    private func swipe(_ tour: Tour, dx: Int32 = 0, dy: Int32 = 0, shift: Bool = false) throws {
+    /// `away`: with the pointer there, off the notch. Whether they'd count where they are.
+    @discardableResult
+    private func swipe(_ tour: Tour, dx: Int32 = 0, dy: Int32 = 0, shift: Bool = false, away: CGPoint? = nil) throws -> Bool {
+        var counts = true
         for (phase, times) in [(1, 1), (2, 8), (4, 1)] {
             for _ in 0..<times {
                 let moves: Int32 = phase == 2 ? 1 : 0
@@ -65,9 +68,11 @@ struct TourLessonsTests {
                 event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
                 event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase))
                 event.flags = shift ? .maskShift : []
-                tour.panel.onScroll?(try #require(NSEvent(cgEvent: event)))
+                let scroll = try #require(NSEvent(cgEvent: event))
+                if let away { counts = tour.lessons.scrolled(scroll, at: away) && counts } else { tour.panel.onScroll?(scroll) }
             }
         }
+        return counts
     }
 
     /// Toward the page on the right, as a page follows the fingers.
@@ -76,7 +81,10 @@ struct TourLessonsTests {
     @Test("The notch is opened with a click or either of its shortcuts")
     func opens() async throws {
         let ways: [(Tour) -> Void] = [
-            { ($0.panel.contentView as? NotchEventView)?.onMouseDown?($0.middle); ($0.panel.contentView as? NotchEventView)?.onMouseUp?($0.middle) },
+            {
+                ($0.panel.contentView as? NotchEventView)?.onMouseDown?($0.middle)
+                ($0.panel.contentView as? NotchEventView)?.onMouseUp?($0.middle)
+            },
             { $0.notch.toggleFromKeyboard(.player) }, { $0.notch.toggleFromKeyboard(.tray) },
         ]
         for (index, way) in ways.enumerated() {
@@ -149,6 +157,45 @@ struct TourLessonsTests {
         }
     }
 
+    @Test("Fingers count with the pointer anywhere on the display, the way each lesson teaches them and no other, whatever its picture shows")
+    func fingersAnywhere() async throws {
+        let display = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main).frame
+        let places = [CGPoint(x: display.midX, y: display.maxY - 320), CGPoint(x: display.minX + 30, y: display.minY + 30)]
+        for place in places {
+            let songs = try await tour(at: .songs)
+            #expect(try swipe(songs, dy: 12, away: place))
+            #expect(songs.isOpen && !songs.isDone)
+            #expect(try swipe(songs, dx: 12, away: place))
+            try await settle("No other song") { songs.isDone }
+            songs.end()
+
+            let closes = try await tour(at: .close)
+            #expect(try swipe(closes, dx: 12, away: place))
+            #expect(closes.isOpen && !closes.isDone)
+            #expect(try swipe(closes, dy: 12, away: place))
+            try await settle("Never closed") { closes.isDone && !closes.isOpen }
+            closes.end()
+
+            let pages = try await tour(at: .pages)
+            #expect(try swipe(pages, dx: onward, away: place))
+            #expect(pages.notch.model.page == .player && !pages.isDone)
+            #expect(pages.notch.takesSwipe(at: place))
+            #expect(try swipe(pages, dx: onward, shift: true, away: place))
+            try await settle("Never got to the tray") { pages.isDone && pages.notch.model.page == .tray }
+            pages.end()
+        }
+        // On another display they're that one's, and in any other lesson only the notch has them.
+        let pages = try await tour(at: .pages)
+        #expect(try !swipe(pages, dx: onward, shift: true, away: CGPoint(x: display.maxX + 5000, y: 0)))
+        #expect(!pages.notch.takesSwipe(at: CGPoint(x: display.maxX + 5000, y: 0)))
+        pages.end()
+        let lyrics = try await tour(at: .lyrics)
+        #expect(!lyrics.notch.takesSwipe(at: places[0]))
+        #expect(try !swipe(lyrics, dy: 12, away: places[0]))
+        #expect(lyrics.isOpen)
+        lyrics.end()
+    }
+
     @Test("The tour opening the notch again by itself is no way to the tray, not even with its song paused and gone from the closed notch")
     func opensOnThePlayer() async throws {
         let tour = try await tour(at: .pages)
@@ -161,5 +208,25 @@ struct TourLessonsTests {
             try await settle("Never opened again") { tour.isOpen }
             #expect(tour.notch.model.page == .player && !tour.isDone)
         }
+    }
+
+    @Test("The arrow goes back a step, with the notch as that one needs it, past what has nothing left to show, and isn't there on the first")
+    func goesBack() async throws {
+        let tour = try await tour(at: .lyrics)
+        defer { tour.end() }
+        // All is allowed here, so the bars' step, which only asks, isn't among them.
+        #expect(tour.lessons.canGoBack && !tour.lessons.steps.contains(.sound))
+        let before = Array(tour.lessons.steps.prefix { $0 != .lyrics }.reversed())
+        #expect(before.last == .open)
+        for step in before {
+            tour.lessons.goBack()
+            #expect(tour.lessons.progress.step == step && !tour.isDone)
+            try await settle("The notch isn't as \(step) needs it") { tour.isOpen == (step != .open) }
+        }
+        #expect(!tour.lessons.canGoBack)
+        tour.lessons.goBack()
+        #expect(tour.lessons.progress.step == .open)
+        tour.lessons.skip()
+        #expect(tour.lessons.canGoBack)
     }
 }

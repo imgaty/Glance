@@ -151,9 +151,11 @@ struct WaveformGlyph: View {
             .blur(radius: folded ? 0 : 2)
             .opacity(folded ? 1 : 0)
             .animation(
-                reduceMotion ? nil : folded
-                    ? NotchMotion.spring(response: 0.36, dampingFraction: 0.6).delay(0.06)
-                    : .spring(response: 0.24, dampingFraction: 0.95), value: folded)
+                reduceMotion
+                    ? nil
+                    : folded
+                        ? NotchMotion.spring(response: 0.36, dampingFraction: 0.6).delay(0.06)
+                        : .spring(response: 0.24, dampingFraction: 0.95), value: folded)
     }
 
     /// The cover, blurred, across the whole waveform, or the color alone.
@@ -446,7 +448,7 @@ final class LiveBarsView: NSView {
         let t = Date.now.timeIntervalSinceReferenceDate + link.targetTimestamp - CACurrentMediaTime()
         // Counted from the song's start, as its readings are.
         let now = ((t - (demo?.start ?? 0)) * WaveformGlyph.demoRate).rounded(.down)
-        guard now != reading, let demo else { return }
+        guard now != reading, let demo, !TourCalm.shared.isSliding else { return }
         reading = now
         levels = demo.levels(at: t)
         redraw(over: WaveformGlyph.readingIn)

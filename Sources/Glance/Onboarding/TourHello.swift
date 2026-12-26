@@ -26,6 +26,30 @@ final class TourHelloPlace: ObservableObject {
         (self.resting, self.center, self.hasCamera, self.screen) = (resting, center, hasCamera, screen)
     }
 
+    /// It's on it.
+    @Published fileprivate(set) var run: TourRun?
+    private var made: (height: CGFloat, ends: Double, frames: TourFrames)?
+
+    /// When the lessons' card comes out of its splash, which that draws from there on, by the flight's own time.
+    var handsOver: Double { flight.takesOver + TourFlight.pours }
+
+    /// Works out its way up before it's asked to leave: to the lessons, or all of it, with nothing after.
+    func prepare(whole: Bool = false) async -> TourFrames {
+        let flight = flight, ends = whole ? flight.ends : handsOver, height = height
+        if let made, made.height == height, made.ends == ends { return made.frames }
+        let frames = await Task.detached(priority: .userInitiated) {
+            TourFrames(lasts: ends * TourFlight.pace + (whole ? 0 : 1.0 / 60), goes: !whole) { TourFlightShape(flight: flight, time: $0 / TourFlight.pace).path(in: .zero) }
+        }.value
+        made = (height, ends, frames)
+        return frames
+    }
+
+    /// Off, at a moment on the display's clock; still, with Reduce Motion on.
+    func leaves(_ frames: TourFrames?, at begins: Double) {
+        run = frames.map { TourRun(frames: $0, begins: begins) }
+        phase = .gone
+    }
+
     /// Its way up from there.
     var flight: TourFlight {
         let card = CGRect(x: (screen.width - TourHello.width) / 2, y: (screen.height - height) / 2, width: TourHello.width, height: height)
@@ -46,13 +70,14 @@ struct TourHello: View {
 
     static let width: CGFloat = 380
     fileprivate static let corner: CGFloat = 44
+    /// Until its words are out of sight, which go with it no further.
+    private static let folds = 0.12
 
     var body: some View {
         let phase = place.phase, screen = place.screen, flight = place.flight
         let flies = phase == .gone && !reduceMotion, waits = phase == .coming && !reduceMotion
         ZStack {
-            Color.black.opacity(phase == .here ? 0.42 : 0)
-                .animation(.easeInOut(duration: phase == .here ? 0.35 : 0.5), value: phase)
+            TourDim(dark: phase == .here ? 0.42 : 0, takes: phase == .here ? 0.35 : 0.5)
             ZStack {
                 // The open notch's own, gone as the card folds.
                 CastShadow(
@@ -62,8 +87,8 @@ struct TourHello: View {
                 .frame(width: flight.card.width, height: flight.card.height)
                 .scaleEffect(flies ? flight.radius * 2 / flight.card.width : 1)
                 .animation(.easeOut(duration: phase == .here ? 0.25 : 0.12), value: phase)
-                TourFlightShape(flight: flight, time: time)
-                    .fill(.black)
+                // Once it's gone there's nothing left of it, or it's the notch.
+                TourBlack(still: TourFlightLeft(flight: flight, isGone: flies), run: place.run)
                     .opacity(phase == .coming || (phase == .gone && reduceMotion) ? 0 : 1)
                     .animation(.easeOut(duration: 0.25), value: phase)
                 words
@@ -76,8 +101,6 @@ struct TourHello: View {
                     .modifier(TourFold(shape: TourFlightShape(flight: flight, time: time)))
                     .opacity(phase == .here ? 1 : 0)
                     .animation(phase == .here ? .easeOut(duration: 0.3).delay(0.05) : .easeIn(duration: 0.1), value: phase)
-                    .frame(width: screen.width, height: screen.height)
-                    .clipShape(TourFlightShape(flight: flight, time: time))
             }
             .frame(width: screen.width, height: screen.height)
             // In with a little bounce.
@@ -85,7 +108,7 @@ struct TourHello: View {
             .animation(.spring(response: 0.42, dampingFraction: 0.6), value: waits)
         }
         .frame(width: screen.width, height: screen.height)
-        .onChange(of: flies) { if flies { withAnimation(.linear(duration: flight.ends * TourFlight.pace)) { time = flight.ends } } }
+        .onChange(of: flies) { if flies { withAnimation(.linear(duration: Self.folds * TourFlight.pace)) { time = Self.folds } } }
         .environment(\.colorScheme, .dark)
         .environment(\.controlActiveState, .key)
         .ignoresSafeArea()
@@ -120,4 +143,12 @@ struct TourHello: View {
         .padding(.vertical, 36)
         .allowsHitTesting(place.phase == .here)
     }
+}
+
+/// The welcome's card before it leaves, and after: the notch at rest where it ends in that.
+private struct TourFlightLeft: Shape {
+    let flight: TourFlight
+    let isGone: Bool
+
+    func path(in _: CGRect) -> Path { TourFlightShape(flight: flight, time: isGone ? flight.ends : 0).path(in: .zero) }
 }

@@ -16,32 +16,39 @@ struct Liquid {
     struct Block {
         var rect: CGRect
         var corner: CGFloat
+        /// From a circle's corners, at 0, to Apple's own, at 1, which ease into the sides: they start half as far
+        /// again along them, and are as far from the corner itself. Between the two a card gets round, or a ball
+        /// square, with no jump at either end.
+        var eased: CGFloat = 0
 
         func distance(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
-            let corner = min(corner, rect.width / 2, rect.height / 2)
-            let across = abs(x - rect.midX) - rect.width / 2 + corner, down = abs(y - rect.midY) - rect.height / 2 + corner
-            return hypot(max(across, 0), max(down, 0)) + min(max(across, down), 0) - corner
+            let long = min(corner * (1 + 0.5287 * eased), rect.width / 2, rect.height / 2)
+            let across = abs(x - rect.midX) - rect.width / 2 + long, down = abs(y - rect.midY) - rect.height / 2 + long
+            guard across > 0, down > 0 else { return max(across, down) - long }
+            guard eased > 0 else { return hypot(across, down) - long }
+            let power = 2 + 1.26 * eased
+            return pow(pow(across, power) + pow(down, power), 1 / power) - long
         }
     }
 
-    /// A ball, or an egg, with a tail under it.
+    /// A ball, or an egg, with a tail under it, or over it.
     struct Drop {
         var middle: CGPoint
         var size: CGSize
         /// The ball's, before it's squashed to that size.
         var radius: CGFloat
-        /// How far under its middle the tail ends, and how round it is there.
+        /// How far under its middle the tail ends, less than nothing being over it, and how round it is there.
         var tail: CGFloat
         var tip: CGFloat
 
         func distance(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
             let wide = 2 * radius / size.width, tall = 2 * radius / size.height
-            return ball(abs(x - middle.x) * wide, (y - middle.y) * tall) / max(wide, tall)
+            return ball(abs(x - middle.x) * wide, (tail < 0 ? middle.y - y : y - middle.y) * tall) / max(wide, tall)
         }
 
         /// Two circles and the sides that touch both.
         private func ball(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
-            let slant = (radius - tip) / max(tail, 0.001)
+            let tail = abs(tail), slant = (radius - tip) / max(tail, 0.001)
             guard slant < 1 else { return hypot(x, y) - radius }
             let side = sqrt(1 - slant * slant), along = side * y - slant * x
             if along < 0 { return hypot(x, y) - radius }
@@ -67,6 +74,9 @@ struct Liquid {
     var drop: Drop?
     var isDrop: CGFloat = 0
     var notch: Block?
+    /// What it comes out of, in the notch's place: that same notch, with what went into it still splashing there. One
+    /// outline round it all, as two that only cross each other make corners where they do.
+    var splash: [Liquid] = []
     /// How close two parts run together.
     var reach: CGFloat
     /// How close one runs together with the top of the screen: a drop is drawn in as by a ceiling, and a notch's
@@ -86,19 +96,18 @@ struct Liquid {
         case (let one?, nil), (nil, let one?): far = one
         case (nil, nil): break
         }
-        if let notch { far = Self.join(far, notch.distance(x, y), reach) }
+        if let from = splash.first?.distance(x, y) ?? notch?.distance(x, y) { far = Self.join(far, from, reach) }
         // A little above it, so nothing is drawn along it.
         return top > 0 ? Self.join(far, y + 0.1, top) : far
     }
 
     private var bounds: CGRect {
         var all = block?.rect ?? .null
+        for one in splash { all = all.union(one.bounds) }
         if let hump { all = all.union(CGRect(x: hump.bottom.x - hump.side, y: 0, width: hump.side * 2, height: max(hump.bottom.y, 0))) }
         if let drop {
-            all = all.union(
-                CGRect(
-                    x: drop.middle.x - drop.size.width / 2, y: drop.middle.y - drop.size.height / 2, width: drop.size.width,
-                    height: drop.size.height / 2 + max(drop.size.height / 2, drop.tail + drop.tip)))
+            let box = CGRect(x: drop.middle.x - drop.size.width / 2, y: drop.middle.y - drop.size.height / 2, width: drop.size.width, height: drop.size.height)
+            all = all.union(box).union(box.offsetBy(dx: 0, dy: drop.tail))
         }
         if let notch { all = all.union(notch.rect) }
         let around = max(reach, top) * 0.65 + 2
@@ -109,7 +118,7 @@ struct Liquid {
     /// The outline, followed from one side to the next of a grid's squares, each crossed where the distance is
     /// nothing. `step` is the squares' own side: a circle as small as the notch's corners is within a tenth of a
     /// point of round.
-    func path(step: CGFloat = 3) -> Path {
+    func path(step: CGFloat = 2.5) -> Path {
         let area = bounds
         guard !area.isNull, area.width > 0, area.height > 0 else { return Path() }
         // One more on every side, outside it all, for the outline to close there, as along the top of the screen.
@@ -154,11 +163,31 @@ struct Liquid {
         }
         var path = Path()
         for start in next.indices where next[start] >= 0 {
-            var side = start
-            path.move(to: place(side))
+            var side = start, points: [CGPoint] = []
             while next[side] >= 0 {
+                let point = place(side)
+                // Two close together, as where it cuts a corner off a square, would bend it unevenly.
+                if let last = points.last, point.y > 0, last.y > 0, hypot(point.x - last.x, point.y - last.y) < step * 0.5 {
+                    points[points.count - 1] = CGPoint(x: (point.x + last.x) / 2, y: (point.y + last.y) / 2)
+                } else {
+                    points.append(point)
+                }
                 (side, next[side]) = (next[side], -1)
-                path.addLine(to: place(side))
+            }
+            // From the middle of one step to the middle of the next, bent toward the point between them, so it has no
+            // corners of its own; along the top of the screen it's straight.
+            func middle(_ one: Int) -> CGPoint {
+                let from = points[one % points.count], to = points[(one + 1) % points.count]
+                return CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
+            }
+            path.move(to: middle(points.count - 1))
+            for (one, point) in points.enumerated() {
+                if point.y > 0 {
+                    path.addQuadCurve(to: middle(one), control: point)
+                } else {
+                    path.addLine(to: point)
+                    path.addLine(to: middle(one))
+                }
             }
             path.closeSubpath()
         }
@@ -232,8 +261,10 @@ struct TourFlight {
     private let speed: Double
 
     /// How much longer it's shown to take than it's told in, and a card on its way out of the notch too (the user,
-    /// 2026-12-24: "a TINY BIT too fast").
-    static let pace = 1.15
+    /// 2026-12-24: "a TINY BIT too fast", and 2026-12-25: "too fast still").
+    static let pace = 1.6
+    /// How long after it touches a card comes out of the splash it makes.
+    static let pours = 0.1
     /// It leaves while it still folds.
     private static let leaves = 0.03
     static let reach: CGFloat = 46
@@ -257,16 +288,23 @@ struct TourFlight {
         let bottom = level + radius
         spring = isThere ? Spring(response: 0.34, dampingRatio: 0.42) : Spring(response: 0.4, dampingRatio: 0.66)
         speed = trip.speed(at: after) / (isThere ? bottom - notch.height : bottom * log(bottom / notch.height))
+        let (spring, speed, all) = (spring, speed, isThere ? 0.8 : 1)
+        lands = touch + (stride(from: 0, to: Self.settles, by: 0.005).first { spring.value(target: 1.0, initialVelocity: speed, time: $0) >= all } ?? Self.settles)
     }
+
+    /// The same, seen from a window whose middle is there.
+    func moved(to middle: CGFloat) -> TourFlight {
+        TourFlight(card: card.offsetBy(dx: middle - center, dy: 0), corner: corner, notch: notch, center: middle, isThere: isThere)
+    }
+
+    /// When the notch itself takes over: once touched, or where there was none, once this is as large.
+    var takesOver: Double { isThere ? touch : lands }
 
     /// How far it has spread, a while after it touched.
     private func spread(after time: Double) -> Double { time > 0 ? spring.value(target: 1.0, initialVelocity: speed, time: time) : 0 }
 
     /// When it's as large as the notch at rest, which can take over from it, or most of it is in the one there.
-    var lands: Double {
-        let all = isThere ? 0.8 : 1
-        return touch + (stride(from: 0, to: Self.settles, by: 0.005).first { spread(after: $0) >= all } ?? Self.settles)
-    }
+    let lands: Double
     var ends: Double { touch + Self.settles }
 
     func liquid(at now: Double) -> Liquid {
@@ -287,32 +325,33 @@ struct TourFlight {
                 tail: radius * 1.9 * pull, tip: radius * (1 - 0.62 * pull))
         }
         liquid.top = NotchCorners.restingFlare
-        if isThere { liquid.notch = TourPour.notch(notch, center: center, corner: TourShape.restingCorner) }
+        if isThere { liquid.notch = TourPour.notch(notch, center: center) }
         if since <= 0 {
             if !isThere { liquid.top = 41 * begins }
             let round = min(max(wide * 1.3 - 0.15, 0), 1)
             liquid.block = Liquid.Block(
                 rect: CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height),
-                corner: corner * round + min(size.width, size.height) / 2 * (1 - round))
+                corner: corner * round + min(size.width, size.height) / 2 * (1 - round), eased: round)
         } else if isThere {
-            takeIn(spread, since, into: &liquid)
+            takeIn(spread, into: &liquid)
         } else {
-            flatten(spread, into: &liquid)
+            // The notch itself goes on from there: bouncing past it, this showed on both sides of it, with a corner.
+            flatten(now >= lands ? 1 : spread, into: &liquid)
         }
         return liquid
     }
 
     /// Taken in by the notch that's there: a hump under it that gets wider and lower, comes out again a little, less
-    /// each time, as a drop does that falls into water, and the notch swells as it is.
-    private func takeIn(_ spread: Double, _ since: Double, into liquid: inout Liquid) {
-        let height = max((level + radius - notch.height) * abs(1 - spread), 0.02), first = level - notch.height
-        let half = (radius * radius - first * first).squareRoot() * max(1 - spread, 0) + 74 * min(spread, 1)
+    /// each time, as a drop does that falls into water. The lower it is the closer it runs together with the notch, so
+    /// there's never a corner where it leaves its bottom, and it slows as it gets there and back rather than bounce.
+    private func takeIn(_ spread: Double, into liquid: inout Liquid) {
+        let first = level - notch.height, soft = 0.1
+        let left = ((pow(1 - spread, 2) + soft * soft).squareRoot() - soft) / ((1 + soft * soft).squareRoot() - soft)
+        let height = max((first + radius) * left, 0.02), half = (radius * radius - first * first).squareRoot() * max(1 - spread, 0) + 52 * min(spread, 1)
         liquid.hump = Liquid.Hump(
             bottom: CGPoint(x: center, y: notch.height + height), radius: (half * half + height * height) / (2 * height),
             side: notch.width / 2 - TourShape.restingCorner)
-        let swell = 0.3 * Self.ease(0, 0.08, since) * exp(-since * 7) * cos(since * 14)
-        let swollen = CGSize(width: notch.width * (1 + 0.35 * swell), height: notch.height * (1 + swell))
-        liquid.notch = TourPour.notch(swollen, center: center, corner: TourShape.restingCorner)
+        liquid.reach = min(Self.reach, height * 0.8)
     }
 
     /// Against the top of the screen it gets wider and flatter, as much of it all along, until it's the notch.
@@ -320,7 +359,8 @@ struct TourFlight {
         let width = Self.between(notch.width, 2 * radius, spread), bottom = Self.between(notch.height, level + radius, spread)
         let up = Self.ease(0, 0.7, spread), top = (level - radius) * (1 - up) - 90 * up, square = Self.ease(0.45, 1.02, spread)
         liquid.block = Liquid.Block(
-            rect: CGRect(x: center - width / 2, y: top, width: width, height: bottom - top), corner: radius * (1 - square) + TourShape.restingCorner * square)
+            rect: CGRect(x: center - width / 2, y: top, width: width, height: bottom - top), corner: radius * (1 - square) + TourShape.restingCorner * square,
+            eased: square)
         let still = Self.ease(0, 1, spread)
         liquid.top = 41 * (1 - still) + NotchCorners.restingFlare * still
     }
@@ -341,42 +381,59 @@ struct TourPour {
     let corner: CGFloat
     let notch: CGSize
     let center: CGFloat
+    /// What went into the notch just before, still splashing there as this comes out of it, and since how long.
+    var splash: TourFlight?
+    var since = 0.0
 
-    private var radius: CGFloat { min(36, card.height / 2.2) }
+    private var radius: CGFloat { min(34, card.height / 2.2) }
     /// Its middle at first, all in the notch.
     private var start: CGFloat { notch.height - radius * 0.9 }
     private var trip: TourTrip { TourTrip(far: card.midY - start) }
-    /// When it spreads, when it's off the notch and all there is, and when it's still.
-    private var spreads: Double { trip.speedsUp + trip.keeps }
-    var parts: Double { spreads + 0.16 }
+    /// When the tail it hangs by comes off the notch, when it spreads, when it's all there is, and when it's still.
+    private var breaks: Double { trip.takes * 0.8 }
+    var spreads: Double { breaks + 0.03 }
+    var parts: Double { breaks + 0.12 }
     var ends: Double { spreads + 0.75 }
 
     func liquid(at now: Double) -> Liquid {
         let trip = trip, middle = start + trip.gone(at: now)
-        let ball = radius * Spring(response: 0.24, dampingRatio: 0.9).value(target: 1.0, time: max(now, 0))
-        let wide = Spring(response: 0.38, dampingRatio: 0.6).value(target: 1.0, time: max(now - spreads, 0))
-        let tall = Spring(response: 0.35, dampingRatio: 0.58).value(target: 1.0, time: max(now - spreads - 0.02, 0))
+        let ball = max(radius * Spring(response: 0.24, dampingRatio: 0.9).value(target: 1.0, time: max(now, 0)), 0.5)
+        let wide = Spring(response: 0.38, dampingRatio: 0.74).value(target: 1.0, time: max(now - spreads, 0))
+        let tall = Spring(response: 0.35, dampingRatio: 0.72).value(target: 1.0, time: max(now - spreads - 0.02, 0))
         let round = 1 - min(max(wide, 0), 1)
         // Longer the faster it falls, until it spreads.
         let pull = min(trip.speed(at: now) / 1200, 1) * round
         let size = CGSize(
-            width: max((2 * ball + (card.width - 2 * radius) * wide) * (1 - 0.14 * pull), 1),
-            height: max((2 * ball + (card.height - 2 * radius) * tall) * (1 + 0.24 * pull), 1))
+            width: max((2 * ball + (card.width - 2 * radius) * wide) * (1 - 0.1 * pull), 1),
+            height: max((2 * ball + (card.height - 2 * radius) * tall) * (1 + 0.1 * pull), 1))
         let x = center + (card.midX - center) * (1 - round)
-        var liquid = Liquid(
-            reach: TourFlight.reach * TourFlight.ease(0, 0.06, now) * (1 - TourFlight.ease(spreads * 0.8, parts, now)), top: NotchCorners.restingFlare)
+        // It runs together with the notch until its tail is off it, and as it spreads back up it no longer does.
+        var liquid = Liquid(reach: 40 * TourFlight.ease(0, 0.06, now) * (1 - TourFlight.ease(parts - 0.06, parts, now)), top: NotchCorners.restingFlare)
         liquid.block = Liquid.Block(
             rect: CGRect(x: x - size.width / 2, y: middle - size.height / 2, width: size.width, height: size.height),
-            corner: min(size.width, size.height) / 2 * round + corner * (1 - round))
-        if now < parts {
-            liquid.notch = Self.notch(notch, center: center, corner: TourShape.restingCorner)
+            corner: min(size.width, size.height) / 2 * round + corner * (1 - round), eased: 1 - round)
+        // The tail ends in the notch, thinner the longer it gets, and once it's off it's drawn into the ball.
+        let hangs = start + trip.gone(at: min(now, breaks)) - notch.height + 4, most = start + trip.gone(at: breaks) - notch.height + 4
+        let tail = max(hangs, 0) * exp(-max(now - breaks, 0) / 0.04)
+        liquid.isDrop = 1 - TourFlight.ease(0, 0.1, now - spreads)
+        if liquid.isDrop > 0 {
+            liquid.drop = Liquid.Drop(
+                middle: CGPoint(x: x, y: middle), size: CGSize(width: 2 * ball * (1 - 0.1 * pull), height: 2 * ball * (1 + 0.1 * pull)), radius: ball, tail: -tail,
+                tip: ball + (3 - ball) * TourFlight.ease(0.1, 1, tail / most))
+        }
+        if let splash {
+            var still = splash.liquid(at: min(splash.touch + since + now, splash.ends))
+            still.top = 0
+            liquid.splash = [still]
+        } else if now < parts {
+            liquid.notch = Self.notch(notch, center: center)
         }
         return liquid
     }
 
     /// The notch, its top far past the screen's.
-    static func notch(_ size: CGSize, center: CGFloat, corner: CGFloat) -> Liquid.Block {
-        Liquid.Block(rect: CGRect(x: center - size.width / 2, y: -90, width: size.width, height: size.height + 90), corner: corner)
+    static func notch(_ size: CGSize, center: CGFloat) -> Liquid.Block {
+        Liquid.Block(rect: CGRect(x: center - size.width / 2, y: -90, width: size.width, height: size.height + 90), corner: TourShape.restingCorner, eased: 1)
     }
 }
 
@@ -395,15 +452,18 @@ struct TourFold<Moving: TourMovingCard>: GeometryEffect {
         set { shape.animatableData = newValue }
     }
 
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        let card = shape.card
+    func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(shape.words(size)) }
+}
+
+extension TourMovingCard {
+    /// Its words by now, as large as `size` while it's still.
+    func words(_ size: CGSize) -> CGAffineTransform {
         // Until its words are measured there's no card to follow.
-        guard card.height > 0, let moved = shape.moved else { return ProjectionTransform() }
+        guard card.height > 0, let moved else { return .identity }
         let scale = min(moved.width / card.width, moved.height / card.height)
-        return ProjectionTransform(
-            CGAffineTransform(
-                a: scale, b: 0, c: 0, d: scale, tx: size.width / 2 * (1 - scale) + moved.midX - card.midX,
-                ty: size.height / 2 * (1 - scale) + moved.midY - card.midY))
+        return CGAffineTransform(
+            a: scale, b: 0, c: 0, d: scale, tx: size.width / 2 * (1 - scale) + moved.midX - card.midX,
+            ty: size.height / 2 * (1 - scale) + moved.midY - card.midY)
     }
 }
 
@@ -435,12 +495,21 @@ struct TourPourShape: TourMovingCard {
     let notch: CGSize
     let center: CGFloat
     var turn: Double
-    /// Only what the card itself is, for its shadow and its words.
+    /// Only what the card itself is, for its words.
     var alone = false
+    /// What it comes out of the splash of, and since how long that's been in the notch.
+    var splash: TourFlight?
+    var since = 0.0
 
     var animatableData: AnimatablePair<CGRect.AnimatableData, Double> {
         get { AnimatablePair(card.animatableData, turn) }
         set { (card.animatableData, turn) = (newValue.first, newValue.second) }
+    }
+
+    func turned(to turn: Double) -> Self {
+        var other = self
+        other.turn = turn
+        return other
     }
 
     static func isOut(_ turn: Double) -> Bool { Int(turn.rounded(.down)) % 2 != 0 }
@@ -453,8 +522,8 @@ struct TourPourShape: TourMovingCard {
             let flight = TourFlight(card: card, corner: corner, notch: notch, center: center, isThere: true)
             return (flight.liquid(at: part * flight.ends), false)
         }
-        let pour = TourPour(card: card, corner: corner, notch: notch, center: center)
-        return (pour.liquid(at: part * pour.ends), part * pour.ends >= pour.parts)
+        let pour = TourPour(card: card, corner: corner, notch: notch, center: center, splash: splash, since: since), now = part * pour.ends
+        return (pour.liquid(at: now), now >= pour.parts && splash.map { $0.touch + since + now >= $0.ends } != false)
     }
 
     var moved: CGRect? { liquid?.0.block?.rect }

@@ -84,6 +84,19 @@ final class NotchController {
     /// For the tour's lesson on closing it: a click anywhere but on the tour's card closes it then, as it will
     /// after the tour.
     var closesOnClick = false
+    /// What a lesson teaches with fingers. The pointer is mostly on the tour's card then, which was just clicked, or
+    /// anywhere: over all of the display, those fingers are the notch's (the user, 2026-12-26: "make it work
+    /// regardless").
+    enum LessonSwipe { case songs, close, pages }
+    var lessonSwipe: LessonSwipe? {
+        didSet {
+            guard lessonSwipe != oldValue else { return }
+            awaySwipe = nil
+            if !tornDown { NotchSwipes.shared.set(swipeZone, for: self) }
+        }
+    }
+    /// The swipe under way off the notch: how far it has come, and, once that says, whether it's the lesson's.
+    private var awaySwipe: (gone: CGPoint, counts: Bool?)?
     private let panel: NotchPanel
     private let eventView = NotchEventView()
     private var tornDown = false
@@ -745,9 +758,14 @@ final class NotchController {
         model.vanish = 0
         panel.alphaValue = 1
         panel.contentView?.setAccessibilityHidden(false)
-        panel.orderFrontRegardless()
+        // Made ready ahead, it's there already: ordered in again, it held up macOS's slide between desktops.
+        if !panel.isVisible { panel.orderFrontRegardless() }
+        // What flows in where there's no camera is still widening as it becomes this one, which goes straight on.
+        let waits = touring && !model.hasCamera ? 0 : 90
         entryTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(90))
+            try? await Task.sleep(for: .milliseconds(waits))
+            // At rest until desktops have slid, rather than open meanwhile.
+            while TourCalm.shared.isSliding, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(30)) }
             guard let self, !Task.isCancelled else { return }
             let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             withAnimation(reduced ? nil : NotchMotion.arriveWide) { self.model.entering = false }
@@ -1771,7 +1789,9 @@ final class NotchController {
     /// which takes them while a finger holds it open.
     private func press(at p: CGPoint) {
         guard !holds.contains(.sound), !model.activityControlsHidden else {
-            Self.clicks.notice("Press ignored: Sound open \(self.holds.contains(.sound), privacy: .public), folding \(self.model.activityFolded, privacy: .public), opening \(self.model.activityOpening, privacy: .public)")
+            Self.clicks.notice(
+                "Press ignored: Sound open \(self.holds.contains(.sound), privacy: .public), folding \(self.model.activityFolded, privacy: .public), opening \(self.model.activityOpening, privacy: .public)"
+            )
             return
         }
         // A done timer's buttons, in the closed notch, are buttons of their own.
@@ -2131,7 +2151,9 @@ final class NotchController {
         // A lesson of the tour is on the page it asked for.
         let paused = !holds.contains(.keyboard) && songOutOfSight && !touring
         guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty, paused: paused, trayOn: Tray.isOn) else {
-            Self.clicks.notice("Nothing to open: song \(self.nowPlaying.hasMedia, privacy: .public), playing \(self.nowPlaying.isPlaying, privacy: .public), activities \(self.model.activities.count, privacy: .public)")
+            Self.clicks.notice(
+                "Nothing to open: song \(self.nowPlaying.hasMedia, privacy: .public), playing \(self.nowPlaying.isPlaying, privacy: .public), activities \(self.model.activities.count, privacy: .public)"
+            )
             return
         }
         reopening = nil
@@ -3019,6 +3041,39 @@ final class NotchController {
         }
     }
 
+    /// Two fingers with the pointer off the notch, for the lesson that teaches them: only the way it's taught, as
+    /// whatever is under the pointer scrolls too. Whether the pointer is where they'd count.
+    func scrolled(awayWith event: NSEvent, at p: CGPoint) -> Bool {
+        guard let lessonSwipe, screenFrame.contains(p) else { return false }
+        guard event.momentumPhase.isEmpty, !model.activityControlsHidden, !locked, !NotchSwipes.shared.isTheirs(event) else { return true }
+        let sideways = Self.readsRightToLeft ? -event.scrollingDeltaX : event.scrollingDeltaX, down = -event.scrollingDeltaY, right = -sideways
+        switch event.phase {
+        // Closed by it, the rest of it does nothing more.
+        case .began, .mayBegin: awaySwipe = model.state == .open ? (.zero, nil) : nil
+        case .changed:
+            guard var swipe = awaySwipe else { break }
+            swipe.gone = CGPoint(x: swipe.gone.x + right, y: swipe.gone.y + down)
+            let across = abs(swipe.gone.x), along = abs(swipe.gone.y)
+            if swipe.counts == nil, across + along > 4 {
+                swipe.counts =
+                    switch lessonSwipe {
+                    case .songs: across > along
+                    case .close: along > across
+                    case .pages: turnsPages(event.modifierFlags.contains(.shift))
+                    }
+                if swipe.counts == true { swipeBegan() }
+            }
+            awaySwipe = swipe
+            guard swipe.counts == true, model.state == .open else { break }
+            swipeMoved(
+                down: lessonSwipe == .songs ? 0 : down, right: lessonSwipe == .close ? 0 : right, scroll: .zero, turnsPages: lessonSwipe == .pages)
+        default:
+            if awaySwipe?.counts == true { swipeEnded() }
+            awaySwipe = nil
+        }
+        return true
+    }
+
     /// Whether the pointer is over the lyrics of the open player, the side they scroll from.
     private func overLyrics(_ point: CGPoint) -> Bool {
         guard model.state == .open, model.showsLyrics, model.spot == .player, openZone.contains(point) else { return false }
@@ -3265,7 +3320,8 @@ final class NotchController {
     /// it's put away.
     private var swipeZone: CGRect? {
         guard !model.activityControlsHidden, !tucked, !locked, UserDefaults.standard.bool(forKey: Preferences.swipeToSwitch) else { return nil }
-        return model.state == .open ? pageTurnZone ?? openZone : interactiveZone
+        guard model.state == .open else { return interactiveZone }
+        return lessonSwipe == .pages ? screenFrame : pageTurnZone ?? openZone
     }
 
     /// Three fingers or more on the notch. Sideways on the open one, the page follows them, and turns

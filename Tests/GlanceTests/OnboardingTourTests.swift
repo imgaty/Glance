@@ -221,7 +221,12 @@ struct OnboardingTourTests {
         let size = CGSize(width: TourCard.width, height: TourPicture.size.height + TourCard.room * 2)
         for step in TourStep.allCases {
             for taught in [false, true] where taught || !step.asksFirst.isEmpty {
-                let lessons = TourLessons(permissions: .shared, access: TourAccess(dialogs: { [] }) { _, _ in .notDetermined } ask: { _, _ in }, dragged: {}, ended: {})
+                let lessons = TourLessons(
+                    permissions: .shared,
+                    access: TourAccess(dialogs: { [] }) { _, _ in
+                        .notDetermined
+                    } ask: { _, _ in
+                    }, dragged: {}, ended: {})
                 lessons.progress.arrive(at: step, .shared)
                 if taught { lessons.progress.show() }
                 let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true), place = TourCardPlace()
@@ -452,9 +457,10 @@ struct OnboardingTourTests {
         #expect(again.stopped == nil && again.sound.heights(0) == paused.sound.heights(Sound.readings) && again.sound.heights(0) == playing.sound.heights(Sound.readings))
         // However much there is in a cover, macOS takes it.
         var random = SystemRandomNumberGenerator()
-        let noise = try #require(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 300, pixelsHigh: 300, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 1200, bitsPerPixel: 32))
+        let noise = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 300, pixelsHigh: 300, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 1200, bitsPerPixel: 32))
         for at in 0..<300 * 1200 { noise.bitmapData?[at] = at % 4 == 3 ? 255 : UInt8.random(in: 0...255, using: &random) }
         let cover = NSImage(size: CGSize(width: 300, height: 300))
         cover.addRepresentation(noise)
@@ -520,6 +526,69 @@ struct OnboardingTourTests {
         let times = stride(from: 0.01, to: pour.parts, by: 0.01).map { pieces(pour.liquid(at: $0).path()) }
         #expect(times.first == 1 && times.last == 2 && zip(times, times.dropFirst()).allSatisfy(<=))
         #expect(isSame(pour.liquid(at: pour.ends).block?.rect ?? .zero, lesson))
+    }
+
+    /// The sharpest turn of an outline within a couple of points, in degrees, under the top of the screen.
+    private func sharpest(_ path: Path) -> Double {
+        var lines: [[CGPoint]] = []
+        path.forEach { element in
+            switch element {
+            case .move(let to): lines.append([to])
+            case .line(let to): lines[lines.count - 1].append(to)
+            case .quadCurve(let to, let by):
+                let from = lines[lines.count - 1].last ?? to
+                for part in stride(from: 0.125, through: 1, by: 0.125) {
+                    let left = 1 - part
+                    lines[lines.count - 1].append(
+                        CGPoint(
+                            x: left * left * from.x + 2 * left * part * by.x + part * part * to.x,
+                            y: left * left * from.y + 2 * left * part * by.y + part * part * to.y))
+                }
+            default: break
+            }
+        }
+        var most = 0.0
+        for line in lines where line.count > 8 {
+            // Clear of the top of the screen, which cuts it off square, and of the notch's own small flare there.
+            for one in line.indices where line[one].y > 9 {
+                let from = line[(one + line.count - 1) % line.count], here = line[one], to = line[(one + 1) % line.count]
+                guard hypot(here.x - from.x, here.y - from.y) > 0.05, hypot(to.x - here.x, to.y - here.y) > 0.05 else { continue }
+                let turn = atan2(to.y - here.y, to.x - here.x) - atan2(here.y - from.y, here.x - from.x)
+                most = max(most, abs(atan2(sin(turn), cos(turn))) * 180 / .pi)
+            }
+        }
+        return most
+    }
+
+    @Test("Nothing of the welcome or of a card has a corner as it goes into the notch or comes out of it, and a card comes out of the splash where that is")
+    func noCorners() {
+        let notch = CGSize(width: 185, height: 32)
+        let hello = CGRect(x: 962, y: 478, width: 380, height: 340), lesson = CGRect(x: 926, y: 42, width: 452, height: 149)
+        for (card, corner, isThere) in [(hello, 44.0, true), (hello, 44, false), (lesson, 36, true)] {
+            let flight = TourFlight(card: card, corner: corner, notch: notch, center: 1152, isThere: isThere)
+            for time in stride(from: 0.05, to: flight.ends, by: 0.01) {
+                let sharp = sharpest(flight.liquid(at: time).path())
+                #expect(sharp < 25, "\(sharp)° at \(time), camera \(isThere)")
+            }
+            guard card == hello else { continue }
+            // Where there was no notch, it's just as large as that from when it takes over: past it, corners show.
+            if !isThere {
+                #expect(
+                    stride(from: flight.lands, to: flight.ends, by: 0.02).allSatisfy {
+                        let block = flight.liquid(at: $0).block?.rect ?? .zero
+                        return abs(block.width - notch.width) < 0.01 && abs(block.maxY - notch.height) < 0.01
+                    })
+            }
+            // From another window's middle it's the same, moved.
+            let since = flight.takesOver - flight.touch + TourFlight.pours, moved = flight.moved(to: 320)
+            let pour = TourPour(card: lesson.offsetBy(dx: 320 - 1152, dy: 0), corner: 36, notch: notch, center: 320, splash: moved, since: since)
+            let left = flight.liquid(at: flight.touch + since).path().boundingRect, first = pour.liquid(at: 0.001).path().boundingRect
+            #expect(abs(left.maxY - first.maxY) < 2 && abs(left.width - first.width) < 2 && abs(first.midX - 320) < 1)
+            for time in stride(from: 0.01, to: pour.ends, by: 0.01) {
+                let sharp = sharpest(pour.liquid(at: time).path())
+                #expect(sharp < 25, "\(sharp)° at \(time), coming out, camera \(isThere)")
+            }
+        }
     }
 
     @Test("A card's words stay within it as it folds and as it spreads, and are left alone while it's still or not measured yet")
@@ -628,6 +697,126 @@ struct OnboardingTourTests {
         defaults.set(isOn, forKey: Preferences.notchEnabled)
         #expect(manager.tour == nil)
         try await settle("Its windows stayed") { !made.contains(where: \.isVisible) }
+    }
+
+    @Test("The liquid's whole way is handed to macOS before it leaves, and plays on with Glance too busy to draw")
+    func playsByItself() throws {
+        let frames = TourFrames(lasts: 0.5, appears: true, goes: true) { Path(CGRect(x: 0, y: 0, width: 10 + $0 * 100, height: 10)) }
+        // Nothing before it and nothing after, and two for each frame of the fastest display.
+        #expect(frames.paths.count == 121 && frames.paths.first?.isEmpty == true && frames.paths.last?.isEmpty == true)
+        #expect(zip(frames.paths.dropFirst(), frames.paths.dropFirst(2).dropLast()).allSatisfy { $0.boundingBox.width < $1.boundingBox.width })
+
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: CGRect(x: 200, y: 200, width: 80, height: 20), styleMask: .borderless, backing: .buffered, defer: false)
+        (window.isReleasedWhenClosed, window.ignoresMouseEvents) = (false, true)
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
+        let view = TourBlackView(frame: CGRect(x: 0, y: 0, width: 80, height: 20)), still = CGPath(rect: CGRect(x: 0, y: 0, width: 5, height: 5), transform: nil)
+        window.contentView = view
+        window.orderFrontRegardless()
+        defer { window.close() }
+        view.show(still, TourRun(frames: frames, begins: CACurrentMediaTime()))
+        CATransaction.flush()
+        let black = try #require(view.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+        // As it is on screen, with this thread held up all along.
+        var widths: [CGFloat] = []
+        for _ in 0..<4 {
+            usleep(90_000)
+            // Only for the clock it's read by: nothing of it is drawn here.
+            CATransaction.flush()
+            widths.append(black.presentation()?.path?.boundingBox.width ?? 0)
+        }
+        #expect(zip(widths, widths.dropFirst()).allSatisfy(<) && widths[0] > 10)
+        // Told the same again, it doesn't begin anew; without one, it's what it is while still.
+        view.show(still, nil)
+        CATransaction.flush()
+        #expect(black.animationKeys()?.isEmpty != false && black.path == still)
+    }
+
+    @Test("The words go with the liquid by themselves: folded as it is, faded, and left there at the end")
+    func wordsServed() throws {
+        let place = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        let frames = TourFrames(lasts: 0.4, fade: .init(shows: true, after: 0.1, takes: 0.2), words: { $0 < 0.39 ? place : .identity }) { _ in Path() }
+        #expect(frames.moves.count == frames.paths.count && CATransform3DEqualToTransform(frames.moves[0], CATransform3DMakeAffineTransform(place)))
+        let view = TourServedView(rootView: AnyView(Text(verbatim: "Words")))
+        view.frame = CGRect(x: 0, y: 0, width: 80, height: 20)
+        view.wantsLayer = true
+        view.show(nil, shows: false)
+        #expect(view.alphaValue == 0)
+        let run = TourRun(frames: frames, begins: CACurrentMediaTime())
+        view.show(run, shows: false)
+        #expect(view.alphaValue == 1 && Set(view.layer?.animationKeys() ?? []).isSuperset(of: ["words", "fade"]))
+        let back = TourFrames(lasts: 0.4, fade: .init(shows: false, after: 0, takes: 0.1), words: { _ in place }) { _ in Path() }
+        view.show(TourRun(frames: back, begins: CACurrentMediaTime()), shows: true)
+        #expect(view.alphaValue == 0)
+        view.show(nil, shows: true)
+        #expect(view.alphaValue == 1 && view.layer?.animation(forKey: "words") == nil)
+    }
+
+    @Test("A drawing holds still while desktops slide, and goes on from there")
+    func holds() {
+        let clock = TourLoop<Double, EmptyView>.Clock(), start = Date(timeIntervalSinceReferenceDate: 1000)
+        #expect(clock.gone(at: start, held: false) == 0 && clock.gone(at: start + 2, held: false) == 2)
+        #expect(clock.gone(at: start + 3, held: true) == 3 && clock.gone(at: start + 5, held: true) == 3)
+        #expect(clock.gone(at: start + 6, held: false) == 3 && clock.gone(at: start + 7, held: false) == 4)
+    }
+
+    @Test("Three fingers on the trackpad begin a slide, which is over a little after they lift")
+    func calm() async throws {
+        let calm = TourCalm()
+        calm.touched(false)
+        #expect(!calm.isSliding)
+        calm.touched(true)
+        #expect(calm.isSliding)
+        calm.touched(false)
+        #expect(calm.isSliding)
+        // Down again before the first is over, it's one slide.
+        calm.touched(true)
+        try await Task.sleep(for: .seconds(1.3))
+        #expect(calm.isSliding)
+        calm.touched(false)
+        try await settle("Never over") { !calm.isSliding }
+        calm.touched(true)
+        calm.end()
+        #expect(!calm.isSliding)
+    }
+
+    @Test("The tour's windows are on none of the desktops, so they stay on the display as those slide, however they're put in order")
+    func staysOnItsDisplay() async throws {
+        _ = NSApplication.shared
+        let skyLight = try #require(dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY))
+        let connection = unsafeBitCast(try #require(dlsym(skyLight, "SLSMainConnectionID")), to: (@convention(c) () -> Int32).self)()
+        let copy = unsafeBitCast(
+            try #require(dlsym(skyLight, "SLSCopySpacesForWindows")), to: (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?).self)
+        // 7: every kind there is, but for a layer beside them.
+        func desktops(_ window: NSWindow) -> Int {
+            RunLoop.main.run(until: .now + 0.1)
+            return (copy(connection, 7, [window.windowNumber] as CFArray)?.takeRetainedValue() as? [NSNumber])?.count ?? -1
+        }
+        let frame = CGRect(x: 200, y: 200, width: 20, height: 20), hidden = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
+        let panel = TourPanel(frame: frame, content: NSView()), other = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        other.collectionBehavior = panel.collectionBehavior
+        for window in [panel, other] {
+            (window.level, window.ignoresMouseEvents, window.isReleasedWhenClosed) = (hidden, true, false)
+            window.orderFrontRegardless()
+        }
+        defer { [panel, other].forEach { $0.orderOut(nil) } }
+        #expect(desktops(other) > 0)
+        #expect(desktops(panel) == 0)
+        // As it goes under what macOS asks with, and comes back.
+        panel.order(.below, relativeTo: other.windowNumber)
+        #expect(desktops(panel) == 0)
+        panel.level = NSWindow.Level(rawValue: hidden.rawValue - 1)
+        #expect(desktops(panel) == 0)
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
+        #expect(desktops(panel) == 0)
+        // Gone in the middle of a slide, it's clear at once and never handed to the desktops, which would show the last
+        // of it until they're done.
+        panel.orderOut(nil)
+        #expect(panel.alphaValue == 0)
+        for _ in 0..<4 { #expect(desktops(panel) == 0) }
+        try await settle("It stayed") { !panel.isVisible }
+        #expect(desktops(panel) <= 0)
     }
 
     @Test("The tour's song leaves the notch to its Live Activities, and comes back after them")

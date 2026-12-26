@@ -58,7 +58,9 @@ struct ScreenLockTests {
         // A swipe that slides nothing, at the last desktop or let go at once, leaves it there no longer.
         NotchSpace.mayStartSwitching(surely: true)
         #expect(NotchSpace.shownLevel == NotchSpace.slidingLevel)
+        #expect(NotchSpace.lowLevel == NotchSpace.slidingLevel)
         try await settle("back with the desktop") { NotchSpace.shownLevel == NotchSpace.desktopLevel }
+        #expect(NotchSpace.lowLevel == NotchSpace.desktopLevel)
     }
 
     @Test("Unlocked, no lock screen is left fading out, so the notch goes straight back with the desktop")

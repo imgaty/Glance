@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 25 December 2026`
+`Created: 11 October 2026` | `Last updated: 26 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -72,8 +72,9 @@ thing at a time: opening it, changing songs and closing it with a swipe,
 dropping a file in the tray, keeping screenshots there, and going from the
 player to the tray. A card under the notch says what to do, and the tour goes on
 once you've done it, whichever way: with a swipe, a click, the player's own
-buttons, or ⌥⇧1 and ⌥⇧2. What your Mac or your settings have no use for is left
-out, such as the swipes without a trackpad.
+buttons, or ⌥⇧1 and ⌥⇧2. A swipe it teaches counts with the pointer anywhere on
+the display. What your Mac or your settings have no use for is left out, such as
+the swipes without a trackpad.
 
 What needs a permission says why first, then macOS asks. Whatever you answer,
 the tour goes on. To change the permissions later, use
@@ -88,7 +89,8 @@ they are as you go on. Until then the Mac's own stay out of the menu
 bar.
 
 **Allow** means macOS asks next, and **Continue** only goes on. **Skip** goes
-past a step, or past the whole tour from its first page.
+past a step, or past the whole tour from its first page, and the arrow beside
+them goes back to the step before.
 
 <br>
 
