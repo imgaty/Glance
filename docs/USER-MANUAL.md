@@ -1527,7 +1527,13 @@ and a value it can't read goes back to its default.
     **System Settings > General > Login Items & Extensions**, in Sharing, or
     from **Settings > Tray**, which shows the way while it's off.
 
-12. **Glance quit by itself.** If Glance stops answering for ten seconds, it
+12. **Three fingers on the notch move between desktops.** An update of macOS can
+    keep Glance from holding that back. In
+    **System Settings > Trackpad > More Gestures**, choose four fingers for
+    `Swipe between spaces` and `Mission Control`, so macOS leaves three to the
+    notch. Until then, hold Shift and scroll sideways, or press the shortcuts.
+
+13. **Glance quit by itself.** If Glance stops answering for ten seconds, it
     quits rather than holding up the Mac, which can't be used while an app
     frozen with a menu open holds the pointer. Open it again from the
     Applications folder.

@@ -230,19 +230,128 @@ struct TrackpadTests {
         #expect(!goOn(after: 25, one: true))
     }
 
+    @Test("This macOS still has all that three fingers on the notch take, which it doesn't document")
+    func stillThere() {
+        let gone = Trackpads.gone()
+        #expect(gone.isEmpty, "\(ProcessInfo.processInfo.operatingSystemVersionString) no longer has: \(gone.joined(separator: ", "))")
+    }
+
+    @Test("macOS's swipes are off while the notch has the fingers, then on again as they were")
+    func heldBack() {
+        var on = Dictionary(uniqueKeysWithValues: MacSwipes.names.map { ($0, 2) })
+        let macs = MacSwipes(now: { on[$0] }, set: { (on[$0] = $1, true).1 })
+        #expect(macs.hold(fingers: 3))
+        #expect(MacSwipes.three.allSatisfy { on[$0] == 0 } && MacSwipes.four.allSatisfy { on[$0] == 2 })
+        #expect(macs.hold(fingers: 4))
+        #expect(on.values.allSatisfy { $0 == 0 })
+        macs.giveBack()
+        #expect(on.values.allSatisfy { $0 == 2 })
+    }
+
+    @Test("Where an update keeps them from being held back, macOS has the fingers, unless its swipes take four")
+    func notHeldBack() {
+        // With nothing to turn them off by, refused, and taken but not gone by.
+        let sets: [((String, Int) -> Bool)?] = [nil, { _, _ in false }, { _, _ in true }]
+        for set in sets {
+            #expect(!MacSwipes(now: { _ in 2 }, set: set).hold(fingers: 3))
+            // As System Settings > Trackpad > More Gestures has it with four fingers chosen, or none.
+            let four = MacSwipes(now: { MacSwipes.four.contains($0) ? 2 : 0 }, set: set)
+            #expect(four.hold(fingers: 3) && !four.hold(fingers: 4))
+            #expect(MacSwipes(now: { _ in 0 }, set: set).hold(fingers: 4))
+        }
+        // By other names, there's no telling.
+        let renamed = MacSwipes(now: { _ in nil }, set: { _, _ in true })
+        #expect(!renamed.hold(fingers: 3) && renamed.gone == MacSwipes.names)
+    }
+
+    @Test("Fingers macOS goes on taking turn no page, until they've all lifted")
+    @MainActor
+    func leftToMacOS() async {
+        let swipes = NotchSwipes(), owner = NSObject()
+        let pad = Trackpads.Pad(size: CGSize(width: 125, height: 77), swipes: MacSwipes(now: { MacSwipes.names.contains($0) ? 2 : 0 }, set: nil))
+        var told: [NotchSwipes.Motion] = [], time = 0.0
+        swipes.set(CGRect(x: -1e5, y: -1e5, width: 2e5, height: 2e5), for: owner, take: { told.append($0) })
+        /// What's told of 30 looks at three going left, macOS taking them from one of those on.
+        func swipe(lost: Int? = nil) async -> [NotchSwipes.Motion] {
+            told = []
+            for look in 0...30 {
+                time += 0.008
+                swipes.touched(look == 30 ? [] : Self.hand(3).map { Finger(id: $0.id, x: $0.x - Double(look), y: $0.y) }, at: time, on: pad)
+                if look == lost { swipes.lost(pad) }
+            }
+            await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+            return told
+        }
+        let whole = await swipe()
+        #expect(whole.first == .began && whole.last == .ended(flick: true))
+        #expect(await swipe(lost: 0).isEmpty)
+        // With one under way, it ends there and turns nothing.
+        let half = await swipe(lost: 15)
+        #expect(half.first == .began && half.last == .ended(flick: nil) && half.count < whole.count)
+        let next = await swipe()
+        #expect(next.first == .began && next.last == whole.last && next.count == whole.count)
+    }
+
+    @Test("A swipe on the notch is told by its fingers, or by macOS's own events where they can't be read or held back")
+    @MainActor
+    func standsIn() async throws {
+        let swipes = NotchSwipes(), owner = NSObject()
+        let pad = Trackpads.Pad(size: CGSize(width: 125, height: 77), swipes: MacSwipes(now: { MacSwipes.names.contains($0) ? 2 : 0 }, set: nil))
+        var told: [NotchSwipes.Motion] = []
+        swipes.set(CGRect(x: -1e5, y: -1e5, width: 2e5, height: 2e5), for: owner, take: { told.append($0) })
+        /// One of the Dock's swipe events, made up here and never posted, and whether it goes on to the Dock.
+        func passes(_ phase: Int64, progress: Double = 0, speed: Double = 0) throws -> Bool {
+            let event = try #require(CGEvent(source: nil))
+            // What kind it is comes first: the others are gone as it changes.
+            event.type = try #require(CGEventType(rawValue: 30))
+            for (field, value) in [110: 23, 123: 1, 132: phase] as [UInt32: Int64] {
+                event.setIntegerValueField(try #require(CGEventField(rawValue: field)), value: value)
+            }
+            event.setDoubleValueField(try #require(CGEventField(rawValue: 124)), value: progress)
+            event.setDoubleValueField(try #require(CGEventField(rawValue: 129)), value: speed)
+            return swipes.handle(.null, event) != nil
+        }
+        /// What the notch is told of one of macOS's own swipes there, none of it reaching the Dock but its end.
+        func swipe() async throws -> [NotchSwipes.Motion] {
+            told = []
+            #expect(try !passes(1) && !passes(2, progress: -0.5))
+            _ = try passes(4, progress: -0.5, speed: -3)
+            await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+            return told
+        }
+        let right = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+        let whole: [NotchSwipes.Motion] = [.began, .moved(right ? 0.5 : -0.5), .ended(flick: right)]
+        #expect(try await swipe() == whole)
+        // With its fingers on the notch, they tell. Left to macOS, it does again.
+        swipes.touched(Self.hand(3), at: 10, on: pad)
+        #expect(try await swipe().isEmpty)
+        swipes.lost(pad)
+        #expect(try await swipe() == whole)
+        swipes.touched([], at: 10.008, on: pad)
+        // Off the notch, it's macOS's.
+        swipes.set(nil, for: owner)
+        #expect(try passes(1) && passes(2, progress: -0.5) && passes(4))
+    }
+
     @Test("A finger is read as the trackpad lays it out, those hovering left out")
     func layout() {
-        let size = CGSize(width: 124.8, height: 76.8)
-        func looked(_ touches: [(id: Int32, state: Int32, x: Float, y: Float)]) -> [Finger]? {
-            var bytes = [UInt8](repeating: 0xAA, count: touches.count * Trackpads.Layout.stride)
+        let size = CGSize(width: 124.8, height: 76.8), look: Int32 = 4_711, time = 86_400.125
+        func looked(_ touches: [(id: Int32, state: Int32, x: Float, y: Float)], further: Int = 0) -> [Finger]? {
+            var bytes = [UInt8](repeating: 0xAA, count: touches.count * (Trackpads.Layout.stride + further))
             return bytes.withUnsafeMutableBytes { raw in
                 for (index, touch) in touches.enumerated() {
-                    let at = index * Trackpads.Layout.stride
+                    let at = index * (Trackpads.Layout.stride + further)
+                    raw.storeBytes(of: look, toByteOffset: at + Trackpads.Layout.look, as: Int32.self)
+                    raw.storeBytes(of: time, toByteOffset: at + Trackpads.Layout.time, as: Double.self)
                     raw.storeBytes(of: touch.id, toByteOffset: at + Trackpads.Layout.id, as: Int32.self)
                     raw.storeBytes(of: touch.state, toByteOffset: at + Trackpads.Layout.state, as: Int32.self)
                     raw.storeBytes(of: touch.x, toByteOffset: at + Trackpads.Layout.x, as: Float.self)
                     raw.storeBytes(of: touch.y, toByteOffset: at + Trackpads.Layout.y, as: Float.self)
                 }
+                guard Trackpads.isKnown(raw.baseAddress, count: touches.count, look: look, at: time) else { return nil }
+                // Of some other look, or time.
+                #expect(!Trackpads.isKnown(raw.baseAddress, count: touches.count, look: look + 1, at: time))
+                #expect(!Trackpads.isKnown(raw.baseAddress, count: touches.count, look: look, at: time + 0.008))
                 return Trackpads.fingers(in: raw.baseAddress, count: touches.count, on: size)
             }
         }
@@ -252,6 +361,8 @@ struct TrackpadTests {
         #expect(read.map { abs($0[0].x - 62.4) < 0.01 && abs($0[0].y - 38.4) < 0.01 && abs($0[1].y - 76.8) < 0.01 } == true)
         // Laid out some other way, nothing's made of it.
         #expect(looked([(1, 4, 0.5, 40)]) == nil)
+        #expect(looked([(1, 4, 0.5, 0.5), (2, 4, 0.5, 0.5)], further: 8) == nil)
+        #expect(Trackpads.isKnown(nil, count: 0, look: look, at: time))
         #expect(Trackpads.fingers(in: nil, count: 0, on: size) == [])
     }
 

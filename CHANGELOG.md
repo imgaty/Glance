@@ -945,6 +945,9 @@
   left, the player next and the tray on the right.
 - Changed three fingers on the notch to work without `Accessibility`, or any
   other permission: neither the welcome tour nor Settings asks for it any more.
+- Changed three fingers on the notch to be left to macOS, should an update of it
+  keep Glance from having them, so the desktops never slide along with the
+  notch's pages. Two fingers, clicks and shortcuts work as before.
 - Fixed the notch letting what's behind it through as it opened and closed, with
   `Liquid Glass` all the way to black. It's now black from the start.
 

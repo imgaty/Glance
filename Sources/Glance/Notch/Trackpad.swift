@@ -15,10 +15,12 @@ import os
 /// list by hand (the user, 2026-12-24: "glance still asks me to add the glance to the thing to allow 3 finger
 /// slide").
 ///
-/// MultitouchSupport isn't documented. A finger is as macOS 26 and 27 lay it out, and a trackpad that gives
-/// places off its own surface isn't heard.
+/// MultitouchSupport isn't documented, so an update of macOS may take any of it away. What's asked for by name is
+/// looked for as Glance opens (see `gone`), and a finger laid out in another way than macOS 26 and 27 lay it out
+/// is told by its first look (see `isKnown`). Three fingers on the notch then rest, and all the rest goes on: two
+/// fingers, clicks and shortcuts take none of it.
 final class Trackpads: @unchecked Sendable {
-    static let shared = Trackpads { NotchSwipes.shared.touched($0, at: $1, on: $2) }
+    static let shared = Trackpads(heard: { NotchSwipes.shared.touched($0, at: $1, on: $2) }, lost: { NotchSwipes.shared.lost($0) })
 
     /// `log stream --predicate 'subsystem == "dev.vibe.Glance" AND category == "trackpads"'`.
     static let log = Logger(subsystem: "dev.vibe.Glance", category: "trackpads")
@@ -41,6 +43,8 @@ final class Trackpads: @unchecked Sendable {
     /// The fingers on a trackpad each time it looks, some 125 times a second while there are any, and once more
     /// as the last lifts: on a thread of its own.
     private let heard: @Sendable ([Finger], _ time: Double, Pad) -> Void
+    /// macOS goes on taking the fingers held back from it.
+    private let lost: @Sendable (Pad) -> Void
     private let pads = OSAllocatedUnfairLock(uncheckedState: [Device: Pad]())
     /// When the held one last looked.
     private let lastLook = OSAllocatedUnfairLock(initialState: 0.0)
@@ -50,13 +54,36 @@ final class Trackpads: @unchecked Sendable {
     private var running: CFArray?
     private var wanted = false
     private var held: Pad?
+    /// Its fingers can't be read: it isn't listened to any more, until Glance is opened again.
+    private var rests = false
     /// Counts the glides waited for.
     private var glides = 0
     /// No fingers are held any more, but what they scrolled may still glide.
     private let gliding = OSAllocatedUnfairLock(initialState: false)
     private static let longestGlide = 4.0
 
-    init(heard: @escaping @Sendable ([Finger], _ time: Double, Pad) -> Void) { self.heard = heard }
+    init(heard: @escaping @Sendable ([Finger], _ time: Double, Pad) -> Void, lost: @escaping @Sendable (Pad) -> Void = { _ in }) {
+        (self.heard, self.lost) = (heard, lost)
+    }
+
+    /// As Glance opens: the log says what an update of macOS took away, if it did.
+    static func check() {
+        let gone = gone()
+        guard !gone.isEmpty else { return log.notice("macOS has all that three fingers take") }
+        log.error("macOS no longer has \(gone.joined(separator: ", "), privacy: .public)")
+    }
+
+    /// What three fingers on the notch take that macOS doesn't document, by the names this one no longer has. None on a
+    /// Mac with no trackpad, which it does document asking for.
+    static func gone() -> [String] {
+        let pads = MacSwipes.trackpads()
+        guard !pads.isEmpty else { return [] }
+        let names = Calls.gone + MacSwipes.gone
+        guard names.isEmpty, let calls = Calls.shared else { return names }
+        let list = calls.list()?.takeRetainedValue(), swipes = MacSwipes.all()
+        let read = withExtendedLifetime(list) { list.map(devices)?.filter { calls.size(of: $0) != nil }.compactMap(calls.id) ?? [] }
+        return pads.sorted().flatMap { pad in (read.contains(pad) ? [] : ["the trackpad's size"]) + (swipes[pad]?.gone ?? MacSwipes.names) }
+    }
 
     /// Listens to every trackpad there is, or to none, once no fingers are held any more.
     func listen(_ on: Bool) {
@@ -71,10 +98,12 @@ final class Trackpads: @unchecked Sendable {
         queue.async { [self] in
             guard running != nil else { return heard([], lastLook.withLock { $0 }, pad) }
             endGlide()
-            pad.swipes.hold(fingers: fingers)
-            guard held == nil else { return }
-            held = pad
-            watch()
+            let isFree = pad.swipes.hold(fingers: fingers)
+            if held == nil {
+                held = pad
+                watch()
+            }
+            if !isFree { lost(pad) }
         }
     }
 
@@ -116,7 +145,18 @@ final class Trackpads: @unchecked Sendable {
     }
 
     private func settle() {
-        if wanted, running == nil { start() } else if !wanted, held == nil, running != nil { stop() }
+        let listens = wanted && !rests
+        if listens, running == nil { start() } else if !listens, held == nil, running != nil { stop() }
+    }
+
+    private func rest() {
+        queue.async { [self] in
+            guard !rests else { return }
+            rests = true
+            Self.log.error("macOS lays a finger out in another way: three of them rest")
+            if let held { heard([], lastLook.withLock { $0 } + 1, held) }
+            settle()
+        }
     }
 
     /// Switched off or asleep with fingers on it, a trackpad looks no more: there are none on it then.
@@ -133,12 +173,9 @@ final class Trackpads: @unchecked Sendable {
         guard let calls = Calls.shared, let list = calls.list()?.takeRetainedValue() else { return }
         let swipes = MacSwipes.all()
         for device in Self.devices(in: list) {
-            var width: Int32 = 0, height: Int32 = 0, id: UInt64 = 0
             // A Magic Mouse is one of these too, with no such swipes.
-            guard IORegistryEntryGetRegistryEntryID(calls.service(device), &id) == KERN_SUCCESS, let its = swipes[id],
-                calls.surface(device, &width, &height) == 0, width > 0, height > 0
-            else { continue }
-            pads.withLockUnchecked { $0[device] = Pad(size: CGSize(width: Double(width) / 100, height: Double(height) / 100), swipes: its) }
+            guard let id = calls.id(of: device), let its = swipes[id] ?? MacSwipes(chosenFor: id), let size = calls.size(of: device) else { continue }
+            pads.withLockUnchecked { $0[device] = Pad(size: size, swipes: its) }
             calls.register(device, trackpadHeard)
             _ = calls.start(device, 0)
         }
@@ -161,11 +198,23 @@ final class Trackpads: @unchecked Sendable {
         (0..<CFArrayGetCount(list)).compactMap { CFArrayGetValueAtIndex(list, $0).map(UnsafeMutableRawPointer.init(mutating:)) }
     }
 
-    fileprivate func hear(_ device: Device, _ touches: UnsafeRawPointer?, _ count: Int, at time: Double) {
-        guard let pad = pads.withLockUnchecked({ $0[device] }), let fingers = Self.fingers(in: touches, count: count, on: pad.size) else { return }
+    fileprivate func hear(_ device: Device, _ touches: UnsafeRawPointer?, _ count: Int, look: Int32, at time: Double) {
+        guard let pad = pads.withLockUnchecked({ $0[device] }) else { return }
+        guard Self.isKnown(touches, count: count, look: look, at: time) else { return rest() }
+        guard let fingers = Self.fingers(in: touches, count: count, on: pad.size) else { return }
         lastLook.withLock { $0 = time }
         if !fingers.isEmpty, gliding.withLock({ $0 }) { landed() }
         heard(fingers, time, pad)
+    }
+
+    /// Whether the fingers are laid out as they're read here. macOS puts the number and the time of its look in front of
+    /// each, those just gone too, and gives both beside them: laid out in another way, they aren't the same.
+    static func isKnown(_ touches: UnsafeRawPointer?, count: Int, look: Int32, at time: Double) -> Bool {
+        guard let touches else { return true }
+        return (0..<count).allSatisfy { index in
+            let touch = touches + index * Layout.stride
+            return touch.load(fromByteOffset: Layout.look, as: Int32.self) == look && touch.load(fromByteOffset: Layout.time, as: Double.self) == time
+        }
     }
 
     /// Those that touch it, rather than hover or have just left; nil if they aren't where fingers can be.
@@ -182,10 +231,10 @@ final class Trackpads: @unchecked Sendable {
         return fingers
     }
 
-    /// A finger in what a trackpad gives: its number, whether it touches, and how far across and up it is, from
-    /// 0 to 1.
+    /// A finger in what a trackpad gives: the look it's from and when that was, its own number, whether it touches,
+    /// and how far across and up it is, from 0 to 1.
     enum Layout {
-        static let stride = 96, id = 16, state = 20, x = 32, y = 36
+        static let stride = 96, look = 0, time = 8, id = 16, state = 20, x = 32, y = 36
         /// Coming down, and on it.
         static let touching: ClosedRange<Int32> = 3...4
     }
@@ -200,75 +249,137 @@ final class Trackpads: @unchecked Sendable {
         let service: @convention(c) (Device) -> io_service_t
         let surface: @convention(c) (Device, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>) -> Int32
 
-        static let shared: Calls? = {
-            guard let framework = dlopen("/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport", RTLD_LAZY) else { return nil }
-            func find<T>(_ name: String, as type: T.Type) -> T? { dlsym(framework, name).map { unsafeBitCast($0, to: type) } }
-            guard let list = find("MTDeviceCreateList", as: (@convention(c) () -> Unmanaged<CFArray>?).self),
-                let start = find("MTDeviceStart", as: (@convention(c) (Device, Int32) -> Int32).self),
-                let stop = find("MTDeviceStop", as: (@convention(c) (Device) -> Int32).self),
-                let register = find("MTRegisterContactFrameCallback", as: (@convention(c) (Device, Heard) -> Void).self),
-                let unregister = find("MTUnregisterContactFrameCallback", as: (@convention(c) (Device, Heard) -> Void).self),
-                let service = find("MTDeviceGetService", as: (@convention(c) (Device) -> io_service_t).self),
-                let surface = find(
-                    "MTDeviceGetSensorSurfaceDimensions",
-                    as: (@convention(c) (Device, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>) -> Int32).self)
-            else { return nil }
-            return Calls(list: list, start: start, stop: stop, register: register, unregister: unregister, service: service, surface: surface)
+        /// None, with any of them gone.
+        static var shared: Calls? { found.calls }
+        /// Those this macOS no longer has.
+        static var gone: [String] { found.gone }
+
+        private static let found: (calls: Calls?, gone: [String]) = {
+            let framework = dlopen("/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport", RTLD_LAZY)
+            var gone: [String] = []
+            func find<T>(_ name: String, as type: T.Type) -> T? {
+                if let found = framework.flatMap({ dlsym($0, name) }) { return unsafeBitCast(found, to: type) }
+                gone.append(name)
+                return nil
+            }
+            // Each looked for, whether or not the one before it was there.
+            let list = find("MTDeviceCreateList", as: (@convention(c) () -> Unmanaged<CFArray>?).self)
+            let start = find("MTDeviceStart", as: (@convention(c) (Device, Int32) -> Int32).self)
+            let stop = find("MTDeviceStop", as: (@convention(c) (Device) -> Int32).self)
+            let register = find("MTRegisterContactFrameCallback", as: (@convention(c) (Device, Heard) -> Void).self)
+            let unregister = find("MTUnregisterContactFrameCallback", as: (@convention(c) (Device, Heard) -> Void).self)
+            let service = find("MTDeviceGetService", as: (@convention(c) (Device) -> io_service_t).self)
+            let surface = find(
+                "MTDeviceGetSensorSurfaceDimensions",
+                as: (@convention(c) (Device, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>) -> Int32).self)
+            guard let list, let start, let stop, let register, let unregister, let service, let surface else { return (nil, gone) }
+            return (Calls(list: list, start: start, stop: stop, register: register, unregister: unregister, service: service, surface: surface), [])
         }()
+
+        /// Its number in the registry.
+        func id(of device: Device) -> UInt64? {
+            var id: UInt64 = 0
+            return IORegistryEntryGetRegistryEntryID(service(device), &id) == KERN_SUCCESS ? id : nil
+        }
+
+        /// In millimeters.
+        func size(of device: Device) -> CGSize? {
+            var width: Int32 = 0, height: Int32 = 0
+            guard surface(device, &width, &height) == 0, width > 0, height > 0 else { return nil }
+            return CGSize(width: Double(width) / 100, height: Double(height) / 100)
+        }
     }
 }
 
 /// Called on a trackpad's own thread.
 private func trackpadHeard(device: UnsafeMutableRawPointer?, touches: UnsafeRawPointer?, count: Int32, time: Double, frame: Int32) -> Int32 {
-    if let device { Trackpads.shared.hear(device, touches, Int(count), at: time) }
+    if let device { Trackpads.shared.hear(device, touches, Int(count), look: frame, at: time) }
     return 0
 }
 
 /// macOS's own swipes with three fingers or more on one trackpad, between desktops and to Mission Control, held
 /// back for as long as the notch has the fingers. They're turned off as Trackpad settings turns them off: macOS's
 /// gestures are told, through the trackpad's own input service, and go by it at once, in 5 ms, for the fingers
-/// already down too. Any app may; only the kind of client it takes isn't documented. What's chosen in settings is
-/// kept apart from it, and never touched.
+/// already down too. Any app may. What's chosen in settings is kept apart from it, and never touched.
+///
+/// Neither the kind of client it takes nor the swipes' names are documented, and the client that is sees the trackpad
+/// but is told nothing of its swipes (macOS 27.4). Should an update take either away, macOS's own swipes with three
+/// fingers stay on, and three on the notch are left to it, unless they're off in Trackpad settings, or on four
+/// fingers: there's nothing to hold back then.
 final class MacSwipes: @unchecked Sendable {
     static let three = ["TrackpadThreeFingerHorizSwipeGesture", "TrackpadThreeFingerVertSwipeGesture"]
     static let four = ["TrackpadFourFingerHorizSwipeGesture", "TrackpadFourFingerVertSwipeGesture"]
+    static let names = three + four
     private static let drag = "TrackpadThreeFingerDrag"
 
     /// How many it takes to swipe: where three fingers drag, as Accessibility settings offers, a fourth.
     let least: Int
-    /// The service answers nothing once this is gone.
-    private let client: IOHIDEventSystemClient
-    private let service: IOHIDServiceClient
+    /// What one is on this trackpad, 0 being off, and turning it on or off: not that, where only settings are known.
+    let now: (String) -> Int?
+    private let set: ((String, Int) -> Bool)?
     /// Those turned off, as they were.
     private var held: [String: Int] = [:]
 
-    private init(client: IOHIDEventSystemClient, service: IOHIDServiceClient) {
-        (self.client, self.service) = (client, service)
-        least = Self.read(Self.drag, of: service) ?? 0 == 0 ? 3 : 4
+    init(now: @escaping (String) -> Int?, set: ((String, Int) -> Bool)?) {
+        (self.now, self.set) = (now, set)
+        least = now(Self.drag) ?? 0 == 0 ? 3 : 4
     }
+
+    /// Through its input service, which answers nothing once the client is gone.
+    private convenience init(client: IOHIDEventSystemClient, service: IOHIDServiceClient) {
+        self.init(
+            now: { key in withExtendedLifetime(client) { IOHIDServiceClientCopyProperty(service, key as CFString) as? Int } },
+            set: { key, value in withExtendedLifetime(client) { IOHIDServiceClientSetProperty(service, key as CFString, value as CFNumber) } })
+    }
+
+    /// By what's chosen in Trackpad settings alone; none, for what isn't a trackpad.
+    convenience init?(chosenFor id: UInt64) {
+        guard let chosen = Self.chosen(for: id), chosen[Self.three[0]] is Int else { return nil }
+        self.init(now: { chosen[$0] as? Int }, set: nil)
+    }
+
+    /// The trackpads there are, by their numbers in the registry, asked for as macOS documents.
+    static func trackpads() -> Set<UInt64> {
+        let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+        let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] ?? []
+        let pads = services.filter { IOHIDServiceClientConformsTo($0, UInt32(kHIDPage_Digitizer), UInt32(kHIDUsage_Dig_TouchPad)) != 0 }
+        return Set(pads.compactMap { IOHIDServiceClientGetRegistryID($0) as? UInt64 })
+    }
+
+    /// The calls this macOS no longer has, and the swipes this trackpad no longer answers for.
+    static var gone: [String] {
+        (make == nil ? ["IOHIDEventSystemClientCreateWithType"] : []) + (match == nil ? ["IOHIDEventSystemClientSetMatching"] : [])
+    }
+    var gone: [String] { Self.names.filter { now($0) == nil } }
 
     /// Every trackpad's, by its number in the registry.
     static func all() -> [UInt64: MacSwipes] {
-        guard let client = make?(kCFAllocatorDefault, passive, nil)?.takeRetainedValue() else { return [:] }
-        match?(client, ["DeviceUsagePage": kHIDPage_Digitizer, "DeviceUsage": trackpad] as CFDictionary)
+        guard let match, let client = make?(kCFAllocatorDefault, passive, nil)?.takeRetainedValue() else { return [:] }
+        match(client, ["DeviceUsagePage": kHIDPage_Digitizer, "DeviceUsage": trackpad] as CFDictionary)
         let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] ?? []
         return services.reduce(into: [:]) { all, service in
-            guard read(three[0], of: service) != nil, let id = IOHIDServiceClientGetRegistryID(service) as? UInt64 else { return }
-            all[id] = MacSwipes(client: client, service: service)
+            let swipes = MacSwipes(client: client, service: service)
+            guard swipes.now(three[0]) != nil, let id = IOHIDServiceClientGetRegistryID(service) as? UInt64 else { return }
+            all[id] = swipes
         }
     }
 
-    func hold(fingers: Int) {
-        for key in fingers > 3 ? Self.three + Self.four : Self.three where held[key] == nil {
-            guard let on = Self.read(key, of: service), on != 0, set(key, to: 0) else { continue }
+    /// Turns off those that take that many fingers. Whether none is left on: macOS would slide the desktops as the
+    /// notch turns its page.
+    func hold(fingers: Int) -> Bool {
+        let those = fingers > 3 ? Self.names : Self.three
+        for key in those where held[key] == nil {
+            guard let on = now(key), on != 0, set?(key, 0) == true else { continue }
             held[key] = on
         }
-        Trackpads.log.notice("holds back \(self.held.count, privacy: .public) of macOS's swipes")
+        let isFree = those.allSatisfy { now($0) == 0 }
+        Trackpads.log.notice("holds back \(self.held.count, privacy: .public) of macOS's swipes\(isFree ? "" : ", and others stay on", privacy: .public)")
+        return isFree
     }
 
     func giveBack() {
         guard !held.isEmpty else { return }
-        for (key, on) in held { set(key, to: on) }
+        for (key, on) in held { _ = set?(key, on) }
         held = [:]
         Trackpads.log.notice("macOS has its swipes again")
     }
@@ -276,26 +387,24 @@ final class MacSwipes: @unchecked Sendable {
     /// Back on, should Glance have been stopped with fingers on the notch.
     static func putBack() {
         for (id, swipes) in all() {
-            let entry = IOServiceGetMatchingService(kIOMainPortDefault, IORegistryEntryIDMatching(id))
-            guard entry != 0 else { continue }
-            defer { IOObjectRelease(entry) }
-            let kept = IORegistryEntryCreateCFProperty(entry, "MultitouchPreferences" as CFString, nil, 0)?.takeRetainedValue() as? [String: Any]
-            for (key, on) in lost(now: { read($0, of: swipes.service) }, kept: { kept?[$0] as? Int }) { swipes.set(key, to: on) }
+            guard let chosen = chosen(for: id) else { continue }
+            for (key, on) in lost(now: swipes.now, kept: { chosen[$0] as? Int }) { _ = swipes.set?(key, on) }
         }
+    }
+
+    /// What's chosen in Trackpad settings, as macOS keeps it beside the trackpad.
+    private static func chosen(for id: UInt64) -> [String: Any]? {
+        let entry = IOServiceGetMatchingService(kIOMainPortDefault, IORegistryEntryIDMatching(id))
+        guard entry != 0 else { return nil }
+        defer { IOObjectRelease(entry) }
+        return IORegistryEntryCreateCFProperty(entry, "MultitouchPreferences" as CFString, nil, 0)?.takeRetainedValue() as? [String: Any]
     }
 
     /// Those that are off, but on where macOS keeps what's chosen in settings, and what they are there.
     static func lost(now: (String) -> Int?, kept: (String) -> Int?) -> [String: Int] {
-        (three + four).reduce(into: [:]) { lost, key in
+        names.reduce(into: [:]) { lost, key in
             if now(key) == 0, let on = kept(key), on != 0 { lost[key] = on }
         }
-    }
-
-    @discardableResult
-    private func set(_ key: String, to value: Int) -> Bool { IOHIDServiceClientSetProperty(service, key as CFString, value as CFNumber) }
-
-    private static func read(_ key: String, of service: IOHIDServiceClient) -> Int? {
-        IOHIDServiceClientCopyProperty(service, key as CFString) as? Int
     }
 
     private typealias Make = @convention(c) (CFAllocator?, Int32, CFDictionary?) -> Unmanaged<IOHIDEventSystemClient>?

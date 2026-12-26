@@ -3732,6 +3732,7 @@ final class NotchPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .scrollWheel, let onScroll { return onScroll(event) }
+        if event.type == .gesture { NotchSwipes.shared.given(event) }
         super.sendEvent(event)
     }
 
@@ -3781,6 +3782,8 @@ final class NotchEventView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         recognizeTouches()
+        // A trackpad's too: its window is given them (see `NotchSwipes.given`).
+        allowedTouchTypes.insert(.indirect)
     }
 
     required init?(coder: NSCoder) { nil }

@@ -177,6 +177,20 @@ A made-up call can be told to macOS too, but for each one macOS pauses what
 plays and opens FaceTime. For the other kinds, macOS only takes the word of its
 own apps.
 
+### Why Glance looks for what three fingers take
+
+macOS documents neither reading a trackpad's fingers without a permission nor
+turning off its own swipes, which would slide the desktops as three fingers turn
+the notch's page. Glance does the first with MultitouchSupport and the second
+through the trackpad's input service, as Trackpad settings does, and an update
+of macOS can take either away. So it looks for all of it by name each time it
+opens, checks how a finger is laid out at every look, and asks whether macOS's
+swipes are really off each time three fingers land on the notch. With
+Accessibility allowed, it can also catch macOS's swipe on its way to the Dock,
+and each way stands in for the other. If anything is gone and nothing stands in,
+three fingers are left to macOS, and the rest goes on. `TrackpadTests` names
+what's gone, and so does the log, under the category `trackpads`.
+
 ### Why build.sh makes optimized debug builds
 
 A release build optimizes Glance as one whole module, which compiles all of it
