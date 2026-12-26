@@ -21,7 +21,27 @@ enum NotchSpace {
         // Taken out of the layer to be hidden, as in full screen, macOS put it on every desktop, where it
         // stayed: back in the layer too, it slid away with the first of them (the user, 2026-12-24).
         calls.remove(connection, windows, desktops() as CFArray)
+        staysLive(window)
     }
+
+    /// Drawn live as macOS slides between desktops. For a slide, WindowServer shows every window as a still picture of
+    /// itself, taken again whenever it changes, and once that has it fall behind, it stops taking them: the window stands
+    /// frozen until it has caught up, as the welcome's liquid did on its way to the notch, for 0.6 and 0.7 s ("throttled",
+    /// in its own log; the user, 2026-12-26: "if i switch workspaces mid animation ... it freezes"). It leaves out the
+    /// windows with this tag of its own (`kCGSNeverFlattenSurfacesDuringSwipesTagBit`, read in SkyLight on 27.4).
+    private static func staysLive(_ window: NSWindow) {
+        guard let calls, let setTags, window.windowNumber > 0 else { return }
+        var tags = liveTag
+        _ = setTags(calls.connection(), UInt32(window.windowNumber), &tags, Int32(UInt64.bitWidth))
+    }
+
+    nonisolated static let liveTag: UInt64 = 1 << 55
+
+    private typealias SetTags = @convention(c) (Int32, UInt32, UnsafeMutablePointer<UInt64>, Int32) -> Int32
+    private static let setTags: SetTags? = {
+        guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return nil }
+        return dlsym(skyLight, "SLSSetWindowTags").map { unsafeBitCast($0, to: SetTags.self) }
+    }()
 
     /// Every desktop and full-screen app of every display.
     private static func desktops() -> [UInt64] {

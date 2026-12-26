@@ -1007,6 +1007,8 @@
   cards flowed into the notch and out of it.
 - Fixed the welcome tour sliding away with the desktop as you go to another: it
   stays where it is on the display, as the notch does.
+- Fixed the welcome freezing on its way into the notch as you go to another
+  desktop meanwhile.
 - Changed the welcome tour's swipes to count with the pointer anywhere on the
   display, not only over the notch.
 - Changed the welcome tour's buttons to say **Allow** where macOS asks next, and

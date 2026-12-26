@@ -32,4 +32,41 @@ struct NotchLayerTests {
             try await Task.sleep(for: .milliseconds(200))
         }
     }
+
+    /// WindowServer froze the welcome on its way into the notch as desktops slid, for 0.6 and 0.7 s (the user, 2026-12-26).
+    @Test("As desktops slide, macOS goes on drawing the notch's window and the tour's, however they change, rather than freeze them")
+    func staysLiveInSlides() async throws {
+        _ = NSApplication.shared
+        let skyLight = try #require(dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY))
+        let connection = unsafeBitCast(try #require(dlsym(skyLight, "SLSMainConnectionID")), to: Connection.self)()
+        typealias GetTags = @convention(c) (Int32, UInt32, UnsafeMutablePointer<UInt64>, Int32) -> Int32
+        let get = unsafeBitCast(try #require(dlsym(skyLight, "SLSGetWindowTags")), to: GetTags.self)
+        func isLive(_ window: NSWindow) -> Bool {
+            var tags: UInt64 = 0
+            return get(connection, UInt32(window.windowNumber), &tags, 64) == 0 && tags & NotchSpace.liveTag != 0
+        }
+        let frame = CGRect(x: 300, y: 300, width: 40, height: 20), behind = Int(CGWindowLevelForKey(.desktopWindow)) - 4
+        let notch = NotchPanel(frame: frame), tour = TourPanel(frame: frame, content: NSView())
+        let other = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let windows = [notch, tour, other]
+        for window in windows {
+            window.isReleasedWhenClosed = false
+            window.level = NSWindow.Level(rawValue: behind)
+            window.orderFrontRegardless()
+        }
+        defer { windows.forEach { $0.close() } }
+        try await settle("They'd freeze") { isLive(notch) && isLive(tour) }
+        #expect(!isLive(other))
+        // As the welcome goes under the notch, clear, and comes back for another tour.
+        tour.level = NSWindow.Level(rawValue: behind - 1)
+        tour.alphaValue = 0.5
+        tour.ignoresMouseEvents = true
+        tour.setFrame(frame.offsetBy(dx: 10, dy: 0), display: true)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(isLive(tour))
+        tour.orderOut(nil)
+        try await settle("It stayed") { !tour.isVisible }
+        tour.orderFrontRegardless()
+        try await settle("It'd freeze the second time") { isLive(tour) }
+    }
 }
