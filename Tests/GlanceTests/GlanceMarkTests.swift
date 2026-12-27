@@ -73,6 +73,20 @@ struct GlanceMarkTests {
         }
     }
 
+    @Test("The gap between the frame and the panel is as wide where the notch meets the frame as anywhere else")
+    func evenGap() throws {
+        for mark in [GlanceMark.icon, .menuBar] {
+            // The frame's inner line starts further in than its outer one.
+            let inner = Self.lines(of: mark.framePath).max { ($0.map(\.x).min() ?? 0) < ($1.map(\.x).min() ?? 0) }
+            let opening = try #require(inner), panel = try #require(Self.lines(of: mark.panelPath).first)
+            #expect(opening.count > 300 && panel.count > 300)
+            for (line, other) in [(opening, panel), (panel, opening)] {
+                let widths = line.map { point in other.map { hypot($0.x - point.x, $0.y - point.y) }.min() ?? 0 }
+                #expect(isClose(widths.min() ?? 0, mark.gap, tolerance: 0.2) && isClose(widths.max() ?? 0, mark.gap, tolerance: 0.2))
+            }
+        }
+    }
+
     @Test("The mark's corners reach the largest circle of Apple's icon grid")
     func onTheGrid() {
         let framePath = GlanceMark.icon.framePath
@@ -101,6 +115,28 @@ struct GlanceMarkTests {
 
     private static func first(from start: CGFloat, _ found: (CGFloat) -> Bool) -> CGFloat {
         stride(from: start, to: GlanceMark.side / 2, by: 0.05).first(where: found) ?? .infinity
+    }
+
+    /// The path's closed lines, each as points at most 4 units apart.
+    private static func lines(of path: CGPath) -> [[CGPoint]] {
+        var lines: [[CGPoint]] = []
+        func add(_ end: CGPoint) {
+            guard let start = lines.last?.last else { return }
+            let steps = max(1, Int((hypot(end.x - start.x, end.y - start.y) / 4).rounded(.up)))
+            for step in 1...steps {
+                let share = CGFloat(step) / CGFloat(steps)
+                lines[lines.count - 1].append(CGPoint(x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share))
+            }
+        }
+        path.flattened(threshold: 0.02).applyWithBlock { element in
+            switch element.pointee.type {
+            case .moveToPoint: lines.append([element.pointee.points[0]])
+            case .addLineToPoint: add(element.pointee.points[0])
+            case .closeSubpath: if let first = lines.last?.first { add(first) }
+            default: break
+            }
+        }
+        return lines
     }
 
     /// Each pixel's alpha, 0 to 255, of what `draw` fills on a 1,024 square.

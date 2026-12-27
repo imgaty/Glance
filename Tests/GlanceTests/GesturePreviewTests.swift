@@ -134,17 +134,17 @@ struct GesturePreviewTests {
         #expect(picture.album == "Album")
     }
 
-    @Test("The tray's glass is as dark as the player's at the same height")
-    func trayFade() {
-        let (top, player, tray): (CGFloat, CGFloat, CGFloat) = (32, 164, 141)
+    @Test("Gradient glass is as dark in whatever is open as in the player at the same height", arguments: [141, 84, 60])
+    func fade(shorter: CGFloat) {
+        let (top, player): (CGFloat, CGFloat) = (32, 164)
         /// What's seen through: the glass's own half at its bottom, less what `FadeStart` keeps black.
-        func through(at y: CGFloat, height: CGFloat, reach: CGFloat) -> CGFloat {
-            0.5 * y / height * (1 - FadeStart.kept(at: y, top: top, height: height, reach: reach))
+        func through(at y: CGFloat, height: CGFloat) -> CGFloat {
+            0.5 * y / height * (1 - FadeStart.kept(at: y, top: top, height: height, length: player))
         }
-        // Past the cutout there's something to see, so the two being equal says something.
-        #expect(through(at: 120, height: player, reach: 1) > 0.2)
-        for y in stride(from: top, through: tray, by: 5) {
-            #expect(abs(through(at: y, height: tray, reach: player / tray) - through(at: y, height: player, reach: 1)) < 0.0001)
+        // Past the cutout there's something to see, and at the player's bottom all of the glass's own, so the two being equal says something.
+        #expect(through(at: 120, height: player) > 0.2 && through(at: player, height: player) == 0.5)
+        for y in stride(from: top, through: shorter, by: 4) {
+            #expect(abs(through(at: y, height: shorter) - through(at: y, height: player)) < 0.0001)
         }
     }
 

@@ -108,43 +108,46 @@ struct HousingTests {
     }
 
     private func pixels(of view: some View) throws -> [UInt8] {
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
-        let image = try #require(renderer.cgImage), w = image.width, h = image.height
-        var pixels = [UInt8](repeating: 0, count: w * h)
-        try pixels.withUnsafeMutableBytes { raw in
-            let context = try #require(
-                CGContext(
-                    data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
-                    bitmapInfo: CGImageAlphaInfo.none.rawValue))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        // Drawn as it is: with an app's icon in it, the renderer's own picture is one of high dynamic range, which in grays is white all over.
+        var pixels: [UInt8] = []
+        ImageRenderer(content: view).render(rasterizationScale: 2) { size, draw in
+            let (w, h) = (Int(size.width * 2), Int(size.height * 2))
+            pixels = [UInt8](repeating: 0, count: w * h)
+            pixels.withUnsafeMutableBytes { raw in
+                let context = CGContext(
+                    data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+                context?.scaleBy(x: 2, y: 2)
+                context.map(draw)
+            }
         }
+        #expect(!pixels.isEmpty)
         return pixels
     }
 
-    /// The user, 2026-12-27: "the notch even on live activities should follow the normal background set on the settings".
-    @Test("Every activity taller than the notch shows the glass that's set down to its bottom edge, as the player does; closed, the notch is black", arguments: [true, false])
-    func glass(camera: Bool) throws {
+    /// The user, 2026-12-27: "the gradient glass shouldn't be a gradient that is applied from 100 to 0 regardless of the height of the
+    /// element, but more of a mask, if its short it'll only show black, if it's taller it might show a bit of transparency".
+    @Test("Whatever's open shows as much of the glass that's set as the player does at the same height; closed, the notch is black", arguments: [true, false], [true, false])
+    func glass(camera: Bool, gradient: Bool) throws {
         let player = NowPlaying.demo(.tour, looksUpSong: false)
         let size = camera ? CGSize(width: 185, height: 32) : CGSize(width: 184, height: 30)
-        /// The lightest just inside the notch's bottom edge, over white, seen from afar as Settings pictures it, where clear glass is a veil.
-        func bottom(_ put: @MainActor (NotchModel) -> Void) throws -> UInt8 {
+        let look = PicturedSettings(look: LookSliders(darkness: 0, blur: 0, fades: gradient), background: MusicBackground.none)
+        /// How light the notch is in each row where nothing's drawn on it, over white, seen from afar as Settings pictures it, where glass is a veil.
+        func rows(_ put: @MainActor (NotchModel) -> Void) throws -> [UInt8] {
             let model = NotchModel(closedSize: size, layout: .top, hasCamera: camera)
             model.activityReducesMotion = false
             put(model)
-            let clear = PicturedSettings(look: LookSliders(darkness: 0, blur: 0, fades: false), background: MusicBackground.none)
             let pixels = try pixels(
                 of: NotchView(model: model, display: "tests").environmentObject(player)
-                    .environment(\.notchThumbnail, true).environment(\.picturedSettings, clear)
+                    .environment(\.notchThumbnail, true).environment(\.picturedSettings, look)
                     .frame(width: 120, height: model.metrics.height, alignment: .top).background(.white))
-            // Above the glass's bright rim, and below what an activity shows.
-            return pixels.suffix(240 * 8).prefix(240 * 2).max() ?? 0
+            return stride(from: 0, to: pixels.count, by: 240).map { pixels[$0..<$0 + 240].min() ?? 0 }
         }
-        let open = try bottom { ($0.activity, $0.state) = (true, .open) }
-        #expect(open > 120)
+        let open = try rows { ($0.activity, $0.state) = (true, .open) }
+        // Down to the glass's bright rim, all of what glass there is, and next to nothing just under the camera.
+        #expect(open[open.count - 8] > (gradient ? 90 : 120) && open[Int(size.height) * 2 + 8] < 12, "\(open[open.count - 8]) and \(open[Int(size.height) * 2 + 8])")
         for shown in everything {
-            let light = try bottom(shown.put)
-            #expect(shown.tall ? light >= open - 16 : light < 24, "\(shown.name): \(light), the player \(open)")
+            let rows = try rows(shown.put), at = rows.count - 8
+            #expect(shown.tall ? abs(Int(rows[at]) - Int(open[min(at, open.count - 8)])) <= 4 : rows[at] < 4, "\(shown.name): \(rows[at]), the player \(open[min(at, open.count - 8)])")
         }
     }
 

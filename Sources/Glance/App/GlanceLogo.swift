@@ -27,11 +27,12 @@ struct GlanceMark {
     /// How wide the notch is, how far it hangs from the frame, and how round its lower corners are.
     var notch: CGSize
     var notchRadius: CGFloat
-    /// How round the frame's opening and the panel are beside the notch.
+    /// How round the frame's opening is where the notch meets it. No tighter than the gap is wide, or the
+    /// gap would be wider there than elsewhere.
     var fillet: CGFloat
 
     /// The app icon's.
-    static let icon = GlanceMark(frame: 48, gap: 32, notch: CGSize(width: 224, height: 80), notchRadius: 32, fillet: 16)
+    static let icon = GlanceMark(frame: 48, gap: 32, notch: CGSize(width: 224, height: 80), notchRadius: 32, fillet: 36)
 
     /// The menu bar's, 16 points across: every line starts and ends on a Retina display's pixel, so it's
     /// sharp, and is heavier than the icon's, as small sizes need to read.
@@ -39,13 +40,14 @@ struct GlanceMark {
         let pixel = side / 32
         return GlanceMark(
             frame: 3 * pixel, gap: 2 * pixel, notch: CGSize(width: 10 * pixel, height: 4 * pixel),
-            notchRadius: 1.6 * pixel, fillet: 0.6 * pixel)
+            notchRadius: 1.6 * pixel, fillet: 2.25 * pixel)
     }()
 
     /// The frame, from the mark's edge to its opening. Top down, as SVG draws, from the top left.
-    var framePath: CGPath { Self.outline.subtracting(opening(gap: 0)) }
+    var framePath: CGPath { Self.outline.subtracting(opening) }
 
-    var panelPath: CGPath { opening(gap: gap) }
+    /// The frame's opening, the gap further in all the way round.
+    var panelPath: CGPath { opening.inset(by: gap) }
 
     /// The panel's top and bottom, where its fade starts and ends.
     var panelSpan: ClosedRange<CGFloat> { (frame + gap)...(Self.side - frame - gap) }
@@ -54,17 +56,16 @@ struct GlanceMark {
         Path(roundedRect: CGRect(x: 0, y: 0, width: side, height: side), cornerRadius: radius, style: .continuous).cgPath
     }
 
-    /// The frame's opening with the notch hanging into it, all of it `gap` further in.
-    private func opening(gap: CGFloat) -> CGPath {
-        let bottom = frame + notch.height + gap
+    /// What the frame leaves open, with the notch hanging into it.
+    private var opening: CGPath {
         // From well above the mark, so only the lower corners show.
         let above: CGFloat = 200
         let hanging = Path(
             roundedRect: CGRect(
-                x: (Self.side - notch.width) / 2 - gap, y: -above, width: notch.width + gap * 2, height: bottom + above),
-            cornerRadius: notchRadius + gap, style: .continuous
+                x: (Self.side - notch.width) / 2, y: -above, width: notch.width, height: frame + notch.height + above),
+            cornerRadius: notchRadius, style: .continuous
         ).cgPath
-        return Self.outline.inset(by: frame + gap).subtracting(hanging).inset(by: fillet).outset(by: fillet)
+        return Self.outline.inset(by: frame).subtracting(hanging).inset(by: fillet).outset(by: fillet)
     }
 }
 

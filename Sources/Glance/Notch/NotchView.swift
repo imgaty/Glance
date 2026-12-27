@@ -1686,8 +1686,7 @@ struct NotchView: View {
         // comes back early, so the top is never lighter on the way (see `switchGradient`); in
         // Settings' pictures, it goes as Spotlight's look comes in.
         .background(alignment: .top) {
-            NotchShade(top: closed.height * Self.shadeTop, height: tall ? m.height : model.openSize.height)
-                .opacity(1 - visible * (thumbnail ? gradient : shadeGone))
+            shade.opacity(1 - visible * (thumbnail ? gradient : shadeGone))
                 .modifier(outline)
         }
         .environment(\.demoPointer, model.demoPointer)
@@ -1704,17 +1703,18 @@ struct NotchView: View {
             ZStack {
                 if thumbnail && fades {
                     // Spotlight's glass from afar: its glass as a veil, under its black layer, which
-                    // is opaque down to the bottom of the camera's cutout, as the notch's is.
-                    let cutout = min(model.closedSize.height / max(m.height, 1), 1)
+                    // is opaque down to the bottom of the camera's cutout, as the notch's is, and turns
+                    // to glass over the player's height, as `FadeStart` has it.
+                    let length = model.openSize.height
                     shape.fill(.white.opacity(FadingGlass.veilWhite * visible))
                     shape.fill(.black.opacity(FadingGlass.veilBlack * visible))
                     shape.fill(LinearGradient(
                         stops: [
                             .init(color: .black.opacity(FadingGlass.topBlack * visible), location: 0),
-                            .init(color: .black.opacity(FadingGlass.topBlack * visible), location: cutout),
+                            .init(color: .black.opacity(FadingGlass.topBlack * visible), location: model.closedSize.height / length),
                             .init(color: .black.opacity(FadingGlass.bottomBlack * visible), location: 1),
                         ],
-                        startPoint: .top, endPoint: .bottom))
+                        startPoint: .top, endPoint: UnitPoint(x: 0.5, y: length / max(m.height, 1))))
                 } else if thumbnail {
                     // Liquid Glass can't be drawn this small: its rim and refraction stay their full
                     // size and smear. So it's drawn as it looks from afar, a veil with a bright rim.
@@ -1786,9 +1786,7 @@ struct NotchView: View {
             // Down to the bottom of the camera's cutout it's black, as the cutout is,
             // so the cutout can't be told apart from it: Spotlight's glass turns from
             // black from there down, rather than from the top of the screen.
-            // The tray, shorter, shows as much of the player's as it reaches, rather than all of it
-            // squeezed into less.
-            FadeStart(top: model.closedSize.height, reach: model.page == .tray ? model.openSize.height / model.trayHeight : 1)
+            FadeStart(top: model.closedSize.height, length: model.openSize.height)
                 .opacity(top)
                 .mask { shape }
         }
@@ -2212,13 +2210,28 @@ struct NotchView: View {
         .frame(width: lightSize.width, height: lightSize.height, alignment: .top)
     }
 
+    /// Black at the top, fading smoothly all the way down to fully transparent glass at the open
+    /// player's bottom edge. Pinned to the top, as a mask, so however tall the notch stands it shows as
+    /// much glass as it reaches: a resting notch all black, a short activity a little, a tall one more
+    /// (the user, 2026-10-31: "make it like a mask, so only if its tall enough will it show a lot of
+    /// glass"). Over each activity's own height, a short one showed as much as the player (2026-12-27:
+    /// "if its short it'll only show black").
+    private var shade: some View {
+        let height = model.openSize.height
+        return LinearGradient(
+            stops: Self.shadeStops(start: model.closedSize.height * Self.shadeTop / height, inverted: false),
+            startPoint: .top, endPoint: .bottom
+        )
+        .frame(height: height)
+    }
+
     /// How far down the closed notch the shade starts to fade, by its height.
     private static let shadeTop: CGFloat = 0.6
 
     /// Eased in perceived brightness rather than opacity, and flat at both ends, so the fade has no
     /// visible line where it starts or ends. Inverted, it's clear exactly where the black is, so
     /// what shows through it stands just where the glass does.
-    fileprivate static func shadeStops(start: CGFloat, inverted: Bool) -> [Gradient.Stop] {
+    private static func shadeStops(start: CGFloat, inverted: Bool) -> [Gradient.Stop] {
         let fade = (0...48).map { i -> Gradient.Stop in
             let t = CGFloat(i) / 48
             let black = shadeBlack(t)
@@ -2989,42 +3002,21 @@ private struct GlassShown<Content: View>: View, Animatable {
     }
 }
 
-/// Black at the top, fading smoothly all the way down to fully transparent glass at the bottom edge of
-/// what's open. The player and the tray share the player's height, pinned to the top, so the tray shows as
-/// much of the glass as it reaches. A live activity opened, extended or announced taller than the notch has
-/// it over its own: over the player's, it was all but black whatever glass was set (the user, 2026-12-27:
-/// "the notch even on live activities should follow the normal background set on the settings"). Closing, the
-/// player's height comes back with the notch's motion, and leaves it all black beside the camera.
-private struct NotchShade: View, Animatable {
-    /// Where the fade starts.
-    let top: CGFloat
-    var height: CGFloat
-
-    var animatableData: CGFloat {
-        get { height }
-        set { height = newValue }
-    }
-
-    var body: some View {
-        LinearGradient(stops: NotchView.shadeStops(start: min(top / max(height, 1), 1), inverted: false), startPoint: .top, endPoint: .bottom)
-            .frame(height: max(height, 0))
-    }
-}
-
 /// Black over Spotlight's glass that moves the start of its fade down to `top`, the bottom of the
-/// camera's cutout. The glass's own black runs evenly from opaque at the top to half at the bottom,
+/// camera's cutout, and has the fade as long for whatever is open, as a mask (see `NotchView.shade`).
+/// The glass's own black runs evenly from opaque at its top to half at its bottom, whatever its height,
 /// so at `y` of `height` it lets through half of `y / height` of the glass; this keeps back enough
-/// of that to let through half of `(y - top) / (reach * height - top)` instead: opaque down to `top`,
-/// then the glass's own turn from black, over what's left of a notch `reach` times as tall.
+/// of that to let through half of `(y - top) / (length - top)` instead: opaque down to `top`, then the
+/// glass's own turn from black, over the rest of `length`, the player's height. What ends above that
+/// shows only the start of it.
 struct FadeStart: View, Animatable {
     let top: CGFloat
-    /// How tall the fade is, by the notch's height: past it, the notch ends part way through.
-    var reach: CGFloat
+    var length: CGFloat
     private static let steps = 16
 
     var animatableData: CGFloat {
-        get { reach }
-        set { reach = newValue }
+        get { length }
+        set { length = newValue }
     }
 
     var body: some View {
@@ -3035,7 +3027,7 @@ struct FadeStart: View, Animatable {
                     ? [.init(color: .black, location: 0)]
                         + (0...Self.steps).map { step in
                             let y = top + (height - top) * CGFloat(step) / CGFloat(Self.steps)
-                            return .init(color: .black.opacity(Self.kept(at: y, top: top, height: height, reach: reach)), location: y / height)
+                            return .init(color: .black.opacity(Self.kept(at: y, top: top, height: height, length: length)), location: y / height)
                         }
                     : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
                 startPoint: .top, endPoint: .bottom)
@@ -3043,9 +3035,8 @@ struct FadeStart: View, Animatable {
     }
 
     /// How black it is at `y`, from the bottom of the cutout down.
-    static func kept(at y: CGFloat, top: CGFloat, height: CGFloat, reach: CGFloat) -> CGFloat {
-        let fade = max(height * reach - top, 1)
-        return 1 - min(max((y - top) * height / (fade * y), 0), 1)
+    static func kept(at y: CGFloat, top: CGFloat, height: CGFloat, length: CGFloat) -> CGFloat {
+        1 - min(max((y - top) * height / (max(length - top, 1) * y), 0), 1)
     }
 }
 

@@ -1271,8 +1271,10 @@ picture at the top shows what it does.
 ### Appearance
 
 The player, the tray and every live activity that's open, or taller than the
-notch, have the look set here: black at the top, and the glass clearer toward
-the bottom edge. Closed, the notch is always black.
+notch, have the look set here, under black that fades away from the top down,
+over the height of the open player. So a short live activity is black, a taller
+one shows some of the glass, and the player shows all of it. Closed, the notch
+is always black.
 
 The Liquid Glass slider shows clear and filled glass symbols. The Blur slider
 shows a sharp circle at one end and the same circle blurred at the other.
@@ -1280,7 +1282,7 @@ shows a sharp circle at one end and the same circle blurred at the other.
 | Setting | Operation |
 | --- | --- |
 | `Use the same appearance on all displays` | One look for every display, or a separate one for each (with more than one display) |
-| `Gradient glass` | Glass that is black at the top and turns evenly to glass toward the bottom. It has its own darkness and blur, which the `Liquid Glass` and `Blur` sliders show while it's on. Set to the same darkness and blur with it off, the glass looks as close to it as glass without the gradient can. Moving either slider turns it off, and turning it off brings back the look you set before. Turning it on or off, the glass turns smoothly from one look to the other, its edge along with its darkness and blur, and the sliders move with it. The notch stays black at the top on the way |
+| `Gradient glass` | Glass that is black at the top and turns evenly to glass toward the bottom of the open player, so what's shorter shows less of it. It has its own darkness and blur, which the `Liquid Glass` and `Blur` sliders show while it's on. Set to the same darkness and blur with it off, the glass looks as close to it as glass without the gradient can. Moving either slider turns it off, and turning it off brings back the look you set before. Turning it on or off, the glass turns smoothly from one look to the other, its edge along with its darkness and blur, and the sliders move with it. The notch stays black at the top on the way |
 | `Liquid Glass` | From black on the left to clear glass on the right |
 | `Blur` | How much the glass blurs what's behind it |
 
