@@ -650,9 +650,15 @@ struct TourPlayers: View {
 }
 
 /// The kinds of Live Activities, each an icon: the one that shows now in a color of its own, the rest gray (the
-/// user, 2026-12-25: "colored only when selected", "a different color when hovering"). Pointed at, one shows.
+/// user, 2026-12-25: "colored only when selected", "a different color when hovering"). Pointed at, one lights up and
+/// grows, and clicked, it shows and stays (the user, 2026-12-27: "add hover animation and clicking to lock it in").
 struct TourActivities: View {
     @ObservedObject var round: TourRound
+    /// The pointer moved among them.
+    var moved: () -> Void = {}
+    @State private var pointed: PreviewActivity?
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let columns = 4
     /// About as large as each of them looks (28 was too large: the user, 2026-12-24).
@@ -660,7 +666,7 @@ struct TourActivities: View {
     private static let rows = TourRound.activities.count / columns
     /// All of the room there is for each: where one's ends, the next one's begins (the user, 2026-12-26: "a gapless grid").
     /// The outer ones go past the picture, whose sides the icons in them are at.
-    private static let cell = CGSize(width: (TourPicture.size.width - side) / CGFloat(columns - 1), height: (TourPicture.size.height - side) / CGFloat(rows - 1))
+    static let cell = CGSize(width: (TourPicture.size.width - side) / CGFloat(columns - 1), height: (TourPicture.size.height - side) / CGFloat(rows - 1))
 
     var body: some View {
         VStack(spacing: 0) {
@@ -670,20 +676,54 @@ struct TourActivities: View {
                 }
             }
         }
+        .background {
+            PointerPlace { place in
+                moved()
+                let kind = place.flatMap { Self.kind(at: $0, isMirrored: direction == .rightToLeft) }
+                if pointed != kind { pointed = kind }
+            }
+        }
         .frame(width: TourPicture.size.width, height: TourPicture.size.height)
     }
 
+    /// The one that has a point, from the top left corner of all of them.
+    static func kind(at point: CGPoint, isMirrored: Bool = false) -> PreviewActivity? {
+        let column = Int((point.x / cell.width).rounded(.down)), row = Int((point.y / cell.height).rounded(.down))
+        guard (0..<columns).contains(column), (0..<rows).contains(row) else { return nil }
+        return TourRound.activities[row * columns + (isMirrored ? columns - 1 - column : column)]
+    }
+
     private func kind(_ activity: PreviewActivity) -> some View {
-        let isLit = round.shown == activity, look = Self.look(of: activity)
-        return icon(activity, tint: isLit ? Self.color(of: activity, inMenuBar: round.inMenuBar) : TourPicture.gray)
-            // Under the pointer it's there at once.
-            .animation(round.pointed == nil ? .easeInOut(duration: 0.25) : nil, value: isLit)
-            .fixedSize()
-            .frame(width: Self.cell.width, height: Self.cell.height)
-            .contentShape(Rectangle())
-            .onHover { round.point(at: activity, $0) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(look.name)
+        let isLit = round.shown == activity, isPointed = pointed == activity, isLocked = round.locked == activity
+        return Button {
+            round.choose(activity)
+        } label: {
+            icon(activity, tint: isLit ? Self.color(of: activity, inMenuBar: round.inMenuBar) : isPointed ? .white : TourPicture.gray)
+                // Clicked, it's there at once.
+                .animation(isLocked ? nil : .easeInOut(duration: 0.25), value: isLit)
+                .animation(.easeOut(duration: 0.15), value: isPointed)
+                .fixedSize()
+                .scaleEffect(isPointed && !reduceMotion ? 1.15 : 1)
+                .animation(NotchMotion.spring(response: 0.3, dampingFraction: 0.6), value: isPointed)
+        }
+        .buttonStyle(Press(isPointed: isPointed, isLocked: isLocked))
+        .accessibilityLabel(Self.look(of: activity).name)
+        .accessibilityAddTraits(isLocked ? .isSelected : [])
+    }
+
+    /// As the notch's own buttons answer the pointer and a press, with their light on all along once it's locked in.
+    private struct Press: ButtonStyle {
+        let isPointed: Bool
+        let isLocked: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            IslandPressFeedback(label: configuration.label, pressed: configuration.isPressed, hovered: isPointed, contactSize: 36)
+                .background {
+                    Circle().fill(.white.opacity(isLocked ? 0.14 : 0)).animation(.easeOut(duration: 0.15), value: isLocked)
+                }
+                .frame(width: cell.width, height: cell.height)
+                .contentShape(Rectangle())
+        }
     }
 
     @ViewBuilder private func icon(_ activity: PreviewActivity, tint: Color) -> some View {
@@ -736,6 +776,47 @@ struct TourActivities: View {
         case .shortcut: ("app.2.stack.3d.fill", 17, "Shortcuts")
         default: ("play.fill", 19, "Now Playing")
         }
+    }
+}
+
+/// Says where the pointer is on what it's behind, from the top left corner, and nil once it's off it. It looks for
+/// itself: the card's window lets go of the pointer wherever there's no card, and macOS then leaves out some of the ways
+/// off it and back on (the user, 2026-12-27: "they should register but they dont").
+private struct PointerPlace: NSViewRepresentable {
+    let moved: (CGPoint?) -> Void
+
+    func makeNSView(context: Context) -> PointerPlaceView { PointerPlaceView() }
+    func updateNSView(_ view: PointerPlaceView, context: Context) { view.moved = moved }
+}
+
+final class PointerPlaceView: NSView {
+    var moved: (CGPoint?) -> Void = { _ in }
+    /// Where it is on the screen. A test has one of its own.
+    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    private var looks: Task<Void, Never>?
+    private var last: CGPoint?
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        looks?.cancel()
+        guard window != nil else { return }
+        looks = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.look()
+                try? await Task.sleep(for: .seconds(1.0 / 60))
+            }
+        }
+    }
+
+    private func look() {
+        guard let window else { return }
+        let point = convert(window.convertPoint(fromScreen: pointer()), from: nil), now = bounds.contains(point) ? point : nil
+        guard now != last else { return }
+        last = now
+        moved(now)
     }
 }
 

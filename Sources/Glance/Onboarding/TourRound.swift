@@ -8,9 +8,9 @@
 import SwiftUI
 
 /// Live Activities on the welcome tour's notch, made up, one after another for as long as their step is on,
-/// or in the menu bar while that's picked. Pointed at on the card, one shows at once, until the
-/// pointer leaves it: again and again on the notch, and all along in the menu bar, where it can
-/// be opened.
+/// or in the menu bar while that's picked. One clicked on the card shows at once and stays, until it's clicked
+/// again, another is, or it's ended with its own button (the user, 2026-12-27: "instead of showing the live
+/// activity on hover, it should show on clicking", "clicking to lock it in").
 @MainActor
 final class TourRound: ObservableObject {
     /// The one that shows, and when it came.
@@ -20,8 +20,8 @@ final class TourRound: ObservableObject {
     var menuBar: MenuBar
     private var turns: ActivityTurns?
     private var song: NowPlaying?
-    /// The one the pointer is on.
-    private(set) var pointed: PreviewActivity?
+    /// The one that was clicked, for as long as it stays.
+    @Published private(set) var locked: PreviewActivity?
     /// The last is over, and the next isn't there yet.
     private var isBetween = false
     private var task: Task<Void, Never>?
@@ -73,7 +73,8 @@ final class TourRound: ObservableObject {
         // Do Not Disturb, whose moon stands for every Focus on the card.
         let focus = FocusChange(name: String(localized: "Focus"), symbol: "moon.fill", state: .on, stateText: String(localized: "On"))
         menuBar.prepare(song)
-        (turns, self.song) = (ActivityTurns(model: model, rests: rests, holds: holds, width: 460, focus: focus.alert(kind: .focus)), song)
+        turns = ActivityTurns(model: model, rests: rests, holds: holds, width: 460, focus: focus.alert(kind: .focus), isHeld: { [weak self] in self?.locked != nil })
+        self.song = song
         // The AirPods turn in 3D: read before it's their turn.
         Task { _ = await DeviceTurn.prepare(.airpodsPro2) }
         go(on: shown ?? Self.activities[0])
@@ -83,10 +84,10 @@ final class TourRound: ObservableObject {
         guard let turns else { return }
         MenuBarLiveActivities.shared.tour(false)
         task?.cancel()
-        (task, self.turns, pointed) = (nil, nil, nil)
+        (task, self.turns) = (nil, nil)
         menuBar.end()
         clearNotch(turns)
-        shown = nil
+        (shown, locked) = (nil, nil)
     }
 
     /// Over to the menu bar or back to the notch, at once, with the one that shows, which goes on from the time
@@ -103,19 +104,20 @@ final class TourRound: ObservableObject {
         activities[((activities.firstIndex(of: one) ?? -1) + 1) % activities.count]
     }
 
-    /// The pointer came onto a kind on the card, or left it.
-    func point(at activity: PreviewActivity, _ isOn: Bool) {
-        guard isOn else {
-            if pointed == activity { pointed = nil }
-            return
-        }
-        pointed = activity
-        guard activity != shown || isBetween, let turns else { return }
+    /// A kind was clicked on the card. A click on the one that's locked in lets it go.
+    func choose(_ activity: PreviewActivity) {
+        guard let turns else { return }
+        guard activity != locked else { return letGo() }
+        locked = activity
+        guard activity != shown || isBetween else { return }
         // Lit before anything else is done about it.
         shown = activity
         if !inMenuBar { clearNotch(turns) }
         go(on: activity)
     }
+
+    /// The next has its turn, as once this one was ended with its own button.
+    func letGo() { locked = nil }
 
     private func go(on first: PreviewActivity, since start: Date? = nil) {
         task?.cancel()
@@ -132,13 +134,14 @@ final class TourRound: ObservableObject {
                 (self.since, self.isBetween, start) = (start ?? (one == .stopwatch ? .now - ActivityTurns.stopwatch.gone : .now), false, nil)
                 if self.inMenuBar {
                     self.menuBar.show(one, self.since)
-                    // Let go of, it stays as long as any other: the pointer may be on its way to it.
                     var end = Date.now + self.holds
-                    while .now < end, self.pointed == one || !self.menuBar.isOver() {
-                        try? await Task.sleep(for: .seconds(min(max(end.timeIntervalSinceNow, 0.01), 0.25)))
+                    while .now < end || self.locked != nil, !self.menuBar.isOver() {
+                        try? await Task.sleep(for: .seconds(self.locked == nil ? min(max(end.timeIntervalSinceNow, 0.01), 0.25) : 0.25))
                         guard !Task.isCancelled else { return }
-                        if self.pointed == one || self.menuBar.isHeld() { end = .now + self.holds }
+                        if self.menuBar.isHeld() { end = .now + self.holds }
                     }
+                    // Ended on its card.
+                    if self.menuBar.isOver() { self.letGo() }
                     self.menuBar.show(nil, .now)
                 } else {
                     await turns.show(one, song: song, since: self.since)
@@ -146,7 +149,7 @@ final class TourRound: ObservableObject {
                 self.isBetween = true
                 try? await Task.sleep(for: .seconds(self.rests))
                 guard !Task.isCancelled else { return }
-                if self.pointed == nil { one = Self.next(after: one) }
+                one = Self.next(after: one)
             }
         }
     }

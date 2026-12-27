@@ -341,7 +341,7 @@ struct OnboardingTourTests {
         #expect(Set(looks.map(\.symbol)).count == looks.count)
     }
 
-    @Test("The Live Activities show one after another; one pointed at shows at once and stays, and stopped, they leave the notch bare")
+    @Test("The Live Activities show one after another; one clicked shows at once and stays, and stopped, they leave the notch bare")
     func round() async throws {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         let round = TourRound(holds: 0.4, rests: 0.05), song = NowPlaying.demo(.tour, looksUpSong: false)
@@ -351,18 +351,100 @@ struct OnboardingTourTests {
         #expect(round.shown == .call)
         try await settle("Nothing after the call") { model.call == nil && model.timer != nil }
         #expect(round.shown == .timer)
-        round.point(at: .stopwatch, true)
+        round.choose(.stopwatch)
         // Lit there and then.
-        #expect(round.shown == .stopwatch && round.pointed == .stopwatch)
+        #expect(round.shown == .stopwatch && round.locked == .stopwatch)
         try await settle("No stopwatch") { model.stopwatch != nil && model.timer == nil }
-        // Over and over, until the pointer leaves it: longer than one takes, and the wait for the next.
-        try await Task.sleep(for: .seconds(1.5))
-        #expect(round.shown == .stopwatch)
-        round.point(at: .stopwatch, false)
-        try await settle("Never went on") { round.shown == .recognition }
+        // All along, and not again and again: for longer than one takes, and the wait for the next.
+        for _ in 0..<15 {
+            try await Task.sleep(for: .seconds(0.1))
+            #expect(round.shown == .stopwatch && model.stopwatch != nil)
+        }
+        // Another takes its place, and one that's only announced stays too.
+        round.choose(.focus)
+        #expect(round.shown == .focus && round.locked == .focus)
+        try await settle("No Focus") { model.alert?.kind == .focus && model.stopwatch == nil }
+        try await Task.sleep(for: .seconds(FocusChange.shows + 0.6))
+        #expect(model.alert?.kind == .focus && round.shown == .focus)
+        // Clicked again, or ended, it's let go of.
+        round.choose(.focus)
+        #expect(round.locked == nil)
+        try await settle("Never went on") { model.alert?.kind != .focus && round.shown != .focus }
+        round.choose(.stopwatch)
+        try await settle("No stopwatch again") { model.stopwatch != nil }
+        round.letGo()
+        try await settle("Never went on once it was ended") { round.shown == .recognition }
         round.stop()
-        #expect(round.shown == nil)
+        #expect(round.shown == nil && round.locked == nil)
         try await settle("Left something behind") { model.recognition == nil && model.stopwatch == nil && model.alert == nil }
+    }
+
+    /// Out of anyone's sight, and nothing the pointer is moved for.
+    private func outOfSight(_ view: NSView, _ size: CGSize) -> NSWindow {
+        let window = TourPanel(frame: CGRect(origin: CGPoint(x: -30000, y: 500), size: size), content: view)
+        window.ignoresMouseEvents = false
+        window.orderFront(nil)
+        return window
+    }
+
+    @Test("Where the pointer is on the Live Activities' symbols is known however often it leaves them and comes back")
+    func pointer() async throws {
+        let size = CGSize(width: 160, height: 128), view = PointerPlaceView(frame: CGRect(origin: .zero, size: size))
+        var told: [CGPoint?] = [], place = CGPoint(x: -20, y: 10)
+        view.moved = { told.append($0) }
+        // The window it's in takes no clicks, as the card's doesn't where there's no card.
+        let window = outOfSight(view, size), frame = window.frame
+        window.ignoresMouseEvents = true
+        view.pointer = { CGPoint(x: frame.minX + place.x, y: frame.maxY - place.y) }
+        defer { window.orderOut(nil) }
+        for _ in 0..<3 {
+            for next in [CGPoint(x: 5, y: 10), CGPoint(x: -20, y: 10), CGPoint(x: -400, y: 900)] {
+                place = next
+                try await Task.sleep(for: .seconds(0.1))
+            }
+        }
+        #expect(told == [CGPoint(x: 5, y: 10), nil, CGPoint(x: 5, y: 10), nil, CGPoint(x: 5, y: 10), nil])
+    }
+
+    @Test("Every one of the symbols has its part of the grid, with none between them that has none, and mirrored as they are")
+    func cells() {
+        let all = TourRound.activities, columns = TourActivities.columns, cell = TourActivities.cell
+        for (index, activity) in all.enumerated() {
+            let row = index / columns, column = index % columns
+            for (x, y) in [(0.001, 0.001), (0.5, 0.5), (0.999, 0.999)] {
+                #expect(TourActivities.kind(at: CGPoint(x: (Double(column) + x) * cell.width, y: (Double(row) + y) * cell.height)) == activity)
+                #expect(TourActivities.kind(at: CGPoint(x: (Double(columns - 1 - column) + x) * cell.width, y: (Double(row) + y) * cell.height), isMirrored: true) == activity)
+            }
+        }
+        #expect(TourActivities.kind(at: CGPoint(x: -1, y: 5)) == nil && TourActivities.kind(at: CGPoint(x: 5, y: cell.height * 3 + 1)) == nil)
+    }
+
+    @Test("A click on a symbol locks its Live Activity in, anywhere on its part of the grid, and another lets it go")
+    func clicks() async throws {
+        let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
+        let round = TourRound(holds: 0.4, rests: 0.05), cell = TourActivities.cell, columns = TourActivities.columns
+        round.play(on: model, song: NowPlaying.demo(.tour, looksUpSong: false))
+        defer { round.stop() }
+        let size = CGSize(width: cell.width * CGFloat(columns), height: cell.height * 3)
+        let window = outOfSight(NotchHostingView(rootView: TourActivities(round: round).frame(width: size.width, height: size.height)), size)
+        defer { window.orderOut(nil) }
+        try await Task.sleep(for: .seconds(0.1))
+        func click(_ x: CGFloat, _ y: CGFloat) throws {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(
+                    try #require(
+                        NSEvent.mouseEvent(
+                            with: type, location: CGPoint(x: x, y: size.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+        }
+        for index in [1, 6, 11] {
+            // Near a corner of its part, off the symbol itself.
+            try click((CGFloat(index % columns) + 0.06) * cell.width, (CGFloat(index / columns) + 0.94) * cell.height)
+            try await settle("\(TourRound.activities[index]) isn't locked in") { round.locked == TourRound.activities[index] }
+        }
+        try click((CGFloat(11 % columns) + 0.5) * cell.width, (CGFloat(11 / columns) + 0.5) * cell.height)
+        try await settle("It's never let go of") { round.locked == nil }
     }
 
     @Test("In the menu bar every one shows as macOS has it, a pill or a banner, with the notch bare, and back in the notch it's the same one")
@@ -391,20 +473,19 @@ struct OnboardingTourTests {
         // A song of macOS's own, Apple's code or a banner.
         if #available(macOS 27.3, *) { #expect(TourRound.activities.allSatisfy { [$0 == .announcement, ApplePill.Kind($0) != nil, MacBanners.has($0)].filter(\.self).count == 1 }) }
         #expect(model.call == nil && model.timer == nil && model.stopwatch == nil && model.alert == nil)
-        round.point(at: .device, true)
+        round.choose(.device)
         try await settle("No AirPods under the menu bar") { pills.last == .device }
         let count = pills.count
-        round.point(at: .stopwatch, true)
-        round.point(at: .device, false)
+        round.choose(.stopwatch)
         try await settle("No stopwatch in the menu bar") { pills.last == .stopwatch }
-        // Straight from one to the other, and then there for as long as the pointer is.
+        // Straight from one to the other, and then there until it's let go of.
         try await Task.sleep(for: .seconds(0.8))
         #expect(pills.count == count + 1 && pills.last == .stopwatch)
-        // Let go of, it stays a while longer, but not once it's ended on its card.
-        round.point(at: .stopwatch, false)
+        // Ended on its card, it's let go of by itself.
         (isOver, round.menuBar.show) = (true, { [show = round.menuBar.show] in (isOver, _) = (false, show($0, $1)) })
         try await settle("Never went on") { pills.last == .recognition }
-        round.point(at: .stopwatch, true)
+        #expect(round.locked == nil)
+        round.choose(.stopwatch)
         try await settle("No stopwatch again") { pills.last == .stopwatch }
         let start = since
         round.play(on: model, song: song)

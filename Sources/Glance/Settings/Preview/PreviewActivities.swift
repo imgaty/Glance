@@ -166,6 +166,8 @@ struct ActivityTurns {
     var width = CGFloat.infinity
     /// The Focus turned on, or Work.
     var focus: NotchAlert?
+    /// The one that shows stays past its time.
+    var isHeld: () -> Bool = { false }
 
     private func pause(_ seconds: Double) async {
         try? await Task.sleep(for: .seconds(seconds))
@@ -316,6 +318,7 @@ struct ActivityTurns {
         await pause(3.5)
         guard !Task.isCancelled else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) { model.pop = false }
+        while isHeld(), !Task.isCancelled { await pause(0.3) }
         if !wasShown { await pause(rests) }
     }
 
@@ -333,7 +336,7 @@ struct ActivityTurns {
         }
         var left = alert.stays ? holds : alert.seconds
         var wasExtended = false, wasLeft = false
-        while left > 0, !Task.isCancelled {
+        while left > 0 || isHeld(), !Task.isCancelled {
             await pause(0.1)
             left -= 0.1
             // Left by the pointer, it stays extended a while, then shows beside the camera again.
@@ -357,7 +360,7 @@ struct ActivityTurns {
         let model = model
         model.changeActivityPresentation { model[keyPath: activity] = value }
         await pause(holds)
-        while model.state != .closed, !Task.isCancelled { await pause(0.3) }
+        while model.state != .closed || isHeld(), !Task.isCancelled { await pause(0.3) }
         guard !Task.isCancelled else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) { model[keyPath: activity] = nil }
     }
