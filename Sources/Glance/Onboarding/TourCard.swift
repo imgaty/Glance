@@ -361,28 +361,33 @@ private struct TourLesson: View {
         }
     }
 
-    /// Where macOS has to be asked, only Allow, which has it ask; while it does, that it's waited for. With
-    /// nothing to be done, on past what it says.
+    /// Where macOS has to be asked, only Allow, which has it ask; while it does, a wheel. With nothing to be done, on
+    /// past what it says.
     @ViewBuilder private var buttons: some View {
         if progress.step == .activities {
             TourPlaces(inMenuBar: activities == .menuBar, choose: lessons.choose, goBack: lessons.goBack, goOn: lessons.goOn)
         } else if progress.step == .ready {
             TourSwitch(goBack: lessons.goBack, goOn: lessons.goOn)
         } else if progress.asking {
-            if progress.locked {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Waiting for your answer…").font(.callout).foregroundStyle(.white.opacity(0.62))
+            HStack(spacing: TourBack.gap) {
+                // As on Apple's own setup pages (`OBTemplateContainerViewController`): the wheel alone, in the other
+                // button's place, and the main one dimmed (the user, 2026-12-27: "keep just the wheel in the same way
+                // apple does it on their own onboarding").
+                if lessons.canGoBack || progress.locked {
+                    TourBack(action: lessons.goBack)
+                        .opacity(progress.locked ? 0 : 1)
+                        .disabled(progress.locked)
+                        .accessibilityHidden(progress.locked)
+                        .overlay {
+                            if progress.locked { ProgressView().controlSize(.small).accessibilityLabel(Text("Waiting for your answer…")) }
+                        }
                 }
-                .transition(.opacity)
-            } else {
-                HStack(spacing: TourBack.gap) {
-                    if lessons.canGoBack { TourBack(action: lessons.goBack) }
-                    Button("Allow") { lessons.ask() }
-                        .buttonStyle(.glassProminent)
-                        .keyboardShortcut(.defaultAction)
-                }
+                Button("Allow") { lessons.ask() }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(progress.locked)
             }
+            .animation(.easeInOut(duration: 0.2), value: progress.locked)
         } else {
             HStack(spacing: TourBack.gap) {
                 if lessons.canGoBack { TourBack(action: lessons.goBack) }

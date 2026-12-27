@@ -1029,8 +1029,9 @@
   desktop meanwhile.
 - Changed the welcome tour's swipes to count with the pointer anywhere on the
   display, not only over the notch.
-- Changed the welcome tour's buttons to say **Allow** where macOS asks next, and
-  macOS's questions to show on the display the tour is on.
+- Changed the welcome tour's buttons to say **Allow** where macOS asks next, with
+  a wheel beside it until you answer, and macOS's questions to show on the
+  display the tour is on.
 - Changed the welcome tour to need each permission it asks for: if you turn one
   down, **Allow** asks again. **Skip** goes past one step at a time, but not past
   a permission.
