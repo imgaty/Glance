@@ -256,6 +256,8 @@ struct OnboardingTourTests {
             #expect(words.ways.last == .keys(combo.keys) && words.text.contains(combo.symbols), "\(step): \(words.text)")
         }
         #expect(!TourWords(.close, page: .tray).text.contains(player.symbols) && !TourWords(.close).text.contains(tray.symbols))
+        // Each closes its own page, and no more is said of it.
+        #expect(TourWords(.close).title == "Close the player" && TourWords(.close, page: .tray).title == "Close the tray")
         // One sentence, but for the way back from the tray.
         for step in TourStep.allCases where step.hasLesson && ![.pages, .ready].contains(step) {
             #expect(TourWords(step).text.filter { ".!?".contains($0) }.count == 1, "\(TourWords(step).text)")

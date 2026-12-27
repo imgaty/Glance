@@ -127,7 +127,9 @@ struct TourWords: Hashable {
             title = String(localized: "Change songs")
             text = String(localized: "Swipe left or right with two fingers, or click the player's buttons.")
         case .close:
-            title = String(localized: "Close the notch")
+            // By the page that's open: its shortcut closes the notch only from there (the user, 2026-12-27: "cmd option 1 doesnt
+            // close the notch, it closes the player").
+            title = page == .tray ? String(localized: "Close the tray") : String(localized: "Close the player")
             let down = NotchGesture.towardClosed > 0
             if let keys = TourWay.combo(for: page)?.symbols {
                 text =

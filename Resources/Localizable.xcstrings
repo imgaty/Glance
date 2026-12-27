@@ -22122,6 +22122,422 @@
         }
       }
     },
+    "Close the player": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق المشغل"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tancar el reproductor"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zavřít přehrávač"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luk afspilleren"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player schließen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Κλείσιμο αναπαραγωγέα"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar el reproductor"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sulje soitin"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer le lecteur"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "סגירת הנגן"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्लेयर बंद करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatvori reproduktor"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lejátszó bezárása"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup pemutar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi il player"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーヤーを閉じる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플레이어 닫기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup pemain"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lukk spilleren"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluit de speler"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamknij odtwarzacz"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar o player"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar o leitor"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Închide playerul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть плеер"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatvoriť prehrávač"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapri predvajalnik"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stäng spelaren"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปิดเครื่องเล่น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oynatıcıyı kapat"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити плеєр"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đóng trình phát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭播放器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉播放器"
+          }
+        }
+      }
+    },
+    "Close the tray": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق الدرج"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tancar la safata"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zavřít zásobník"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luk bakken"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ablage schließen"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Κλείσιμο δίσκου"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar la bandeja"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sulje tarjotin"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer le plateau"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "סגירת המגש"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ट्रे बंद करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatvori ladicu"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tálca bezárása"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup baki"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi il vassoio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トレイを閉じる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "트레이 닫기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup dulang"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lukk brettet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluit de lade"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamknij tackę"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar a bandeja"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar a bandeja"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Închide tava"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть лоток"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatvoriť zásobník"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapri pladenj"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stäng brickan"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปิดถาด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tepsiyi kapat"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити лоток"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đóng khay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭托盘"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉托盤"
+          }
+        }
+      }
+    },
     "Connected": {
       "localizations": {
         "ar": {
@@ -84863,7 +85279,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε προς τα κάτω με δύο δάχτυλα ή κάντε κλικ έξω από αυτήν."
+            "value": "Σαρώστε προς τα κάτω με δύο δάχτυλα ή κάντε κλικ έξω."
           }
         },
         "es": {
@@ -84887,7 +85303,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להחליק למטה בשתי אצבעות או ללחוץ מחוץ לה."
+            "value": "יש להחליק למטה בשתי אצבעות או ללחוץ בחוץ."
           }
         },
         "hi": {
@@ -84899,7 +85315,7 @@
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite prema dolje s dva prsta ili kliknite izvan njega."
+            "value": "Povucite prema dolje s dva prsta ili kliknite izvan."
           }
         },
         "hu": {
@@ -84941,7 +85357,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip ned med to fingre eller klikk utenfor den."
+            "value": "Sveip ned med to fingre eller klikk utenfor."
           }
         },
         "nl": {
@@ -84953,25 +85369,25 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń dwoma palcami w dół lub kliknij poza nim."
+            "value": "Przesuń dwoma palcami w dół lub kliknij obok."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para baixo com dois dedos ou clique fora dele."
+            "value": "Deslize para baixo com dois dedos ou clique fora."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para baixo com dois dedos ou clique fora dele."
+            "value": "Deslize para baixo com dois dedos ou clique fora."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați în jos cu două degete sau faceți clic în afara lui."
+            "value": "Glisați în jos cu două degete sau faceți clic în exterior."
           }
         },
         "ru": {
@@ -85071,7 +85487,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε προς τα κάτω με δύο δάχτυλα, κάντε κλικ έξω από αυτήν ή πατήστε %@."
+            "value": "Σαρώστε προς τα κάτω με δύο δάχτυλα, κάντε κλικ έξω ή πατήστε %@."
           }
         },
         "es": {
@@ -85095,7 +85511,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להחליק למטה בשתי אצבעות, או ללחוץ מחוץ לה או על %@."
+            "value": "יש להחליק למטה בשתי אצבעות, או ללחוץ בחוץ או על %@."
           }
         },
         "hi": {
@@ -85107,7 +85523,7 @@
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite prema dolje s dva prsta, kliknite izvan njega ili pritisnite %@."
+            "value": "Povucite prema dolje s dva prsta, kliknite izvan ili pritisnite %@."
           }
         },
         "hu": {
@@ -85149,7 +85565,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip ned med to fingre, klikk utenfor den eller trykk på %@."
+            "value": "Sveip ned med to fingre, klikk utenfor eller trykk på %@."
           }
         },
         "nl": {
@@ -85161,25 +85577,25 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń dwoma palcami w dół, kliknij poza nim lub naciśnij %@."
+            "value": "Przesuń dwoma palcami w dół, kliknij obok lub naciśnij %@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para baixo com dois dedos, clique fora dele ou pressione %@."
+            "value": "Deslize para baixo com dois dedos, clique fora ou pressione %@."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para baixo com dois dedos, clique fora dele ou prima %@."
+            "value": "Deslize para baixo com dois dedos, clique fora ou prima %@."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați în jos cu două degete, faceți clic în afara lui sau apăsați %@."
+            "value": "Glisați în jos cu două degete, faceți clic în exterior sau apăsați %@."
           }
         },
         "ru": {
@@ -87163,7 +87579,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε προς τα πάνω με δύο δάχτυλα ή κάντε κλικ έξω από αυτήν."
+            "value": "Σαρώστε προς τα πάνω με δύο δάχτυλα ή κάντε κλικ έξω."
           }
         },
         "es": {
@@ -87187,7 +87603,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להחליק למעלה בשתי אצבעות או ללחוץ מחוץ לה."
+            "value": "יש להחליק למעלה בשתי אצבעות או ללחוץ בחוץ."
           }
         },
         "hi": {
@@ -87199,7 +87615,7 @@
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite prema gore s dva prsta ili kliknite izvan njega."
+            "value": "Povucite prema gore s dva prsta ili kliknite izvan."
           }
         },
         "hu": {
@@ -87241,7 +87657,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip opp med to fingre eller klikk utenfor den."
+            "value": "Sveip opp med to fingre eller klikk utenfor."
           }
         },
         "nl": {
@@ -87253,25 +87669,25 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń dwoma palcami w górę lub kliknij poza nim."
+            "value": "Przesuń dwoma palcami w górę lub kliknij obok."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para cima com dois dedos ou clique fora dele."
+            "value": "Deslize para cima com dois dedos ou clique fora."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para cima com dois dedos ou clique fora dele."
+            "value": "Deslize para cima com dois dedos ou clique fora."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați în sus cu două degete sau faceți clic în afara lui."
+            "value": "Glisați în sus cu două degete sau faceți clic în exterior."
           }
         },
         "ru": {
@@ -87371,7 +87787,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Σαρώστε προς τα πάνω με δύο δάχτυλα, κάντε κλικ έξω από αυτήν ή πατήστε %@."
+            "value": "Σαρώστε προς τα πάνω με δύο δάχτυλα, κάντε κλικ έξω ή πατήστε %@."
           }
         },
         "es": {
@@ -87395,7 +87811,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "יש להחליק למעלה בשתי אצבעות, או ללחוץ מחוץ לה או על %@."
+            "value": "יש להחליק למעלה בשתי אצבעות, או ללחוץ בחוץ או על %@."
           }
         },
         "hi": {
@@ -87407,7 +87823,7 @@
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Povucite prema gore s dva prsta, kliknite izvan njega ili pritisnite %@."
+            "value": "Povucite prema gore s dva prsta, kliknite izvan ili pritisnite %@."
           }
         },
         "hu": {
@@ -87449,7 +87865,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sveip opp med to fingre, klikk utenfor den eller trykk på %@."
+            "value": "Sveip opp med to fingre, klikk utenfor eller trykk på %@."
           }
         },
         "nl": {
@@ -87461,25 +87877,25 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuń dwoma palcami w górę, kliknij poza nim lub naciśnij %@."
+            "value": "Przesuń dwoma palcami w górę, kliknij obok lub naciśnij %@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para cima com dois dedos, clique fora dele ou pressione %@."
+            "value": "Deslize para cima com dois dedos, clique fora ou pressione %@."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deslize para cima com dois dedos, clique fora dele ou prima %@."
+            "value": "Deslize para cima com dois dedos, clique fora ou prima %@."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisați în sus cu două degete, faceți clic în afara lui sau apăsați %@."
+            "value": "Glisați în sus cu două degete, faceți clic în exterior sau apăsați %@."
           }
         },
         "ru": {
