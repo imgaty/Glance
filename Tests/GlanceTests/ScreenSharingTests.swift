@@ -187,6 +187,8 @@ struct ScreenSharingTests {
         #expect(ScreenSharingWatch.shown(sharing, covers: true) == sharing)
         #expect(ScreenSharingWatch.shown(sharing, covers: false) == nil)
         #expect(ScreenSharingWatch.shown(nil, covers: true) == nil)
+        // Nothing here takes the pill's room on this Mac.
+        #expect(!SharingPillCover.shared.keepsOut)
     }
 
     @Test("The app chosen shows while it's listed, or else the first")
@@ -294,6 +296,61 @@ struct ScreenSharingTests {
         #expect(!covers([mic], microphone: false, share: true))
     }
 
+    @Test("The pill has no room in the menu bar while the notch shows what it would, and has it for a camera, or a share left there")
+    func hidden() throws {
+        let name = "ScreenSharingTests.hidden"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: Preferences.notchEnabled)
+        func hides(touring: Bool = false, share: Bool = true, _ capture: SharingPillCover.Capture = .init()) -> Bool {
+            SharingPillCover.hides(touring: touring, share: share, capture: capture, defaults: defaults)
+        }
+        let camera = SharingPillCover.Capture(microphone: true, camera: true), shared = SharingPillCover.Capture(microphone: true, othersScreen: true)
+        LiveActivityPlace.choose(.notch, in: defaults)
+        // Before anything's captured too, so none shows for a moment as the microphone begins.
+        #expect(hides() && hides(.init(microphone: true)) && hides(shared))
+        #expect(!hides(camera) && !hides(share: false, shared) && hides(share: false, .init(microphone: true)))
+        // A share in the notch names the apps using the camera too.
+        let both = SharingPillCover.Capture(microphone: true, othersScreen: true, camera: true)
+        #expect(hides(both) && !hides(share: false, both))
+        // The welcome tour's own are the only ones there, whatever's captured, wherever Live Activities show.
+        #expect(hides(touring: true, camera) && hides(touring: true, share: false, shared))
+        LiveActivityPlace.choose(.menuBar, in: defaults)
+        #expect(!hides() && !hides(shared) && hides(touring: true))
+        LiveActivityPlace.choose(.notch, in: defaults)
+        defaults.set(false, forKey: Preferences.notchEnabled)
+        #expect(!hides())
+    }
+
+    @Test("Glance takes the pill's room away once, gives back only what it took, and leaves a width someone set as it is")
+    func room() {
+        var width: Double?, taken = false, writes = 0
+        let store = SharingPillRoom.Store(
+            width: { width },
+            setWidth: {
+                width = $0
+                writes += 1
+            }, taken: { taken }, setTaken: { taken = $0 })
+        let room = SharingPillRoom(store: store)
+        #expect(room.apply(hiding: true) && width == 0 && taken)
+        #expect(room.apply(hiding: true) && writes == 1)
+        #expect(!room.apply(hiding: false) && width == nil && !taken)
+        #expect(!room.apply(hiding: false) && writes == 2)
+        for own in [12.0, 0] {
+            width = own
+            #expect(room.apply(hiding: true) == (own == 0) && !taken)
+            #expect(room.apply(hiding: false) == (own == 0) && width == own && writes == 2)
+        }
+        // Left by a Glance that didn't quit cleanly: given back; but not a width set since.
+        (width, taken) = (0, true)
+        #expect(!room.apply(hiding: false) && width == nil && !taken)
+        (width, taken) = (30, true)
+        #expect(!room.apply(hiding: false) && width == 30 && !taken)
+        // Stopped before it wrote the width: written now.
+        (width, taken) = (nil, true)
+        #expect(room.apply(hiding: true) && width == 0 && taken)
+    }
+
     @Test("A display showing a full-screen app keeps its pill uncovered, the share's too, as its menu bar is hidden")
     func fullScreenUncovered() {
         #expect(SharingPillCover.coversShare(notchShows: true, fullScreen: false))
@@ -318,6 +375,7 @@ struct ScreenSharingTests {
         // A call, its popup read by Glance.
         #expect(capture("[[scr] Glance (dev.vibe.Glance), [mic] Discord (com.hnc.Discord)]") == .init(microphone: true, othersScreen: false))
         #expect(capture("[[scr] Glance (dev.vibe.Glance)]") == .init())
+        #expect(capture("[[cam] FaceTime (com.apple.FaceTime), [mic] FaceTime (com.apple.FaceTime)]") == .init(microphone: true, camera: true))
         #expect(capture("[[loc] Siri (com.apple.AssistantServices)]") == .init())
         #expect(capture("[]") == .init())
         #expect(SharingPillCover.capture(in: "Recent activity attributions changed to []", own: own) == nil)

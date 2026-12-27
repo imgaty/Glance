@@ -326,13 +326,13 @@ final class ScreenSharingWatch: ObservableObject {
         SensorAttributions.apps(in: message, recorders: screenshot, own: SharingPillCover.own)
     }
 
-    /// Where a share shows: in the notch while macOS's pill can be covered, or else in the pill alone.
+    /// Where a share shows: in the notch while macOS's pill has no room or can be covered, or else in the pill alone.
     nonisolated static func shown(_ shared: ScreenSharing?, covers: Bool) -> ScreenSharing? { covers ? shared : nil }
 
     private func publish() {
         let now = Date.now
         let shared = tracker.settle(at: now)
-        let covers = SharingPillCover.isAllowed
+        let covers = SharingPillCover.shared.keepsOut || SharingPillCover.isAllowed
         let next = Self.shown(shared, covers: covers)
         if next != sharing {
             Self.log.notice("Screen sharing: \(next?.apps.map { "\($0.bundle) \($0.use.rawValue)" }.joined(separator: ", ") ?? "none", privacy: .public)")

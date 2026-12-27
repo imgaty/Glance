@@ -36,9 +36,9 @@
   them the other apps on macOS's list, with what they used.
 - Changed a shared screen's row to be only as wide as the app it's turned to
   needs.
-- Changed covering macOS's microphone or screen-sharing pill to need no
-  permission, and to follow what's behind the menu bar as it changes, such as
-  when you show the desktop.
+- Changed macOS's microphone and screen-sharing pill to no longer come into the
+  menu bar at all while the notch shows Live Activities, instead of being
+  covered there. It needs no permission. A camera in use still shows its pill.
 - Fixed a call that was already going on as Glance opened counting from then. It
   now shows the call's real length, within half a minute of opening.
 - Fixed the waveform staying still, in music and on a call, after the welcome

@@ -1143,12 +1143,13 @@ wide as the app it shows needs. Like a call or a recording, a share isn't swiped
 away: it stays until the share ends. Turn it off, with screen recordings and
 voice memos, with `Recordings` in **Settings > Live Activities**.
 
-While the notch shows the share, Glance covers macOS's pill in the menu bar with
-the menu bar as it looks without it, so the share shows only in the notch, and
-clicking there does nothing. That needs no permission, unless the menu bar has a
-background: then it needs `Screen & System Audio Recording`, and without it the
-share shows only in the pill. Once the share ends, the pill goes within a few
-seconds.
+While the notch shows shares, Glance has macOS give its pill no room in the menu
+bar, so it doesn't come there at all, and a share shows only in the notch. That
+needs no permission. Should a version of macOS show the pill even so, Glance
+covers it with the menu bar as it looks without it, and clicking there does
+nothing. That needs no permission either, unless the menu bar has a background:
+then it needs `Screen & System Audio Recording`, and without it the share shows
+only in the pill.
 
 ### App control
 
@@ -1345,11 +1346,10 @@ as its own banners. `Custom` lists each kind, as in the table below, with
 `Notch` or `Menu Bar` beside it, all `Notch` at first: those set to `Menu Bar`
 stay macOS's. On macOS 27.3, Glance covers macOS's banners for the kinds the
 notch shows, and for anything else unless `Menu Bar` is chosen. Unless `Menu
-Bar` is chosen, it also covers macOS's pill in the menu bar with its orange
-microphone while an app uses the microphone, except in full screen, where the
-menu bar shows only as you point at it. A camera in use still shows its pill. A
-covered pill doesn't open when clicked. Each choice takes effect at once, even
-for an activity already showing, which goes on in the other place as it stands.
+Bar` is chosen, it also keeps macOS's pill with its orange microphone out of the
+menu bar while an app uses the microphone. A camera in use still shows its pill.
+Each choice takes effect at once, even for an activity already showing, which
+goes on in the other place as it stands.
 Turning the notch off or quitting Glance gives macOS back its own, unless Glance
 is only reopening after a rebuild or an update. Glance never turns anything off
 in **System Settings > Menu Bar > Live Activities**, and turns back on what
@@ -1447,7 +1447,7 @@ Review them in **Settings > General > Permissions**, or in
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
 | `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
 | `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; answering the keys for the volume and the brightness, the monitor in focus included; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
-| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and, where the menu bar has a background, its pill while another app shares the screen or uses the microphone, and Clock's while the notch shows its timer or stopwatch. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
+| `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and, where the menu bar has a background, Clock's pill while the notch shows its timer or stopwatch, and the pill for the microphone or a shared screen, should macOS still show it. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |
 | `Contacts` | The caller's photo during a FaceTime or phone call, asked for during your first one. Glance looks up only the name or number macOS's popup shows; if two of your contacts have that name, it tells them apart by the picture in the popup. From macOS 27.3, it also completes a name the call's banner cuts off, when only one contact's name starts that way. Without it, the caller shows their initial |
 | `Files & Folders`, for the folder screenshots are saved in | Keeping screenshots and screen recordings in the tray |
@@ -1571,4 +1571,11 @@ run:
 
 ```sh
 defaults delete -g MenuBarDeniedLiveActivityBundleIDs
+```
+
+If macOS's pill for the microphone or a shared screen doesn't show in the menu
+bar either, run:
+
+```sh
+defaults delete -g HostedSceneMetricsMinimalMaximumContentWidth
 ```

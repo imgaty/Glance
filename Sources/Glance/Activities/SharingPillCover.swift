@@ -12,12 +12,15 @@ import os
 /// status items: MenuBarAgent's `av-module-pill-<UUID>` ("AV Controls"), with a symbol for each thing:
 /// `mic.fill` ("Microphone") while the microphone records (read by Accessibility 2026-12-13, a probe
 /// recording), `rectangle.inset.filled.and.person.filled` while the screen is captured (2026-12-09,
-/// Discord sharing the screen in a call). No setting hides it: it isn't one of the Live Activities
-/// Menu Bar settings lists, and the menu bar's own way to hide it needs Apple's entitlement (see
-/// `MenuBarLiveActivities`). So it's covered, as `BannerCover` covers a banner: by a window of Glance's
-/// above it showing what's behind it. The status items are all drawn in WindowServer's "Menubar"
-/// window, not in MenuBarAgent's, so the picture leaves that window out and shows the wallpaper the
-/// menu bar stands on. The pill comes in left of the status items without moving them, so covered,
+/// Discord sharing the screen in a call). It isn't one of the Live Activities Menu Bar settings lists,
+/// and the menu bar's own way to hide it needs Apple's entitlement (see `MenuBarLiveActivities`), but
+/// one with no room in the menu bar isn't placed there at all, so its room is taken away while the
+/// notch shows what it would (see `hides` and `SharingPillRoom`).
+///
+/// One that shows even so, as another version of macOS might have it, is covered, as `BannerCover`
+/// covers a banner: by a window of Glance's above it showing what's behind it. The status items are all
+/// drawn in WindowServer's "Menubar" window, not in MenuBarAgent's, so the cover leaves that window out
+/// and shows the wallpaper the menu bar stands on. The pill comes in left of the status items without moving them, so covered,
 /// the menu bar looks as it did before. The cover is left out of every picture of the screen, a
 /// call's included, and it takes the clicks over the pill and does nothing with them, as the menu bar
 /// would with no pill there: through to the pill, a click opened its controls (the user, 2026-12-14).
@@ -56,6 +59,8 @@ final class SharingPillCover {
     nonisolated static let microphoneSymbol = "mic.fill"
     /// What the microphone recording is called in Control Center's list.
     nonisolated static let microphoneKind = "mic"
+    /// What the camera in use is called there.
+    nonisolated static let cameraKind = ScreenSharing.App.Use.camera.rawValue
     /// How often the pill is looked for while it's covered, as it moves when a status item comes or goes.
     nonisolated static let every: Duration = .milliseconds(500)
     /// How often while a cover waits for its pill to come, or to go.
@@ -67,6 +72,9 @@ final class SharingPillCover {
     /// How long a cover stays over a pill showing what isn't covered, in case it's for a moment: a
     /// picture shows in it about 40 ms, and Glance's own as it covers.
     nonisolated static let holds: Duration = .seconds(1)
+    /// How long a pill is looked for once its room's taken away, or something new is captured with none:
+    /// one still showing then came anyway.
+    nonisolated static let settlesWithin: Duration = .seconds(3)
 
     private var notches = SharingNotches()
     private var covers: [CGDirectDisplayID: PillCover] = [:]
@@ -82,6 +90,16 @@ final class SharingPillCover {
     private var capture = Capture()
     /// The displays whose pill didn't come since the microphone began, left uncovered till it next does.
     private var noPill: Set<CGDirectDisplayID> = []
+    /// Set once Glance quits: the pill's room, given back then, isn't taken away again.
+    private var stopping = false
+    /// The pill's room in the menu bar is taken away, so none's expected there (see `SharingPillRoom`).
+    private var noRoom = false
+    /// Whether no pill comes, as macOS gives it no room.
+    var keepsOut: Bool { noRoom && !comesAnyway }
+    /// A pill showed with its room taken away: from then on it's covered as if it had it.
+    private var comesAnyway = false
+    /// When a pill with no room is to have gone, or not have come.
+    private var settles = ContinuousClock.now
     /// Each menu bar as last read, for where a pill comes, the pills left out.
     private var lastBars: [Bar] = []
     /// What each display's pill showed as it was covered, for the copy opened after a relaunch.
@@ -106,7 +124,7 @@ final class SharingPillCover {
         observe()
         touring = covers
         Self.log.notice("The welcome tour \(covers ? "covers" : "leaves", privacy: .public) the share's pill")
-        if started { update() }
+        started ? update() : makeRoom()
         watch(now: true)
     }
 
@@ -173,8 +191,11 @@ final class SharingPillCover {
     }
 
     private func closeAll() {
+        stopping = true
         if Relaunch.quitting {
             HandedOver(pills: shown.filter { covers[$0.key]?.isClosed == false }).save()
+        } else if NotchSwipes.isGlance {
+            SharingPillRoom().apply(hiding: false)
         }
         notches = SharingNotches()
         touring = false
@@ -192,6 +213,14 @@ final class SharingPillCover {
     /// While the welcome tour is open it's covered either way.
     nonisolated static func coversMicrophone(touring: Bool = false, defaults: UserDefaults = .standard) -> Bool {
         touring || BannerCover.covers(nil, defaults: defaults)
+    }
+
+    /// Whether the pill's room in the menu bar is taken away, so it doesn't come at all: whatever it would
+    /// show while the welcome tour is open, and else while the microphone's is to be out of sight, unless
+    /// it has something the notch doesn't show: the screen being shared, with `share` off, or a camera in
+    /// use with no share, as a share's own names the apps using one.
+    nonisolated static func hides(touring: Bool = false, share: Bool, capture: Capture, defaults: UserDefaults = .standard) -> Bool {
+        touring || coversMicrophone(defaults: defaults) && (capture.othersScreen ? share : !capture.camera)
     }
 
     /// Whether a pill showing these symbols is covered. The share's is, on a display whose notch shows
@@ -214,10 +243,11 @@ final class SharingPillCover {
     }
 
     /// What Control Center's list says the pill shows: the microphone recording, for any app, Glance's
-    /// own song search too, and the screen captured by an app other than Glance.
+    /// own song search too, the screen captured by an app other than Glance, and a camera in use.
     struct Capture: Equatable {
         var microphone = false
         var othersScreen = false
+        var camera = false
     }
 
     /// A line of Control Center's list read for the pill, or nil for any other line.
@@ -225,7 +255,8 @@ final class SharingPillCover {
         guard let attributions = SensorAttributions.parse(message) else { return nil }
         return Capture(
             microphone: attributions.contains { $0.kind == microphoneKind },
-            othersScreen: attributions.contains { $0.kind == SensorAttributions.screen && !own.contains($0.bundle) })
+            othersScreen: attributions.contains { $0.kind == SensorAttributions.screen && !own.contains($0.bundle) },
+            camera: attributions.contains { $0.kind == cameraKind })
     }
 
     /// Whether a pill can be found, and so covered: by Accessibility, or in a still of the menu bar.
@@ -279,6 +310,7 @@ final class SharingPillCover {
     // MARK: Following Control Center
 
     private func update() {
+        defer { makeRoom() }
         let on = Self.coversMicrophone(touring: touring)
         guard on != following else { return }
         if on {
@@ -290,6 +322,18 @@ final class SharingPillCover {
             Self.log.notice("Leaving the microphone's pill to macOS")
         }
         watch(now: true)
+    }
+
+    /// Takes the pill's room in the menu bar away, or gives it back, as it's to be now.
+    private func makeRoom() {
+        // Its tests, run by another app, leave the menu bar's pills be.
+        guard NotchSwipes.isGlance, !stopping else { return }
+        let hides = Self.hides(touring: touring, share: ScreenSharingWatch.enabled, capture: capture)
+        let noRoom = SharingPillRoom().apply(hiding: hides)
+        guard noRoom != self.noRoom else { return }
+        self.noRoom = noRoom
+        settles = .now + Self.settlesWithin
+        Self.log.notice("The microphone and sharing pill has \(noRoom ? "no room" : "its room", privacy: .public) in the menu bar")
     }
 
     private func unfollow() {
@@ -339,6 +383,8 @@ final class SharingPillCover {
         guard generation == self.generation, following, capture != self.capture else { return }
         let began = capture.microphone && !self.capture.microphone
         self.capture = capture
+        settles = .now + Self.settlesWithin
+        makeRoom()
         if began { noPill = [] }
         if began { place(lastBars, allowed: Self.isAllowed, adding: true) }
         watch(now: began)
@@ -347,8 +393,14 @@ final class SharingPillCover {
     // MARK: Covering
 
     /// Whether the menu bars are looked at: while a notch shows the share, a cover's up, the microphone
-    /// records with its pill to be covered, or the welcome tour is open.
-    private var active: Bool { touring || !notches.displays.isEmpty || !covers.isEmpty || (following && capture.microphone) }
+    /// records with its pill to be covered, or the welcome tour is open. With no room for a pill, only
+    /// until it's clear that none comes.
+    private var active: Bool {
+        if !covers.isEmpty { return true }
+        // A second past it, as the menu bars are looked at once more by then.
+        if keepsOut, ContinuousClock.now > settles + .seconds(1) { return false }
+        return touring || !notches.displays.isEmpty || following && capture.microphone
+    }
 
     /// Looks for the pills while anything's to be covered or a cover's up, every half second, or every
     /// tenth while a cover waits for its pill to come or go; `now` looks at once.
@@ -394,6 +446,10 @@ final class SharingPillCover {
         for display in displays where !adding || covers[display] == nil {
             let bounds = CGDisplayBounds(display)
             let pill = Self.pill(on: bounds, among: bars.compactMap(\.pill))
+            if keepsOut, ContinuousClock.now > settles, pill?.symbols.isEmpty == false {
+                comesAnyway = true
+                Self.log.notice("The pill shows with no room for it: covering it instead")
+            }
             let full = fullScreen.contains(display)
             let mic = microphone && !full
             let share = Self.coversShare(notchShows: touring || notches.displays.contains(display), fullScreen: full)
@@ -402,7 +458,7 @@ final class SharingPillCover {
                 covered: pill.map {
                     Self.covers($0.symbols, microphone: mic, share: share, capture: capture) || !full && handedOver.covers($0.symbols, on: display)
                 } ?? false,
-                coming: mic && capture.microphone && !noPill.contains(display),
+                coming: mic && capture.microphone && !noPill.contains(display) && !keepsOut,
                 expected: Self.expected(on: bounds, among: bars))
             var cover = covers[display]
             let step = Self.step(look, on: bounds, quiet: cover.map(\.quiet))
