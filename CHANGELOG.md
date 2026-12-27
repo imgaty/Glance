@@ -436,6 +436,8 @@
   fades as it closes. It takes the keys for its own rows and slider while the
   app you're using stays in front. Holding the button, dragging onto an output
   and letting go chooses it. Pressing the button again closes Sound.
+- Fixed the arrow of Sound standing broken on the corner of its box when the
+  button is at the edge of the screen. It now runs on into the corner.
 - Fixed opening and closing Sound taking the focus from the app in front, which
   made that app's window flash when the button was pressed again and again.
 

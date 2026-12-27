@@ -69,6 +69,29 @@ struct SoundPanelTests {
         }
     }
 
+    @Test("By a corner of the box the arrow runs on into it, whole, and never past it", arguments: [-40.0, 2, 14, 24, 32, 48, 154, 260, 284, 294, 306, 360])
+    func arrowByCorner(button: Double) throws {
+        _ = NSApplication.shared
+        try #require(SoundCalloutView.pointsWithArrow)
+        let callout = SoundCalloutView(), width = SoundLook.width
+        callout.frame = SoundPanel.windowFrame(around: CGRect(x: 0, y: 0, width: width, height: 161))
+        callout.point(at: button)
+        let outline = try #require((callout.layer?.mask as? CAShapeLayer)?.path)
+        #expect(outline.boundingBoxOfPath.minX >= -0.01 && outline.boundingBoxOfPath.maxX <= width + 0.01)
+        // Its tip at the button, or as near as the corner lets it.
+        let top = outline.boundingBoxOfPath.maxY - 0.5
+        let tip = stride(from: 0, through: width, by: 0.25).filter { outline.contains(CGPoint(x: $0, y: top)) }
+        let middle = try #require(tip.first) / 2 + (try #require(tip.last)) / 2
+        #expect(abs(middle - SoundCalloutView.tip(at: button, width: width, arrow: 27.5)) < 1)
+        #expect(abs(middle - min(max(button, 0), width)) < 25)
+        // Nothing hangs in the air: from the box's middle up, each column is filled to its top.
+        for x in stride(from: 0.25, to: width, by: 0.5) {
+            let column = stride(from: 80.0, to: 175, by: 0.25).map { outline.contains(CGPoint(x: x, y: $0)) }
+            let filled = column.firstIndex(of: false) ?? column.count
+            #expect(!column[filled...].contains(true), "a gap under the arrow at \(x)")
+        }
+    }
+
     @Test("A click acts once: on its press when seen going down, otherwise on its release")
     func pressedClick() throws {
         _ = NSApplication.shared

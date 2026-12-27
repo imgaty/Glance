@@ -507,7 +507,8 @@ final class SoundCalloutView: NSView {
         reshape()
     }
 
-    /// Points the arrow at this x, in the container's own coordinates.
+    /// Points the arrow at this x, in the container's own coordinates, or as near it as the box's corners
+    /// leave it room.
     func point(at x: CGFloat) {
         arrowX = x
         reshape()
@@ -527,7 +528,9 @@ final class SoundCalloutView: NSView {
         // The frame keeps its margins on every side; only the top one, the arrow's, is the window's.
         let margin = Self.margin
         background.frame = CGRect(x: -margin, y: -margin, width: bounds.width + margin * 2, height: bounds.height + margin)
-        background.setValue(NSValue(point: CGPoint(x: arrowX + margin, y: background.bounds.maxY)), forKey: "anchorPoint")
+        let arrow = (background.value(forKey: "anchorSize") as? NSSize)?.width ?? 0
+        let tip = Self.tip(at: arrowX, width: bounds.width, arrow: arrow)
+        background.setValue(NSValue(point: CGPoint(x: tip + margin, y: background.bounds.maxY)), forKey: "anchorPoint")
         typealias Outline = @convention(c) (AnyObject, Selector, CGRect) -> Unmanaged<CGPath>?
         let copy = unsafeBitCast(background.method(for: Self.outlineSelector), to: Outline.self)
         guard let framePath = copy(background, Self.outlineSelector, background.bounds)?.takeRetainedValue() else { return }
@@ -561,12 +564,20 @@ final class SoundCalloutView: NSView {
 
 extension SoundCalloutView {
     /// The box with corners of the box's own radius, and the frame's arrow above it, as the frame
-    /// draws it: what of the frame's outline stands above the box's top edge, its shoulders included.
-    /// Continuous corners, as Glance's menu has them and its rows' are.
+    /// draws it: joined to the box with the frame's whole outline, its rounder corners lying inside the
+    /// box's. By a corner the arrow runs on into it there, as AppKit has it; only what stood above the box
+    /// was taken once, and left a flap hanging off the corner (the user, 2026-12-27). Continuous corners,
+    /// as Glance's menu has them and its rows' are.
     nonisolated static func outline(arrowFrom frame: CGPath, box: CGRect) -> CGPath {
-        let rounded = RoundedRectangle(cornerRadius: SoundLook.radius, style: .continuous).path(in: box).cgPath
-        let strip = CGPath(rect: CGRect(x: box.minX, y: box.maxY - 0.5, width: box.width, height: margin + 1), transform: nil)
-        return rounded.union(frame.intersection(strip))
+        RoundedRectangle(cornerRadius: SoundLook.radius, style: .continuous).path(in: box).cgPath.union(frame)
+    }
+
+    /// Where the tip can stand for a button at this x: by a corner no nearer than where the arrow's
+    /// outer side, at 45 degrees, runs straight on into the corner's curve. Any nearer, it would stick
+    /// out past the box.
+    nonisolated static func tip(at x: CGFloat, width: CGFloat, arrow: CGFloat) -> CGFloat {
+        let nearest = arrow / 2 + SoundLook.radius * (2 - 2.squareRoot())
+        return min(max(x, nearest), max(nearest, width - nearest))
     }
 }
 
