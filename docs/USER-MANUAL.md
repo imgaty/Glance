@@ -300,8 +300,8 @@ fingers on the display are macOS's, as they are on the trackpad.
 Glance reads Music and Spotify only while they are already running; background
 updates do not reopen a player you quit.
 
-Player buttons highlight under the pointer and show their names after a short
-hover. Pressing gives immediate feedback; Reduce Motion keeps it still.
+Player buttons show their names after a short hover. Pressing gives immediate
+feedback; Reduce Motion keeps it still.
 Long titles keep their explicit-content badge when Reduce Motion stops scrolling.
 VoiceOver reads each full title and artist once, including the explicit-content
 label when present.

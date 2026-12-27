@@ -387,36 +387,24 @@ struct OnboardingTourTests {
         return window
     }
 
-    @Test("Where the pointer is on the Live Activities' symbols is known however often it leaves them and comes back")
+    @Test("The pointer coming onto the Live Activities' symbols is known however often it leaves them and comes back")
     func pointer() async throws {
         let size = CGSize(width: 160, height: 128), view = PointerPlaceView(frame: CGRect(origin: .zero, size: size))
-        var told: [CGPoint?] = [], place = CGPoint(x: -20, y: 10)
-        view.moved = { told.append($0) }
+        var told = 0, place = CGPoint(x: -20, y: 10)
+        view.moved = { told += 1 }
         // The window it's in takes no clicks, as the card's doesn't where there's no card.
         let window = outOfSight(view, size), frame = window.frame
         window.ignoresMouseEvents = true
         view.pointer = { CGPoint(x: frame.minX + place.x, y: frame.maxY - place.y) }
         defer { window.orderOut(nil) }
         for _ in 0..<3 {
-            for next in [CGPoint(x: 5, y: 10), CGPoint(x: -20, y: 10), CGPoint(x: -400, y: 900)] {
-                place = next
+            // Onto them once, and off them once, wherever to.
+            for (next, times) in [(CGPoint(x: 5, y: 10), 1), (CGPoint(x: -20, y: 10), 1), (CGPoint(x: -400, y: 900), 0)] {
+                (place, told) = (next, 0)
                 try await Task.sleep(for: .seconds(0.1))
+                #expect(told == times)
             }
         }
-        #expect(told == [CGPoint(x: 5, y: 10), nil, CGPoint(x: 5, y: 10), nil, CGPoint(x: 5, y: 10), nil])
-    }
-
-    @Test("Every one of the symbols has its part of the grid, with none between them that has none, and mirrored as they are")
-    func cells() {
-        let all = TourRound.activities, columns = TourActivities.columns, cell = TourActivities.cell
-        for (index, activity) in all.enumerated() {
-            let row = index / columns, column = index % columns
-            for (x, y) in [(0.001, 0.001), (0.5, 0.5), (0.999, 0.999)] {
-                #expect(TourActivities.kind(at: CGPoint(x: (Double(column) + x) * cell.width, y: (Double(row) + y) * cell.height)) == activity)
-                #expect(TourActivities.kind(at: CGPoint(x: (Double(columns - 1 - column) + x) * cell.width, y: (Double(row) + y) * cell.height), isMirrored: true) == activity)
-            }
-        }
-        #expect(TourActivities.kind(at: CGPoint(x: -1, y: 5)) == nil && TourActivities.kind(at: CGPoint(x: 5, y: cell.height * 3 + 1)) == nil)
     }
 
     @Test("A click on a symbol locks its Live Activity in, anywhere on its part of the grid, and another lets it go")
@@ -438,10 +426,12 @@ struct OnboardingTourTests {
                             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
             }
         }
-        for index in [1, 6, 11] {
-            // Near a corner of its part, off the symbol itself.
-            try click((CGFloat(index % columns) + 0.06) * cell.width, (CGFloat(index / columns) + 0.94) * cell.height)
-            try await settle("\(TourRound.activities[index]) isn't locked in") { round.locked == TourRound.activities[index] }
+        // Near one corner of its part or another, off the symbol itself: no room between them has none.
+        let corners = [CGPoint(x: 0.02, y: 0.02), CGPoint(x: 0.98, y: 0.02), CGPoint(x: 0.02, y: 0.98), CGPoint(x: 0.98, y: 0.98)]
+        for (index, activity) in TourRound.activities.enumerated() {
+            let (row, column) = (index / columns, index % columns), corner = corners[(row + column) % 4]
+            try click((CGFloat(column) + corner.x) * cell.width, (CGFloat(row) + corner.y) * cell.height)
+            try await settle("\(activity) isn't locked in") { round.locked == activity }
         }
         try click((CGFloat(11 % columns) + 0.5) * cell.width, (CGFloat(11 / columns) + 0.5) * cell.height)
         try await settle("It's never let go of") { round.locked == nil }
