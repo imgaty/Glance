@@ -189,7 +189,7 @@ private struct TourClosing: View {
         let scale = TourPicture.scale, size = 22 * scale * scene.ring
         let point = CGPoint(x: (Self.from.x + (Self.to.x - Self.from.x) * scene.gone) * scale, y: (Self.from.y + (Self.to.y - Self.from.y) * scene.gone) * scale)
         return ZStack(alignment: .topLeading) {
-            TourPlayer.notch(open: scene.open)
+            TourPlaying.notch(open: scene.open)
             Circle().strokeBorder(.blue, lineWidth: TourPicture.line)
                 .frame(width: size, height: size)
                 .opacity(scene.ring > 0 ? 1 - scene.ring : 0)

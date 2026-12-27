@@ -301,9 +301,7 @@ struct TourOpening: View {
 
     var body: some View {
         // Where it stays, it's clear of the title.
-        TourClick(clicks: clicks, tip: CGPoint(x: 60.5, y: 6), stays: 1.3, staysOver: true) { scene in
-            TourPicture.notch(open: scene.open, height: 36) { TourPlaying().modifier(TourUnfold(open: scene.open)) }
-        }
+        TourClick(clicks: clicks, tip: CGPoint(x: 60.5, y: 6), stays: 1.3, staysOver: true) { TourPlaying.notch(open: $0.open) }
     }
 }
 
@@ -320,9 +318,15 @@ private struct TourUnfold: ViewModifier {
     }
 }
 
-/// What's playing, for the notch being opened to it: the cover, the title over the artist, and how far it has got
-/// (the user, 2026-12-26: "remove the buttons readd the cover and song title and artist").
-private struct TourPlaying: View {
+/// What's playing, for the notch being opened to it and closed: the cover, the title over the artist, and how far it has
+/// got (the user, 2026-12-26: "remove the buttons readd the cover and song title and artist"; 2026-12-27: closed, it
+/// "should show the player like in the first step").
+struct TourPlaying: View {
+    /// In the notch, on its way from closed to open.
+    static func notch(open: Double) -> some View {
+        TourPicture.notch(open: open, height: 36) { TourPlaying().modifier(TourUnfold(open: open)) }
+    }
+
     var body: some View {
         let scale = TourPicture.scale, thin = 2.5 * scale
         VStack(alignment: .leading, spacing: 5 * scale) {
@@ -340,7 +344,7 @@ private struct TourPlaying: View {
     }
 }
 
-/// The player in the open notch, where it's used or closed: how far the song has got over the notch's own
+/// The player in the open notch, where it's used: how far the song has got over the notch's own
 /// buttons, white and gray alone (the user, 2026-12-25: "remove the cover and title keep just the play line and the
 /// buttons", "only feature 2 colors, white and gray").
 struct TourPlayer: View {
