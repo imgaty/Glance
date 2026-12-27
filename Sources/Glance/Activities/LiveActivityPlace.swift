@@ -20,10 +20,16 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var title: String {
+    /// Whether macOS's menu bar has Live Activities of the Mac's own, as from macOS 27.3. Before, one the notch
+    /// doesn't show is said as macOS always did, if at all, and there's no such place to choose.
+    static let hasMenuBar = if #available(macOS 27.3, *) { true } else { false }
+
+    var title: String { title(hasMenuBar: Self.hasMenuBar) }
+
+    func title(hasMenuBar: Bool) -> String {
         switch self {
         case .notch: String(localized: "Notch")
-        case .menuBar: String(localized: "Menu Bar")
+        case .menuBar: hasMenuBar ? String(localized: "Menu Bar") : String(localized: "Off")
         case .custom: String(localized: "Custom")
         }
     }

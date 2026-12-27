@@ -459,7 +459,7 @@ struct TourPlaces: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if TourRound.hasMenuBar { places }
+            if LiveActivityPlace.hasMenuBar { places }
             Spacer(minLength: 8)
             TourBack(action: goBack).padding(.trailing, TourBack.gap)
             Button("Continue", action: goOn)

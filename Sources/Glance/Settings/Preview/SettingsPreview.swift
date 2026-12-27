@@ -641,7 +641,9 @@ struct PreviewHeader: View {
         // shows; with Reduce Motion, it rests.
         .task(id: "\(pane == .activities) \(place) \(hidden) \(preview.activityRequests) \(reduceMotion) \(identity) \(chosenActivities ?? []) \(pane == .activities ? ObjectIdentifier(song) : nil)") {
             preview.clearActivities()
-            guard pane == .activities, !reduceMotion else { return preview.turnPicture(toMenuBar: pane == .activities && place == .menuBar) }
+            guard pane == .activities, !reduceMotion else {
+                return preview.turnPicture(toMenuBar: pane == .activities && place == .menuBar && LiveActivityPlace.hasMenuBar)
+            }
             await preview.playActivities(song: song, startingAt: preview.requestedActivity, only: chosenActivities)
         }
         .onDisappear { preview.slidesTray(nil) }

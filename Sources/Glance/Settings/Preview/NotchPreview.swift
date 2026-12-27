@@ -253,7 +253,7 @@ struct NotchPreview: View {
     /// Whether what's playing shows in the notch: where it's chosen to, or to be put away.
     private var songShowsInNotch: Bool { liveActivity || demo == .gesture(.putAway) }
     private var songShowsInMenuBar: Bool {
-        place == .menuBar || !liveActivity && !LiveActivityPlace.hidden(hidden).contains(Preferences.liveActivity)
+        LiveActivityPlace.hasMenuBar && (place == .menuBar || !liveActivity && !LiveActivityPlace.hidden(hidden).contains(Preferences.liveActivity))
     }
 
     /// What the menu bar's end shows, while it can be seen.

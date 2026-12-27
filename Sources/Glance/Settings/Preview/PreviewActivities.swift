@@ -59,8 +59,10 @@ struct PreviewTurn: Equatable {
 
     /// The turns of a round: those chosen, each where its kind shows, or else all there are, where
     /// they show, and none for a kind that shows nowhere. The notch's come first, so the picture goes over to the menu bar once a round.
-    /// Charging has none in the menu bar: how macOS says it there isn't known.
-    static func round(of chosen: [PreviewActivity]? = nil, in defaults: UserDefaults = .standard, hasBattery: Bool) -> [PreviewTurn] {
+    /// Charging has none in the menu bar: how macOS says it there isn't known. Before macOS 27.3 none has.
+    static func round(
+        of chosen: [PreviewActivity]? = nil, in defaults: UserDefaults = .standard, hasBattery: Bool, hasMenuBar: Bool = LiveActivityPlace.hasMenuBar
+    ) -> [PreviewTurn] {
         let inNotch = PreviewActivity.turnedOn(in: defaults, hasBattery: true)
         let place = LiveActivityPlace.current(in: defaults)
         func showsInMenuBar(_ activity: PreviewActivity) -> Bool {
@@ -73,7 +75,7 @@ struct PreviewTurn: Equatable {
             .filter { !LiveActivityPlace.hides($0.key, in: defaults) }
         let notch = all.filter { !showsInMenuBar($0) && (chosen != nil || inNotch.contains($0)) }
         var menuBar: [PreviewActivity] = []
-        for activity in all.filter(showsInMenuBar) {
+        for activity in all.filter({ hasMenuBar && showsInMenuBar($0) }) {
             let shown = activity == .charging ? .lowBattery : activity
             if !menuBar.contains(shown) { menuBar.append(shown) }
         }

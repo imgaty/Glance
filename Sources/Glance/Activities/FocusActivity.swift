@@ -108,12 +108,13 @@ struct FocusStateWords: Equatable, Sendable {
         return nil
     }
 
+    /// macOS's own words for it, or Glance's on a macOS that has none.
     @MainActor
-    static func system() -> FocusStateWords? {
-        let bundle = URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemBannerUI.framework")
-        return FocusStateWords(
+    static func system(of bundle: URL = URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemBannerUI.framework")) -> FocusStateWords? {
+        FocusStateWords(
             on: SystemNotices.words("FOCUS_MODE_ON", table: "SystemBannerUI", of: bundle),
             off: SystemNotices.words("FOCUS_MODE_OFF", table: "SystemBannerUI", of: bundle))
+            ?? FocusStateWords(on: String(localized: "On"), off: String(localized: "Off"))
     }
 }
 

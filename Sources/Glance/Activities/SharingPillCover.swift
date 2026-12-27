@@ -102,8 +102,8 @@ final class SharingPillCover {
     private var listed = false
     /// The pill's room in the menu bar is taken away, so none's expected there (see `SharingPillRoom`).
     private var noRoom = false
-    /// Whether no pill comes, as macOS gives it no room.
-    var keepsOut: Bool { noRoom && !comesAnyway }
+    /// Whether no pill comes, as macOS gives it no room, or has none before macOS 27.3.
+    var keepsOut: Bool { !LiveActivityPlace.hasMenuBar || noRoom && !comesAnyway }
     /// A pill showed with its room taken away: from then on it's covered as if it had it.
     private var comesAnyway = false
     /// When a pill with no room is to have gone, or not have come.
@@ -351,8 +351,8 @@ final class SharingPillCover {
     /// Takes the pill's room in the menu bar away, or gives it back, as it's to be now. Whether one's `up` is
     /// looked for first when it isn't known yet (see `watch`).
     private func makeRoom(up: Bool? = nil) {
-        // Its tests, run by another app, leave the menu bar's pills be.
-        guard NotchSwipes.isGlance, !stopping else { return }
+        // Its tests, run by another app, leave the menu bar's pills be, and before macOS 27.3 there's none.
+        guard NotchSwipes.isGlance, !stopping, LiveActivityPlace.hasMenuBar else { return }
         let setting = SharingPillRoom()
         let share = ScreenSharingWatch.enabled || LiveActivityPlace.hides(Preferences.activityScreenSharing)
         let hides = Self.hides(touring: touring, share: share, capture: capture)

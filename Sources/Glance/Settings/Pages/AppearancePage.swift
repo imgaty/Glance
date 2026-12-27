@@ -116,6 +116,9 @@ private struct LookEditor: View {
 
     private var look: LookSliders { LookSliders(darkness: darkness, blur: blur, fades: fades) }
 
+    /// A capsule of glass, or, on macOS 26, which has no symbol for that, one with nothing in it.
+    private static let clearGlass = SystemSymbol.exists("capsule.on.rectangle.liquid.glass") ? "capsule.on.rectangle.liquid.glass" : "capsule.on.rectangle"
+
     var body: some View {
         Section {
             if FadingGlass.glass != nil {
@@ -130,7 +133,7 @@ private struct LookEditor: View {
                 value: GlassSlider.position(darkness: look.shownDarkness),
                 set: { position in adjust { $0.move(darkness: GlassSlider.darkness(position: position)) } },
                 title: String(localized: "Liquid Glass"), low: "capsule.on.rectangle.fill", lowName: String(localized: "Black"),
-                high: "capsule.on.rectangle.liquid.glass", highName: String(localized: "Clear"), shows: .look(.glass)
+                high: Self.clearGlass, highName: String(localized: "Clear"), shows: .look(.glass)
             )
             // Gradient glass turned on or off, the knobs ease to its look or back with the notch;
             // dragged, they follow the pointer.

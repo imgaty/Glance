@@ -49,7 +49,8 @@ enum LevelKind: String, CaseIterable, Equatable {
     /// How far the symbol is moved up, as SystemBannerUI moves the sun half a point.
     var lift: CGFloat { self == .display ? 0.5 : 0 }
 
-    /// Its name as macOS's banner gives it, in the Mac's language, from SystemBannerUI's own words.
+    /// Its name as macOS's banner gives it, in the Mac's language, from SystemBannerUI's own words, or Glance's
+    /// on a macOS that has none.
     @MainActor var name: String {
         let key =
             switch self {
@@ -57,7 +58,8 @@ enum LevelKind: String, CaseIterable, Equatable {
             case .display: "Display"
             case .keyboard: "Keyboard Brightness"
             }
-        return SystemNotices.words(key, table: "SystemBannerUI", of: URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemBannerUI.framework"))
+        let name = SystemNotices.words(key, table: "SystemBannerUI", of: URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemBannerUI.framework"))
+        return name == key ? Bundle.main.localizedString(forKey: key, value: key, table: nil) : name
     }
 }
 

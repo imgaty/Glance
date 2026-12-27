@@ -39,9 +39,6 @@ final class TourRound: ObservableObject {
         .voiceMemo, .stopwatch, .recognition, .shortcut,
     ]
 
-    /// macOS's menu bar has none of its own before.
-    static let hasMenuBar = if #available(macOS 27.3, *) { true } else { false }
-
     /// Has the menu bar show one since a time, or none until the next, or none for good. A test's own does it
     /// elsewhere.
     struct MenuBar {

@@ -103,6 +103,11 @@ Glance checks for a new version once a day and installs it on its own. See the
 **Apple silicon only.** Glance needs an Apple silicon Mac with macOS 26 or
 later.
 
+**Before macOS 27.3.** The menu bar has no Live Activities of the Mac's own, so
+they can only show in the notch or be turned off. The keyboard's brightness
+doesn't show, nor does `App Control`, which macOS 27.4 is the first to have. The
+welcome tour shows its Live Activities in the notch only.
+
 **Shuffle, repeat and favorites.** They work in `Music` and `Spotify`
 (favorites in `Music` only); for other apps, and in `Spotify` while its DJ or a
 podcast plays, the buttons show dimmed.

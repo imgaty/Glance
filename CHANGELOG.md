@@ -54,6 +54,8 @@
   there, until the notch can.
 - Fixed `App Control` offering to open a program that isn't an app, such as a
   script's.
+- Changed `Menu Bar` in **Settings > Live Activities** to read `Off` before macOS
+  27.3, whose menu bar has no Live Activities of the Mac's own.
 - Changed a shared screen's row to be only as wide as the app it's turned to
   needs.
 - Fixed the app icons in an open screen share and in `App Control` being smaller
