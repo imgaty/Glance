@@ -38,7 +38,9 @@
   needs.
 - Changed macOS's microphone and screen-sharing pill to no longer come into the
   menu bar at all while the notch shows Live Activities, instead of being
-  covered there. It needs no permission. A camera in use still shows its pill.
+  covered there. It needs no permission. One that's already there, as when you
+  first open Glance during a call, stays covered until that call ends. A camera
+  in use still shows its pill.
 - Fixed a call that was already going on as Glance opened counting from then. It
   now shows the call's real length, within half a minute of opening.
 - Fixed the waveform staying still, in music and on a call, after the welcome

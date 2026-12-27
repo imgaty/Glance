@@ -18,11 +18,17 @@ enum Relaunch {
     /// update is to relaunch it, in the user's own temporary folder, which the script reads with
     /// `getconf DARWIN_USER_TEMP_DIR`.
     nonisolated static var marker: URL { URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "dev.vibe.Glance.relaunch") }
+    /// Left by `build.sh` in its place when everything Glance keeps is erased before the new build opens,
+    /// as Rebuild has it. Which of the menu bar's own Live Activities Glance hid is lost with it, so the
+    /// old copy shows those again; what needs nothing kept to be taken on stays as it is (see
+    /// `SharingPillRoom`).
+    nonisolated static var freshStartMarker: URL { URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "dev.vibe.Glance.freshstart") }
     /// How old a marker, or what the old copy handed over, can be and still count: the script leaves
     /// the marker a moment before Glance is quit, and opens the new copy once the old one has gone.
     nonisolated static let fresh: TimeInterval = 30
 
     private static var asked: Bool?
+    private static var askedFreshStart: Bool?
 
     /// Whether Glance is quitting to be opened again. The marker's read once, as quitting begins, and
     /// taken away, so it counts for this quit alone.
@@ -33,10 +39,18 @@ enum Relaunch {
         return relaunching
     }
 
+    /// Whether Glance is quitting to be opened again with all it keeps erased. Read once too.
+    static var quittingForFreshStart: Bool {
+        if let askedFreshStart { return askedFreshStart }
+        let starting = take(freshStartMarker)
+        askedFreshStart = starting
+        return starting
+    }
+
     /// A marker left for a copy that wasn't running, taken away as Glance starts, so it can't count
     /// for a quit long after.
     static func launched() {
-        try? FileManager.default.removeItem(at: marker)
+        for marker in [marker, freshStartMarker] { try? FileManager.default.removeItem(at: marker) }
     }
 
     /// Whether there's a marker made within `fresh` of `now`, taken away as it's read.

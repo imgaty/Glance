@@ -17,7 +17,9 @@ import os
 /// one with no room in the menu bar isn't placed there at all, so its room is taken away while the
 /// notch shows what it would (see `hides` and `SharingPillRoom`).
 ///
-/// One that shows even so, as another version of macOS might have it, is covered, as `BannerCover`
+/// One that was up before its room could go, as Glance opened in the middle of a call or a camera was
+/// turned off in one, stays till what it shows ends (see `room`). That one, and one that shows with no
+/// room, as another version of macOS might have it, is covered, as `BannerCover`
 /// covers a banner: by a window of Glance's above it showing what's behind it. The status items are all
 /// drawn in WindowServer's "Menubar" window, not in MenuBarAgent's, so the cover leaves that window out
 /// and shows the wallpaper the menu bar stands on. The pill comes in left of the status items without moving them, so covered,
@@ -92,6 +94,12 @@ final class SharingPillCover {
     private var noPill: Set<CGDirectDisplayID> = []
     /// Set once Glance quits: the pill's room, given back then, isn't taken away again.
     private var stopping = false
+    /// The pill's room is to go, once none's up (see `room`).
+    private var awaitsNoPill = false
+    /// One was up when last looked for, so it's said once.
+    private var leftUp = false
+    /// A line of Control Center's list has come since it's followed, so `capture` is what's in use.
+    private var listed = false
     /// The pill's room in the menu bar is taken away, so none's expected there (see `SharingPillRoom`).
     private var noRoom = false
     /// Whether no pill comes, as macOS gives it no room.
@@ -194,7 +202,8 @@ final class SharingPillCover {
         stopping = true
         if Relaunch.quitting {
             HandedOver(pills: shown.filter { covers[$0.key]?.isClosed == false }).save()
-        } else if NotchSwipes.isGlance {
+        } else if NotchSwipes.isGlance, !Relaunch.quittingForFreshStart {
+            // Not between two copies: a pill in use would come back, and stay up over the new one.
             SharingPillRoom().apply(hiding: false)
         }
         notches = SharingNotches()
@@ -221,6 +230,21 @@ final class SharingPillCover {
     /// use with no share, as a share's own names the apps using one.
     nonisolated static func hides(touring: Bool = false, share: Bool, capture: Capture, defaults: UserDefaults = .standard) -> Bool {
         touring || coversMicrophone(defaults: defaults) && (capture.othersScreen ? share : !capture.camera)
+    }
+
+    /// What becomes of the pill's room in the menu bar.
+    enum Room: Equatable {
+        case taken, given
+        /// Left as it is while a pill's up.
+        case left
+    }
+
+    /// Whether the pill's room goes, given back otherwise. Not with a pill `up`: it would stay, only cut in
+    /// half (see `SharingPillRoom`), so it's left whole till it goes. Nil until one's been looked for; with the
+    /// room `gone` already, there's nothing to look for.
+    nonisolated static func room(hides: Bool, gone: Bool, up: Bool?) -> Room? {
+        guard hides else { return .given }
+        return gone ? .taken : up.map { $0 ? .left : .taken }
     }
 
     /// Whether a pill showing these symbols is covered. The share's is, on a display whose notch shows
@@ -324,16 +348,39 @@ final class SharingPillCover {
         watch(now: true)
     }
 
-    /// Takes the pill's room in the menu bar away, or gives it back, as it's to be now.
-    private func makeRoom() {
+    /// Takes the pill's room in the menu bar away, or gives it back, as it's to be now. Whether one's `up` is
+    /// looked for first when it isn't known yet (see `watch`).
+    private func makeRoom(up: Bool? = nil) {
         // Its tests, run by another app, leave the menu bar's pills be.
         guard NotchSwipes.isGlance, !stopping else { return }
+        let setting = SharingPillRoom()
         let hides = Self.hides(touring: touring, share: ScreenSharingWatch.enabled, capture: capture)
-        let noRoom = SharingPillRoom().apply(hiding: hides)
+        let room = Self.room(hides: hides, gone: setting.isGone, up: up)
+        if room == .left, !leftUp { Self.log.notice("The microphone and sharing pill is up already: its room goes once it has") }
+        if room != nil { leftUp = room == .left }
+        let noRoom =
+            switch room {
+            case .taken: setting.apply(hiding: true)
+            case .given: setting.apply(hiding: false)
+            case .left, nil: false
+            }
+        awaitsNoPill = room == nil || room == .left
+        if awaitsNoPill { watch() }
         guard noRoom != self.noRoom else { return }
         self.noRoom = noRoom
         settles = .now + Self.settlesWithin
         Self.log.notice("The microphone and sharing pill has \(noRoom ? "no room" : "its room", privacy: .public) in the menu bar")
+    }
+
+    /// Whether a pill's up, by the menu bars just looked at. With none in sight, as under a full-screen app, one
+    /// is on the desktops' while anything's in use: by Control Center's list, or until a line of it has come, by
+    /// the microphone, as macOS's sound service has it. Glance's own process, which plays into what counts as
+    /// one there, is left out.
+    private func isUp(in bars: [Bar]) async -> Bool {
+        guard bars.isEmpty else { return bars.contains { $0.pill != nil } }
+        if listed { return capture != Capture() }
+        let own = Self.own
+        return await Task.detached(priority: .userInitiated) { CallAudio.bundlesOnMicrophone().contains { !own.contains($0) } }.value
     }
 
     private func unfollow() {
@@ -342,6 +389,7 @@ final class SharingPillCover {
         reader?.stop()
         reader = nil
         capture = Capture()
+        listed = false
     }
 
     private func follow() {
@@ -380,7 +428,9 @@ final class SharingPillCover {
     /// Control Center's list changed. The microphone starting is covered where its pill comes at once,
     /// by the menu bars as last read, ahead of Accessibility having it.
     private func heard(_ capture: Capture, generation: Int) {
-        guard generation == self.generation, following, capture != self.capture else { return }
+        guard generation == self.generation, following else { return }
+        listed = true
+        guard capture != self.capture else { return }
         let began = capture.microphone && !self.capture.microphone
         self.capture = capture
         settles = .now + Self.settlesWithin
@@ -393,10 +443,10 @@ final class SharingPillCover {
     // MARK: Covering
 
     /// Whether the menu bars are looked at: while a notch shows the share, a cover's up, the microphone
-    /// records with its pill to be covered, or the welcome tour is open. With no room for a pill, only
-    /// until it's clear that none comes.
+    /// records with its pill to be covered, a pill's to have gone for its room to go, or the welcome tour
+    /// is open. With no room for a pill, only until it's clear that none comes.
     private var active: Bool {
-        if !covers.isEmpty { return true }
+        if !covers.isEmpty || awaitsNoPill { return true }
         // A second past it, as the menu bars are looked at once more by then.
         if keepsOut, ContinuousClock.now > settles + .seconds(1) { return false }
         return touring || !notches.displays.isEmpty || following && capture.microphone
@@ -415,6 +465,11 @@ final class SharingPillCover {
                 let allowed = Self.isAllowed
                 let bars = allowed ? await Task.detached(priority: .userInitiated) { Self.bars() }.value : []
                 guard let self, !Task.isCancelled else { return }
+                if self.awaitsNoPill {
+                    let up = await self.isUp(in: bars)
+                    guard !Task.isCancelled else { return }
+                    self.makeRoom(up: up)
+                }
                 if allowed { self.lastBars = bars.map { Bar(frame: $0.frame, itemsStart: $0.itemsStart, pill: nil) } }
                 let waiting = self.place(bars, allowed: allowed)
                 guard self.active else {

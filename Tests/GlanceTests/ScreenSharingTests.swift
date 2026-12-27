@@ -322,33 +322,39 @@ struct ScreenSharingTests {
         #expect(!hides())
     }
 
-    @Test("Glance takes the pill's room away once, gives back only what it took, and leaves a width someone set as it is")
+    @Test("Glance takes the pill's room away once and gives it back, one left taken by another copy too, and leaves a width someone set as it is")
     func room() {
-        var width: Double?, taken = false, writes = 0
+        var width: Double?, writes = 0
         let store = SharingPillRoom.Store(
             width: { width },
             setWidth: {
                 width = $0
                 writes += 1
-            }, taken: { taken }, setTaken: { taken = $0 })
+            })
         let room = SharingPillRoom(store: store)
-        #expect(room.apply(hiding: true) && width == 0 && taken)
+        #expect(!room.isGone)
+        #expect(room.apply(hiding: true) && width == 0 && room.isGone)
         #expect(room.apply(hiding: true) && writes == 1)
-        #expect(!room.apply(hiding: false) && width == nil && !taken)
+        #expect(!room.apply(hiding: false) && width == nil && !room.isGone)
         #expect(!room.apply(hiding: false) && writes == 2)
-        for own in [12.0, 0] {
-            width = own
-            #expect(room.apply(hiding: true) == (own == 0) && !taken)
-            #expect(room.apply(hiding: false) == (own == 0) && width == own && writes == 2)
+        width = 12
+        #expect(!room.apply(hiding: true) && !room.apply(hiding: false) && width == 12 && writes == 2 && !room.isGone)
+        // Left by a copy that didn't quit cleanly, or that had all it kept erased as it was opened again.
+        width = 0
+        #expect(room.isGone && room.apply(hiding: true) && writes == 2)
+        #expect(!room.apply(hiding: false) && width == nil && writes == 3)
+    }
+
+    @Test("A pill that's up keeps its room till it's gone, as it would only be cut in half without it")
+    func upAlready() {
+        #expect(SharingPillCover.room(hides: true, gone: false, up: nil) == nil)
+        #expect(SharingPillCover.room(hides: true, gone: false, up: true) == .left)
+        #expect(SharingPillCover.room(hides: true, gone: false, up: false) == .taken)
+        for up in [nil, true, false] {
+            // With its room gone already, as from one copy of Glance to the next, there's nothing to look for.
+            #expect(SharingPillCover.room(hides: true, gone: true, up: up) == .taken)
+            for gone in [true, false] { #expect(SharingPillCover.room(hides: false, gone: gone, up: up) == .given) }
         }
-        // Left by a Glance that didn't quit cleanly: given back; but not a width set since.
-        (width, taken) = (0, true)
-        #expect(!room.apply(hiding: false) && width == nil && !taken)
-        (width, taken) = (30, true)
-        #expect(!room.apply(hiding: false) && width == 30 && !taken)
-        // Stopped before it wrote the width: written now.
-        (width, taken) = (nil, true)
-        #expect(room.apply(hiding: true) && width == 0 && taken)
     }
 
     @Test("A display showing a full-screen app keeps its pill uncovered, the share's too, as its menu bar is hidden")
@@ -586,7 +592,13 @@ struct ScreenSharingTests {
         try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-Relaunch.fresh - 5)], ofItemAtPath: marker.path)
         #expect(!Relaunch.take(marker))
         #expect(!FileManager.default.fileExists(atPath: marker.path))
-        #expect(Relaunch.marker.lastPathComponent == "dev.vibe.Glance.relaunch")
+        // Named as build.sh names them.
+        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let build = try String(contentsOf: sources.appending(path: "build.sh"), encoding: .utf8)
+        #expect(build.contains(#"touch "$(getconf DARWIN_USER_TEMP_DIR)dev.vibe.Glance.$marker""#))
+        for (marker, line) in [(Relaunch.marker, "    marker=relaunch\n"), (Relaunch.freshStartMarker, "if $RESET; then marker=freshstart; fi\n")] {
+            #expect(build.contains(line) && line.contains("marker=" + marker.pathExtension) && marker.deletingPathExtension().lastPathComponent == "dev.vibe.Glance")
+        }
     }
 
     @Test("At the bench it's made up, and its two scenes sit with the recordings")

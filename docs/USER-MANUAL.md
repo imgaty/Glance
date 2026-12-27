@@ -1145,8 +1145,9 @@ voice memos, with `Recordings` in **Settings > Live Activities**.
 
 While the notch shows shares, Glance has macOS give its pill no room in the menu
 bar, so it doesn't come there at all, and a share shows only in the notch. That
-needs no permission. Should a version of macOS show the pill even so, Glance
-covers it with the menu bar as it looks without it, and clicking there does
+needs no permission. A pill that's already there, as when you first open Glance
+during a call, can't be taken away: Glance covers it with the menu bar as it
+looks without it until the call or the share ends, and clicking there does
 nothing. That needs no permission either, unless the menu bar has a background:
 then it needs `Screen & System Audio Recording`, and without it the share shows
 only in the pill.

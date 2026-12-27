@@ -215,8 +215,11 @@ reset_glance() {
 if $RUN; then
     # Tells the old copy it's quitting to be opened again, so what it hides in the menu bar stays
     # hidden for the new one (see Relaunch.swift).
-    # Not when all it keeps is erased: which ones it hid goes too, so the old copy shows them again.
-    $RESET || touch "$(getconf DARWIN_USER_TEMP_DIR)dev.vibe.Glance.relaunch"
+    # When all it keeps is erased, which Live Activities it hid goes too, so the old copy shows those
+    # again, and only the microphone's pill stays away.
+    marker=relaunch
+    if $RESET; then marker=freshstart; fi
+    touch "$(getconf DARWIN_USER_TEMP_DIR)dev.vibe.Glance.$marker"
     # -a: also match ancestors, since Rebuild runs this script as a child of Glance itself.
     pkill -a -x Glance 2>/dev/null || true
     # Nor do its helpers stay behind for the new one's first seconds.
