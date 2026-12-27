@@ -274,7 +274,7 @@ struct ClockActions {
     var toggleTimer: () -> Void = { ClockActivity.shared.toggleTimer() }
     var cancelTimer: () -> Void = { ClockActivity.shared.cancelTimer() }
     var repeatTimer: () -> Void = { ClockActivity.shared.repeatTimer() }
-    var dismissRing: () -> Void = { ClockActivity.shared.dismissRing() }
+    var dismissRing: () -> Void = { ClockActivity.shared.stopRing() }
     var startStopStopwatch: () -> Void = { ClockActivity.shared.startStopStopwatch() }
     var resetStopwatch: () -> Void = { ClockActivity.shared.resetStopwatch() }
 }

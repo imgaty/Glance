@@ -77,4 +77,30 @@ struct ClockBenchIsolationTests {
         clock.dismissRing()
         #expect(activities.alert == nil)
     }
+
+    @Test("Stop asks for Accessibility while Clock's own alert would ring on without it; a ring that goes by itself never does")
+    func stopAsks() throws {
+        let activities = Activities()
+        var granted = false, asked = 0
+        let access = RecordingAccess(
+            isGranted: { granted },
+            request: {
+                asked += 1
+                return false
+            })
+        let clock = ClockActivity(activities: activities, access: access)
+        clock.benchRing(length: 42)
+        clock.stopRing()
+        #expect(asked == 1 && clock.rang == nil && activities.alert == nil)
+        clock.stopRing()
+        #expect(asked == 1)
+        clock.benchRing(length: 42)
+        let expire = try #require(activities.alert?.expired)
+        expire()
+        #expect(asked == 1 && clock.rang == nil && activities.alert == nil)
+        granted = true
+        clock.benchRing(length: 42)
+        clock.stopRing()
+        #expect(asked == 1 && clock.rang == nil && activities.alert == nil)
+    }
 }

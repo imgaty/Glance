@@ -22,6 +22,8 @@ enum AppRow {
         let color: Color
         let ink: CGSize
         let icon: NSImage
+        /// Its lit icon brings it forward; a program that's no app has nothing to bring.
+        var opens = true
     }
 
     /// As many icons as show at once.
@@ -251,7 +253,7 @@ private struct AppRowButton: View {
     @State private var hovered = false
 
     var body: some View {
-        let label = lit ? String(localized: "Open \(app.name)") : app.name
+        let label = lit && app.opens ? String(localized: "Open \(app.name)") : app.name
         let side = TimerLayout.content(h), around = TimerLayout.circleGap(h) / 2
         let button = Button(action: action) {
             AppRowIcon(icon: app.icon, side: side, lit: lit, hovered: hovered)
@@ -264,13 +266,16 @@ private struct AppRowButton: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(among && lit ? .isSelected : [])
         .help(label)
-        if let control {
-            button.keyControl(
-                control, in: RoundedRectangle(cornerRadius: side * AppRowIcon.corner + 3, style: .continuous), outset: CGSize(width: 3 - around, height: 3),
-                spoken: label, action: action)
-        } else {
-            button
+        Group {
+            if let control {
+                button.keyControl(
+                    control, in: RoundedRectangle(cornerRadius: side * AppRowIcon.corner + 3, style: .continuous), outset: CGSize(width: 3 - around, height: 3),
+                    spoken: label, action: action)
+            } else {
+                button
+            }
         }
+        .disabled(lit && !app.opens)
     }
 }
 

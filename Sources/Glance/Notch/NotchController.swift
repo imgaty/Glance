@@ -1922,7 +1922,7 @@ final class NotchController {
         guard !model.activityControlsHidden else { return }
         switch button {
         case .again: ClockActivity.shared.repeatTimer()
-        case .stop: ClockActivity.shared.dismissRing()
+        case .stop: ClockActivity.shared.stopRing()
         case .accept: CallWatch.shared.accept()
         case .decline: CallWatch.shared.decline()
         case .snooze: AlarmActivity.shared.perform(.snooze, expectedID: model.alarm?.alarm.id)
@@ -3250,7 +3250,7 @@ final class NotchController {
         // The tour's song stays in sight, for what it teaches next.
         guard !touring else { return false }
         if let alert = model.alert {
-            if alert.kind == .timerDone { ClockActivity.shared.dismissRing() } else { Activities.shared.dismiss(alert.kind) }
+            if alert.kind == .timerDone { ClockActivity.shared.stopRing() } else { Activities.shared.dismiss(alert.kind) }
         } else if let first = model.activities.first, Self.isOver(first, in: model) {
             end(first)
         } else if let first = model.activities.first, Self.stepsAway(first) {

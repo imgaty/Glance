@@ -39,9 +39,12 @@ struct AppControl: Equatable, Sendable {
         @MainActor var words: String { before?.words ?? SystemNotices.words(reach.rawValue, table: "Localizable", of: AppControl.agent) }
         @MainActor var icon: NSImage { AppRow.icon(path: path) }
 
+        /// Whether it's an app, which can be brought forward, rather than a program alone, as a script's.
+        var opens: Bool { path.hasSuffix(".app") || path.hasSuffix(".app/") }
+
         /// Brings it forward, as an app sharing the screen comes from its icon in the notch.
         @MainActor func open() {
-            guard path.hasSuffix(".app") || path.hasSuffix(".app/") else { return }
+            guard opens else { return }
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: NSWorkspace.OpenConfiguration())
         }
     }
@@ -579,7 +582,8 @@ struct AppControlRow: View {
     @MainActor private static var size: CGFloat { AppControlMark.size(inkHeight: RecordingLook.openShareInk.ink.height) }
 
     @MainActor private static func entry(_ app: AppControl.App) -> AppRow.Entry {
-        AppRow.Entry(id: app.id, name: app.name, doing: app.words, color: AppControl.blue, ink: AppControlMark.ink(size: size), icon: app.icon)
+        AppRow.Entry(
+            id: app.id, name: app.name, doing: app.words, color: AppControl.blue, ink: AppControlMark.ink(size: size), icon: app.icon, opens: app.opens)
     }
 
     @MainActor static func width(of control: AppControl, turnedTo: String?, restingHeight h: CGFloat, camera: CGFloat, hasCamera: Bool) -> CGFloat {

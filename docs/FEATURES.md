@@ -124,10 +124,13 @@ progress: a shortcut with no actions to count, such as one Spotlight runs for
 itself, isn't shown. A shortcut that asks for input asks in Shortcuts, not in
 the notch.
 
-**Other system activities.** SharePlay, Screen Sharing, Journal recording,
-automatic AirPods routing offers and forwarded iPhone activities remain with
-macOS. Their cross-app state or actions are not available through a verified
-integration. Glance does not hide them.
+**Other system activities.** The notch shows nothing for printing, AirPlay to
+your Mac, someone viewing it through Screen Sharing, SharePlay, Journal
+recording, automatic AirPods routing offers or Live Activities from your iPhone.
+With `Show Live Activities in` set to `Notch` and `Accessibility` allowed,
+Glance hides those of them that macOS shows in the menu bar, as it does every
+other app's, so they show nowhere. `Custom` and `Menu Bar` leave them in the
+menu bar.
 
 **macOS 27.3's banners.** On macOS 27.3, macOS doesn't let Glance move the
 banners it shows under the menu bar, such as the one for AirPods connecting, out

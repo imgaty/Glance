@@ -83,7 +83,7 @@ struct CallLiveActivityTests {
         let calls = CallLiveActivity(
             denyList: MenuBarDenyList(
                 apps: [CallLiveActivity.bundle],
-                store: .init(list: { list }, setList: { list = $0 }, added: { added }, setAdded: { added = $0 })))
+                store: .init(list: { list }, setList: { list = $0 }, added: { added }, setAdded: { added = $0 })), canPress: { true })
         var hidden: Bool { list?.contains(CallLiveActivity.bundle) == true }
         calls.follow(true)
         calls.heard(Self.dialRequest + "\n" + Self.controlCenter("Sending") + "\n" + Self.controlCenter("Active") + "\n")
@@ -103,6 +103,31 @@ struct CallLiveActivityTests {
         #expect(calls.reading == nil && !hidden)
         calls.follow(false)
         #expect(list == ["com.example.kept"] && added.isEmpty)
+    }
+
+    @Test("A call placed on the Mac stays in the menu bar, to be ended there, while the notch can't press its buttons")
+    @MainActor func leftToBeEnded() {
+        var list: [String]?, added: [String] = [], allowed = false
+        let calls = CallLiveActivity(
+            denyList: MenuBarDenyList(
+                apps: [CallLiveActivity.bundle],
+                store: .init(list: { list }, setList: { list = $0 }, added: { added }, setAdded: { added = $0 })), canPress: { allowed })
+        var hidden: Bool { list?.contains(CallLiveActivity.bundle) == true }
+        func place() { calls.heard(Self.dialRequest + "\n" + Self.controlCenter("Sending") + "\n" + Self.controlCenter("Active") + "\n") }
+        calls.follow(true)
+        place()
+        #expect(calls.reading?.name == "Sam Taylor" && !calls.pressable && !hidden)
+        // Taken out of the notch and put back, it's no more hidden than it was.
+        calls.follow(false)
+        calls.follow(true)
+        #expect(calls.reading != nil && !hidden)
+        calls.heard(Self.controlCenter("Disconnected") + "\n")
+        #expect(calls.reading == nil && !hidden)
+        allowed = true
+        place()
+        #expect(calls.reading?.name == "Sam Taylor" && calls.pressable && hidden)
+        calls.follow(false)
+        #expect(!hidden)
     }
 
     @Test("The name, logged after Control Center's line, is put on the call; a FaceTime call isn't placed this way")

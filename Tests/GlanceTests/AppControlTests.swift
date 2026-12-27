@@ -197,6 +197,13 @@ struct AppControlTests {
         #expect(idle.control == nil)
     }
 
+    @Test("An app's icon brings it forward; a program that's no app has none to bring")
+    func bringsForward() {
+        func app(_ path: String) -> AppControl.App { AppControl.App(pid: 1, name: "One", path: path, reach: .listens) }
+        #expect(app("/Applications/One.app").opens && app("/Applications/One.app/").opens)
+        #expect(!app("/opt/homebrew/bin/one").opens)
+    }
+
     @Test("A process goes by the number macOS's log has it by")
     func numbered() {
         let parts = AppControlWatch().client(getpid()).split(separator: ".")

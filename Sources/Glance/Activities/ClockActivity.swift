@@ -17,8 +17,8 @@ import os
 /// that rings says so, as the iPhone's Timer does when it's done, in place of macOS's own alert:
 /// while the notch is on, with Accessibility, that alert is stopped as it shows, and Glance rings
 /// with the timer's chime instead (see `TimerChime`), until it's stopped or repeated in the notch.
-/// Otherwise macOS's alert chimes beside it, and stopping or repeating it in the notch stops or
-/// repeats macOS's alert, and the other way round.
+/// Without Accessibility macOS's alert chimes beside it, for only its own buttons to stop: stopping or
+/// repeating it in the notch asks for Accessibility, and answered in macOS's, it goes from the notch.
 ///
 /// While a timer shows, the menu bar's own is taken out, through Accessibility, so it isn't shown
 /// twice, unless Hide in menu bar is off. They're paused, resumed, cancelled, started again and
@@ -76,6 +76,8 @@ final class ClockActivity: ObservableObject {
     private let activities: Activities
     /// An isolated preview can supply a delayed or failed restart without touching Clock.
     private let repeatAction: (@MainActor (TimeInterval, String?) async -> Found?)?
+    /// What an isolated clock is told of Accessibility, and asks for it; nil goes by the Mac's own.
+    private let access: RecordingAccess?
     private var poll: Timer?
     private var changes: SettingsChanges?
     private var lastRead = Date.distantPast
@@ -98,9 +100,12 @@ final class ClockActivity: ObservableObject {
     /// The menu bar's own name for its timer.
     static let menuExtra = "com.apple.menuextra.timer"
 
-    init(activities: Activities? = nil, repeatAction: (@MainActor (TimeInterval, String?) async -> Found?)? = nil) {
+    init(
+        activities: Activities? = nil, repeatAction: (@MainActor (TimeInterval, String?) async -> Found?)? = nil, access: RecordingAccess? = nil
+    ) {
         self.activities = activities ?? .shared
         self.repeatAction = repeatAction
+        self.access = access
         if repeatAction != nil {
             benched = true
             canControl = true
@@ -447,6 +452,14 @@ final class ClockActivity: ObservableObject {
             userInfo: [.announcement: spoken, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
+    /// Stop, pressed, or a swipe up. Without Accessibility macOS's own alert goes on ringing, as only with
+    /// that can Glance answer it, so this asks for it, as Clock's other buttons do.
+    func stopRing() {
+        guard rang != nil else { return }
+        _ = allowed()
+        dismissRing()
+    }
+
     /// The timer that rang, no longer said, and its chime stopped: macOS's own alert for it, or the
     /// notch's in its place.
     func dismissRing() {
@@ -528,6 +541,7 @@ final class ClockActivity: ObservableObject {
     }
 
     private func allowed() -> Bool {
+        if let access { return access.isGranted() || access.request() }
         if benched { return true }
         let allowed = AXIsProcessTrusted()
         if !allowed { PermissionList.shared.askForAccessibility() }

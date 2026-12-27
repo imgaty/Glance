@@ -45,6 +45,15 @@
 - Fixed the top of `App Control`'s name and icons being hidden as it opened on a
   display without a camera, and part of the volume, the brightness and a low
   battery as the notch was pulled down.
+- Fixed **✕** on a finished timer seeming to stop it without `Accessibility`,
+  while Clock's own alert went on ringing. It now asks for the permission, as
+  Clock's other buttons do.
+- Fixed the button to end a phone call placed from the Mac doing nothing without
+  `Accessibility` and `Screen & System Audio Recording`, with macOS's own pill
+  for the call hidden. The pill now stays in the menu bar, to end the call
+  there, until the notch can.
+- Fixed `App Control` offering to open a program that isn't an app, such as a
+  script's.
 - Changed a shared screen's row to be only as wide as the app it's turned to
   needs.
 - Fixed the app icons in an open screen share and in `App Control` being smaller

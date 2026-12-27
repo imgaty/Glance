@@ -1519,7 +1519,7 @@ final class CallWatch: ObservableObject {
             let phone = Self.phoneRunning || (fromPill && CallLiveActivity.shared.placedOnMac)
             let app = Self.appleApp(detail: popup.detail, phoneRunning: phone)
             let name = popup.name ?? who ?? app.name
-            let canEnd = popup.red != nil || fromPill
+            let canEnd = popup.red != nil || fromPill && CallLiveActivity.shared.pressable
             if Self.connected(popup, microphone: microphone != nil && !fromPill, dialling: dialling) {
                 // Until its popup's time is settled, as near as can be known.
                 let started = popup.started ?? since ?? popup.elapsed.map { .now - TimeInterval($0) } ?? .now

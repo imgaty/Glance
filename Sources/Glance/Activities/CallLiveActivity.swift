@@ -18,7 +18,8 @@ import os
 /// over, to say so (seen 2026-12-03). Accessibility shows neither's words nor buttons, and System
 /// Settings lists no switch for it.
 ///
-/// So the notch stands in for both (the user, 2026-11-29: the notch only, with its buttons). How
+/// So the notch stands in for both (the user, 2026-11-29: the notch only, with its buttons), as long as
+/// it can press those (see `pressable`); if it can't, they're left where they are, to be pressed there. How
 /// each call goes is followed in the system log from the start, where Control Center notes each
 /// change of its status. One coming in has its banner taken out of sight the moment the menu bar
 /// makes it (see `MenuBarBanners`), read from its picture as the old popup was (see `CallPopup`),
@@ -50,10 +51,16 @@ final class CallLiveActivity {
     var changed: ((CallPopup?) -> Void)?
 
     private let denyList: MenuBarDenyList
+    private let canPress: () -> Bool
 
-    init(denyList: MenuBarDenyList? = nil) {
+    init(denyList: MenuBarDenyList? = nil, canPress: @escaping () -> Bool = { AXIsProcessTrusted() && ScreenCapture.isAllowed }) {
         self.denyList = denyList ?? MenuBarDenyList(apps: [Self.bundle])
+        self.canPress = canPress
     }
+
+    /// Whether the notch can press its buttons: Accessibility finds its banner, and Screen Recording shows
+    /// where they are on it.
+    var pressable: Bool { benched || canPress() }
 
     /// The system log's lines on calls, followed while the notch shows calls.
     private var reader: LogFeed.Reader?
@@ -107,7 +114,7 @@ final class CallLiveActivity {
         shows = on
         if on {
             if following {
-                if reading != nil, !pressing, !benched { denyList.apply(hiding: true) }
+                if reading != nil, !pressing, !benched { denyList.apply(hiding: pressable) }
                 return
             }
             following = true
@@ -338,15 +345,17 @@ final class CallLiveActivity {
         }
     }
 
-    /// A call placed on the Mac: kept out of the menu bar before it's drawn there, and shown in the
-    /// notch until it's answered or over.
+    /// A call placed on the Mac: kept out of the menu bar before it's drawn there, unless only there can it
+    /// be ended, and shown in the notch until it's answered or over.
     private func placed() {
         afterEnd?.cancel()
         afterEnd = nil
-        if !benched { denyList.apply(hiding: true) }
+        let pressable = pressable
+        if !benched { denyList.apply(hiding: pressable) }
         var popup = CallPopup()
         if let dialled, Date.now.timeIntervalSince(dialled.at) < 10 { popup.name = dialled.name }
-        Self.log.notice("Call placed: \(self.benched ? "at the bench" : "kept out of the menu bar", privacy: .public), name \(popup.name != nil, privacy: .public)")
+        let left = benched ? "at the bench" : pressable ? "kept out of the menu bar" : "left in the menu bar, as its buttons can't be pressed"
+        Self.log.notice("Call placed: \(left, privacy: .public), name \(popup.name != nil, privacy: .public)")
         placedOnMac = true
         reading = popup
         changed?(popup)
@@ -409,22 +418,24 @@ final class CallLiveActivity {
     // MARK: Pressing its buttons
 
     /// Presses one of its buttons, where it shows: it's brought back for that moment, opened from
-    /// the menu bar if it has folded, and hidden again after while the call goes on.
+    /// the menu bar if it has folded, and hidden again after while the call goes on. One that couldn't be
+    /// pressed stays, for a person to press.
     func press(_ button: CallBanners.Button) {
         guard !pressing, reading != nil, !benched else { return }
         pressing = true
         Task { [weak self] in
-            await self?.pressNow(button)
+            let pressed = await self?.pressNow(button) == true
             guard let self else { return }
             pressing = false
             Self.leaving.withLock { $0 = false }
-            guard shows else { return denyList.apply(hiding: false) }
+            guard shows, pressed else { return denyList.apply(hiding: false) }
             denyList.apply(hiding: true)
             if reading == nil { keepOutAfterEnd() }
         }
     }
 
-    private func pressNow(_ button: CallBanners.Button) async {
+    /// Whether it was found and pressed.
+    private func pressNow(_ button: CallBanners.Button) async -> Bool {
         shownAt = nil
         Self.leaving.withLock { $0 = true }
         denyList.apply(hiding: false)
@@ -435,17 +446,18 @@ final class CallLiveActivity {
         }
         guard let shown, let image = await Self.screenPicture(of: shown) else {
             Self.log.error("Call's banner didn't come back to be pressed")
-            return
+            return false
         }
         let popup = await Task.detached { CallPopup.read(image, accurate: false, banner: true) }.value
         guard let spot = button == .green ? popup.green : popup.red else {
             Self.log.error("Call's \(button == .green ? "green" : "red", privacy: .public) button wasn't found")
-            return
+            return false
         }
         await CallBanners.click(at: CGPoint(x: shown.minX + shown.width * spot.x, y: shown.minY + shown.height * spot.y))
         Self.log.notice("Pressed the call's \(button == .green ? "green" : "red", privacy: .public) button")
         try? await Task.sleep(for: .milliseconds(400))
         if button == .green, var reading { answered(&reading) }
+        return true
     }
 
     private func waitForBanner(within seconds: Double) async -> CGRect? {
