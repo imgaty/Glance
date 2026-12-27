@@ -1183,11 +1183,12 @@
   read as text, and the progress bar reads as a slider with the time.
 - Extended Reduce Motion throughout the notch, settings and welcome tour,
   and kept artwork colors readable with Increase Contrast.
-- Added a layered app icon for macOS appearance styles: a glass frame that
-  reads as square, with a notch at its top and, an even gap inside it, a
-  panel that fades from top to bottom. The welcome tour, About window and
-  menu bar use the same logo without its tile. The menu bar's has heavier
-  lines, so it reads as clearly as the icons beside it.
+- Added a layered app icon for macOS appearance styles: a square glass frame
+  whose corners are shaped like those of macOS's own icons, with a notch at its
+  top and, an even gap inside it, a panel that fades from top to bottom. The
+  welcome tour, About window and menu bar use the same logo without its tile.
+  The menu bar's has heavier lines, so it reads as clearly as the icons beside
+  it.
 
 <br>
 

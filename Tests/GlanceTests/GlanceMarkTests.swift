@@ -32,7 +32,7 @@ struct GlanceMarkTests {
         let built = Self.coverage { context in
             context.translateBy(x: 0, y: 1024)
             context.scaleBy(x: 1, y: -1)
-            context.translateBy(x: (1024 - GlanceMark.width) / 2, y: (1024 - GlanceMark.height) / 2)
+            context.translateBy(x: (1024 - GlanceMark.side) / 2, y: (1024 - GlanceMark.side) / 2)
             context.addPath(layer == "screen" ? mark.framePath : mark.panelPath)
             context.fillPath(using: layer == "screen" ? .evenOdd : .winding)
         }
@@ -48,33 +48,59 @@ struct GlanceMarkTests {
         #expect(svg.contains("stop-opacity=\"\(GlanceMark.fade.bottom)\""))
     }
 
-    @Test("Frame and gap keep their widths all round, in the icon and the menu bar")
+    @Test("Frame and gap keep their widths along the sides and round the corners, in the icon and the menu bar")
     func evenLines() {
-        for mark in [GlanceMark.icon, .lines(height: 16, frame: 1.5, gap: 1)] {
-            let frame = mark.framePath.boundingBoxOfPath
-            #expect(isClose(frame.minX, 0, tolerance: 0.01) && isClose(frame.maxX, GlanceMark.width, tolerance: 0.01))
-            #expect(isClose(frame.minY, 0, tolerance: 0.01) && isClose(frame.maxY, GlanceMark.height, tolerance: 0.01))
-            let panel = mark.panelPath.boundingBoxOfPath
-            let inset = mark.frame + mark.gap
-            #expect(isClose(panel.minX, inset, tolerance: 0.01) && isClose(panel.minY, inset, tolerance: 0.01))
-            #expect(isClose(panel.maxX, GlanceMark.width - inset, tolerance: 0.01))
-            #expect(isClose(panel.maxY, GlanceMark.height - inset, tolerance: 0.01))
+        let side = GlanceMark.side
+        for mark in [GlanceMark.icon, .menuBar] {
+            let (framePath, panelPath, inset) = (mark.framePath, mark.panelPath, mark.frame + mark.gap)
+            let frame = framePath.boundingBoxOfPath
+            #expect(isClose(frame.minX, 0, tolerance: 0.01) && isClose(frame.maxX, side, tolerance: 0.01))
+            #expect(isClose(frame.minY, 0, tolerance: 0.01) && isClose(frame.maxY, side, tolerance: 0.01))
+            let panel = panelPath.boundingBoxOfPath
+            #expect(isClose(panel.minX, inset, tolerance: 0.01) && isClose(panel.maxX, side - inset, tolerance: 0.01))
+            #expect(isClose(panel.maxY, side - inset, tolerance: 0.01))
+            // From the lower left corner toward the middle: into the frame, out of it, and into the panel.
+            let edge = Self.along(0) { framePath.contains($0, using: .evenOdd) }
+            let opening = Self.along(edge) { !framePath.contains($0, using: .evenOdd) }
+            let panelEdge = Self.along(opening) { panelPath.contains($0) }
+            #expect(isClose(opening - edge, mark.frame, tolerance: 0.2))
+            #expect(isClose(panelEdge - opening, mark.gap, tolerance: 0.2))
+            // Down through the notch, and through the panel's shoulder beside it, where the frame already bends down.
+            let notch = Self.first(from: 0) { !framePath.contains(CGPoint(x: side / 2, y: $0), using: .evenOdd) }
+            let under = Self.first(from: notch) { panelPath.contains(CGPoint(x: side / 2, y: $0)) }
+            #expect(isClose(notch, mark.frame + mark.notch.height, tolerance: 0.2) && isClose(under - notch, mark.gap, tolerance: 0.2))
+            #expect(panel.minY >= inset && panel.minY < inset + mark.gap / 4)
         }
-        let menuBar = GlanceMark.lines(height: 16, frame: 1.5, gap: 1)
-        #expect(isClose(menuBar.frame * 16 / GlanceMark.height, 1.5) && isClose(menuBar.gap * 16 / GlanceMark.height, 1))
     }
 
-    @Test("The mark is drawn 9% wider than tall, so it reads as square")
-    func optically() {
-        #expect(isClose(GlanceMark.width / GlanceMark.height, 1.09))
+    @Test("The mark's corners reach the largest circle of Apple's icon grid")
+    func onTheGrid() {
+        let framePath = GlanceMark.icon.framePath
+        let corner = Self.along(0) { framePath.contains($0, using: .evenOdd) }
+        #expect(isClose(GlanceMark.side / 2 * 2.squareRoot() - corner, 409, tolerance: 1))
     }
 
-    @Test("The menu bar's logo is 16 points tall, as wide as the mark, and a template")
+    @Test("The menu bar's logo is 16 points across, a template, and sharp on a Retina display")
     @MainActor
     func menuBarImage() {
-        let size = GlanceLogo.menuBar.size
-        #expect(isClose(size.height, 16, tolerance: 0.001) && isClose(size.width, 17.44, tolerance: 0.001))
+        #expect(GlanceLogo.menuBar.size == NSSize(width: 16, height: 16))
         #expect(GlanceLogo.menuBar.isTemplate)
+        let mark = GlanceMark.menuBar
+        for measure in [mark.frame, mark.gap, mark.notch.width, mark.notch.height] {
+            let pixels = measure * 32 / GlanceMark.side
+            #expect(isClose(pixels, pixels.rounded(), tolerance: 0.001))
+        }
+        #expect(isClose(mark.frame * 16 / GlanceMark.side, 1.5) && isClose(mark.gap * 16 / GlanceMark.side, 1))
+    }
+
+    /// How far from the mark's lower left corner, straight toward its middle, `found` is first true, from `start` on.
+    private static func along(_ start: CGFloat, until found: (CGPoint) -> Bool) -> CGFloat {
+        let diagonal = 0.5.squareRoot()
+        return first(from: start) { found(CGPoint(x: $0 * diagonal, y: GlanceMark.side - $0 * diagonal)) }
+    }
+
+    private static func first(from start: CGFloat, _ found: (CGFloat) -> Bool) -> CGFloat {
+        stride(from: start, to: GlanceMark.side / 2, by: 0.05).first(where: found) ?? .infinity
     }
 
     /// Each pixel's alpha, 0 to 255, of what `draw` fills on a 1,024 square.
