@@ -587,7 +587,7 @@ private struct MenuBarPicture: View {
             .modifier(Framed(inside: inside))
             Spacer(minLength: 0)
             if end {
-                Group { MenuBarStatus.icons(items.icons) }
+                Group { MenuBarStatus.icons(items.icons, light: light) }
                     .modifier(Framed(inside: inside))
                     .offset(x: beyond)
                 MenuBarStatus.clock(items.clock)

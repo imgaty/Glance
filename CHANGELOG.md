@@ -1191,10 +1191,9 @@
   and kept artwork colors readable with Increase Contrast.
 - Added a layered app icon for macOS appearance styles: a square glass frame
   whose corners are shaped like those of macOS's own icons, with a notch at its
-  top and, an even gap inside it, a panel that fades from top to bottom. The
-  welcome tour, About window and menu bar use the same logo without its tile.
-  The menu bar's has heavier lines, so it reads as clearly as the icons beside
-  it.
+  top and a panel inside it that goes from dark at the top to light at the
+  bottom. The gap around the panel is as wide as the frame. The welcome tour,
+  About window and menu bar use the same logo without its tile.
 
 <br>
 

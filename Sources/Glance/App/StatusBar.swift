@@ -290,7 +290,7 @@ final class StatusBarController: NSObject {
 
     // MARK: Icon
 
-    /// The app icon's mark without its tile, with lines heavy enough for the menu bar.
+    /// The app icon's mark without its tile, its lines on the menu bar's pixels.
     private static let notchIcon = GlanceLogo.menuBar
     private static let hammerIcon = symbol("hammer", "Rebuilding")
 

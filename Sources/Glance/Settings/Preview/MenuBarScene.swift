@@ -58,13 +58,16 @@ struct MenuBarEnd: View {
         .onDisappear { items.unwatch() }
     }
 
+    /// The desktop behind the bar is light, so what's on it is black.
+    private var light: Bool { wallpapers.lightTop(for: top.screen) }
+
     /// The Mac's own icons and clock, as macOS puts them there (see `MenuBarItems`).
     private var status: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 0) { MenuBarStatus.icons(items.icons, display: life.shows == .level) }
+            HStack(spacing: 0) { MenuBarStatus.icons(items.icons, light: light, display: life.shows == .level) }
             MenuBarStatus.clock(items.clock)
         }
-        .modifier(MenuBarInk(light: wallpapers.lightTop(for: top.screen)))
+        .modifier(MenuBarInk(light: light))
         .padding(.trailing, MenuBarStatus.edge)
         .animation(.easeInOut(duration: 0.25), value: items.icons)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { Laid.out.icons = $0 }
@@ -97,14 +100,15 @@ enum MenuBarStatus {
     /// The lit capsule behind an icon whose banner shows.
     private static let lit = CGSize(width: 46, height: 24)
 
-    /// `display`: the brightness is changing, so Control Center's icon is the display's, lit.
-    @MainActor @ViewBuilder static func icons(_ icons: [MenuBarIcon], display: Bool = false) -> some View {
+    /// `light`: the bar is, so they're black, as `MenuBarInk` draws them. `display`: the brightness is
+    /// changing, so Control Center's icon is the display's, lit.
+    @MainActor @ViewBuilder static func icons(_ icons: [MenuBarIcon], light: Bool = false, display: Bool = false) -> some View {
         let apps = icons.map { if case .system = $0.kind { false } else { true } }
         ForEach(Array(icons.enumerated()), id: \.element.id) { at, icon in
             Group {
                 switch icon.kind {
                 case .glance:
-                    Image(nsImage: GlanceLogo.menuBar).renderingMode(.template).frame(width: 18)
+                    Image(nsImage: light ? GlanceLogo.onLight : GlanceLogo.onDark).renderingMode(.template).frame(width: 18)
                 case .app:
                     let title = icon.title ?? ""
                     HStack(spacing: 4) {
