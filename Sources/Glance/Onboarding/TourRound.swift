@@ -67,7 +67,6 @@ final class TourRound: ObservableObject {
     }
 
     func play(on model: NotchModel, song: NowPlaying, inMenuBar: Bool = false) {
-        MenuBarLiveActivities.shared.tour(true)
         guard turns?.model !== model || task == nil else { return move(toMenuBar: inMenuBar) }
         self.inMenuBar = inMenuBar
         // Do Not Disturb, whose moon stands for every Focus on the card.
@@ -82,7 +81,6 @@ final class TourRound: ObservableObject {
 
     func stop() {
         guard let turns else { return }
-        MenuBarLiveActivities.shared.tour(false)
         task?.cancel()
         (task, self.turns) = (nil, nil)
         menuBar.end()

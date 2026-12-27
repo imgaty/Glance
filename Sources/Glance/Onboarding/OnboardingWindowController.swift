@@ -72,6 +72,7 @@ final class OnboardingWindowController {
 
         self.notches = notches
         if pictured == nil { TourCalm.shared.begin() }
+        hideOwn(true)
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { inUse = front }
         notches.beginTour()
         permissions.refresh()
@@ -269,10 +270,19 @@ final class OnboardingWindowController {
         guide = nil
         notches?.tourLanded = nil
         notches?.endTour()
+        hideOwn(false)
         Self.isOpen = false
         AppControlWatch.shared.tourEnded()
         if pictured == nil { Permissions.welcomeEnded() }
         giveKeyboardBack()
+    }
+
+    /// From the first card to the last, none of the Mac's own Live Activities shows in the menu bar, wherever they're set to
+    /// show, but for one that rings (the user, 2026-12-27: "on the onboarding none should show besides the simulated ones").
+    private func hideOwn(_ hides: Bool) {
+        guard pictured == nil else { return }
+        MenuBarLiveActivities.shared.tour(hides)
+        SharingPillCover.shared.tour(hides)
     }
 
     // MARK: Its windows among the others

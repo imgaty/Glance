@@ -759,6 +759,18 @@ struct OnboardingTourTests {
         try await settle("Its windows stayed") { !made.contains(where: \.isVisible) }
     }
 
+    /// The user, 2026-12-27: "on the onboarding none should show besides the simulated ones".
+    @Test("Only the tour's display has a notch while it's open, whatever is set for it, and after it every one that's to")
+    func others() {
+        func isWanted(_ display: String, isBuiltIn: Bool = false, enabled: Bool = true, hidden: Set<String> = [], tour: String? = nil) -> Bool {
+            NotchManager.isWanted(on: display, isBuiltIn: isBuiltIn, enabled: enabled, hidden: hidden, tour: tour)
+        }
+        #expect(isWanted("main", enabled: false, hidden: ["main"], tour: "main"))
+        #expect(!isWanted("laptop", isBuiltIn: true, tour: "main") && !isWanted("other", tour: "main"))
+        #expect(isWanted("laptop", isBuiltIn: true, hidden: ["laptop"]) && isWanted("other") && !isWanted("other", hidden: ["other"]))
+        #expect(!isWanted("laptop", isBuiltIn: true, enabled: false))
+    }
+
     @Test("The liquid's whole way is handed to macOS before it leaves, and plays on with Glance too busy to draw")
     func playsByItself() throws {
         let frames = TourFrames(lasts: 0.5, appears: true, goes: true) { Path(CGRect(x: 0, y: 0, width: 10 + $0 * 100, height: 10)) }

@@ -712,7 +712,7 @@ final class NotchManager: TourNotches {
         let screens = NSScreen.screens
         // The tour's is on the main display, whatever is set for it.
         let tourDisplay = touring == nil ? nil : screens.first?.notchID
-        let wanted = screens.filter { $0.notchID == tourDisplay || enabled && ($0.isBuiltIn || !hidden.contains($0.notchID)) }
+        let wanted = screens.filter { Self.isWanted(on: $0.notchID, isBuiltIn: $0.isBuiltIn, enabled: enabled, hidden: hidden, tour: tourDisplay) }
         // Before any new notch is made, so each starts with only what's its own.
         place(wanted.map(\.notchID))
         controllers = wanted.compactMap { screen in
@@ -727,7 +727,8 @@ final class NotchManager: TourNotches {
                 let controller = tours && readied != nil
                     ? readied : NotchController(screen: screen, onExternal: true, nowPlaying: tours ? tourSong ?? nowPlaying : nowPlaying, touring: tours)
             else { return nil }
-            tours || landing ? controller.land() : controller.show(expanding: switching)
+            // After the tour, any other comes out of where it went for it.
+            tours || landing && screen == screens.first ? controller.land() : controller.show(expanding: switching || landing)
             if tours { tourLanded?(controller) }
             return controller
         }
@@ -736,6 +737,12 @@ final class NotchManager: TourNotches {
         updateFullScreen()
         updateLock()
         pointerMoved()
+    }
+
+    /// Whether a display has a notch. While the welcome tour is open only the tour's does: any other would go on showing what's
+    /// really going on beside what the tour makes up (the user, 2026-12-27: "none should show besides the simulated ones").
+    nonisolated static func isWanted(on display: String, isBuiltIn: Bool, enabled: Bool, hidden: Set<String>, tour: String?) -> Bool {
+        tour.map { $0 == display } ?? (enabled && (isBuiltIn || !hidden.contains(display)))
     }
 
     // MARK: The welcome tour

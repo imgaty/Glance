@@ -94,10 +94,10 @@ final class SharingPillCover {
     /// How long the new copy covers them by what was handed over, by when it has heard for itself.
     nonisolated static let handedOverFor: TimeInterval = 15
 
-    /// The welcome tour is open, with Live Activities to show in the notch: every display's pill is covered
-    /// while the screen's shared, as after it, though the tour's notch shows its own song and no share. The
-    /// tour asks where they show, and macOS's still there with the notch picked looked broken (the user,
-    /// 2026-12-24: "other ones are showing even if on the notch").
+    /// The welcome tour is open: every display's pill is covered while the screen's shared or the microphone's on,
+    /// wherever Live Activities are to show, though the tour's notch shows neither. macOS's still there beside those
+    /// the tour makes up looked broken (the user, 2026-12-24: "other ones are showing even if on the notch", and
+    /// 2026-12-27: "none should show besides the simulated ones").
     private var touring = false
 
     func tour(_ covers: Bool) {
@@ -106,6 +106,7 @@ final class SharingPillCover {
         observe()
         touring = covers
         Self.log.notice("The welcome tour \(covers ? "covers" : "leaves", privacy: .public) the share's pill")
+        if started { update() }
         watch(now: true)
     }
 
@@ -188,8 +189,9 @@ final class SharingPillCover {
 
     /// Whether the microphone's pill is covered: with the notch on, unless Live Activities show in the
     /// menu bar, as a banner the notch has nothing for is (see `BannerCover.covers`).
-    nonisolated static func coversMicrophone(defaults: UserDefaults = .standard) -> Bool {
-        BannerCover.covers(nil, defaults: defaults)
+    /// While the welcome tour is open it's covered either way.
+    nonisolated static func coversMicrophone(touring: Bool = false, defaults: UserDefaults = .standard) -> Bool {
+        touring || BannerCover.covers(nil, defaults: defaults)
     }
 
     /// Whether a pill showing these symbols is covered. The share's is, on a display whose notch shows
@@ -277,12 +279,12 @@ final class SharingPillCover {
     // MARK: Following Control Center
 
     private func update() {
-        let on = Self.coversMicrophone()
+        let on = Self.coversMicrophone(touring: touring)
         guard on != following else { return }
         if on {
             following = true
             follow()
-            Self.log.notice("Covering the microphone's pill, as Live Activities show in the notch")
+            Self.log.notice("Covering the microphone's pill, as \(self.touring ? "the tour is open" : "Live Activities show in the notch", privacy: .public)")
         } else {
             unfollow()
             Self.log.notice("Leaving the microphone's pill to macOS")

@@ -187,9 +187,9 @@ final class ClockPillCover {
         Task { content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) }
     }
 
-    /// Whether the menu bar's Live Activities are hidden at all, as the other apps' are.
+    /// Whether the menu bar's Live Activities are hidden at all, as the other apps' are, or the welcome tour is open.
     private static var hides: Bool {
-        MenuBarLiveActivities.shared.active() && UserDefaults.standard.bool(forKey: Preferences.hideMenuBarLiveActivities)
+        (MenuBarLiveActivities.tours || MenuBarLiveActivities.shared.active() && UserDefaults.standard.bool(forKey: Preferences.hideMenuBarLiveActivities))
             && AXIsProcessTrusted() && ScreenCapture.isAllowed
     }
 

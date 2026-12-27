@@ -530,10 +530,8 @@ final class NotchController {
         sharingWatch = ScreenSharingWatch.shared.$sharing.removeDuplicates().sink { [weak self] sharing in
             MainActor.assumeIsolated { self?.show(sharing: sharing) }
         }
-        if ActivityBench.scene == nil, touring {
-            // The tour's shows no share, nor does the menu bar: only what the tour makes up is seen anywhere.
-            SharingPillCover.shared.tour(true)
-        } else if ActivityBench.scene == nil, let display = displayNumber {
+        // The tour's shows no share.
+        if ActivityBench.scene == nil, !touring, let display = displayNumber {
             sharingShownWatch = model.$screenSharing.map { $0 != nil }
                 .combineLatest(model.$dismissed.map { $0.contains(.screenSharing) })
                 .map { shared, dismissed in shared && !dismissed }
@@ -842,9 +840,7 @@ final class NotchController {
             clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch, sharingWatch, sharingShownWatch,
             airDropWatch, alarmWatch, recognitionWatch, shortcutWatch, lookWatch, trayWatch, trayNamesWatch, trayTouch,
         ].forEach { $0?.cancel() }
-        if touring {
-            SharingPillCover.shared.tour(false)
-        } else if sharingShownWatch != nil, let display = displayNumber {
+        if sharingShownWatch != nil, let display = displayNumber {
             SharingPillCover.shared.notch(ObjectIdentifier(self), on: display, shows: false)
         }
         stopPolling()

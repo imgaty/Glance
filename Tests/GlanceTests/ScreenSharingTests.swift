@@ -257,6 +257,8 @@ struct ScreenSharingTests {
             #expect(SharingPillCover.coversMicrophone(defaults: defaults))
             LiveActivityPlace.choose(.menuBar, in: defaults)
             #expect(!SharingPillCover.coversMicrophone(defaults: defaults))
+            // The welcome tour shows its own, there or in the notch, and nobody else's beside them.
+            #expect(SharingPillCover.coversMicrophone(touring: true, defaults: defaults))
         }
         LiveActivityPlace.choose(.custom, in: defaults)
         #expect(SharingPillCover.coversMicrophone(defaults: defaults))

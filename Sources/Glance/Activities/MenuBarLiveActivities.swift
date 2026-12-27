@@ -111,7 +111,7 @@ final class MenuBarLiveActivities {
         return apps
     }
 
-    /// While the welcome tour shows its own Live Activities, in the notch or in the menu bar.
+    /// While the welcome tour is open, which shows its own Live Activities, in the notch or in the menu bar.
     nonisolated(unsafe) private(set) static var tours = false
     /// The one of macOS's own pills that shows what the tour has made up (see `TourSong`), if any does now.
     nonisolated(unsafe) private(set) static var tourPill: String?

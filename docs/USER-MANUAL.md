@@ -86,8 +86,8 @@ to go on with the rest. Open it as you would any other, and try its buttons,
 which change nothing on your Mac. From macOS 27.3, **Use menu bar** has macOS
 show them, in the menu bar or as a banner under it. A click opens one there too,
 with buttons to try, all but a call's keypad and **…**. **Use notch** brings them
-back: yours show wherever they are as you go on. Until then the Mac's own stay
-out of the menu bar.
+back: yours show wherever they are. Until the tour is over yours stay hidden, on
+every display, but for what rings: a call, a timer or an alarm.
 
 **Allow** means macOS asks next. **Skip** goes on to the next step, and the arrow
 beside them goes back to the one before. A permission can't be skipped.
