@@ -8,18 +8,22 @@
 import SwiftUI
 
 /// Live Activities on the welcome tour's notch, made up, one after another for as long as their step is on,
-/// or in the menu bar while that's picked. Pointed at on the card, one shows at once, and again
-/// and again until the pointer leaves it.
+/// or in the menu bar while that's picked. Pointed at on the card, one shows at once, until the
+/// pointer leaves it: again and again on the notch, and all along in the menu bar, where it can
+/// be opened.
 @MainActor
 final class TourRound: ObservableObject {
     /// The one that shows, and when it came.
     @Published private(set) var shown: PreviewActivity?
     private var since = Date.now
-    private(set) var inMenuBar = false
+    @Published private(set) var inMenuBar = false
     var menuBar: MenuBar
     private var turns: ActivityTurns?
     private var song: NowPlaying?
-    private var pointed: PreviewActivity?
+    /// The one the pointer is on.
+    private(set) var pointed: PreviewActivity?
+    /// The last is over, and the next isn't there yet.
+    private var isBetween = false
     private var task: Task<Void, Never>?
 
     /// Those with nothing to be pressed while they only show beside the camera, what's playing first (the user,
@@ -43,6 +47,8 @@ final class TourRound: ObservableObject {
         var end: () -> Void
         /// It's open, or has the pointer on it: it stays for as long.
         var isHeld: () -> Bool = { false }
+        /// It went by itself: it was ended on its card.
+        var isOver: () -> Bool = { false }
     }
 
     /// Long enough to see what it is, one after the other.
@@ -54,7 +60,7 @@ final class TourRound: ObservableObject {
         self.rests = rests
         if #available(macOS 27.3, *) {
             let bar = TourMenuBar()
-            menuBar = MenuBar(prepare: bar.prepare, show: bar.show, end: bar.end, isHeld: { bar.isHeld })
+            menuBar = MenuBar(prepare: bar.prepare, show: bar.show, end: bar.end, isHeld: { bar.isHeld }, isOver: { bar.isOver })
         } else {
             menuBar = MenuBar(show: { _, _ in }, end: {})
         }
@@ -104,9 +110,10 @@ final class TourRound: ObservableObject {
             return
         }
         pointed = activity
-        guard activity != shown, let turns else { return }
-        task?.cancel()
-        inMenuBar ? menuBar.show(nil, .now) : clearNotch(turns)
+        guard activity != shown || isBetween, let turns else { return }
+        // Lit before anything else is done about it.
+        shown = activity
+        if !inMenuBar { clearNotch(turns) }
         go(on: activity)
     }
 
@@ -121,17 +128,22 @@ final class TourRound: ObservableObject {
                     try? await Task.sleep(for: .seconds(0.3))
                     guard !Task.isCancelled else { return }
                 }
-                (self.shown, self.since, start) = (one, start ?? .now, nil)
+                if self.shown != one { self.shown = one }
+                (self.since, self.isBetween, start) = (start ?? (one == .stopwatch ? .now - ActivityTurns.stopwatch.gone : .now), false, nil)
                 if self.inMenuBar {
                     self.menuBar.show(one, self.since)
-                    repeat {
-                        try? await Task.sleep(for: .seconds(self.menuBar.isHeld() ? 0.3 : self.holds))
+                    // Let go of, it stays as long as any other: the pointer may be on its way to it.
+                    var end = Date.now + self.holds
+                    while .now < end, self.pointed == one || !self.menuBar.isOver() {
+                        try? await Task.sleep(for: .seconds(min(max(end.timeIntervalSinceNow, 0.01), 0.25)))
                         guard !Task.isCancelled else { return }
-                    } while self.menuBar.isHeld()
+                        if self.pointed == one || self.menuBar.isHeld() { end = .now + self.holds }
+                    }
                     self.menuBar.show(nil, .now)
                 } else {
                     await turns.show(one, song: song, since: self.since)
                 }
+                self.isBetween = true
                 try? await Task.sleep(for: .seconds(self.rests))
                 guard !Task.isCancelled else { return }
                 if self.pointed == nil { one = Self.next(after: one) }

@@ -28,9 +28,9 @@ struct MacBannerTests {
             let frame = try #require(banner.frame)
             #expect(frame.maxY <= screen.frame.maxY - NotchController.resting(on: screen).menuBar, "\(kind) is over the menu bar")
             #expect((210...367).contains(frame.width), "\(kind) is \(frame)")
-            var gone = false
-            banner.leave { gone = true }
-            try await settle("\(kind) never left") { gone }
+            let window = try #require(NSApplication.shared.windows.last { $0 is TourPanel && $0.isVisible })
+            banner.leave()
+            try await settle("\(kind) never left") { !window.isVisible }
         }
     }
 

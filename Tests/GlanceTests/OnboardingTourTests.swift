@@ -342,7 +342,8 @@ struct OnboardingTourTests {
         try await settle("Nothing after the call") { model.call == nil && model.timer != nil }
         #expect(round.shown == .timer)
         round.point(at: .stopwatch, true)
-        #expect(round.shown == .stopwatch || model.timer == nil)
+        // Lit there and then.
+        #expect(round.shown == .stopwatch && round.pointed == .stopwatch)
         try await settle("No stopwatch") { model.stopwatch != nil && model.timer == nil }
         // Over and over, until the pointer leaves it: longer than one takes, and the wait for the next.
         try await Task.sleep(for: .seconds(1.5))
@@ -358,7 +359,7 @@ struct OnboardingTourTests {
     func roundInMenuBar() async throws {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         let round = TourRound(holds: 0.3, rests: 0.05), song = NowPlaying.demo(.tour, looksUpSong: false)
-        var pills: [PreviewActivity?] = [], since = Date.distantPast, ended = 0
+        var pills: [PreviewActivity?] = [], since = Date.distantPast, ended = 0, isOver = false
         round.menuBar = .init(
             show: {
                 pills.append($0)
@@ -367,7 +368,7 @@ struct OnboardingTourTests {
             end: {
                 pills.append(nil)
                 ended += 1
-            })
+            }, isOver: { isOver })
         round.play(on: model, song: song)
         try await settle("No call") { model.call != nil }
         #expect(pills.isEmpty)
@@ -382,9 +383,19 @@ struct OnboardingTourTests {
         #expect(model.call == nil && model.timer == nil && model.stopwatch == nil && model.alert == nil)
         round.point(at: .device, true)
         try await settle("No AirPods under the menu bar") { pills.last == .device }
-        round.point(at: .device, false)
+        let count = pills.count
         round.point(at: .stopwatch, true)
+        round.point(at: .device, false)
         try await settle("No stopwatch in the menu bar") { pills.last == .stopwatch }
+        // Straight from one to the other, and then there for as long as the pointer is.
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(pills.count == count + 1 && pills.last == .stopwatch)
+        // Let go of, it stays a while longer, but not once it's ended on its card.
+        round.point(at: .stopwatch, false)
+        (isOver, round.menuBar.show) = (true, { [show = round.menuBar.show] in (isOver, _) = (false, show($0, $1)) })
+        try await settle("Never went on") { pills.last == .recognition }
+        round.point(at: .stopwatch, true)
+        try await settle("No stopwatch again") { pills.last == .stopwatch }
         let start = since
         round.play(on: model, song: song)
         // What's ready for the menu bar stays so until the step is over.

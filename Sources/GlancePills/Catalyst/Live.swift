@@ -15,6 +15,8 @@ import UIKit
     private let view = _UIHostingView(rootView: AnyView(EmptyView())), root = CALayer(), context: NSObject?
     private let say: (_ number: UInt32, _ size: CGSize) -> Void
     private var size = CGSize.zero, scale = 2.0
+    /// When it stops going on.
+    private var rests: Date?
 
     init(_ say: @escaping (UInt32, CGSize) -> Void) {
         self.say = say
@@ -28,7 +30,7 @@ import UIKit
         context?.setValue(root, forKey: "layer")
         Timer.scheduledTimer(withTimeInterval: 1 / Self.rate, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
-            MainActor.assumeIsolated { self.goOn() }
+            MainActor.assumeIsolated { if self.rests.map({ $0 > .now }) != false { self.draw() } }
         }
     }
 
@@ -41,8 +43,12 @@ import UIKit
         if size == .zero { fit(Self.ready(view)) }
     }
 
+    /// Nobody sees it: what's drawn stays, and nothing of it goes on. All of it is there within a few turns.
+    func rest() { rests = .now + 0.3 }
+    func goOn() { rests = nil }
+
     /// Lays it out, and says how large it is.
-    @discardableResult static func ready(_ view: some View) -> CGSize { UIHostingController(rootView: view.fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000)) }
+    private static func ready(_ view: some View) -> CGSize { UIHostingController(rootView: view.fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000)) }
 
     /// Where its buttons are, from its top left corner: whatever there is to press.
     var buttons: [CGRect] { buttons(in: view) }
@@ -62,13 +68,13 @@ import UIKit
         view.frame = CGRect(origin: .zero, size: size)
         root.frame = view.frame
         CATransaction.commit()
-        goOn()
+        draw()
         CATransaction.flush()
         guard let number = context?.value(forKey: "contextId") as? NSNumber else { return }
         say(number.uint32Value, size)
     }
 
-    private func goOn() {
+    private func draw() {
         view._renderForTest(interval: 1 / Self.rate)
         settle(view)
         view.layoutIfNeeded()

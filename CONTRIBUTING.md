@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 26 December 2026`
+`Created: 11 October 2026` | `Last updated: 27 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -123,10 +123,11 @@ name to `SystemBannerUI.tbd` and to `MacBanners.names`, or Glance won't link.
 macOS lets only Apple's own programs have it show a view of theirs in a pill.
 What any other app puts in a Live Activity, macOS keeps as pictures, which can't
 hold Apple's views or move as they do. A menu bar item can hold anything, so the
-tour has one for each pill (`TourItem`). macOS places it, brings it in, says
-when it's pressed and takes it away as it does any other. It also asks for a
-copy of it for the menu bar of each other display. That's private, and without
-it those copies stand still.
+tour has one that shows each pill in its turn (`TourItem`). macOS places it,
+brings it in and takes it away as it does any other. It also asks for a copy of
+it for the menu bar of each other display. That's private, and without it those
+copies stand still. The view in it takes the press itself, before macOS lights
+the item up, as the pill has a light of its own.
 
 ### Why GlancePills runs code from Apple's own apps
 
@@ -151,14 +152,18 @@ translation it isn't allowed. The second one shuts itself off from all three
 before anything else, so no question comes up and it stands still while it
 waits.
 
-Each pill has two helpers running, one for its app and one for the menu bar. The
-app's draws in layers, the menu bar's puts those in the pill and on its card,
+Each pill has a helper for its app, and one for the menu bar runs for them all.
+An app's draws in layers, the menu bar's puts those in the pill and on its card,
 and Glance's menu bar item shows the pill as it runs there. The card is a window
-of the menu bar helper's own. Glance only says where the pill is and what was
-pressed, and sets no size, color or motion. The real menu bar goes on as it is:
-what MenuBarAgent takes it over with is never called. The buttons on a card are
-only seen: there are some of Glance's own over them, as pressing Apple's could
-reach what's really going on, such as your own stopwatch.
+of the menu bar helper's own. As starting one takes half a second, one of each
+waits from the start of the step, drawn and at rest, so a pill comes as soon as
+its symbol is pointed at. Glance only says where the pill is and what was
+pressed, and sets no size, color or motion. All it leaves out is the black
+Music Recognition has behind its card, so the glass shows there as on the
+others. The real menu bar goes on as it is: what MenuBarAgent takes it over with
+is never called. The buttons on a card are only seen: there are some of Glance's
+own over them, as pressing Apple's could reach what's really going on, such as
+your own stopwatch.
 
 If a macOS update changes what the helpers go by, that pill doesn't show, and
 `MacActivitiesTests` names it. `build.sh` builds both programs by itself, for

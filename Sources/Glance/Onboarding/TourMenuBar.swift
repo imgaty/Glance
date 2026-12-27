@@ -25,8 +25,6 @@ final class TourMenuBar {
     /// What plays, as macOS has been told.
     private var told: TourSong?
     private var banner: TourBanner?
-    /// The last ones, while they still go: macOS has one at a time.
-    private var going: [TourBanner] = []
     /// The Mac's icons are known only while they're watched, and a banner hangs from one.
     private var watchesIcons = false {
         didSet { if watchesIcons != oldValue { watchesIcons ? MenuBarItems.shared.watch() : MenuBarItems.shared.unwatch() } }
@@ -45,18 +43,19 @@ final class TourMenuBar {
         guard activity != shown else { return }
         following?.cancel()
         presses?.cancel()
-        takePillAway()
-        if let banner {
-            going.append(banner)
-            banner.leave { [weak self] in self?.going.removeAll { $0 === banner } }
-        }
+        let kind = activity.flatMap(ApplePill.Kind.init), ready = kind.flatMap(pills.ready)
+        // From one pill to the next the item stays where it is.
+        if ready == nil || item == nil { takePillAway() }
+        banner?.leave()
         (banner, shown) = (nil, activity)
         guard let activity else { return }
         watchesIcons = true
         if activity == .announcement {
             tellOfSong()
-        } else if let kind = ApplePill.Kind(activity) {
-            show(kind, since: start)
+        } else if let ready {
+            put(ready, since: start)
+        } else if let kind {
+            wait(for: kind, since: start)
         } else {
             announce(activity)
         }
@@ -68,6 +67,9 @@ final class TourMenuBar {
         watchesIcons = false
         pills.forget()
     }
+
+    /// It was ended on its card, or this macOS has none of its own.
+    var isOver: Bool { shown == nil }
 
     /// It's open, or the pointer is on it, or by it in the menu bar.
     var isHeld: Bool {
@@ -85,26 +87,35 @@ final class TourMenuBar {
             guard !Task.isCancelled, let self else { return }
             guard isThere else {
                 Self.log.error("There's no telling macOS of a song")
-                return takePillAway()
+                return leave()
             }
             MenuBarLiveActivities.shared.tour(true, showing: MenuBarLiveActivities.nowPlayingPill)
         }
     }
 
-    private func show(_ kind: ApplePill.Kind, since start: Date) {
+    private func put(_ pill: ApplePill, since start: Date) {
+        self.pill?.hide()
+        self.pill = pill
+        pill.show(since: start)
+        pill.leaves = { [weak self] in self?.leave() }
+        if let item { item.show(pill) } else { item = TourItem(pill) }
+    }
+
+    /// The step has only just begun.
+    private func wait(for kind: ApplePill.Kind, since start: Date) {
         following = Task { [weak self, pills, song] in
-            let pill = await pills.next(kind, song, since: start)
-            guard !Task.isCancelled, let self else { return pill?.stop() ?? () }
-            self.pill = pill
-            pill?.leaves = { [weak self] in self?.takePillAway() }
-            let isThere = await pill?.isThere() == true
-            guard !Task.isCancelled else { return }
-            guard isThere, let pill else {
-                Self.log.error("This macOS has no \(kind.rawValue, privacy: .public) of its own")
-                return takePillAway()
-            }
-            item = TourItem(pill)
+            let pill = await pills.pill(kind, song), isThere = await pill?.isThere() == true
+            guard !Task.isCancelled, let self else { return }
+            if isThere, let pill { return put(pill, since: start) }
+            Self.log.error("This macOS has no \(kind.rawValue, privacy: .public) of its own")
+            leave()
         }
+    }
+
+    /// It's over by itself, before the next is asked for.
+    private func leave() {
+        shown = nil
+        takePillAway()
     }
 
     private func takePillAway() {
@@ -113,11 +124,9 @@ final class TourMenuBar {
             if MenuBarLiveActivities.tours { MenuBarLiveActivities.shared.tour(true) }
             told.leave(after: .seconds(0.6))
         }
+        pill?.hide()
         item?.remove()
-        pill?.stop(after: .seconds(1))
         (told, item, pill) = (nil, nil, nil)
-        // The pointer may well come back to it.
-        if let song { pills.prepare(song) }
     }
 
     /// In the part of the menu bar that has them.
@@ -141,16 +150,11 @@ final class TourMenuBar {
 
     // MARK: Banners
 
+    /// While the last one may still be going.
     private func announce(_ activity: PreviewActivity) {
-        following = Task { [weak self] in
-            while self?.going.isEmpty == false {
-                try? await Task.sleep(for: .seconds(0.02))
-                guard !Task.isCancelled else { return }
-            }
-            guard !Task.isCancelled, let self, let screen = NSScreen.screens.first else { return }
-            if activity == .level { presses = ActivityTurns.turnUpSound() }
-            banner = TourBanner(activity, on: screen)
-        }
+        guard let screen = NSScreen.screens.first else { return }
+        if activity == .level { presses = ActivityTurns.turnUpSound() }
+        banner = TourBanner(activity, on: screen)
     }
 }
 
@@ -209,14 +213,11 @@ final class TourBanner {
         if window.ignoresMouseEvents == takes { window.ignoresMouseEvents = !takes }
     }
 
-    func leave(gone: @escaping () -> Void = {}) {
+    func leave() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         window.ignoresMouseEvents = true
         // Held until it's gone.
-        go {
-            self.window.orderOut(nil)
-            gone()
-        }
+        go { self.window.orderOut(nil) }
     }
 }

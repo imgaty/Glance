@@ -260,9 +260,14 @@ struct TourLessonsTests {
         }
     }
 
-    @Test("Each Live Activity lights in a color of its own")
+    @Test("Each Live Activity lights in the color it has on the notch, and never in that of one next to it")
     func colors() {
-        let kinds = TourRound.activities
-        #expect(Set(kinds.map { TourActivities.color(of: $0).description }).count == kinds.count)
+        let kinds = TourRound.activities, all = kinds.map { TourActivities.color(of: $0) }, wide = TourActivities.columns
+        #expect(TourActivities.color(of: .recognition) == ShazamLook.blue && TourActivities.color(of: .stopwatch) == TimerLayout.ink)
+        for one in kinds.indices {
+            for next in kinds.indices where next > one && next / wide - one / wide < 2 && abs(next % wide - one % wide) < 2 {
+                #expect(all[one] != all[next], "\(kinds[one]) and \(kinds[next])")
+            }
+        }
     }
 }

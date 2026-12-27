@@ -8,12 +8,12 @@
 import AppKit
 
 /// One of macOS's own pills and the card that opens from it, for the welcome tour's menu bar (see `TourItem`). Apple's own
-/// code for it runs in two helpers (see `GlancePills`): in one what the app draws in both, and in the other all that macOS's
-/// menu bar has round that, and what a click does. Each goes on in layers that are shown elsewhere as they go on, the app's in
-/// the pill and its card, and the pill in Glance's item; the card is a window of the menu bar's code's own. As that's this
-/// Mac's own copy of the code, they look and move as macOS's do after every update of macOS. Glance draws none itself, and
-/// only says where the pill is and what was pressed: one that's ever gone from macOS doesn't show, and `MacActivitiesTests`
-/// names it.
+/// code for it runs in two helpers (see `GlancePills`): in one of its own what the app draws in both, and in one for all of
+/// them what macOS's menu bar has round that, and what a click does. Each goes on in layers that are shown elsewhere as they
+/// go on, the app's in the pill and its card, and the pill in Glance's item; the card is a window of the menu bar's code's own.
+/// As that's this Mac's own copy of the code, they look and move as macOS's do after every update of macOS. Glance draws none
+/// itself, and only says where the pill is and what was pressed: one that's ever gone from macOS doesn't show, and
+/// `MacActivitiesTests` names it.
 @available(macOS 27.3, *)
 @MainActor
 @Observable
@@ -103,19 +103,24 @@ final class ApplePill {
     }
 
     /// Which moment the app's is to show, and what of (see `GlancePills`).
-    private struct Order: Encodable { var title: String, length: Double, start: Double, stopped: Double?, picture: String?, levels: String?, shows: Bool }
+    private struct Order: Encodable {
+        var title: String, length = 300.0, start: Double, stopped: Double?, laps: [Double], isMuted: Bool, isVideo: Bool, picture: String?, levels: String?, shows: Bool
+    }
 
-    /// All that the menu bar's code is to go by (see `MenuBarPill` there).
+    /// All that the menu bar's code is to go by for one of them (see `MenuBarPill` there).
     struct BarOrder: Encodable {
-        struct Button: Encodable { var name: String, place: CGRect }
-        var name = "", layers: [String: Layer] = [:], buttons: [Button] = [], tint: [Double]?
+        var kind: String, name: String, layers: [String: Layer] = [:], tint: [Double]?
         var place: CGRect, copy: CGRect?, isDark: Bool, isMirrored: Bool
-        var click: Click?, isOver = false, isHidden: Bool
+        var click: Click?, isHidden: Bool
 
-        @MainActor init(_ place: Place) {
-            (self.place, copy, isDark, isHidden, isMirrored) = (place.own, place.copy, place.isDark, !place.isSeen, NotchController.readsRightToLeft)
+        @MainActor init(_ kind: Kind, at place: Place) {
+            (self.kind, name, isMirrored) = (kind.rawValue, kind.name, NotchController.readsRightToLeft)
+            (self.place, copy, isDark, isHidden) = (place.own, place.copy, place.isDark, !place.isSeen)
         }
     }
+
+    /// Where what it's of stands: since when it's on or stopped, and what else was pressed on its card.
+    private struct Moment { var start = Date.now, stopped: Date?, laps: [Double] = [], isMuted = false, isVideo = false }
 
     let kind: Kind
     private(set) var pill: Layer?
@@ -124,46 +129,67 @@ final class ApplePill {
     /// Where its card is on the screen, while it's open.
     private(set) var card: CGRect?
     var isOpen: Bool { card != nil }
-    var isOver: Bool { app.isOver }
+    var isOver: Bool { app.isOver || bar.isOver }
     /// What the app draws, by macOS's names for the ends of a pill and its card.
     private var layers: [String: Layer] = [:]
     private var places: [CGRect] = []
     private var tint: [Double]?
-    private var stopped: Date?
-    /// It's to go: the last button on its card was pressed, or Apple's code has quit.
+    private var moment = Moment()
+    /// It's to go: it was ended on its card, or Apple's code has quit.
     @ObservationIgnored var leaves: () -> Void = {}
-    @ObservationIgnored private var start = Date.now
     @ObservationIgnored private var place = Place.coming
-    @ObservationIgnored private var bar: PillsHelper?
-    private let app: PillsHelper, levels: URL?
+    @ObservationIgnored private var isShown = false
+    @ObservationIgnored private var resting: Task<Void, Never>?
+    private let app: PillsHelper, bar: PillsHelper, levels: URL?
 
-    /// Nil if there's no helper for it. `rooms` is how much room the menu bar has for what's drawn in it, as its own code says,
-    /// and `sound` that of the song to be recognized.
-    init?(_ kind: Kind, rooms: String, sound: PicturedSound? = nil, helpers: URL) {
+    /// Drawn, and seen by nobody yet. Nil if there's no helper for it. The menu bar's code runs in `bar`, `rooms` is how much
+    /// room that says there is for what's drawn in it, and `sound` is that of the song to be recognized.
+    init?(_ kind: Kind, in bar: PillsHelper, rooms: String, sound: PicturedSound? = nil, helpers: URL) {
         let folder = PillsHelper.folder()
         guard let app = PillsHelper(kind.rawValue, folder: folder, program: helpers.appending(path: kind.program.lastPathComponent), rooms: rooms) else { return nil }
-        (self.kind, self.app, levels) = (kind, app, kind == .recognition ? folder.appending(path: "levels") : nil)
+        (self.kind, self.app, self.bar, levels) = (kind, app, bar, kind == .recognition ? folder.appending(path: "levels") : nil)
         if let levels {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? Self.levels(of: sound ?? PicturedSound()).write(to: levels)
         }
         app.heard = { [weak self] in self?.hear($0) }
-        app.quit = { [weak self] in self?.quit() }
+        app.quit = { [weak self] in self?.leaves() }
         tell()
     }
 
-    /// From here on it's seen, as far along as if it had begun at `start`, in the menu bar whose code runs in `bar`.
-    func show(since start: Date, in bar: PillsHelper) {
-        (self.start, self.bar) = (start, bar)
-        bar.heard = { [weak self] in self?.hear($0) }
-        bar.quit = { [weak self] in self?.quit() }
-        tell()
-    }
-
-    /// Whether it comes in time. One that was ready takes no more than a moment.
+    /// Whether it comes in time. One that was ready is there already.
     func isThere() async -> Bool {
-        if pill == nil { _ = await bar?.says("pill", within: .seconds(2.5)) }
-        return pill != nil && !isOver && bar?.isOver == false
+        let late = ContinuousClock.now + .seconds(2.5)
+        while pill == nil, !isOver, .now < late, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+        return pill != nil && !isOver
+    }
+
+    /// From here on it's seen, as far along as if it had begun at `start`.
+    func show(since start: Date) {
+        resting?.cancel()
+        let lap = ActivityTurns.stopwatch.lap
+        (isShown, moment) = (true, Moment(start: start, laps: kind == .stopwatch && Date.now.timeIntervalSince(start) > lap ? [lap] : []))
+        tell()
+    }
+
+    /// Nobody is to see it any longer. Its card closes, and once macOS has taken the pill away too, it's as new.
+    func hide() {
+        leaves = {}
+        if isOpen { click(.elsewhere) }
+        resting?.cancel()
+        resting = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            (isShown, moment) = (false, Moment())
+            tell()
+        }
+    }
+
+    /// For good.
+    func stop() {
+        leaves = {}
+        resting?.cancel()
+        app.stop()
     }
 
     /// macOS has it there, and the pointer was pressed on it, or elsewhere while it's open. What comes of that is up to
@@ -173,63 +199,61 @@ final class ApplePill {
         tellBar(click)
     }
 
-    /// For good. Its card closes, and not before `time` is over it's gone: macOS folds it first.
-    func stop(after time: Duration = .zero) {
-        leaves = {}
-        tellBar(isOver: true)
-        Task {
-            try? await Task.sleep(for: time)
-            app.stop()
-            bar?.stop()
-        }
-    }
-
-    /// One can't do without the other.
-    private func quit() {
-        app.stop()
-        bar?.stop()
-        leaves()
-    }
-
     /// Apple's own are only seen: pressed, they could reach what's really going on, such as the user's own stopwatch. These are
-    /// over them, and change only what's made up. The last ends it, and the first of Clock's stops the time or has it go on.
-    /// The others do nothing here.
+    /// over them, and do the same to what's made up. A card with others than it's known to have can only be ended, by its last.
     var buttons: [CardButton] {
-        let places = NotchController.readsRightToLeft ? places.reversed() : places
-        return places.enumerated().compactMap { index, place in
-            if index == places.count - 1 {
-                return CardButton(name: kind == .call ? String(localized: "End") : String(localized: "Stop"), place: place) { [weak self] in self?.leaves() }
-            }
-            guard index == 0, kind == .timer || kind == .stopwatch else { return nil }
-            return CardButton(name: stopped == nil ? String(localized: "Pause") : String(localized: "Resume"), place: place) { [weak self] in self?.pause() }
-        }
+        let places = NotchController.readsRightToLeft ? places.reversed() : places, all = does
+        let named = places.count == all.count ? all : Array(repeating: nil, count: max(places.count - 1, 0)) + all.suffix(1)
+        return zip(places, named).compactMap { place, button in button.map { CardButton(name: $0.name, place: place, press: $0.press) } }
     }
 
-    private func pause() {
-        (start, stopped) = stopped.map { (start + Date.now.timeIntervalSince($0), nil) } ?? (start, .now)
-        tell()
-        tellBar()
+    /// From left to right, and nil for one that does nothing here: the keypad, which a FaceTime call has no use for, and what
+    /// opens a menu of macOS's.
+    private var does: [(name: String, press: () -> Void)?] {
+        func button(_ name: String, _ change: @escaping (inout Moment) -> Void) -> (name: String, press: () -> Void)? {
+            (
+                name,
+                { [weak self] in
+                    guard let self else { return }
+                    change(&moment)
+                    tell()
+                }
+            )
+        }
+        let end = (name: kind == .call ? String(localized: "End") : String(localized: "Stop"), press: { [weak self] in self?.leaves() ?? () })
+        let pause = button(moment.stopped == nil ? String(localized: "Pause") : String(localized: "Resume")) { now in
+            (now.start, now.stopped) = now.stopped.map { (now.start + Date.now.timeIntervalSince($0), nil) } ?? (now.start, .now)
+        }
+        switch kind {
+        case .timer: return [pause, end]
+        case .stopwatch: return [pause, moment.stopped == nil ? button(String(localized: "Lap")) { $0.laps.append(Date.now.timeIntervalSince($0.start)) } : end]
+        case .call:
+            return [
+                button(String(localized: "Video")) { $0.isVideo.toggle() }, button(moment.isMuted ? String(localized: "Unmute") : String(localized: "Mute")) { $0.isMuted.toggle() }, nil, nil,
+                end,
+            ]
+        case .airDrop, .voiceMemo, .screenRecording, .recognition, .shortcut: return [end]
+        }
     }
 
     private func tell() {
         app.tell(
             Order(
-                title: kind.title, length: 300, start: start.timeIntervalSinceReferenceDate, stopped: stopped?.timeIntervalSinceReferenceDate,
-                picture: kind == .airDrop ? ActivityBench.photoFile?.path : nil, levels: levels?.path, shows: bar != nil))
+                title: kind.title, start: moment.start.timeIntervalSinceReferenceDate, stopped: moment.stopped?.timeIntervalSinceReferenceDate, laps: moment.laps,
+                isMuted: moment.isMuted, isVideo: moment.isVideo, picture: kind == .airDrop ? ActivityBench.photoFile?.path : nil, levels: levels?.path, shows: isShown))
     }
 
     /// Not before the app has drawn all of it: its card comes last.
-    private func tellBar(_ click: Click? = nil, isOver: Bool = false) {
+    private func tellBar(_ click: Click? = nil) {
         guard layers["banner"] != nil else { return }
-        var order = BarOrder(place)
-        (order.name, order.layers, order.tint, order.click, order.isOver) = (kind.name, layers, tint, click, isOver)
-        order.buttons = buttons.map { .init(name: $0.name, place: $0.place) }
-        bar?.tell(order)
+        var order = BarOrder(kind, at: place)
+        (order.layers, order.tint, order.click) = (layers, tint, click)
+        bar.tell(order)
     }
 
     /// Of the app's: the number of each layer, how wide and how high it is, where the card's buttons are and what tint its
-    /// glass is to have. Of the menu bar's: the pill's layers the same way, where its card is, and which button was pressed.
-    private func hear(_ line: String) {
+    /// glass is to have. Of the menu bar's: the pill's layers the same way, and where its card is.
+    fileprivate func hear(_ line: String) {
         let words = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false).map(String.init), rest = words.count > 1 ? words[1] : ""
         let numbers = rest.split(separator: " ").compactMap { Double($0) }
         let layer = numbers.count == 3 ? UInt32(exactly: numbers[0]).map { Layer(number: $0, size: CGSize(width: numbers[1], height: numbers[2])) } : nil
@@ -237,14 +261,12 @@ final class ApplePill {
         case "pill": pill = layer ?? pill
         case "copy": copy = layer ?? copy
         case "card": card = numbers.count == 4 ? CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3]) : nil
-        case "press": if let button = Int(rest), buttons.indices.contains(button) { buttons[button].press() }
         case "compactLeading", "compactTrailing", "banner":
             layers[words[0]] = layer
             tellBar()
         case "buttons":
             let all = try? JSONDecoder().decode([[Double]].self, from: Data(rest.utf8))
             places = all?.filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) } ?? []
-            tellBar()
         case "tint":
             tint = numbers.count == 4 ? numbers : nil
             tellBar()
@@ -259,13 +281,13 @@ final class ApplePill {
     }
 }
 
-/// One of each kind, seen by nobody yet, and the menu bar's code for whichever is next: from nothing they take half a second,
-/// and a pointer may be gone by then.
+/// One of each kind, drawn and waiting, and the menu bar's code for all of them: from nothing one takes half a second, and a
+/// pointer may be gone by then.
 @available(macOS 27.3, *)
 @MainActor
 final class ApplePills {
     private let helpers: URL
-    private var waiting: [ApplePill.Kind: ApplePill] = [:]
+    private var all: [ApplePill.Kind: ApplePill] = [:]
     private var bar: PillsHelper?
     /// As the menu bar's code says it, which the apps' are told as they start.
     private var rooms: String?
@@ -273,49 +295,62 @@ final class ApplePills {
 
     init(helpers: URL = PillsHelper.program.deletingLastPathComponent()) { self.helpers = helpers }
 
-    /// Has one wait for each kind that has none, one after another.
+    /// Has one of each kind there is none of, one after another.
     func prepare(_ song: NowPlaying?) {
         preparing?.cancel()
         preparing = Task {
-            for kind in ApplePill.Kind.allCases where waiting[kind] == nil {
-                guard !Task.isCancelled, let rooms = await room() else { return }
+            for kind in ApplePill.Kind.allCases where all[kind]?.isOver != false {
+                _ = await pill(kind, song)
                 try? await Task.sleep(for: .seconds(0.15))
                 guard !Task.isCancelled else { return }
-                waiting[kind] = ApplePill(kind, rooms: rooms, sound: song?.picturedSound, helpers: helpers)
             }
         }
     }
 
-    /// The one that waits, or else a new one, as far along as if it had begun at `start`. Nil if this macOS has none.
-    func next(_ kind: ApplePill.Kind, _ song: NowPlaying?, since start: Date) async -> ApplePill? {
+    /// The one there is, once it can be shown at once.
+    func ready(_ kind: ApplePill.Kind) -> ApplePill? { all[kind].flatMap { $0.pill != nil && !$0.isOver ? $0 : nil } }
+
+    /// The one there is, or else a new one. Nil if this macOS has none.
+    func pill(_ kind: ApplePill.Kind, _ song: NowPlaying?) async -> ApplePill? {
         guard let rooms = await room(), !Task.isCancelled, let bar else { return nil }
-        let ready = waiting.removeValue(forKey: kind)
-        guard let pill = ready?.isOver == false ? ready : ApplePill(kind, rooms: rooms, sound: song?.picturedSound, helpers: helpers) else { return nil }
-        pill.show(since: start, in: bar)
-        self.bar = nextBar()
-        return pill
+        if let pill = all[kind], !pill.isOver { return pill }
+        all[kind] = ApplePill(kind, in: bar, rooms: rooms, sound: song?.picturedSound, helpers: helpers)
+        return all[kind]
     }
 
-    /// None waits any longer.
+    /// None waits any longer. A card that's still open has the time to close.
     func forget() {
         preparing?.cancel()
-        waiting.values.forEach { $0.stop() }
-        bar?.stop()
-        (waiting, bar) = ([:], nil)
+        let pills = Array(all.values), bar = bar
+        (all, self.bar) = ([:], nil)
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            pills.forEach { $0.stop() }
+            bar?.stop()
+        }
     }
 
     /// How much there is for what an app draws, once the menu bar's code runs.
     private func room() async -> String? {
-        if bar?.isOver != false { bar = nextBar() }
+        if bar?.isOver != false { (bar, rooms) = (start(), nil) }
         guard let bar else { return nil }
         if rooms == nil { _ = await bar.says("rooms", within: .seconds(2.5)) }
         return bar.isOver ? nil : rooms
     }
 
-    private func nextBar() -> PillsHelper? {
+    private func start() -> PillsHelper? {
         let bar = PillsHelper("menuBar", folder: PillsHelper.folder(), program: helpers.appending(path: PillsHelper.program.lastPathComponent))
-        bar?.heard = { [weak self] line in if line.hasPrefix("rooms ") { self?.rooms = String(line.dropFirst(6)) } }
-        bar?.tell(ApplePill.BarOrder(.coming))
+        bar?.heard = { [weak self] in self?.hear($0) }
+        bar?.quit = { [weak self] in self?.all.values.forEach { $0.leaves() } }
+        // What it says of the room there is goes for all of them.
+        bar?.tell(ApplePill.BarOrder(.timer, at: .coming))
         return bar
+    }
+
+    /// The room there is, or which of the pills it's about and what it has to say of that.
+    private func hear(_ line: String) {
+        let words = line.split(separator: " ", maxSplits: 1).map(String.init)
+        guard words.count == 2 else { return }
+        if words[0] == "rooms" { rooms = words[1] } else { ApplePill.Kind(rawValue: words[0]).flatMap { all[$0] }?.hear(words[1]) }
     }
 }

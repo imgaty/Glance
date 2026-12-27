@@ -675,20 +675,19 @@ struct TourPlayers: View {
 struct TourActivities: View {
     @ObservedObject var round: TourRound
 
-    private static let columns = 4
+    static let columns = 4
     /// About as large as each of them looks (28 was too large: the user, 2026-12-24).
     private static let side: CGFloat = 20
+    private static let rows = TourRound.activities.count / columns
+    /// All of the room there is for each: where one's ends, the next one's begins (the user, 2026-12-26: "a gapless grid").
+    /// The outer ones go past the picture, whose sides the icons in them are at.
+    private static let cell = CGSize(width: (TourPicture.size.width - side) / CGFloat(columns - 1), height: (TourPicture.size.height - side) / CGFloat(rows - 1))
 
     var body: some View {
-        let kinds = TourRound.activities, rows = kinds.count / Self.columns
         VStack(spacing: 0) {
-            ForEach(0..<rows, id: \.self) { row in
-                if row > 0 { Spacer(minLength: 0) }
+            ForEach(0..<Self.rows, id: \.self) { row in
                 HStack(spacing: 0) {
-                    ForEach(0..<Self.columns, id: \.self) { column in
-                        if column > 0 { Spacer(minLength: 0) }
-                        kind(kinds[row * Self.columns + column])
-                    }
+                    ForEach(0..<Self.columns, id: \.self) { column in kind(TourRound.activities[row * Self.columns + column]) }
                 }
             }
         }
@@ -697,12 +696,12 @@ struct TourActivities: View {
 
     private func kind(_ activity: PreviewActivity) -> some View {
         let isLit = round.shown == activity, look = Self.look(of: activity)
-        return icon(activity, tint: isLit ? Self.color(of: activity) : TourPicture.gray)
-            .animation(.easeInOut(duration: 0.25), value: isLit)
+        return icon(activity, tint: isLit ? Self.color(of: activity, inMenuBar: round.inMenuBar) : TourPicture.gray)
+            // Under the pointer it's there at once.
+            .animation(round.pointed == nil ? .easeInOut(duration: 0.25) : nil, value: isLit)
             .fixedSize()
-            .frame(width: Self.side, height: Self.side)
-            // No gap between one and the next.
-            .contentShape(Rectangle().inset(by: -12))
+            .frame(width: Self.cell.width, height: Self.cell.height)
+            .contentShape(Rectangle())
             .onHover { round.point(at: activity, $0) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(look.name)
@@ -717,22 +716,20 @@ struct TourActivities: View {
         }
     }
 
-    /// The notch's own color for each where it has one, and no two alike.
-    static func color(of activity: PreviewActivity) -> Color {
+    /// The very one it has on the notch, or in the menu bar where that's another (the user, 2026-12-26: some didn't "really
+    /// match that live activity's vibe"). The order they're in keeps any two of one color apart.
+    static func color(of activity: PreviewActivity, inMenuBar: Bool = false) -> Color {
         switch activity {
-        case .call: .green
-        case .timer: .orange
-        case .device: .white
-        case .airDrop: .blue
-        case .charging: .mint
-        case .focus: .indigo
-        case .level: .cyan
-        case .screenRecording: .red
-        // The recording's, on a Mac that shows one in place of its battery.
-        case .voiceMemo: TourRound.activities.contains(.screenRecording) ? .mint : .red
-        case .stopwatch: .yellow
-        case .recognition: .teal
-        case .shortcut: .purple
+        case .call: CallLook.green
+        case .timer, .stopwatch: TimerLayout.ink
+        case .device, .level: .white
+        case .airDrop: AirDropLayout.tint
+        case .charging: BatteryColor.green
+        case .focus: FocusChange.color(for: look(of: .focus).symbol)
+        case .screenRecording: RecordingLook.screenRed
+        case .voiceMemo: RecordingLook.memoRed
+        case .recognition: ShazamLook.blue
+        case .shortcut: inMenuBar ? ShortcutPalette.cyan : ShortcutLook.newShortcut.tint ?? ShortcutPalette.cyan
         default: .pink
         }
     }

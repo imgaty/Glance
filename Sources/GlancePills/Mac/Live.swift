@@ -11,7 +11,7 @@ import SwiftUI
 /// A view that goes on in this program, in a window nobody sees, for another to show as it is: it only needs the number of
 /// the layer the window is drawn in.
 @MainActor final class Live {
-    private let host = NSHostingView(rootView: AnyView(EmptyView())), window: NSPanel
+    private let host = Host(rootView: AnyView(EmptyView())), window: NSPanel
     private let say: (_ number: UInt32, _ size: CGSize) -> Void
     private var size = CGSize.zero
 
@@ -25,18 +25,32 @@ import SwiftUI
         host.sizingOptions = []
         window.contentView?.addSubview(host)
         host.wantsLayer = true
-        window.orderFrontRegardless()
+        goOn()
     }
 
     /// In place of what it shows, which goes on as far as it's the same.
     func show(_ view: some View, scale: CGFloat = 2) {
         let view = view.fixedSize().environment(\.colorScheme, .dark).environment(\.displayScale, scale)
+        goOn()
         host.rootView = AnyView(view.onGeometryChange(for: CGSize.self, of: \.size) { [weak self] in self?.fit($0) })
         if size == .zero { fit(Self.ready(view)) }
     }
 
+    /// Nobody sees it: what's drawn stays, and nothing of it goes on.
+    func rest() {
+        window.displayIfNeeded()
+        CATransaction.flush()
+        host.isResting = true
+        window.orderOut(nil)
+    }
+
+    func goOn() {
+        host.isResting = false
+        window.orderFrontRegardless()
+    }
+
     /// Lays it out, and says how large it is.
-    @discardableResult static func ready(_ view: some View) -> CGSize { NSHostingController(rootView: view.fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000)) }
+    private static func ready(_ view: some View) -> CGSize { NSHostingController(rootView: view.fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000)) }
 
     /// Where its buttons are, from its top left corner: SwiftUI has a view of its own over each, for the keyboard.
     var buttons: [CGRect] { host.subviews.filter { "\(type(of: $0))" == "KeyViewProxy" }.map(\.frame) }
@@ -54,4 +68,10 @@ import SwiftUI
     }
 
     deinit { MainActor.assumeIsolated { window.orderOut(nil) } }
+
+    /// SwiftUI draws whenever it's laid out, and moves on by that even where there's no window to be seen.
+    private final class Host: NSHostingView<AnyView> {
+        var isResting = false { didSet { if !isResting { needsLayout = true } } }
+        override func layout() { if !isResting { super.layout() } }
+    }
 }

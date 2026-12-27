@@ -39,21 +39,26 @@ import WidgetKit
 
 @MainActor private final class TimerPill: Pill {
     private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
-    private let types: [String: Any.Type], about: [String: Any.Type], id = UUID()
+    private let types: [String: Any.Type], about: [String: Any.Type]
 
     init() throws { (types, about) = try Pills.clock() }
 
     func take(_ order: Order) throws {
         let model = try types.find("TimerModel"), all = try types.find("TimerObservableModel"), isRunning = order.stopped == nil
-        let left = max(order.length - order.gone, 0), due = Date.now.addingTimeInterval(left), own = try object(named: "MTMutableTimer")
+        let id = UUID(), left = max(order.length - order.gone, 0), due = Date.now.addingTimeInterval(left)
+        // Two is stopped, three running. Stopped, Clock goes by how much its own says is left.
+        let state = isRunning ? 3 : 2
+        guard let blank = (NSClassFromString("MTMutableTimer") as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject,
+            blank.responds(to: #selector(OwnTimer.made(in:left:)))
+        else { throw Missing(name: "MTMutableTimer") }
+        let own = unsafeBitCast(blank, to: OwnTimer.self).made(in: state, left: left)
         own.setValue(id, forKey: "timerID")
         // What Clock calls one that nobody has named.
         let name = own.value(forKey: "displayTitle") as? String ?? ""
         let timer = try object(
             model,
             [
-                // Two is stopped, three running.
-                "_timerState": number(field("_timerState", of: model).type, isRunning ? 3 : 2), "_duration": order.length, "_label": Optional(name) as Any,
+                "_timerState": number(field("_timerState", of: model).type, state), "_duration": order.length, "_label": Optional(name) as Any,
                 "_fireDate": Optional(due) as Any, "mtTimer": own,
             ])
         let timers = try list([timer], as: field("_timers", of: all).type)
@@ -69,6 +74,11 @@ import WidgetKit
     }
 }
 
+/// One of Clock's own timers.
+@objc private protocol OwnTimer {
+    @objc(initWithState:duration:) func made(in state: Int, left: Double) -> NSObject
+}
+
 /// Clock's own watch tells it the time as it goes by. Here this does.
 @MainActor private final class StopwatchPill: Pill {
     private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
@@ -80,10 +90,12 @@ import WidgetKit
         Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
     }
 
-    /// Everything on it that goes by. Not the first of its fields, which holds who follows them all.
+    /// Everything on it that goes by, all of it and since the last lap. Not the first of its fields, which holds who follows
+    /// them all.
     private var time: [String: Any] {
-        let words = Duration.seconds(order.gone.rounded(.down)).formatted(.time(pattern: .minuteSecond))
-        return ["_totalTimeWithoutMs": words, "_currentTime": words, "_currentTimeWithoutMs": words, "_totalTimeInterval": order.gone, "_currentTimeInterval": order.gone]
+        func words(_ time: Double) -> String { Duration.seconds(time.rounded(.down)).formatted(.time(pattern: .minuteSecond)) }
+        let all = order.gone, lap = all - (order.laps?.last ?? 0)
+        return ["_totalTimeWithoutMs": words(all), "_currentTime": words(lap), "_currentTimeWithoutMs": words(lap), "_totalTimeInterval": all, "_currentTimeInterval": lap]
     }
 
     func take(_ order: Order) throws {
@@ -93,7 +105,8 @@ import WidgetKit
             model,
             [
                 // One is stopped, two running.
-                "_state": number(state?.value ?? Int.self, order.stopped == nil ? 2 : 1), "_startingDate": Date.now.addingTimeInterval(-order.gone), "_lap": 1,
+                "_state": number(state?.value ?? Int.self, order.stopped == nil ? 2 : 1), "_startingDate": Date.now.addingTimeInterval(-order.gone),
+                "_lap": (order.laps?.count ?? 0) + 1,
                 "autoFormatter": StopwatchAutoFormatter(), "msThreshold": 3600.0,
             ].merging(time) { $1 })
         self.watch = watch
@@ -106,7 +119,7 @@ import WidgetKit
     }
 
     private func tell() {
-        guard let watch, order.stopped == nil else { return }
+        guard let watch, order.shows == true, order.stopped == nil else { return }
         let place = Unmanaged.passUnretained(watch).toOpaque(), time = time
         for field in fields(type(of: watch)) {
             if let value = time[field.name], let publishes = field.type as? any Publishes.Type { put(published(value, as: publishes.value), at: place + field.at) }
@@ -221,9 +234,12 @@ private func published(_ name: String, of kind: Any.Type) throws -> Any.Type {
         let shortcut = try filled(types.find("ShortcutLiveActivityAttributes"), ["title": order.title, "iconDataPaths": icons, "iconBackgroundColor": optional(blue)])
         let run = try filled(types.find("ShortcutLiveActivityState"), ["progressValue": Float(0.4)])
         guard let shown = try shown(by: types.find("ShortcutLiveActivityWidget"), shortcut, run) else { throw Missing(name: "ShortcutLiveActivityWidget") }
-        // The 3 points the menu bar leaves outside a widget's.
-        (start, end) = (AnyView(shown.start.widgetIdiom().padding(.leading, 3)), AnyView(shown.end.widgetIdiom().padding(.trailing, 3)))
-        card = AnyView(shown.card.widgetIdiom())
+        // The room's margins, and as wide as it would be within what there is: WidgetKit does both for a widget's, where an
+        // app sees to it for its own.
+        start = try AnyView(shown.start.widgetIdiom().padding(Pills.room("compactLeading").margins.insets))
+        end = try AnyView(shown.end.widgetIdiom().padding(Pills.room("compactTrailing").margins.insets))
+        let room = try Pills.room("banner")
+        card = AnyView(shown.card.widgetIdiom().frame(minWidth: room.least.width, maxWidth: room.most.width).fixedSize(horizontal: true, vertical: false))
     }
 
     /// What Shortcuts has its widget show for a new shortcut: the symbol alone, in the view it draws icons with.
@@ -284,7 +300,7 @@ private struct LaysCard<A: ActivityAttributes> { let out: (ActivityViewContext<A
     init(_ hear: @escaping ((CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)) -> Void) {
         Timer.scheduledTimer(withTimeInterval: Self.every, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let bars = self?.bars() else { return }
+                guard self?.order.shows == true, let bars = self?.bars() else { return }
                 hear((bars[0], bars[1], bars[2], bars[3], bars[4], bars[5]))
             }
         }
@@ -323,7 +339,8 @@ private struct LaysCard<A: ActivityAttributes> { let out: (ActivityViewContext<A
         let ends = ["ListeningAccessoryView", "WaveformAccessoryView"]
         let hears = try Dictionary(uniqueKeysWithValues: ends.map { ($0, ["state": try pick(field("state", of: types.find($0)).type, "matching")]) })
         (start, end) = try provider.pill(activity, told: hears)
-        card = try provider.card(activity)
+        // The only app with a color of its own behind its card, solid black, which stood out from the others (the user, 2026-12-26).
+        card = try provider.card(activity, only: "MatchingView", isClear: true)
     }
 
     func take(_ order: Order) { sound.take(order) }

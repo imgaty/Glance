@@ -57,8 +57,9 @@ enum ShortcutPalette {
         let darkBase: NSColor
     }
 
-    /// A new shortcut's color, Cyan, with Shortcuts' layers.
+    /// A new shortcut's color, Cyan, with Shortcuts' layers. macOS's own Live Activity has it as it is.
     static let newShortcut: UInt32 = 0x55DA_E1FF
+    static let cyan = Color(.sRGB, red: 0x55 / 255, green: 0xDA / 255, blue: 0xE1 / 255)
 
     private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: 1) }
 

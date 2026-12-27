@@ -47,17 +47,23 @@ import SwiftUI
         return round(group.surrounding(AnyView(view)))
     }
 
-    /// The card, or what's in it by that name, for one whose app would show what's really going on.
-    func card(_ activity: AnyObject?, only name: String? = nil, round: @escaping (AnyView) -> AnyView = { $0 }) throws -> AnyView {
-        AnyView(try Answer { try whole(activity, name, round) })
+    /// The card, or what's in it by that name, for one whose app would show what's really going on. `isClear` leaves out a
+    /// color its app has behind it all, so the menu bar's glass is seen there as behind the others.
+    func card(_ activity: AnyObject?, only name: String? = nil, isClear: Bool = false, round: @escaping (AnyView) -> AnyView = { $0 }) throws -> AnyView {
+        AnyView(try Answer { try whole(activity, name, isClear, round) })
     }
 
-    private func whole(_ activity: AnyObject?, _ name: String?, _ round: (AnyView) -> AnyView) throws -> AnyView {
+    private func whole(_ activity: AnyObject?, _ name: String?, _ isClear: Bool, _ round: (AnyView) -> AnyView) throws -> AnyView {
         let sizes = try filled(Self.registry.find("BannerMetrics_V1"), Pills.room("banner").metrics)
         let card = try ask("bannerView", with: "ElementRegistryBannerContext_V1", activity, ["_bannerMetrics": sizes])
         guard let name else { return round(card) }
-        guard let inside = Found(name, in: card), let view = inside.view as? any View else { throw Missing(name: "\(type).\(name)") }
-        return inside.modifiers.reduce(round(AnyView(view)), wrapped)
+        guard let inside = Found(name, in: card), let view = inside.view as? any View else {
+            // By another name, it comes with its color.
+            if isClear { return round(card) }
+            throw Missing(name: "\(type).\(name)")
+        }
+        let modifiers = inside.modifiers.filter { !isClear || !"\(Swift.type(of: $0))".hasPrefix("_BackgroundStyleModifier<Color>") }
+        return modifiers.reduce(round(AnyView(view)), wrapped)
     }
 
     private func ask(_ function: String, with context: String, _ activity: AnyObject?, _ more: [String: Any] = [:]) throws -> AnyView {

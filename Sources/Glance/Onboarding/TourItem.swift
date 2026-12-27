@@ -7,21 +7,23 @@
 
 import AppKit
 
-/// A menu bar item of Glance's that shows one of macOS's own pills (see `ApplePill`). macOS places it, brings it in and takes
-/// it away as any other, asks for a copy of it for every menu bar there is, and says when it's pressed. All that's seen of it,
-/// and what a press does, is the pill's own code's. A pill itself macOS lets only Apple's programs have there, and what's in any
-/// other app's Live Activity it keeps as a picture (the user, 2026-12-25: "call what apple does").
+/// A menu bar item of Glance's that shows one of macOS's own pills (see `ApplePill`), or another in its place. macOS places
+/// it, brings it in and takes it away as any other, and asks for a copy of it for every menu bar there is. All that's seen of
+/// it, and what a press does, is the pill's own code's. A pill itself macOS lets only Apple's programs have there, and what's
+/// in any other app's Live Activity it keeps as a picture (the user, 2026-12-25: "call what apple does").
 @available(macOS 27.3, *)
 @MainActor
-final class TourItem: NSObject, @MainActor NSStatusItemExpandedInterfaceDelegate {
-    private let item: NSStatusItem, pill: ApplePill
+final class TourItem: NSObject {
+    private let item: NSStatusItem, card = PillCard()
+    private var pill: ApplePill
     private let own = LiveView(), copies = NSHashTable<LiveView>.weakObjects()
     /// The one that's pressed: only that menu bar's opens.
     private var pressed: LiveView
     private var clicks: [Any] = []
-    private var wasOpen = false
-    /// When its card last closed.
+    /// When a press elsewhere last closed its card.
     private var closed: ContinuousClock.Instant?
+    /// How many it has shown, as it follows only the last.
+    private var count = 0
 
     init(_ pill: ApplePill) {
         self.pill = pill
@@ -32,33 +34,46 @@ final class TourItem: NSObject, @MainActor NSStatusItemExpandedInterfaceDelegate
         item.autosaveName = "Tour"
         // Private: who's asked for each menu bar's copy, which would else be a picture that stands still.
         if item.responds(to: NSSelectorFromString("setDelegate:")) { item.setValue(self, forKey: "delegate") }
-        item.expandedInterfaceDelegate = self
-        guard let button = item.button else { return }
-        button.setAccessibilityLabel(pill.kind.name)
-        own.frame = button.bounds
-        own.autoresizingMask = [.width, .height]
-        button.addSubview(own)
-        follow()
+        if let button = item.button {
+            // From the keyboard and by VoiceOver. The pointer's presses the view takes, before macOS lights the item up: the pill
+            // has a light of its own.
+            (button.target, button.action) = (self, #selector(press))
+            own.frame = button.bounds
+            own.autoresizingMask = [.width, .height]
+            button.addSubview(own)
+        }
+        own.pressed = { [weak self] in self?.press() }
+        show(pill)
     }
 
-    /// As wide as the pill, which changes with what's in it, and open for as long as it says.
-    private func follow() {
+    /// This one from here on, in the same place.
+    func show(_ pill: ApplePill) {
+        (self.pill, pressed, count) = (pill, own, count + 1)
+        item.button?.setAccessibilityLabel(pill.kind.name)
+        follow(count)
+    }
+
+    /// As wide as the pill, which changes with what's in it, and with buttons on its card for as long as that's open.
+    private func follow(_ count: Int) {
+        guard count == self.count else { return }
         withObservationTracking {
             if let width = pill.pill?.size.width, width != item.length { item.length = width }
-            show()
-            if wasOpen, !pill.isOpen { close() }
-            wasOpen = pill.isOpen
+            draw()
+            card.show(pill.buttons, on: pill.card)
+            pill.isOpen ? watchClicks() : ignoreClicks()
         } onChange: { [weak self] in
-            Task { @MainActor in self?.follow() }
+            Task { @MainActor in self?.follow(count) }
         }
     }
 
     private var views: [LiveView] { [own] + copies.allObjects }
 
-    private func show() { for view in views { view.show(view === pressed ? pill.pill : pill.copy ?? pill.pill) } }
+    private func draw() { for view in views { view.show(view === pressed ? pill.pill : pill.copy ?? pill.pill) } }
 
     func remove() {
-        close()
+        count += 1
+        ignoreClicks()
+        card.show([], on: nil)
         NSStatusBar.system.removeStatusItem(item)
     }
 
@@ -72,20 +87,21 @@ final class TourItem: NSObject, @MainActor NSStatusItemExpandedInterfaceDelegate
 
     // MARK: Pressed
 
-    func statusItem(_ item: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
-        // The press that closes it is never one that opens it again.
-        if let closed, .now - closed < .seconds(0.3) { return session.cancel() }
-        let pointer = NSEvent.mouseLocation, views = views
-        // From the keyboard, or by VoiceOver, it's the item itself.
-        pressed = views.first { $0.place?.contains(pointer) == true } ?? own
-        guard let place = pressed.place else { return session.cancel() }
-        show()
-        let other = views.first { $0 !== pressed }?.place
-        pill.click(.pill, at: .init(own: ApplePill.Place.fromTop(place), copy: other.map(ApplePill.Place.fromTop), isDark: pressed.isDark))
-        watchClicks()
+    /// macOS has every press come to the item itself, wherever the copy is that it was on.
+    @objc private func press() {
+        // The one that closes it is never one that opens it again.
+        if let closed, .now - closed < .seconds(0.3) { return }
+        let pointer = NSEvent.mouseLocation, there = views.first { $0.place?.contains(pointer) == true } ?? own
+        // On another display than the one it's open on, it only closes.
+        guard !pill.isOpen || there === pressed else { return pill.click(.elsewhere) }
+        pressed = there
+        draw()
+        guard let place = there.place else { return }
+        let other = views.first { $0 !== there }?.place
+        pill.click(.pill, at: .init(own: ApplePill.Place.fromTop(place), copy: other.map(ApplePill.Place.fromTop), isDark: there.isDark))
     }
 
-    /// macOS tells of no click once it's open, not even on the pill, and leaves closing it to who opened it.
+    /// macOS tells of none that isn't on the pill.
     private func watchClicks() {
         guard clicks.isEmpty else { return }
         let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -98,33 +114,79 @@ final class TourItem: NSObject, @MainActor NSStatusItemExpandedInterfaceDelegate
         ].compactMap { $0 }
     }
 
-    private func click() {
-        let pointer = NSEvent.mouseLocation
-        // One on the card is the card's.
-        guard let card = pill.card, !card.contains(pointer) else { return }
-        pill.click(pressed.place?.contains(pointer) == true ? .pill : .elsewhere)
-    }
-
-    func statusItemDidEndExpandedInterfaceSession(_ item: NSStatusItem, animated: Bool) {
-        if pill.isOpen { pill.click(.elsewhere) }
-    }
-
-    /// Its card is closed, so macOS's part in it is over too.
-    private func close() {
-        guard !clicks.isEmpty else { return }
+    private func ignoreClicks() {
         clicks.forEach(NSEvent.removeMonitor)
         clicks = []
+    }
+
+    private func click() {
+        let pointer = NSEvent.mouseLocation
+        // One on the card is the card's, and one on the pill the pill's own.
+        guard pill.card?.contains(pointer) == false, !views.contains(where: { $0.place?.contains(pointer) == true }) else { return }
         closed = .now
-        item.expandedInterfaceSession?.cancel()
+        pill.click(.elsewhere)
     }
 }
 
-/// What's in a helper's layer, here as it goes on there, in the middle. The pointer goes through it.
+/// Glance's own buttons over those Apple draws on an open card, clear, in a window right over the card's: none of what's
+/// pressed there reaches Apple's.
+@available(macOS 27.3, *)
+@MainActor
+final class PillCard {
+    private(set) var panel: TourPanel?
+
+    /// Nothing, once it's closed.
+    func show(_ buttons: [ApplePill.CardButton], on card: CGRect?) {
+        guard let card else {
+            panel?.orderOut(nil)
+            panel = nil
+            return
+        }
+        let panel = panel ?? TourPanel(frame: card, content: Card())
+        // The same ones as long as there are as many: one may just be pressed.
+        while let last = panel.contentView?.subviews.last, let count = panel.contentView?.subviews.count, count > buttons.count { last.removeFromSuperview() }
+        while let view = panel.contentView, view.subviews.count < buttons.count { view.addSubview(Press()) }
+        for (view, button) in zip(panel.contentView?.subviews ?? [], buttons) { (view as? Press)?.show(button) }
+        if panel.frame != card { panel.setFrame(card, display: false) }
+        guard self.panel == nil else { return }
+        self.panel = panel
+        panel.becomesKeyOnlyIfNeeded = true
+        // Said outright, or a click on what's clear goes on to what's under it.
+        panel.ignoresMouseEvents = false
+        panel.orderFrontRegardless()
+    }
+
+    private final class Card: NSView { override var isFlipped: Bool { true } }
+
+    private final class Press: NSButton {
+        private var does: () -> Void = {}
+
+        init() {
+            super.init(frame: .zero)
+            (title, isBordered, isTransparent, target, action) = ("", false, true, self, #selector(press))
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        func show(_ button: ApplePill.CardButton) {
+            (frame, does) = (button.place, button.press)
+            setAccessibilityLabel(button.name)
+        }
+
+        @objc private func press() { does() }
+
+        /// The first click counts, as Glance is hardly ever the app in front.
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+}
+
+/// What's in a helper's layer, here as it goes on there, in the middle.
 @available(macOS 27.3, *)
 final class LiveView: NSView {
     /// Private: a layer that shows another program's.
     private let host = (NSClassFromString("CALayerHost") as? CALayer.Type)?.init()
     private var size = CGSize.zero
+    var pressed: () -> Void = {}
 
     init() {
         super.init(frame: .zero)
@@ -153,7 +215,8 @@ final class LiveView: NSView {
         CATransaction.commit()
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { pressed() }
 
     /// Where it is on the screen: as wide as what's in it, and as high as the menu bar.
     var place: CGRect? {

@@ -62,7 +62,7 @@ import os
         (caller.givenName, caller.familyName) = (name?.givenName ?? order.title, name?.familyName ?? "")
         let center = try made("FTNMockCallCenter", in: core, "$s24FaceTimeNotificationCore17FTNMockCallCenterCACycfC")
         let presenter = try made("PreviewCallConfirmationPresenter", in: notice, "$s22FaceTimeNotificationUI32PreviewCallConfirmationPresenterCACycfC")
-        let model = try model(of: call(from: caller, named: order.title, since: Date.now.addingTimeInterval(-order.gone)), center, presenter)
+        let model = try model(of: call(from: caller, order), center, presenter)
         let kind = try mac.find("ActivityManager"), models = try field("_viewModels", of: kind).type
         let manager = try object(
             kind,
@@ -82,7 +82,7 @@ import os
                 .transformEnvironment(\.self) { around in withUnsafeMutablePointer(to: &around) { swift_set(set, there, $0) } })
     }
 
-    private func call(from caller: CNContact, named name: String, since start: Date) throws -> AnyObject {
+    private func call(from caller: CNContact, _ order: Order) throws -> AnyObject {
         let kind = try core.find("FTNMockCall")
         // Apple's own word on what a FaceTime call can do, which its card has the buttons for.
         let providers = (NSClassFromString("TUCallProviderManager") as? NSObject.Type)?.perform(NSSelectorFromString("defaultProviders"))?.takeUnretainedValue() as? [NSObject]
@@ -98,9 +98,9 @@ import os
         return try object(
             kind,
             [
-                "_uniqueProxyIdentifier": "tour", "_status": number(status, 1), "_contacts": [caller], "_suggestedDisplayName": Optional(name) as Any, "_provider": provider,
-                "_handle": Optional(address) as Any,
-                "_dateConnected": Optional(start) as Any, "isHostedOnCurrentDevice": true, "avMode": voices,
+                "_uniqueProxyIdentifier": "tour", "_status": number(status, 1), "_contacts": [caller], "_suggestedDisplayName": Optional(order.title) as Any,
+                "_provider": provider, "_handle": Optional(address) as Any, "_dateConnected": Optional(Date.now.addingTimeInterval(-order.gone)) as Any,
+                "isHostedOnCurrentDevice": true, "avMode": voices, "_isUplinkMuted": order.isMuted == true, "_isVideo": order.isVideo == true,
             ])
     }
 
@@ -222,7 +222,9 @@ private func one(_ type: Any.Type, _ key: Any, _ value: Any) throws -> Any {
                 of: filled(types.find("RecordingActivityAttributes"), [:]), filled(types.find("RecordingActivityAttributes.ContentState"), ["isRecording": true])), all = try Provider(of: scene)
         (start, end) = try all.pill(activity)
         card = try all.card(activity)
-        Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
+        Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.recorder.order.shows == true { self?.tell() } }
+        }
     }
 
     func take(_ order: Order) {

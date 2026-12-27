@@ -29,9 +29,8 @@ struct MacActivitiesTests {
         guard #available(macOS 27.3, *) else { return }
         let all = ApplePills(helpers: Self.helpers)
         var pills: [ApplePill] = []
-        defer { pills.forEach { $0.stop() } }
-        for kind in ApplePill.Kind.allCases { if let pill = await all.next(kind, nil, since: .now) { pills.append(pill) } }
-        all.forget()
+        defer { all.forget() }
+        for kind in ApplePill.Kind.allCases { if let pill = await all.pill(kind, nil) { pills.append(pill) } }
         // Side by side, on a Mac that may be busy with the other tests. A pill with nothing in it doesn't come, and every card has
         // something to press.
         _ = await eventually(timeout: .seconds(20)) { pills.allSatisfy { $0.pill != nil && !$0.buttons.isEmpty } }

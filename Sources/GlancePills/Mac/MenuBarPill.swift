@@ -7,24 +7,21 @@
 
 import AppKit
 
-/// macOS's own pill round what an app draws in it, and the card it opens to, as the menu bar's own code has them (see
-/// `MenuBarAgent`): how black it is, its arrow and its light, the card's window, glass, size and place, what a click does, and
-/// how all of it moves. What the app draws is in the layers of another helper. Glance has a menu bar item show the pill, says
-/// where macOS has put it, and passes on the clicks; the card is a window of this program's. Nothing of how it looks is known
+/// macOS's own pills round what the apps draw in them, and the cards they open to, as the menu bar's own code has them (see
+/// `MenuBarAgent`): how black they are, their arrow and their light, a card's window, glass, size and place, what a click does,
+/// and how all of it moves. What an app draws is in the layers of another helper. Glance has a menu bar item show a pill, says
+/// where macOS has put it, and passes on the clicks; a card is a window of this program's. Nothing of how they look is known
 /// here.
 @MainActor final class MenuBarPill: Show {
-    /// All there is, whenever any of it changes (`ApplePill`).
+    /// All there is of one of them, whenever any of it changes (`ApplePill`).
     fileprivate struct Order: Decodable {
         struct Layer: Decodable, Equatable { var number: UInt32, size: CGSize }
-        struct Button: Decodable, Equatable { var name: String, place: CGRect }
         enum Click: String, Decodable { case pill, elsewhere }
 
-        /// What it's called, for VoiceOver.
-        var name: String
+        /// Which it is, and what it's called, for VoiceOver.
+        var kind: String, name: String
         /// By macOS's names for what's drawn in them (see `Pills`): none before all of them are there.
         var layers: [String: Layer]
-        /// Those that can be pressed on the card, from its top left corner.
-        var buttons: [Button]
         /// What the app has the card's glass tinted with: red, green, blue and how much.
         var tint: [Double]?
         /// Where the pill is, from the top left corner of the first display, and as high as the menu bar. Until it's in one,
@@ -35,14 +32,12 @@ import AppKit
         var isDark: Bool, isMirrored: Bool
         /// What the pointer has just been pressed on: the pill, or anything but it and its card.
         var click: Click?
-        /// What it's of has ended, and its card goes, if there's one.
-        var isOver: Bool?
         /// Its card is only to be tried, and not to be seen.
         var isHidden: Bool?
     }
 
     private let agent: MenuBarAgent
-    /// As macOS has one for each display. The copy stays closed.
+    /// One for each of them, and as macOS has one for each display, another for its copy there, which stays closed.
     private var bars: [String: MenuBar] = [:]
 
     init() throws { agent = try MenuBarAgent() }
@@ -56,8 +51,8 @@ import AppKit
     }
 
     private func tell(_ word: String, _ order: Order) throws {
-        let bar = try bars[word] ?? MenuBar(agent, says: word, order)
-        bars[word] = bar
+        let name = "\(word).\(order.kind)", bar = try bars[name] ?? MenuBar(agent, says: word, order)
+        bars[name] = bar
         try bar.take(order)
     }
 
@@ -77,7 +72,6 @@ import AppKit
     private var sized: Any = (), shown: Any = ()
     /// The scenes it's made of, by what each is for, and the group they're in: the app's own, until macOS has asked for its.
     private var scenes: [(role: String, id: Any)], group: Any
-    private var pillSize = CGSize.zero, lastItem: Any?
     private var pill: MenuBarWindow?, cards: [UUID: MenuBarWindow] = [:]
     /// What the app draws in each.
     private var contents: [String: Contents] = [:]
@@ -140,8 +134,8 @@ import AppKit
     /// Has each part take what there is now, one after another, as each goes by what the last gives.
     private func tell() throws -> [MenuBarPart.Change] {
         let model = try agent.type("MenuBarLiveActivityModel"), display = try Screens.display(screen, agent), settings = windows.settings
-        let height = Double(order.place.height), all = try order.isOver == true ? [] : [(ids.activity, activity())]
-        let live = try made(model, ["elements": dictionary(kind("elements", of: model), all), "hidden": agent.new("HiddenLiveActivityStack")])
+        let height = Double(order.place.height)
+        let live = try made(model, ["elements": dictionary(kind("elements", of: model), [(ids.activity, activity())]), "hidden": agent.new("HiddenLiveActivityStack")])
         var changes = [try places.take(["liveActivities": live])]
         let assigned = try get(places.given(), "slotAssignment")
         changes.append(
@@ -224,7 +218,6 @@ import AppKit
     func take(_ new: Order) throws {
         let old = order
         order = new
-        if order.isOver == true { return try pill == nil ? () : change(tell) }
         if order.place != old.place {
             let changes = try tell()
             try ask()
@@ -235,7 +228,7 @@ import AppKit
         switch order.click {
         case .pill: try press()
         case .elsewhere: try pressElsewhere()
-        case nil: fill()
+        case nil: break
         }
     }
 
@@ -256,10 +249,8 @@ import AppKit
 
     private func draw(_ changes: [MenuBarPart.Change]) throws {
         // Where the menu bar has it, as its card goes by that, but behind the wallpaper: it's seen in Glance's item.
-        let size = order.isOver == true ? pillSize : CGSize(width: try width(), height: order.place.height)
-        pillSize = size
-        guard var item = try order.isOver == true ? lastItem : item() else { return }
-        lastItem = item
+        let size = CGSize(width: try width(), height: order.place.height)
+        var item = try item()
         for (part, value) in [
             ("size.width", size.width), ("size.height", size.height), ("position.x", size.width / 2), ("position.y", size.height / 2), ("anchorPoint.x", 0.5), ("anchorPoint.y", 0.5),
         ] {
@@ -368,7 +359,6 @@ import AppKit
         }
         fill(pill?.window, ["compactLeading", "compactTrailing"])
         cards.values.forEach { fill($0.window, ["banner"]) }
-        contents["banner"]?.show(order.buttons.map { ($0.name, $0.place) })
     }
 
     /// The number of the pill's layer, and how large it is, and where its card is, from the bottom left corner of the first
@@ -386,7 +376,7 @@ import AppKit
     private func say(_ word: String, _ rest: String) {
         guard said[word] != rest, self.word == "pill" || word == self.word else { return }
         said[word] = rest
-        print("\(word) \(rest)")
+        print("\(word == "rooms" ? word : "\(order.kind) \(word)") \(rest)")
     }
 
     private func width() throws -> Double {
@@ -395,7 +385,7 @@ import AppKit
     }
 }
 
-/// What another program draws, as it goes on there, with what can be pressed in it.
+/// What another program draws, as it goes on there.
 private final class Contents: NSView {
     /// Private: a layer that shows another program's.
     private let host = (NSClassFromString("CALayerHost") as? CALayer.Type)?.init()
@@ -415,21 +405,4 @@ private final class Contents: NSView {
         frame = CGRect(origin: .zero, size: size)
         if host?.value(forKey: "contextId") as? UInt32 != number { host?.setValue(number, forKey: "contextId") }
     }
-
-    /// It says which is pressed, by its place among them.
-    func show(_ buttons: [(name: String, place: CGRect)]) {
-        guard subviews.count != buttons.count || zip(subviews, buttons).contains(where: { $0.frame != $1.place || $0.accessibilityLabel() != $1.name }) else { return }
-        subviews.forEach { $0.removeFromSuperview() }
-        for (n, button) in buttons.enumerated() {
-            let view = Press(title: "", target: self, action: #selector(press))
-            (view.isBordered, view.isTransparent, view.tag, view.frame) = (false, true, n, button.place)
-            view.setAccessibilityLabel(button.name)
-            addSubview(view)
-        }
-    }
-
-    @objc private func press(_ button: NSButton) { print("press \(button.tag)") }
-
-    /// The first click counts, as this program is never the one in front.
-    private final class Press: NSButton { override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true } }
 }

@@ -200,6 +200,9 @@ struct ActivityTurns {
     static var airDrop: AirDropShown { AirDropShown(id: "preview", sender: "iPhone", preview: ActivityBench.photo(), fraction: sent(after: 0)) }
     /// How much of something large has come: ever more, but never all of it.
     static func sent(after seconds: Double) -> Double { min(1 - exp(-(max(seconds, 0) + 4) / 20), 0.98) }
+    /// How long a stopwatch has been on, and when its lap was. With none, the line Clock's card keeps for one is empty, and the
+    /// time stands low under it.
+    static let stopwatch = (gone: 48.0, lap: 41.0)
     /// Part of the way through, as its ring says.
     static var shortcut: ShortcutShown {
         var run = ShortcutRun.fixture()

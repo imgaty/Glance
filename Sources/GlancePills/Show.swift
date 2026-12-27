@@ -23,9 +23,13 @@ struct Order: Decodable {
     /// When its clock began and since when it's stopped, in seconds of `Date`'s own.
     var start = Date.now.timeIntervalSinceReferenceDate
     var stopped: Double?
+    /// When each of a stopwatch's laps ended, by its own time.
+    var laps: [Double]?
+    /// A call's microphone is off, and its camera on.
+    var isMuted: Bool?, isVideo: Bool?
     /// Files: a song's cover or a photo that's sent, and how far up each of six bars of sound is, reading after reading.
     var picture: String?, levels: String?
-    /// It's to be seen, and its card there to be opened, not only be ready.
+    /// It's seen. Until then it's drawn, and stands still.
     var shows: Bool?
 
     init() {}
@@ -55,15 +59,18 @@ struct Order: Decodable {
 /// `MenuBarPill`): how large it is at least and at most, how round, how far in from its sides what's in it begins, how far
 /// down words stand, and how it grows.
 struct Room: Codable {
-    struct Margins: Codable { var top, leading, bottom, trailing: CGFloat }
+    struct Margins: Codable {
+        var top, leading, bottom, trailing: CGFloat
+        var insets: EdgeInsets { EdgeInsets(top: top, leading: leading, bottom: bottom, trailing: trailing) }
+    }
     struct Growth: Codable { var response, dampingRatio: Double }
     var least: CGSize, most: CGSize, corner: CGFloat, margins: Margins, baseline: CGFloat?, growth: Growth?
 
     /// As macOS tells an app of it.
     var metrics: [String: Any] {
         [
-            "cornerRadius": corner, "layoutMargins": EdgeInsets(top: margins.top, leading: margins.leading, bottom: margins.bottom, trailing: margins.trailing), "minimumSize": least,
-            "maximumSize": most, "resizeAnimation": growth.map { Spring(response: $0.response, dampingRatio: $0.dampingRatio) } ?? Spring(),
+            "cornerRadius": corner, "layoutMargins": margins.insets, "minimumSize": least, "maximumSize": most,
+            "resizeAnimation": growth.map { Spring(response: $0.response, dampingRatio: $0.dampingRatio) } ?? Spring(),
         ]
     }
 
@@ -95,8 +102,8 @@ enum Pills {
     }
 }
 
-/// Both ends of a pill and its card, each going on in a layer of its own once it's to be seen. It says each layer's number and
-/// size, where the card's buttons are, and what its glass is to be tinted with, and again when they change.
+/// Both ends of a pill and its card, each in a layer of its own, where it goes on while it's seen. It says each layer's number
+/// and size, where the card's buttons are, and what its glass is to be tinted with, and again when they change.
 @MainActor final class Stage: Show {
     private let pill: any Pill
     private var layers: [String: Live] = [:], buttons: [CGRect] = [], tint = ""
@@ -137,14 +144,10 @@ enum Pills {
         try pill.take(order)
         for (name, view) in try [("compactLeading", pill.start), ("compactTrailing", pill.end), ("banner", card())] {
             guard let view = try view.map(Pills.room(name).around) else { continue }
-            // Laid out once, it has all it takes.
-            guard order.shows == true else {
-                Live.ready(view)
-                continue
-            }
             let layer = layers[name] ?? Live { print("\(name) \($0) \($1.width) \($1.height)") }
             layers[name] = layer
             layer.show(view)
+            order.shows == true ? layer.goOn() : layer.rest()
         }
     }
 
