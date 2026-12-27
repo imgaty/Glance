@@ -648,9 +648,9 @@
   where the song is.
 
 - Changed the Sound button's speaker, with the laptop speakers chosen, to show
-  what the volume slider in Sound is set to: at full, three waves, whatever the
-  Mac's own volume. It shows muted when the Mac is muted or turned all the way
-  down.
+  what the volume slider in Sound is set to, whatever the Mac's own volume. Its
+  three waves always show, and more of them light up the louder it is, as in the
+  menu bar. It shows muted when the Mac is muted or turned all the way down.
 
 - Fixed the volume slider in Sound taking too long to change `Music` or
   `Spotify`: each move waited behind Glance's other requests to the app.
@@ -1169,6 +1169,8 @@
 - Fixed Glance staying closed after **Quit & Reopen**, which macOS offers as
   `Screen Recording` is allowed, when System Settings was closed straight after.
   Glance now opens again by itself.
+- Fixed the Sound icon in the picture of the menu bar in Settings following the
+  playing app's volume. It now follows the Mac's own, as the real one does.
 - Fixed the pictures for `Cover on the side` and for each `Background` in
   **Settings > Player** showing a dark bar down their left side while the
   cover was on the side.

@@ -23,8 +23,6 @@ enum ControlPart: Hashable {
     case homePodTop(mini: Bool)
     /// AirPlay's rings.
     case rings
-    /// The speaker's waves, lit or not.
-    case waves
 
     init?(_ symbol: String) {
         switch symbol {
@@ -38,7 +36,6 @@ enum ControlPart: Hashable {
         case "homepod", "homepod.fill": self = .homePodTop(mini: false)
         case "homepodmini", "homepodmini.fill", "homepod.mini", "homepod.mini.fill": self = .homePodTop(mini: true)
         case "airplayaudio", "airplay.audio": self = .rings
-        case "speaker.wave.3.fill": self = .waves
         default: return nil
         }
     }
@@ -139,7 +136,6 @@ private struct PartShape: Shape {
         case .homePodTop(let mini): path.addEllipse(in: CGRect(x: -26, y: mini ? -49 : -55, width: 52, height: 18.8))
         // All but the triangle, and half the gap round it.
         case .rings: area([(-far, -far), (far, -far), (far, far), (68, far), (0, 5), (-68, far), (-far, far)])
-        case .waves: area([(-1.3, -far), (far, -far), (far, far), (-1.3, far)])
         case .quoteMarks: break
         }
         return path.centered(in: rect, size: size)

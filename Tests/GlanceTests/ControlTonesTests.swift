@@ -31,7 +31,7 @@ struct ControlTonesTests {
     nonisolated static let looks = [
         ControlLook(symbol: "shuffle"), ControlLook(symbol: "shuffle", slashed: true), ControlLook(symbol: "repeat"), ControlLook(symbol: "repeat.1"),
         ControlLook(symbol: "quote.bubble"), ControlLook(symbol: "quote.bubble.fill"), ControlLook(symbol: "airpods.pro"), ControlLook(symbol: "airpods.gen3"), ControlLook(symbol: "airpods.gen4"),
-        ControlLook(symbol: "airpods"), ControlLook(symbol: "airpodsmax"), ControlLook(symbol: "headphones"), ControlLook(symbol: "speaker.wave.3.fill", value: 0.5),
+        ControlLook(symbol: "airpods"), ControlLook(symbol: "airpodsmax"), ControlLook(symbol: "headphones"),
         ControlLook(symbol: "homepod.fill"), ControlLook(symbol: "homepodmini.fill"), ControlLook(symbol: "airplayaudio"),
     ]
 
@@ -42,6 +42,24 @@ struct ControlTonesTests {
         #expect((shown.keys.max() ?? 0) <= first + 2)
         #expect(shown.filter { abs($0.key - first) <= 2 }.values.reduce(0, +) > 0.15)
         #expect(shown.filter { abs($0.key - second) <= 3 }.values.reduce(0, +) > 0.04)
+    }
+
+    @Test("The speaker's three waves always show, lit in the first tone as far as the volume, as in the menu bar", arguments: [0.1, 0.5, 1])
+    func speaker(volume: Double) throws {
+        let first = Int((TransportGlyph.sideStrength * 255).rounded())
+        func waves(_ level: Double) -> (lit: Int, faint: Int) {
+            let shown = Dictionary(grouping: drawn(ControlLook(symbol: "speaker.wave.3.fill", value: AudioOutput.waves(level)))) { $0 }.mapValues(\.count)
+            let lit = shown.filter { abs($0.key - first) <= 2 }.values.reduce(0, +)
+            // macOS's own faint waves, three tenths as strong.
+            return (lit, shown.filter { abs($0.key - Int(Double(first) * 0.3)) <= 2 }.values.reduce(0, +))
+        }
+        let whole = waves(1), shown = waves(volume)
+        #expect(whole.lit > 1000)
+        #expect(whole.faint < 100)
+        // What isn't lit is there all the same.
+        #expect(abs(shown.lit + shown.faint - whole.lit) < whole.lit / 20)
+        #expect(volume == 1 || shown.faint > 500)
+        #expect(volume != 0.1 || shown.faint > waves(0.5).faint)
     }
 
     @Test("The star is hollow, all of it in the first tone, and filled in for a favorite")

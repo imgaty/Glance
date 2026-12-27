@@ -158,7 +158,7 @@ struct GesturePreviewTests {
         #expect(PlayerSlot.repeatMode.look(options: off, output: output) == ControlLook(symbol: "repeat", slashed: true))
         #expect(PlayerSlot.repeatMode.look(options: on, output: output) == ControlLook(symbol: "repeat.1"))
         #expect(PlayerSlot.favorite.look(options: on, output: output).symbol == "star.fill")
-        #expect(PlayerSlot.output.look(options: off, output: output) == ControlLook(symbol: output.buttonSymbol, value: output.speakerLevel))
+        #expect(PlayerSlot.output.look(options: off, output: output) == ControlLook(symbol: output.symbol, value: output.speakerLevel))
     }
 
     @Test("Going between tools is listed only with the tray on")

@@ -16,14 +16,13 @@ import SwiftUI
 final class AudioOutput: NSObject, ObservableObject {
     static let shared = AudioOutput()
 
-    /// An SF Symbol for the current device, such as AirPods Pro or the built-in speakers.
-    @Published private(set) var symbol = "speaker.wave.2.fill"
-    /// Only the laptop speaker uses a variable symbol; other outputs keep their model's image.
+    /// An SF Symbol for the current device, such as AirPods Pro, or for the built-in speakers a speaker.
+    @Published private(set) var symbol = "speaker.wave.3.fill"
+    /// How far the speaker's three waves are lit (see `waves`); nil for an output pictured as its model.
     @Published private(set) var speakerLevel: Double?
-    var buttonSymbol: String {
-        guard let speakerLevel else { return symbol }
-        return speakerLevel > 0 ? "speaker.wave.3.fill" : "speaker.slash.fill"
-    }
+    /// The same by the Mac's own volume, as the menu bar's Sound icon is lit, for Settings' picture of it.
+    @Published private(set) var macLevel = 1.0
+    var menuBarSymbol: String { speakerLevel == nil ? symbol : Self.speakerSymbol(level: macLevel, muted: false) }
     /// On a call's button: what it plays on, as Apple's own calls picture it (`audioRouteGlyphFor:`, ConversationKit),
     /// or for the Mac's speakers a speaker, whatever the volume.
     var callSymbol: String { Self.callSymbol(symbol) }
@@ -220,22 +219,23 @@ final class AudioOutput: NSObject, ObservableObject {
         let level = symbol.hasPrefix("speaker.") ? Self.waves(shown) : nil
         if symbol != self.symbol { self.symbol = symbol }
         if level != speakerLevel { speakerLevel = level }
+        let mac = hardware.muted ? 0 : Self.waves(hardware.level)
+        if mac != macLevel { macLevel = mac }
     }
 
-    /// A level as the speaker's waves draw it, one value for each number of waves lit, as
-    /// `speakerSymbol` counts them.
+    /// How far the menu bar's speaker is lit at a level: its three waves always show, one lit below a
+    /// third, two below two thirds, then all, the rest faint. The values and where they change are
+    /// Control Center's own (macOS 27.4, read from its code 2026-12-27).
     nonisolated static func waves(_ level: Double) -> Double {
         if level <= 0 { return 0 }
-        if level <= 1.0 / 3.0 { return 0.2 }
-        if level <= 2.0 / 3.0 { return 0.5 }
+        if level < 0.333 { return 0.01 }
+        if level < 0.667 { return 0.34 }
         return 1
     }
 
+    /// The speaker itself, crossed out when it's silent.
     nonisolated static func speakerSymbol(level: Double, muted: Bool) -> String {
-        if muted || level <= 0 { return "speaker.slash.fill" }
-        if level <= 1.0 / 3.0 { return "speaker.wave.1.fill" }
-        if level <= 2.0 / 3.0 { return "speaker.wave.2.fill" }
-        return "speaker.wave.3.fill"
+        muted || level <= 0 ? "speaker.slash.fill" : "speaker.wave.3.fill"
     }
 
     /// The speaker's waves say what the Sound slider beside them sets, the playing app's volume:

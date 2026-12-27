@@ -455,10 +455,10 @@ appear only in macOS. Selecting an output closes Sound.
 and other headphone options are managed in macOS. Output rows and settings
 use native buttons. The settings row stays compact.
 
-When the laptop speakers are selected, the button shows low, medium or high
-volume as the volume slider in Sound moves, and muted when the Mac is muted or
-turned all the way down. The speaker stays in place as its waves follow the
-volume.
+When the laptop speakers are selected, the button is a speaker whose three waves
+always show, as in the menu bar: one lights up at a low volume, two at a medium
+one and all three at a high one, as the volume slider in Sound moves. It shows
+muted when the Mac is muted or turned all the way down.
 
 On a call, the sound button shows what the call plays on, such as your AirPods,
 or a speaker for the Mac's own, and opens the outputs alone. If macOS moves the

@@ -668,7 +668,7 @@ enum MenuBarItem: String, CaseIterable {
         case .screenMirroring: "rectangle.on.rectangle"
         case .focus: "moon.fill"
         case .wifi: MenuBarItems.shared.status.wifi
-        case .sound: AudioOutput.shared.buttonSymbol
+        case .sound: AudioOutput.shared.menuBarSymbol
         case .battery: "battery.100percent"
         case .spotlight: "magnifyingglass"
         case .controlCenter, .secondControlCenter, .thirdControlCenter: "switch.2"

@@ -157,7 +157,7 @@ enum MenuBarStatus {
                 }
             case .sound:
                 // A device's own symbol sits higher than the speaker's.
-                Image(systemName: symbol, variableValue: output.speakerLevel ?? 1)
+                Image(systemName: symbol, variableValue: output.speakerLevel == nil ? 1 : output.macLevel)
                     .font(.system(size: 14, weight: .medium))
                     .offset(y: output.speakerLevel == nil ? -0.6 : 0.5)
             case .bluetooth, .airDrop:

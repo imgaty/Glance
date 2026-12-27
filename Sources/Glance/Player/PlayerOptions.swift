@@ -363,13 +363,13 @@ struct ControlLook: Equatable {
 
 extension PlayerSlot {
     /// With the playing app's options as they are. Sound Output's is the device playing now, like
-    /// AirPods, or the speaker with as many waves as the volume has.
+    /// AirPods, or the speaker with as many of its waves lit as the volume has.
     @MainActor func look(options: PlaybackOptions, lyricsShown: Bool = false, output: AudioOutput) -> ControlLook {
         switch self {
         case .favorite: ControlLook(symbol: options.favorite == true ? "star.fill" : symbol)
         case .shuffle: ControlLook(symbol: symbol, slashed: options.shuffle != true)
         case .repeatMode: ControlLook(symbol: options.repeatMode == .one ? "repeat.1" : symbol, slashed: (options.repeatMode ?? .off) == .off)
-        case .output: ControlLook(symbol: output.buttonSymbol, value: output.speakerLevel)
+        case .output: ControlLook(symbol: output.symbol, value: output.speakerLevel)
         case .lyrics: ControlLook(symbol: lyricsShown ? "quote.bubble.fill" : symbol)
         case .empty: ControlLook(symbol: symbol)
         }

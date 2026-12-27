@@ -67,7 +67,7 @@ struct IslandButton: View {
     }
 }
 
-/// Interpolates volume inside one symbol and uses the native transition when its name changes.
+/// Lights as much of a symbol as its value says and uses the native transition when its name changes.
 struct VariableControlSymbol: View, Animatable {
     let symbol: String
     var value: Double
@@ -78,12 +78,18 @@ struct VariableControlSymbol: View, Animatable {
         set { value = newValue }
     }
 
+    /// Apple's own two tones, or one, filled in, whose part gets its tone from `SecondTone`. The speaker
+    /// is in one, as the menu bar's: all three waves always there, those past the volume fainter (the
+    /// user, 2026-12-27).
+    private var mode: SymbolRenderingMode {
+        if symbol.hasPrefix("speaker.") { return .monochrome }
+        return ControlPart(symbol) == nil ? .hierarchical : .palette
+    }
+
     var body: some View {
         Image(systemName: symbol, variableValue: value)
-            // Apple's own two tones, or one, filled in, whose part gets its tone from `SecondTone`.
-            .symbolRenderingMode(ControlPart(symbol) == nil ? .hierarchical : .palette)
+            .symbolRenderingMode(mode)
             .foregroundStyle(.primary, .primary, .primary)
-            .symbolVariableValueMode(.draw)
             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.magic(fallback: .replace)))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: symbol)
     }
