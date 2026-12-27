@@ -72,6 +72,9 @@ final class ApplePill {
     /// A layer in a helper, and how large what's in it is.
     struct Layer: Encodable, Equatable { var number: UInt32, size: CGSize }
 
+    /// Where the card is on the screen, and the level its window is at.
+    struct Card: Equatable { var frame: CGRect, level: Int }
+
     /// One of Glance's own, over one of Apple's on the card: what it's called, where it is from the card's top left corner, and
     /// what it does.
     struct CardButton { var name: String, place: CGRect, press: () -> Void }
@@ -126,8 +129,8 @@ final class ApplePill {
     private(set) var pill: Layer?
     /// The same for the other menu bars, where it stays closed.
     private(set) var copy: Layer?
-    /// Where its card is on the screen, while it's open.
-    private(set) var card: CGRect?
+    /// While it's open.
+    private(set) var card: Card?
     var isOpen: Bool { card != nil }
     var isOver: Bool { app.isOver || bar.isOver }
     /// What the app draws, by macOS's names for the ends of a pill and its card.
@@ -252,7 +255,7 @@ final class ApplePill {
     }
 
     /// Of the app's: the number of each layer, how wide and how high it is, where the card's buttons are and what tint its
-    /// glass is to have. Of the menu bar's: the pill's layers the same way, and where its card is.
+    /// glass is to have. Of the menu bar's: the pill's layers the same way, and where its card is, and at which level.
     fileprivate func hear(_ line: String) {
         let words = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false).map(String.init), rest = words.count > 1 ? words[1] : ""
         let numbers = rest.split(separator: " ").compactMap { Double($0) }
@@ -260,7 +263,8 @@ final class ApplePill {
         switch words[0] {
         case "pill": pill = layer ?? pill
         case "copy": copy = layer ?? copy
-        case "card": card = numbers.count == 4 ? CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3]) : nil
+        case "card":
+            card = numbers.count == 5 ? Int(exactly: numbers[4]).map { Card(frame: CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3]), level: $0) } : nil
         case "compactLeading", "compactTrailing", "banner":
             layers[words[0]] = layer
             tellBar()
@@ -282,7 +286,7 @@ final class ApplePill {
 }
 
 /// One of each kind, drawn and waiting, and the menu bar's code for all of them: from nothing one takes half a second, and a
-/// pointer may be gone by then.
+/// click on its symbol is to show it at once.
 @available(macOS 27.3, *)
 @MainActor
 final class ApplePills {

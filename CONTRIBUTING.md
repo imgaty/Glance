@@ -157,13 +157,14 @@ An app's draws in layers, the menu bar's puts those in the pill and on its card,
 and Glance's menu bar item shows the pill as it runs there. The card is a window
 of the menu bar helper's own. As starting one takes half a second, one of each
 waits from the start of the step, drawn and at rest, so a pill comes as soon as
-its symbol is pointed at. Glance only says where the pill is and what was
-pressed, and sets no size, color or motion. All it leaves out is the black
-Music Recognition has behind its card, so the glass shows there as on the
-others. The real menu bar goes on as it is: what MenuBarAgent takes it over with
-is never called. The buttons on a card are only seen: there are some of Glance's
-own over them, as pressing Apple's could reach what's really going on, such as
-your own stopwatch.
+its symbol is clicked. Glance only says where the pill is and what was pressed,
+and sets no size, color or motion. All it leaves out is the black Music
+Recognition has behind its card, so the glass shows there as on the others. The
+real menu bar goes on as it is: what MenuBarAgent takes it over with is never
+called. The buttons on a card are only seen: there are some of Glance's own over
+them, as pressing Apple's could reach what's really going on, such as your own
+stopwatch. They're in a window one level over the card's, which the helper says:
+under it, no press would reach them.
 
 If a macOS update changes what the helpers go by, that pill doesn't show, and
 `MacActivitiesTests` names it. `build.sh` builds both programs by itself, for

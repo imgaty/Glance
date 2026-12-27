@@ -40,6 +40,16 @@ struct MacActivitiesTests {
         pills.forEach { $0.click(.pill, at: place) }
         _ = await eventually(timeout: .seconds(10)) { pills.allSatisfy(\.isOpen) }
         let opened = Set(pills.filter(\.isOpen).map(\.kind))
+        // One that's pressed gives way to another, as Pause does to Resume, and there are as many as before (2026-12-27: with
+        // more, nothing but the last was known any longer).
+        func names() -> [[String]] { pills.map { $0.buttons.map(\.name) } }
+        let ready = names()
+        for pill in pills where pill.buttons.count > 1 { pill.buttons[0].press() }
+        try await Task.sleep(for: .seconds(0.7))
+        #expect(names().map(\.count) == ready.map(\.count) && names().contains([String(localized: "Resume"), String(localized: "Stop")]))
+        for pill in pills where pill.buttons.count > 1 { pill.buttons[0].press() }
+        try await Task.sleep(for: .seconds(0.7))
+        #expect(names() == ready)
         pills.forEach { $0.click(.elsewhere) }
         _ = await eventually(timeout: .seconds(10)) { !pills.contains(where: \.isOpen) }
         let gone = Set(TourRound.activities + [.charging, .screenRecording]).filter { activity in

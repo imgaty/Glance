@@ -39,7 +39,7 @@ struct ApplePillTests {
         let bar = """
             echo started >> bars; read -r line; echo 'rooms {"a room": 1}'
             while read -r line; do echo "$line" >> bar; kind=${line#*'"kind":"'}; kind=${kind%%'"'*}; case "$line" in
-            *'"click":"pill"'*) echo "$kind card 10 20 260.0 60.0" ;;
+            *'"click":"pill"'*) echo "$kind card 10 20 260.0 60.0 101" ;;
             *'"click":"elsewhere"'*) echo "$kind card " ;;
             *) echo "$kind pill 7 64.5 32.0"; echo "$kind copy 9 64.5 30.0" ;;
             esac; done; touch barOver
@@ -84,7 +84,7 @@ struct ApplePillTests {
         // Pressed, it opens to its card, and anywhere else closes that.
         let place = CGRect(x: 100, y: 0, width: 64.5, height: 32)
         pill.click(.pill, at: .init(own: place, copy: nil))
-        try await settle("Never opens") { pill.card == CGRect(x: 10, y: 20, width: 260, height: 60) }
+        try await settle("Never opens") { pill.card == .init(frame: CGRect(x: 10, y: 20, width: 260, height: 60), level: 101) }
         #expect(told("bar", Bar.self).last?.click == "pill" && told("bar", Bar.self).last?.place == place)
         pill.click(.elsewhere)
         try await settle("Never closes") { !pill.isOpen }
@@ -186,7 +186,7 @@ struct ApplePillTests {
     func card() throws {
         guard #available(macOS 27.3, *) else { return }
         // Off every display.
-        let card = PillCard(), place = CGRect(x: -30000, y: 500, width: 260, height: 60)
+        let card = PillCard(), place = ApplePill.Card(frame: CGRect(x: -30000, y: 500, width: 260, height: 60), level: Int(CGWindowLevelForKey(.popUpMenuWindow)))
         var pressed: [String] = []
         func buttons(_ names: [String]) -> [ApplePill.CardButton] {
             names.enumerated().map { index, name in .init(name: name, place: CGRect(x: 16 + 46 * Double(index), y: 11, width: 38, height: 38)) { pressed.append(name) } }
@@ -195,7 +195,9 @@ struct ApplePillTests {
         #expect(card.panel == nil)
         card.show(buttons(["Pause", "Stop"]), on: place)
         let panel = try #require(card.panel), view = try #require(panel.contentView), presses = view.subviews.compactMap { $0 as? NSButton }
-        #expect(panel.frame == place && !panel.ignoresMouseEvents && view.isFlipped)
+        #expect(panel.frame == place.frame && !panel.ignoresMouseEvents && view.isFlipped)
+        // Under it, every press would go to Apple's, as it did (the user, 2026-12-27).
+        #expect(panel.level.rawValue > place.level && NSWindow.windowNumbers(options: .allSpaces)?.contains(panel.windowNumber as NSNumber) == true)
         #expect(presses.map { $0.accessibilityLabel() } == ["Pause", "Stop"] && presses.map(\.frame.minX) == [16, 62] && presses.allSatisfy { $0.acceptsFirstMouse(for: nil) })
         // Nothing beside them is anything else's.
         #expect(view.hitTest(CGPoint(x: 200, y: 30)) === view)

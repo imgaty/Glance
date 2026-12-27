@@ -113,9 +113,12 @@ enum Pills {
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.find() } }
     }
 
-    /// From left to right, each as x, y, width and height.
+    /// From left to right, each as x, y, width and height. Where one has taken another's place, such as Resume that of Pause,
+    /// both are still there: they count as one.
     private func find() {
-        let now = (layers["banner"]?.buttons ?? []).sorted { $0.minX < $1.minX }
+        let now = (layers["banner"]?.buttons ?? []).sorted { $0.minX < $1.minX }.reduce(into: [CGRect]()) { all, next in
+            if !all.contains(where: { abs($0.midX - next.midX) < 4 && abs($0.midY - next.midY) < 4 }) { all.append(next) }
+        }
         guard now != buttons else { return }
         buttons = now
         print("buttons \(now.map { [$0.minX, $0.minY, $0.width, $0.height].map(Double.init) })")

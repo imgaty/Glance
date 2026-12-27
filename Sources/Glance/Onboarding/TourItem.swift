@@ -122,32 +122,34 @@ final class TourItem: NSObject {
     private func click() {
         let pointer = NSEvent.mouseLocation
         // One on the card is the card's, and one on the pill the pill's own.
-        guard pill.card?.contains(pointer) == false, !views.contains(where: { $0.place?.contains(pointer) == true }) else { return }
+        guard pill.card?.frame.contains(pointer) == false, !views.contains(where: { $0.place?.contains(pointer) == true }) else { return }
         closed = .now
         pill.click(.elsewhere)
     }
 }
 
-/// Glance's own buttons over those Apple draws on an open card, clear, in a window right over the card's: none of what's
-/// pressed there reaches Apple's.
+/// Glance's own buttons over those Apple draws on an open card, clear, in a window one level over the card's: none of what's
+/// pressed there reaches Apple's. Under it, as they were at first, no press reached them (the user, 2026-12-27: "the buttons
+/// dont work on any of them").
 @available(macOS 27.3, *)
 @MainActor
 final class PillCard {
     private(set) var panel: TourPanel?
 
     /// Nothing, once it's closed.
-    func show(_ buttons: [ApplePill.CardButton], on card: CGRect?) {
+    func show(_ buttons: [ApplePill.CardButton], on card: ApplePill.Card?) {
         guard let card else {
             panel?.orderOut(nil)
             panel = nil
             return
         }
-        let panel = panel ?? TourPanel(frame: card, content: Card())
+        let panel = panel ?? TourPanel(frame: card.frame, content: Card())
         // The same ones as long as there are as many: one may just be pressed.
         while let last = panel.contentView?.subviews.last, let count = panel.contentView?.subviews.count, count > buttons.count { last.removeFromSuperview() }
         while let view = panel.contentView, view.subviews.count < buttons.count { view.addSubview(Press()) }
         for (view, button) in zip(panel.contentView?.subviews ?? [], buttons) { (view as? Press)?.show(button) }
-        if panel.frame != card { panel.setFrame(card, display: false) }
+        if panel.frame != card.frame { panel.setFrame(card.frame, display: false) }
+        panel.level = .init(card.level + 1)
         guard self.panel == nil else { return }
         self.panel = panel
         panel.becomesKeyOnlyIfNeeded = true

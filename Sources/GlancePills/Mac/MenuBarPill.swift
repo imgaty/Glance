@@ -362,14 +362,14 @@ import AppKit
     }
 
     /// The number of the pill's layer, and how large it is, and where its card is, from the bottom left corner of the first
-    /// display, as AppKit counts, once it's open.
+    /// display, as AppKit counts, and at which level, once it's open.
     private func say(_ size: CGSize) throws {
         let layer = pill?.window?.contentView?.layer
         if let number = ((layer?.value(forKey: "context") as? NSObject)?.value(forKey: "contextId") as? NSNumber)?.uint32Value { say(word, "\(number) \(size.width) \(size.height)") }
         // Not once it only still fades.
         let isOpen = try type(of: get(shown, "userExpandedLiveActivityID")) == type(of: ids.activity)
-        let card = isOpen ? contents["banner"].flatMap { card in card.window.map { $0.convertToScreen(card.convert(card.bounds, to: nil)) } } : nil
-        say("card", card.map { "\($0.minX) \($0.minY) \($0.width) \($0.height)" } ?? "")
+        let card = isOpen ? contents["banner"].flatMap { card in card.window.map { ($0.convertToScreen(card.convert(card.bounds, to: nil)), $0.level.rawValue) } } : nil
+        say("card", card.map { "\($0.minX) \($0.minY) \($0.width) \($0.height) \($1)" } ?? "")
     }
 
     /// Once, until it's another. Of a copy there's no more to say than how it's seen.
