@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import Glance
@@ -233,7 +234,7 @@ struct AppControlTests {
                 model.control = control
                 #expect(model.metrics.height == RecordingLook.openHeight(.sharing(ScreenSharing(apps: [])), restingHeight: 32))
                 let icons = AppRow.icons(count, restingHeight: 32)
-                #expect(icons == TimerLayout.content(32) * CGFloat(min(count, 3)))
+                #expect(icons == TimerLayout.content(32) * CGFloat(min(count, 3)) + TimerLayout.circleGap(32) * CGFloat(min(count, 3) - 1))
                 for app in control.apps {
                     model.controlApp = app.id
                     let words = (app.words as NSString).size(withAttributes: [.font: AppRow.font]).width
@@ -241,6 +242,28 @@ struct AppControlTests {
                     #expect(!camera || (model.metrics.bodyWidth - 185) / 2 >= LiveActivityView.cameraGap + icons + edge)
                 }
             }
+        }
+    }
+
+    /// The user, 2026-11-28, of every Live Activity: "the sides and bottom padding is to be consistent at all times";
+    /// 2026-12-24, of this one: "keep the elements the same size as in other live activities".
+    @Test("Opened, an app's icon is as large as the other activities' pictures, and as far from the end as from the top and bottom", arguments: [true, false])
+    func iconsStand(camera: Bool) throws {
+        let h: CGFloat = camera ? 32 : 30, side = TimerLayout.content(h), edge = TimerLayout.buttonEdge(h), scale: CGFloat = 4
+        for apps in [1, 2] {
+            let control = AppControl(apps: Array(AppControl.example.apps.prefix(apps)))
+            let width = AppControlRow.width(of: control, turnedTo: nil, restingHeight: h, camera: 185, hasCamera: camera)
+            let row = AppControlRow(control: control, turnedTo: nil, restingHeight: h, camera: 185, width: width, turn: { _ in }, open: { _ in }).environment(\.hasCamera, camera)
+            let renderer = ImageRenderer(content: row)
+            renderer.scale = scale
+            let image = try #require(renderer.cgImage), size = NSSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
+            // The last icon alone: the words stay clear of it.
+            let from = size.width - edge - side - TimerLayout.circleGap(h) / 2
+            let icon = try #require(image.cropping(to: CGRect(x: from * scale, y: 0, width: (size.width - from) * scale, height: size.height * scale)))
+            let ink = SystemActivityView.ink(of: NSImage(cgImage: icon, size: NSSize(width: size.width - from, height: size.height)))
+            // Its picture has a faint shadow round the square.
+            #expect(size.height == TimerLayout.rowHeight(h) && abs(ink.width - side) < 1.5 && abs(ink.height - side) < 1.5)
+            for room in [size.width - from - ink.maxX, ink.minY, size.height - ink.maxY] { #expect(abs(room - edge) < 1) }
         }
     }
 

@@ -34,8 +34,11 @@ enum AppRow {
     /// Between the symbol and the name.
     static let gap = NotchType.size * RecordingLook.openDotGap
 
-    /// The icons side by side, their own margins keeping them apart.
-    static func icons(_ count: Int, restingHeight h: CGFloat) -> CGFloat { TimerLayout.content(h) * CGFloat(min(max(count, 1), most)) }
+    /// The icons side by side, each as large as the other activities' pictures and buttons, and as far apart as those.
+    static func icons(_ count: Int, restingHeight h: CGFloat) -> CGFloat {
+        let shown = CGFloat(min(max(count, 1), most))
+        return TimerLayout.content(h) * shown + TimerLayout.circleGap(h) * (shown - 1)
+    }
 
     /// As wide as the camera needs for the icons on one side and, on the other, a symbol and the name
     /// beside it, for the app it's turned to and no wider, so it changes with it (the user, 2026-12-24:
@@ -44,8 +47,8 @@ enum AppRow {
     static func width(of entry: Entry?, among count: Int, camera: CGFloat, hasCamera: Bool = true, restingHeight h: CGFloat) -> CGFloat {
         let edge = TimerLayout.buttonEdge(h), gap = LiveActivityView.cameraGap, icons = icons(count, restingHeight: h)
         let name = entry.map { $0.ink.width + Self.gap + min(width($0.name), nameMost) } ?? 0
-        let under = edge + (entry.map { width($0.doing) } ?? 0) + gap + icons + edge
-        guard hasCamera else { return max(edge + name + gap + icons + edge, under, camera + edge * 2).rounded(.up) }
+        let under = edge + (entry.map { width($0.doing) } ?? 0) + TimerLayout.circleGap(h) + icons + edge
+        guard hasCamera else { return max(edge + name + TimerLayout.circleGap(h) + icons + edge, under, camera + edge * 2).rounded(.up) }
         return max(camera + max(gap + icons + edge, edge + name + gap) * 2, under).rounded(.up)
     }
 
@@ -160,7 +163,8 @@ private struct AppRowWords<Symbol: View>: View {
 
     var body: some View {
         let h = restingHeight, edge = TimerLayout.buttonEdge(h)
-        let room = hasCamera ? (width - camera) / 2 - edge : width - edge * 2 - AppRow.icons(among, restingHeight: h)
+        let icons = AppRow.icons(among, restingHeight: h) + TimerLayout.circleGap(h)
+        let room = hasCamera ? (width - camera) / 2 - edge - LiveActivityView.cameraGap : width - edge * 2 - icons
         VStack(alignment: .leading, spacing: 0) {
             Text(entry.name)
                 .font(IslandType.title(h))
@@ -168,7 +172,7 @@ private struct AppRowWords<Symbol: View>: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 // The name stops short of the camera, or of the icons.
-                .frame(maxWidth: max(room - entry.ink.width - AppRow.gap - LiveActivityView.cameraGap, 0), alignment: .leading)
+                .frame(maxWidth: max(room - entry.ink.width - AppRow.gap, 0), alignment: .leading)
                 .modifier(IslandReveal(hidden: !revealed))
                 .padding(.leading, entry.ink.width + AppRow.gap)
                 .overlay(alignment: .leading) { symbol }
@@ -180,7 +184,7 @@ private struct AppRowWords<Symbol: View>: View {
                 .padding(.top, RecordingLook.lineGap)
                 .modifier(IslandReveal(hidden: !revealed))
         }
-        .frame(width: max(width - edge * 2 - AppRow.icons(among, restingHeight: h) - LiveActivityView.cameraGap, 0), alignment: .leading)
+        .frame(width: max(width - edge * 2 - icons, 0), alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .firstBaseline(baseline)
         .padding(.leading, edge)
@@ -206,20 +210,22 @@ struct AppRowIcons: View {
     static func controls(among count: Int) -> [PlayerControl] { Array(order.prefix(count)) }
 
     var body: some View {
-        let width = AppRow.icons(apps.count, restingHeight: h)
-        if apps.count > AppRow.most {
-            ScrollViewReader { scroll in
-                ScrollView(.horizontal) { icons }
-                    .scrollIndicators(.never)
-                    .contentMargins(.horizontal, AppRow.fade, for: .scrollContent)
-                    .mask { AppRowFade() }
-                    .onChange(of: shown) { withAnimation(IslandMotion.resize) { scroll.scrollTo(shown, anchor: .center) } }
+        // Half the room between them is each one's to press, at either end too.
+        let gap = TimerLayout.circleGap(h)
+        Group {
+            if apps.count > AppRow.most {
+                ScrollViewReader { scroll in
+                    ScrollView(.horizontal) { icons }
+                        .scrollIndicators(.never)
+                        .mask { AppRowFade() }
+                        .onChange(of: shown) { withAnimation(IslandMotion.resize) { scroll.scrollTo(shown, anchor: .center) } }
+                }
+                .frame(width: AppRow.icons(apps.count, restingHeight: h) + gap, height: TimerLayout.content(h))
+            } else {
+                icons
             }
-            .frame(width: width + AppRow.fade * 2, height: TimerLayout.content(h))
-            .padding(.horizontal, -AppRow.fade)
-        } else {
-            icons
         }
+        .padding(.horizontal, -gap / 2)
     }
 
     private var icons: some View {
@@ -246,8 +252,11 @@ private struct AppRowButton: View {
 
     var body: some View {
         let label = lit ? String(localized: "Open \(app.name)") : app.name
+        let side = TimerLayout.content(h), around = TimerLayout.circleGap(h) / 2
         let button = Button(action: action) {
-            AppRowIcon(icon: app.icon, side: TimerLayout.content(h), lit: lit, hovered: hovered)
+            AppRowIcon(icon: app.icon, side: side, lit: lit, hovered: hovered)
+                .padding(.horizontal, around)
+                .contentShape(Rectangle())
         }
         .buttonStyle(IslandPress(highlight: false, contactSize: nil))
         .onHover { hovered = $0 }
@@ -256,28 +265,34 @@ private struct AppRowButton: View {
         .accessibilityAddTraits(among && lit ? .isSelected : [])
         .help(label)
         if let control {
-            button.keyControl(control, outset: CGSize(width: 3, height: 3), spoken: label, action: action)
+            button.keyControl(
+                control, in: RoundedRectangle(cornerRadius: side * AppRowIcon.corner + 3, style: .continuous), outset: CGSize(width: 3 - around, height: 3),
+                spoken: label, action: action)
         } else {
             button
         }
     }
 }
 
-/// An app's icon in the row: whole while the words are for it, or else dimmed, as one to turn to.
+/// An app's icon in the row: whole while the words are for it, or else dimmed, as one to turn to. The
+/// square itself is this large, which is four fifths of its picture (see `AppControlIcon`).
 private struct AppRowIcon: View {
     let icon: NSImage
     let side: CGFloat
     let lit: Bool
     let hovered: Bool
 
+    /// How round the square is, of its side.
+    static let corner: CGFloat = 0.225
+
     var body: some View {
         Image(nsImage: icon)
             .resizable()
             .aspectRatio(contentMode: .fit)
+            .frame(width: side / 0.8, height: side / 0.8)
             .frame(width: side, height: side)
             .opacity(lit ? 1 : hovered ? 0.75 : 0.5)
             .animation(.easeOut(duration: 0.15), value: hovered)
-            .contentShape(Rectangle())
     }
 }
 

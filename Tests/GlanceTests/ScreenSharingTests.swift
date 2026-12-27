@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import Glance
@@ -523,6 +524,15 @@ struct ScreenSharingTests {
         #expect(AppRowIcons.controls(among: 1) == [.activityFirst])
         #expect(AppRowIcons.controls(among: 2) == [.activityFirst, .activitySecond])
         #expect(AppRowIcons.controls(among: 9).count == 4)
+    }
+
+    @Test("Its symbol's ink, the person before the screen with it, is in the middle of its place", arguments: ScreenSharing.App.Use.allCases)
+    func inTheMiddle(use: ScreenSharing.App.Use) throws {
+        let (size, ink) = use == .screen ? RecordingLook.shareInk(32) : RecordingLook.openInk(use)
+        let renderer = ImageRenderer(content: ShareSymbol(use: use, size: size, ink: ink).frame(width: 40, height: 40))
+        renderer.scale = 8
+        let drawn = SystemActivityView.ink(of: NSImage(cgImage: try #require(renderer.cgImage), size: NSSize(width: 40, height: 40)))
+        #expect(abs(drawn.midX - 20) < 0.3 && abs(drawn.midY - 20) < 0.3 && abs(drawn.width - ink.width) < 0.6)
     }
 
     @Test("Said as Apple's Audio and Video Live Activity says it")

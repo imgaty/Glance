@@ -428,6 +428,22 @@ struct SystemActivityView: View {
     }
     private static let symbolInks = OSAllocatedUnfairLock(initialState: [String: CGSize]())
 
+    /// What brings a symbol's ink to the middle of its place, drawn at this size: SwiftUI places a symbol
+    /// without what hangs off a side of it, as the person before the shared screen does.
+    static func symbolToMiddle(_ symbol: String, size: CGFloat) -> CGSize {
+        let measured: CGSize = symbolOffsets.withLock {
+            if let known = $0[symbol] { return known }
+            let config = NSImage.SymbolConfiguration(pointSize: 100, weight: .semibold)
+            guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) else { return .zero }
+            let ink = ink(of: image)
+            let offset = CGSize(width: image.alignmentRect.midX - ink.midX, height: image.size.height / 2 - ink.midY)
+            $0[symbol] = offset
+            return offset
+        }
+        return CGSize(width: measured.width * size / 100, height: measured.height * size / 100)
+    }
+    private static let symbolOffsets = OSAllocatedUnfairLock(initialState: [String: CGSize]())
+
     /// Where a picture's ink is in it, from its top left.
     static func ink(of image: NSImage) -> CGRect {
         let whole = CGRect(origin: .zero, size: image.size)

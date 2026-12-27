@@ -47,6 +47,9 @@
   battery as the notch was pulled down.
 - Changed a shared screen's row to be only as wide as the app it's turned to
   needs.
+- Fixed the app icons in an open screen share and in `App Control` being smaller
+  than the other live activities' pictures, and further from the notch's end
+  than from its bottom. The screen share's icon in the bubble is centered, too.
 - Changed macOS's microphone and screen-sharing pill to no longer come into the
   menu bar at all while the notch shows Live Activities, instead of being
   covered there. It needs no permission. One that's already there, as when you

@@ -533,6 +533,7 @@ struct ShareSymbol: View {
         let symbol = RecordingLook.symbol(use)
         SystemSymbol.glyph(symbol.name, size: size)
             .foregroundStyle(symbol.color)
+            .offset(SystemActivityView.symbolToMiddle(symbol.name, size: size))
             .frame(width: ink.width, height: ink.height)
             .accessibilityHidden(true)
     }
