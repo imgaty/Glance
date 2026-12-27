@@ -1156,6 +1156,10 @@
   the question showing on Spotify's display. Spotify now stays where it is. If
   it wasn't open, it opens with no window until you click it in the Dock, even
   when you had left it in full screen.
+- Fixed **Allow** for `Spotify` or `Music` sometimes opening the app and then
+  the `Automation` list of **System Settings** in place of macOS's question,
+  which took a second click. Glance now asks again until the app, still opening,
+  can answer, and the list stays closed meanwhile.
 - Fixed nothing opening as Glance asked for `Accessibility` on macOS 27.4, which
   no longer shows a question for it. **System Settings** opens where Glance can
   be allowed, and closes by itself once done.

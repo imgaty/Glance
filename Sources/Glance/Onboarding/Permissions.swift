@@ -40,6 +40,9 @@ final class Permissions: ObservableObject {
     private var watching = false
     private let defaults: UserDefaults
     private var automationReads: [String: Int] = [:]
+    /// The last request to control an app, by its number, until it's answered or given up on.
+    private var requests: [String: Int] = [:]
+    private var requestCount = 0
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -219,35 +222,59 @@ final class Permissions: ObservableObject {
     }
 
     /// Asks to control an app. macOS can only ask while the app runs, so one that doesn't is opened first,
-    /// out of sight; just opened, it answers once it's ready.
+    /// out of sight.
     func requestControl(of app: String, then answered: (() -> Void)? = nil) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return }
-        // Its list, with no question from macOS, once the app was asked: just opened, it takes a while to be.
-        let follow: @MainActor () -> Void = { [weak self] in
-            PermissionList.shared.ask(
-                .automation,
-                isAllowed: { await Task.detached { Self.automation(app, ask: false).map { $0 == .granted } }.value }, by: {}
-            ) {
-                self?.automationReads[app, default: 0] += 1
-                self?.set(.granted, for: app)
-                answered?()
-            }
+        requestCount += 1
+        let request = requestCount, opening = Self.opening(app, isRunning: PlayerScripting.isRunning(app))
+        requests[app] = request
+        // Its list opens only once the request is over with no question from macOS: an app not asked about yet
+        // isn't in it. It opened for Spotify, still starting, which hadn't been asked (the user, 2026-12-27).
+        PermissionList.shared.ask(
+            .automation,
+            isAllowed: { [weak self] in
+                guard let self, requests[app] == nil else { return nil }
+                return await Task.detached { Self.automation(app, ask: false).map { $0 == .granted } }.value
+            }, by: {}
+        ) { [weak self] in
+            self?.automationReads[app, default: 0] += 1
+            self?.set(.granted, for: app)
+            answered?()
         }
-        let ask: @Sendable () -> Void = {
-            DispatchQueue.main.async { MainActor.assumeIsolated(follow) }
-            let state = Self.automation(app, ask: true)
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    self.automationReads[app, default: 0] += 1
-                    self.set(state, for: app)
-                    answered?()
-                }
+        Task {
+            if let opening, let opened = try? await NSWorkspace.shared.openApplication(at: url, configuration: opening) {
+                Self.keepHidden(opened)
             }
+            let state = await Self.answer(while: { self.requests[app] == request }) { Self.automation(app, ask: true) }
+            automationReads[app, default: 0] += 1
+            set(state, for: app)
+            // Asked for again meanwhile, that one goes on.
+            guard requests[app] == request else { return }
+            requests[app] = nil
+            answered?()
         }
-        guard let opening = Self.opening(app, isRunning: PlayerScripting.isRunning(app)) else { return DispatchQueue.global().async(execute: ask) }
-        NSWorkspace.shared.openApplication(at: url, configuration: opening) { opened, _ in
-            if let opened { Self.keepHidden(opened) }
-            ask()
+    }
+
+    /// Asks an app until it answers. One just opened may not be reached yet, and macOS then asks nothing: given up on
+    /// there, its question only came with a second press of Allow (the user, 2026-12-27).
+    ///
+    /// The app has a minute to open. One that's reached with no question from macOS is asked a few times more.
+    nonisolated static func answer(
+        every pause: Duration = .milliseconds(100), while wanted: @MainActor () -> Bool = { true }, to ask: @escaping @Sendable () -> State?
+    ) async -> State? {
+        let clock = ContinuousClock()
+        var opening = 600, asking = 10
+        while true {
+            let start = clock.now
+            let state = await withCheckedContinuation { answered in DispatchQueue.global().async { answered.resume(returning: ask()) } }
+            switch state {
+            case nil: opening -= 1
+            // Undecided after longer than that, macOS's question was up, and went without an answer.
+            case .notDetermined: asking = clock.now - start > .seconds(1) ? 0 : asking - 1
+            default: return state
+            }
+            guard opening > 0, asking > 0, await wanted() else { return state }
+            try? await Task.sleep(for: pause)
         }
     }
 
@@ -423,9 +450,11 @@ final class Permissions: ObservableObject {
     /// question goes to the app's process (see `PlayerScripting.target`), as Spotify answers nothing
     /// sent by its identifier. Only an app that's running can answer. Asking waits while macOS
     /// shows its prompt, so it runs off the main thread.
+    ///
+    /// One that's still starting is asked nothing but the question itself.
     nonisolated private static func automation(_ app: String, ask: Bool) -> State? {
         guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) != nil else { return .notInstalled }
-        guard PlayerScripting.isRunning(app) else { return nil }
+        guard let running = PlayerScripting.running(app), ask || running.isFinishedLaunching else { return nil }
         var options: NSAppleEventDescriptor.SendOptions = [.waitForReply]
         if !ask { options.insert(withoutAsking) }
         do {

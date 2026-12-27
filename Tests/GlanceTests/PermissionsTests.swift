@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import os
 
 @testable import Glance
 
@@ -62,6 +63,58 @@ struct PermissionsTests {
     func openedWithoutWindow() throws {
         #expect(try #require(Permissions.opening(PlayerScripting.spotify, isRunning: false)).arguments == ["--minimized"])
         #expect(try #require(Permissions.opening(PlayerScripting.music, isRunning: false)).arguments.isEmpty)
+    }
+
+    /// Spotify, just opened by the welcome, wasn't reached at once: macOS asked nothing, System Settings opened and
+    /// Allow had to be pressed again (the user, 2026-12-27).
+    @Test("An app that can't be reached yet, as one just opened, is asked again until it answers", arguments: [Permissions.State.granted, .denied])
+    func askedUntilReached(_ answer: Permissions.State) async {
+        let asks = OSAllocatedUnfairLock(initialState: 0)
+        let state = await Permissions.answer(every: .milliseconds(1)) {
+            asks.withLock {
+                $0 += 1
+                return $0 < 40 ? nil : answer
+            }
+        }
+        #expect(state == answer && asks.withLock { $0 } == 40)
+    }
+
+    @Test("Reached with no question from macOS, it's asked a few times more, then left to its list in System Settings")
+    func askedInVain() async {
+        let asks = OSAllocatedUnfairLock(initialState: 0)
+        let state = await Permissions.answer(every: .milliseconds(1)) {
+            asks.withLock { $0 += 1 }
+            return .notDetermined
+        }
+        #expect(state == .notDetermined && (2...20).contains(asks.withLock { $0 }))
+    }
+
+    @Test("A question that was up and went without an answer isn't asked again by itself")
+    func askedOnce() async {
+        let asks = OSAllocatedUnfairLock(initialState: 0)
+        let state = await Permissions.answer(every: .milliseconds(1)) {
+            asks.withLock { $0 += 1 }
+            Thread.sleep(forTimeInterval: 1.1)
+            return .notDetermined
+        }
+        #expect(state == .notDetermined && asks.withLock { $0 } == 1)
+    }
+
+    @Test("Asked for again, the last request is the one that goes on")
+    func askedAnew() async {
+        var wanted = 3
+        let asks = OSAllocatedUnfairLock(initialState: 0)
+        let state = await Permissions.answer(
+            every: .milliseconds(1),
+            while: {
+                wanted -= 1
+                return wanted > 0
+            }
+        ) {
+            asks.withLock { $0 += 1 }
+            return nil
+        }
+        #expect(state == nil && asks.withLock { $0 } == 3)
     }
 
     @Test("Screenshots are looked for where Screenshot saves them; a folder macOS doesn't guard leaves the Desktop")

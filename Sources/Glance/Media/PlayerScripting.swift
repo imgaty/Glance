@@ -418,8 +418,7 @@ enum PlayerScripting {
     /// 50 ms (Spotify 1.3, macOS 27.3, 2026-12-14). Music answers both ways. The identifier only
     /// when the app isn't running, which every sender checks first.
     static func target(_ app: String) -> NSAppleEventDescriptor {
-        guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).first(where: { !$0.isTerminated })
-        else { return NSAppleEventDescriptor(bundleIdentifier: app) }
+        guard let running = running(app) else { return NSAppleEventDescriptor(bundleIdentifier: app) }
         return NSAppleEventDescriptor(processIdentifier: running.processIdentifier)
     }
 
@@ -440,8 +439,10 @@ enum PlayerScripting {
     static let trackCover: OSType = 0x6341_7274  // 'cArt'
     static let rawData: OSType = 0x7052_6177  // 'pRaw'
 
-    static func isRunning(_ app: String) -> Bool {
-        NSRunningApplication.runningApplications(withBundleIdentifier: app).contains { !$0.isTerminated }
+    static func isRunning(_ app: String) -> Bool { running(app) != nil }
+
+    static func running(_ app: String) -> NSRunningApplication? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: app).first { !$0.isTerminated }
     }
 
     /// AppleScript normally launches the app named by `tell`. Its `running` property doesn't:
