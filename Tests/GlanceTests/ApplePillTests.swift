@@ -138,7 +138,7 @@ struct ApplePillTests {
         guard #available(macOS 27.3, *) else { return }
         defer { try? FileManager.default.removeItem(at: folder) }
         for (kind, count, names) in [
-            (ApplePill.Kind.call, 5, ["Video", "Mute", "End"]), (.stopwatch, 2, ["Pause", "Lap"]), (.recognition, 1, ["Stop"]),
+            (ApplePill.Kind.call, 5, ["Video", "Mute", "More", "End"]), (.stopwatch, 2, ["Pause", "Lap"]), (.recognition, 1, ["Stop"]),
             // Should a macOS have another number of them, which is which isn't known any longer, but for the last.
             (.call, 4, ["End"]), (.timer, 1, ["Stop"]),
         ] {
@@ -162,7 +162,7 @@ struct ApplePillTests {
                 try await settle("Nothing done by \(names[button])") { told("app").count > count }
                 return try #require(told("app").last)
             }
-            if names.count == 3 {
+            if names.count == 4 {
                 #expect(try await press(0).isVideo)
                 let muted = try await press(1)
                 #expect(muted.isMuted && muted.isVideo && pill.buttons[1].name == String(localized: "Unmute"))
@@ -180,6 +180,91 @@ struct ApplePillTests {
             pills.forget()
             try FileManager.default.removeItem(at: folder)
         }
+    }
+
+    @Test("With a call's camera on the keypad is gone, FaceTime's own window may be over the last button, and the menu is Apple's", arguments: [false, true])
+    func video(isLocked: Bool) async throws {
+        guard #available(macOS 27.3, *) else { return }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let off = (0..<5).map { [16.0 + 54 * Double($0), 68, 38, 38] }, isMirrored = NotchController.readsRightToLeft
+        // Three in a row and two in the last column, the upper one last as it's told of, and mirrored where the card is.
+        let column = isMirrored ? 16.0 : 231, row = isMirrored ? [231.0, 159.5, 87.5] : [16.0, 87.5, 159.5]
+        let on = row.map { [$0, 68, 38, 38] } + [[column, 68, 38, 38]] + (isLocked ? [] : [[column, 16, 38, 38]])
+        let hears = "read -r line; echo \"$line\" >> app; ", first = "menu 5 159.0 127.0\\n\(Self.layers)buttons \(off)\\n", then = "menu 5 168.0 235.0\\nbuttons \(on)\\n"
+        let pills = try pills("printf '\(first)'; \(hears)\(hears)printf '\(then)'")
+        let pill = try #require(await pills.pill(.call, nil))
+        func names() -> [String] { pill.buttons.map(\.name) }
+        func own(_ names: String...) -> [String] { names.map { String(localized: String.LocalizationValue($0)) } }
+        pill.show(since: .now - 30)
+        try await settle("No buttons") { names() == own("Video", "Mute", "More", "End") && told("app").count == 2 }
+        #expect(pill.buttons.map { $0.menu?.number } == [nil, nil, 5, nil] && pill.buttons[2].menu?.size == CGSize(width: 159, height: 127))
+        #expect(pill.buttons[2].place.minX == (isMirrored ? 70 : 178))
+        // What it opens from Glance has macOS show, and Apple's code isn't told.
+        pill.buttons[2].press()
+        #expect(told("app").count == 2)
+
+        pill.buttons[0].press()
+        let all = isLocked ? own("Video", "Mute", "More", "End") : own("Video", "Mute", "More", "Info", "End")
+        try await settle("The camera never comes on") { names() == all && pill.buttons[2].menu?.size.height == 235 }
+        #expect(told("app").last?.isVideo == true && pill.buttons[2].place.minX == 159.5 && pill.buttons.last?.place.origin == CGPoint(x: column, y: 68))
+        if !isLocked {
+            // FaceTime would come to the front, and there's none behind this: its card closes as it would then.
+            pill.click(.pill)
+            try await settle("Never opens") { pill.isOpen }
+            #expect(pill.buttons[3].place.origin == CGPoint(x: column, y: 16))
+            pill.buttons[3].press()
+            try await settle("Never closes") { !pill.isOpen }
+        }
+        pills.forget()
+    }
+
+    @Test("What opens from a button of the card is macOS's own popover under it, which any press closes, and which goes with the card")
+    func menu() throws {
+        guard #available(macOS 27.3, *) else { return }
+        // Under the wallpaper: macOS brings a popover onto a display wherever it's from.
+        let screen = try #require(NSScreen.screens.first).frame, level = Int(CGWindowLevelForKey(.desktopWindow)) - 4
+        let card = PillCard(), place = ApplePill.Card(frame: CGRect(x: screen.midX, y: screen.midY, width: 285, height: 122), level: level)
+        var pressed: [String] = []
+        func buttons(_ height: CGFloat = 127) -> [ApplePill.CardButton] {
+            [
+                .init(name: "Mute", place: CGRect(x: 70, y: 68, width: 38, height: 38)) { pressed.append("Mute") },
+                .init(name: "More", place: CGRect(x: 178, y: 68, width: 38, height: 38), menu: .init(number: 5, size: CGSize(width: 159, height: height))) { pressed.append("More") },
+            ]
+        }
+        card.show(buttons(), on: place)
+        defer { card.show([], on: nil) }
+        let view = try #require(card.panel?.contentView), presses = view.subviews.compactMap { $0 as? NSButton }
+        // After `performClick` the tests' program ends a second later, with no word of it.
+        func press(_ button: NSButton) { button.sendAction(button.action, to: button.target) }
+        press(presses[1])
+        let popover = try #require(card.popover), inside = try #require(popover.contentViewController?.view), window = try #require(inside.window)
+        #expect(popover.isShown && popover.contentSize == CGSize(width: 159, height: 127) && popover.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+        // Nobody's keyboard is taken, and it's over the card.
+        #expect(!window.isKeyWindow && !NSApp.isActive && window.level.rawValue > level && window.level.rawValue < Int(CGWindowLevelForKey(.desktopWindow)), "\(window.level.rawValue)")
+        let there = window.convertToScreen(inside.convert(inside.bounds, to: nil))
+        #expect(there.maxY <= place.frame.maxY - 106 && abs(there.midX - (place.frame.minX + 197)) < 1, "\(there)")
+        #expect(card.isOpen(at: CGPoint(x: there.midX, y: there.midY)) && !card.isOpen(at: CGPoint(x: there.midX, y: there.minY - 30)))
+        // Another size of it, as one of its lines comes late.
+        card.show(buttons(174), on: place)
+        #expect(card.popover === popover && popover.contentSize.height == 174)
+
+        // Again on the same button, on one of its own lines, on another button and on the card.
+        press(presses[1])
+        #expect(card.popover == nil && pressed == ["More", "More"])
+        press(presses[1])
+        let row = try #require(card.popover?.contentViewController?.view.subviews.first as? NSButton)
+        #expect(row.frame.size == CGSize(width: 159, height: 174) && row.accessibilityLabel() == String(localized: "Close"), "\(row.frame)")
+        press(row)
+        #expect(card.popover == nil)
+        press(presses[1])
+        press(presses[0])
+        #expect(card.popover == nil && pressed.last == "Mute")
+        press(presses[1])
+        view.mouseDown(with: NSEvent())
+        #expect(card.popover == nil && card.panel != nil)
+        press(presses[1])
+        card.show([], on: nil)
+        #expect(card.popover == nil && card.panel == nil && !card.isOpen(at: CGPoint(x: there.midX, y: there.midY)))
     }
 
     @Test("Glance's own buttons lie right over Apple's on an open card, take every press there, and go with it")

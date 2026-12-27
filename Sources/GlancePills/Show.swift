@@ -51,9 +51,13 @@ struct Order: Decodable {
     var start: AnyView { get }
     var end: AnyView? { get }
     var card: AnyView? { get }
-    /// All three may be others after it.
+    /// What one of the card's buttons opens. macOS shows it in a popover, which takes a window, so that's Glance's to do.
+    var menu: AnyView? { get }
+    /// All of them may be others after it.
     func take(_ order: Order) throws
 }
+
+extension Pill { var menu: AnyView? { nil } }
 
 /// How much room the menu bar has for one part of what an app draws in it, as macOS's own code for it says (see
 /// `MenuBarPill`): how large it is at least and at most, how round, how far in from its sides what's in it begins, how far
@@ -102,8 +106,9 @@ enum Pills {
     }
 }
 
-/// Both ends of a pill and its card, each in a layer of its own, where it goes on while it's seen. It says each layer's number
-/// and size, where the card's buttons are, and what its glass is to be tinted with, and again when they change.
+/// Both ends of a pill, its card and what opens from that, each in a layer of its own, where it goes on while it's seen. It
+/// says each layer's number and size, where the card's buttons are, and what its glass is to be tinted with, and again when
+/// they change.
 @MainActor final class Stage: Show {
     private let pill: any Pill
     private var layers: [String: Live] = [:], buttons: [CGRect] = [], tint = ""
@@ -145,8 +150,9 @@ enum Pills {
     func take(_ line: Data) throws {
         let order = try Order(line)
         try pill.take(order)
-        for (name, view) in try [("compactLeading", pill.start), ("compactTrailing", pill.end), ("banner", card())] {
-            guard let view = try view.map(Pills.room(name).around) else { continue }
+        // A popover is as large as what's in it, so the menu bar has no room to say for that.
+        for (name, view) in try [("menu", pill.menu), ("compactLeading", pill.start), ("compactTrailing", pill.end), ("banner", card())] {
+            guard let view = try view.map({ try name == "menu" ? $0 : Pills.room(name).around($0) }) else { continue }
             let layer = layers[name] ?? Live { print("\(name) \($0) \($1.width) \($1.height)") }
             layers[name] = layer
             layer.show(view)

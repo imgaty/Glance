@@ -1026,10 +1026,11 @@
   work on what the tour made up, and from macOS 27.3 **Use menu bar** has
   macOS itself show them. The song shows in macOS's own player, and in the menu
   bar all the others look and move just as macOS's own do, and open to the same
-  cards, all on the same glass, even once a macOS update changes those. Clicking
-  a symbol on the card shows that one and keeps it there, in the notch or the
-  menu bar, until you click it again. Your own stay hidden on every display until
-  the tour is over, but for what rings.
+  cards, all on the same glass, even once a macOS update changes those. A call's
+  card turns the camera on, and **…** opens the same menu there. Clicking a
+  symbol on the tour's card shows that one and keeps it there, in the notch or
+  the menu bar, until you click it again. Your own stay hidden on every display
+  until the tour is over, but for what rings.
 - Added an arrow to the welcome tour's cards that goes back a step.
 - Fixed the corners and the outline that showed, and the jumps, as the welcome
   and the tour's cards flowed into the notch and out of it.

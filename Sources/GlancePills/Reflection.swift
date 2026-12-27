@@ -331,6 +331,13 @@ func object(named name: String) throws -> NSObject {
     return kind.init()
 }
 
+/// The same, made of something by a way of its own for that.
+func object(named name: String, _ make: String, _ given: Any) throws -> NSObject {
+    let new = (NSClassFromString(name) as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject, make = NSSelectorFromString(make)
+    guard let new, new.responds(to: make), let made = new.perform(make, with: given)?.takeUnretainedValue() as? NSObject else { throw Missing(name: name) }
+    return made
+}
+
 // MARK: - Functions
 
 /// A class's own, as its description lists them. Those the program has no use for are missing.

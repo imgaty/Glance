@@ -106,9 +106,9 @@ final class TourItem: NSObject {
         guard clicks.isEmpty else { return }
         let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         clicks = [
-            NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in MainActor.assumeIsolated { self?.click() } },
+            NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] event in MainActor.assumeIsolated { self?.click(event) } },
             NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
-                MainActor.assumeIsolated { self?.click() }
+                MainActor.assumeIsolated { self?.click(event) }
                 return event
             },
         ].compactMap { $0 }
@@ -119,10 +119,11 @@ final class TourItem: NSObject {
         clicks = []
     }
 
-    private func click() {
-        let pointer = NSEvent.mouseLocation
-        // One on the card is the card's, and one on the pill the pill's own.
-        guard pill.card?.frame.contains(pointer) == false, !views.contains(where: { $0.place?.contains(pointer) == true }) else { return }
+    private func click(_ event: NSEvent) {
+        // Where it was: the pointer may be further on by now. In no window of Glance's, it's a place on the screen already.
+        let place = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+        // One on the card, or on what's open from it, is the card's, and one on the pill the pill's own.
+        guard pill.card?.frame.contains(place) == false, !card.isOpen(at: place), !views.contains(where: { $0.place?.contains(place) == true }) else { return }
         closed = .now
         pill.click(.elsewhere)
     }
@@ -130,24 +131,27 @@ final class TourItem: NSObject {
 
 /// Glance's own buttons over those Apple draws on an open card, clear, in a window one level over the card's: none of what's
 /// pressed there reaches Apple's. Under it, as they were at first, no press reached them (the user, 2026-12-27: "the buttons
-/// dont work on any of them").
+/// dont work on any of them"). What opens from one is macOS's own popover, with what Apple's code draws for it inside.
 @available(macOS 27.3, *)
 @MainActor
 final class PillCard {
     private(set) var panel: TourPanel?
+    private(set) var popover: NSPopover?
 
     /// Nothing, once it's closed.
     func show(_ buttons: [ApplePill.CardButton], on card: ApplePill.Card?) {
         guard let card else {
+            closeMenu()
             panel?.orderOut(nil)
             panel = nil
             return
         }
-        let panel = panel ?? TourPanel(frame: card.frame, content: Card())
+        let panel = panel ?? TourPanel(frame: card.frame, content: Card { [weak self] in self?.closeMenu() })
         // The same ones as long as there are as many: one may just be pressed.
         while let last = panel.contentView?.subviews.last, let count = panel.contentView?.subviews.count, count > buttons.count { last.removeFromSuperview() }
         while let view = panel.contentView, view.subviews.count < buttons.count { view.addSubview(Press()) }
-        for (view, button) in zip(panel.contentView?.subviews ?? [], buttons) { (view as? Press)?.show(button) }
+        for (view, button) in zip(panel.contentView?.subviews ?? [], buttons) { (view as? Press)?.show(button) { [weak self] in self?.press(button, $0) } }
+        if let popover, let menu = buttons.compactMap(\.menu).first { show(menu, in: popover) }
         if panel.frame != card.frame { panel.setFrame(card.frame, display: false) }
         panel.level = .init(card.level + 1)
         guard self.panel == nil else { return }
@@ -158,10 +162,63 @@ final class PillCard {
         panel.orderFrontRegardless()
     }
 
-    private final class Card: NSView { override var isFlipped: Bool { true } }
+    /// Any press closes what's open, and on what it's open from that's all of it.
+    private func press(_ button: ApplePill.CardButton, _ view: NSView) {
+        let wasOpen = popover != nil
+        closeMenu()
+        if let menu = button.menu, !wasOpen { open(menu, from: view) }
+        button.press()
+    }
+
+    /// What's in it is there to do with a call that's going on, so all a press does in it is close it, as on the real one.
+    private func open(_ menu: ApplePill.Layer, from button: NSView) {
+        let shown = LiveView(), press = Press(), holder = NSViewController(), popover = NSPopover()
+        shown.frame.size = menu.size
+        press.show(.init(name: String(localized: "Close"), place: shown.bounds)) { [weak self] _ in self?.closeMenu() }
+        press.autoresizingMask = [.width, .height]
+        shown.addSubview(press)
+        holder.view = shown
+        popover.contentViewController = holder
+        show(menu, in: popover)
+        // The card is dark in both looks, and what's in this too.
+        (popover.behavior, popover.appearance) = (.applicationDefined, NSAppearance(named: .darkAqua))
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: button.isFlipped ? .maxY : .minY)
+        self.popover = popover
+    }
+
+    private func show(_ menu: ApplePill.Layer, in popover: NSPopover) {
+        (popover.contentViewController?.view as? LiveView)?.show(menu)
+        if popover.contentSize != menu.size { popover.contentSize = menu.size }
+    }
+
+    private func closeMenu() {
+        popover?.close()
+        popover = nil
+    }
+
+    /// Whether a place on the screen is on what's open from the card.
+    func isOpen(at point: CGPoint) -> Bool {
+        guard let view = popover?.contentViewController?.view, let window = view.window else { return false }
+        return window.convertToScreen(view.convert(view.bounds, to: nil)).contains(point)
+    }
+
+    private final class Card: NSView {
+        private let pressed: () -> Void
+
+        init(_ pressed: @escaping () -> Void) {
+            self.pressed = pressed
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override var isFlipped: Bool { true }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { pressed() }
+    }
 
     private final class Press: NSButton {
-        private var does: () -> Void = {}
+        private var does: (NSView) -> Void = { _ in }
 
         init() {
             super.init(frame: .zero)
@@ -170,12 +227,12 @@ final class PillCard {
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-        func show(_ button: ApplePill.CardButton) {
-            (frame, does) = (button.place, button.press)
+        func show(_ button: ApplePill.CardButton, _ does: @escaping (NSView) -> Void) {
+            (frame, self.does) = (button.place, does)
             setAccessibilityLabel(button.name)
         }
 
-        @objc private func press() { does() }
+        @objc private func press() { does(self) }
 
         /// The first click counts, as Glance is hardly ever the app in front.
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

@@ -5,6 +5,7 @@
 //  Created by Gaty on 25/12/2026.
 //
 
+import Combine
 import Contacts
 import SwiftUI
 import UIKit
@@ -23,10 +24,15 @@ import os
 /// FaceTime's, which the phone's calls have too, told of one of the calls Apple makes up for its own tests. From that its
 /// own code chooses every word, sign and button.
 @MainActor private final class CallPill: Pill {
-    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?
+    private(set) var start = AnyView(EmptyView()), end: AnyView?, card: AnyView?, menu: AnyView?
     private let mac: [String: Any.Type], notice: [String: Any.Type], core: [String: Any.Type], tests: [String: Any.Type]
     /// What the waveform on its card follows.
     private let voices: NSObject
+    /// Apple's own word on what a FaceTime call can do, which its card has the buttons for, and whom it's with: it turns into a
+    /// video call only with someone who has an address. Nobody has this one.
+    private let provider: NSObject, address: NSObject
+    /// macOS's own record of the call, which the menu goes by.
+    private lazy var record = try? object(named: "TUProxyCall", "initWithUniqueProxyIdentifier:", "tour")
     private var order = Order()
 
     init() throws {
@@ -44,6 +50,9 @@ import os
             throw Missing(name: "AudioPowerSpectrumViewModel")
         }
         self.voices = voices
+        let providers = (NSClassFromString("TUCallProviderManager") as? NSObject.Type)?.perform(NSSelectorFromString("defaultProviders"))?.takeUnretainedValue() as? [NSObject]
+        guard let provider = providers?.first(where: { $0.value(forKey: "isFaceTimeProvider") as? Bool == true }) else { throw Missing(name: "TUCallProviderManager") }
+        (self.provider, address) = (provider, try object(named: "TUHandle", "initWithDestinationID:", "mailto:caller@example.com"))
         Timer.scheduledTimer(withTimeInterval: 1 / 15, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.speak() } }
     }
 
@@ -74,33 +83,65 @@ import os
         let room = try Pills.room("compactLeading")
         start = try view(mac.find("ActivityCompactLeadingView"), ["manager": manager, "avatarSize": room.most.height - room.margins.top - room.margins.bottom])
         end = try view(mac.find("ActivityCompactTrailingView"), ["manager": manager])
-        // It's one of three places its card can be in.
+        card = try placed(mac.find("ActivityExpandedView"), ["manager": manager])
+        // Should a macOS have it another way, the card is as good without it.
+        menu = try? menu(of: model)
+    }
+
+    /// One of its views, told which of three places it's in.
+    private func placed(_ type: Any.Type, _ given: [String: Any]) throws -> AnyView {
         let place = try filled(notice.find("ContextValue"), ["context": pick(notice.find("ContextValue.Context"), "menuBar")]), there = kept(place)
         let set = try function("$s7SwiftUI17EnvironmentValuesV020FaceTimeNotificationB0E12contextValueAD07ContextI0Vvs")
-        card = AnyView(
-            try view(mac.find("ActivityExpandedView"), ["manager": manager, "_contextValue": surroundings(place)])
+        return AnyView(
+            try view(type, given.merging(["_contextValue": surroundings(place)]) { $1 })
                 .transformEnvironment(\.self) { around in withUnsafeMutablePointer(to: &around) { swift_set(set, there, $0) } })
     }
 
+    /// What "..." opens. Apple's code makes it as that's pressed, and here a second press closes it at once: in this program
+    /// there's no window for it to open from.
+    private func menu(of model: AnyObject) throws -> AnyView {
+        let call = unsafeBitCast(model, to: UnsafeRawPointer.self), pressed = kept(try pick(notice.find("CallAction"), "toggleMoreMenu"))
+        let press = try function("$s22FaceTimeNotificationUI04CallC9ViewModelC7perform6actionyAA0E6ActionO_tFTj")
+        let open = try function("$s22FaceTimeNotificationUI04CallC9ViewModelC08moreMenufG020CommunicationsUICore06FTMenufG0CSgvgTj")
+        _ = swift_call(press, call, nil, pressed, nil, nil, nil)
+        let opened = swift_call(open, call, nil, nil, nil, nil, nil)
+        _ = swift_call(press, call, nil, pressed, nil, nil, nil)
+        guard let opened, let record else { throw Missing(name: "moreMenuViewModel") }
+        let menu = Unmanaged<AnyObject>.fromOpaque(opened).takeRetainedValue()
+        // What's in it hangs on macOS's record of the call. It finds none of one that's made up, so it's handed one.
+        for (name, value) in [
+            ("CallStatus", 1), ("Provider", provider), ("Handle", address), ("RemoteParticipantHandles", NSSet(object: address)), ("HostedOnCurrentDevice", true),
+            ("IsVideo", order.isVideo == true),
+        ] as [(String, Any)] {
+            guard record.responds(to: NSSelectorFromString("set\(name):")) else { throw Missing(name: "TUProxyCall.\(name)") }
+            record.setValue(value, forKey: name)
+        }
+        let asks = try get(menu, "provider.call") as AnyObject, place = try field("call", of: type(of: asks))
+        guard "\(place.type)" == "Optional<TUCall>", let changed = try get(menu, "provider.availableAssetsSubject") as? PassthroughSubject<Void, Never> else {
+            throw Missing(name: "FTMenuItemStateProvider")
+        }
+        (Unmanaged.passUnretained(asks).toOpaque() + place.at).assumingMemoryBound(to: Weakly.self).pointee.object = record
+        changed.send()
+        // Another view with each of them, or it goes on with the one it has.
+        return AnyView(try placed(notice.find("MoreMenuNavigationView"), ["viewModel": menu]).id(ObjectIdentifier(menu)))
+    }
+
+    /// As Swift keeps an object that it doesn't hold on to.
+    private struct Weakly { weak var object: NSObject? }
+
     private func call(from caller: CNContact, _ order: Order) throws -> AnyObject {
-        let kind = try core.find("FTNMockCall")
-        // Apple's own word on what a FaceTime call can do, which its card has the buttons for.
-        let providers = (NSClassFromString("TUCallProviderManager") as? NSObject.Type)?.perform(NSSelectorFromString("defaultProviders"))?.takeUnretainedValue() as? [NSObject]
-        guard let provider = providers?.first(where: { $0.value(forKey: "isFaceTimeProvider") as? Bool == true }),
-            let status = (try field("_status", of: kind).type as? any Publishes.Type)?.value
-        else { throw Missing(name: "TUCallProviderManager") }
-        // It turns into a video call only with someone who has an address. Nobody has this one.
-        let address = (NSClassFromString("TUHandle") as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue().perform(
-            NSSelectorFromString("initWithDestinationID:"), with: "mailto:caller@example.com")?.takeUnretainedValue()
-        guard let address else { throw Missing(name: "TUHandle") }
-        // Voices only. With neither those nor video it's SharePlay with nobody calling, which has a sign of its own.
-        let voices = number(try field("avMode", of: kind).type, 1)
+        let kind = try core.find("FTNMockCall"), hasVideo = order.isVideo == true
+        guard let status = (try field("_status", of: kind).type as? any Publishes.Type)?.value else { throw Missing(name: "FTNMockCall._status") }
+        // Voices only, or video too. With neither it's SharePlay with nobody calling, which has a sign of its own.
+        let media = number(try field("avMode", of: kind).type, hasVideo ? 2 : 1)
         return try object(
             kind,
             [
-                "_uniqueProxyIdentifier": "tour", "_status": number(status, 1), "_contacts": [caller], "_suggestedDisplayName": Optional(order.title) as Any,
+                // A menu is kept for each call, and with video another one is right.
+                "_uniqueProxyIdentifier": hasVideo ? "tour with video" : "tour", "_status": number(status, 1), "_contacts": [caller],
+                "_suggestedDisplayName": Optional(order.title) as Any,
                 "_provider": provider, "_handle": Optional(address) as Any, "_dateConnected": Optional(Date.now.addingTimeInterval(-order.gone)) as Any,
-                "isHostedOnCurrentDevice": true, "avMode": voices, "_isUplinkMuted": order.isMuted == true, "_isVideo": order.isVideo == true,
+                "isHostedOnCurrentDevice": true, "avMode": media, "_isUplinkMuted": order.isMuted == true, "_isVideo": hasVideo, "_isSendingVideo": hasVideo,
             ])
     }
 

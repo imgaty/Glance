@@ -75,9 +75,9 @@ final class ApplePill {
     /// Where the card is on the screen, and the level its window is at.
     struct Card: Equatable { var frame: CGRect, level: Int }
 
-    /// One of Glance's own, over one of Apple's on the card: what it's called, where it is from the card's top left corner, and
-    /// what it does.
-    struct CardButton { var name: String, place: CGRect, press: () -> Void }
+    /// One of Glance's own, over one of Apple's on the card: what it's called, where it is from the card's top left corner, what
+    /// opens from it, and what else it does.
+    struct CardButton { var name: String, place = CGRect.zero, menu: Layer? = nil, press: () -> Void = {} }
 
     /// What the pointer has been pressed on: the pill, or anything but it and its card.
     enum Click: String, Encodable { case pill, elsewhere }
@@ -135,6 +135,9 @@ final class ApplePill {
     var isOver: Bool { app.isOver || bar.isOver }
     /// What the app draws, by macOS's names for the ends of a pill and its card.
     private var layers: [String: Layer] = [:]
+    /// What opens from one of its card's buttons.
+    private var menu: Layer?
+    /// Where the card's buttons are, in the order they're read, and from the top down where one is over another.
     private var places: [CGRect] = []
     private var tint: [Double]?
     private var moment = Moment()
@@ -205,25 +208,24 @@ final class ApplePill {
     /// Apple's own are only seen: pressed, they could reach what's really going on, such as the user's own stopwatch. These are
     /// over them, and do the same to what's made up. A card with others than it's known to have can only be ended, by its last.
     var buttons: [CardButton] {
-        let places = NotchController.readsRightToLeft ? places.reversed() : places, all = does
-        let named = places.count == all.count ? all : Array(repeating: nil, count: max(places.count - 1, 0)) + all.suffix(1)
-        return zip(places, named).compactMap { place, button in button.map { CardButton(name: $0.name, place: place, press: $0.press) } }
+        let all = does, known = places.count == all.count ? all : Array(repeating: nil, count: max(places.count - 1, 0)) + all.suffix(1)
+        return zip(places, known).compactMap { place, button in
+            guard var button else { return nil }
+            button.place = place
+            return button
+        }
     }
 
-    /// From left to right, and nil for one that does nothing here: the keypad, which a FaceTime call has no use for, and what
-    /// opens a menu of macOS's.
-    private var does: [(name: String, press: () -> Void)?] {
-        func button(_ name: String, _ change: @escaping (inout Moment) -> Void) -> (name: String, press: () -> Void)? {
-            (
-                name,
-                { [weak self] in
-                    guard let self else { return }
-                    change(&moment)
-                    tell()
-                }
-            )
+    /// In the order they're read, and nil for one that does nothing here: the keypad, which a FaceTime call has no use for.
+    private var does: [CardButton?] {
+        func button(_ name: String, _ change: @escaping (inout Moment) -> Void) -> CardButton {
+            CardButton(name: name) { [weak self] in
+                guard let self else { return }
+                change(&moment)
+                tell()
+            }
         }
-        let end = (name: kind == .call ? String(localized: "End") : String(localized: "Stop"), press: { [weak self] in self?.leaves() ?? () })
+        let end = CardButton(name: kind == .call ? String(localized: "End") : String(localized: "Stop")) { [weak self] in self?.leaves() }
         let pause = button(moment.stopped == nil ? String(localized: "Pause") : String(localized: "Resume")) { now in
             (now.start, now.stopped) = now.stopped.map { (now.start + Date.now.timeIntervalSince($0), nil) } ?? (now.start, .now)
         }
@@ -231,10 +233,13 @@ final class ApplePill {
         case .timer: return [pause, end]
         case .stopwatch: return [pause, moment.stopped == nil ? button(String(localized: "Lap")) { $0.laps.append(Date.now.timeIntervalSince($0.start)) } : end]
         case .call:
-            return [
-                button(String(localized: "Video")) { $0.isVideo.toggle() }, button(moment.isMuted ? String(localized: "Unmute") : String(localized: "Mute")) { $0.isMuted.toggle() }, nil, nil,
-                end,
-            ]
+            let video = button(String(localized: "Video")) { $0.isVideo.toggle() }, mute = button(moment.isMuted ? String(localized: "Unmute") : String(localized: "Mute")) { $0.isMuted.toggle() }
+            let more = CardButton(name: String(localized: "More"), menu: menu)
+            // With the camera on the keypad is gone. Over the last there's then what brings FaceTime itself to the front, which
+            // closes the card, but not with the Mac locked.
+            let info = CardButton(name: String(localized: "Info")) { [weak self] in self?.click(.elsewhere) }
+            let isOverLast = places.count == 5 && Self.areInOneColumn(places[3], places[4])
+            return [video, mute] + (isOverLast ? [more, info] : places.count == 4 && moment.isVideo ? [more] : [nil, more]) + [end]
         case .airDrop, .voiceMemo, .screenRecording, .recognition, .shortcut: return [end]
         }
     }
@@ -268,15 +273,19 @@ final class ApplePill {
         case "compactLeading", "compactTrailing", "banner":
             layers[words[0]] = layer
             tellBar()
+        case "menu": menu = layer
         case "buttons":
-            let all = try? JSONDecoder().decode([[Double]].self, from: Data(rest.utf8))
-            places = all?.filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) } ?? []
+            let all = try? JSONDecoder().decode([[Double]].self, from: Data(rest.utf8)), isMirrored = NotchController.readsRightToLeft
+            places = (all?.filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) } ?? [])
+                .sorted { Self.areInOneColumn($0, $1) ? $0.minY < $1.minY : ($0.midX < $1.midX) != isMirrored }
         case "tint":
             tint = numbers.count == 4 ? numbers : nil
             tellBar()
         default: break
         }
     }
+
+    private static func areInOneColumn(_ one: CGRect, _ other: CGRect) -> Bool { abs(one.midX - other.midX) < 4 }
 
     /// How far up each of six bars of sound is, from nothing to 255, for every 4,096 samples of the 48,000 a second.
     private static func levels(of sound: PicturedSound) -> Data {

@@ -46,10 +46,18 @@ struct MacActivitiesTests {
         let ready = names()
         for pill in pills where pill.buttons.count > 1 { pill.buttons[0].press() }
         try await Task.sleep(for: .seconds(0.7))
-        #expect(names().map(\.count) == ready.map(\.count) && names().contains([String(localized: "Resume"), String(localized: "Stop")]))
+        // A call with its camera on has one more, unless the Mac is locked.
+        let info = String(localized: "Info"), now = names().map { $0.filter { $0 != info } }
+        #expect(now.map(\.count) == ready.map(\.count) && now.contains([String(localized: "Resume"), String(localized: "Stop")]))
+        #expect(now.contains([String(localized: "Video"), String(localized: "Mute"), String(localized: "More"), String(localized: "End")]))
+        // What its "..." opens is Apple's too, and goes by whether there's video.
+        func menu() -> ApplePill.Layer? { pills.first { $0.kind == .call }?.buttons.compactMap(\.menu).first }
+        let withVideo = menu()?.size
         for pill in pills where pill.buttons.count > 1 { pill.buttons[0].press() }
         try await Task.sleep(for: .seconds(0.7))
         #expect(names() == ready)
+        let without = menu()?.size
+        #expect(without != nil && withVideo != nil && without != withVideo, "A call's menu: \(String(describing: without)), \(String(describing: withVideo)) with video")
         pills.forEach { $0.click(.elsewhere) }
         _ = await eventually(timeout: .seconds(10)) { !pills.contains(where: \.isOpen) }
         let gone = Set(TourRound.activities + [.charging, .screenRecording]).filter { activity in
