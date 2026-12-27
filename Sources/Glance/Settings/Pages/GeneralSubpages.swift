@@ -216,7 +216,7 @@ struct PermissionChoice: Identifiable {
                 icon: AnyView(InstalledAppIcon(bundleID: "com.apple.finder", side: side))),
             PermissionChoice(
                 kind: .accessibility, title: String(localized: "Accessibility"),
-                detail: String(localized: "For the tray, the gestures and hiding macOS's own banners."),
+                detail: String(localized: "For the tray, the volume keys and Live Activities' buttons."),
                 isOn: permissions.accessibility == .granted,
                 turnOn: { permissions.allow(.accessibility) }, turnOff: { permissions.remove(.accessibility) },
                 icon: AnyView(

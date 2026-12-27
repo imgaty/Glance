@@ -54,6 +54,12 @@
   there, until the notch can.
 - Fixed `App Control` offering to open a program that isn't an app, such as a
   script's.
+- Fixed words such as `Pause` and `Stop` staying in English in many languages,
+  and others, such as `Previous` and `Charging`, having another meaning in some.
+  They're macOS's own now.
+- Changed what `Accessibility` is said to be for in **Settings > General >
+  Permissions**: the tray, the volume keys and the buttons of Live Activities.
+  The gestures work without it.
 - Changed `Menu Bar` in **Settings > Live Activities** to read `Off` before macOS
   27.3, whose menu bar has no Live Activities of the Mac's own.
 - Changed a shared screen's row to be only as wide as the app it's turned to

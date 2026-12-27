@@ -11002,7 +11002,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оформление."
+            "value": "Оформление"
           }
         },
         "sk": {
@@ -16302,7 +16302,7 @@
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Càrrega"
+            "value": "Carregant"
           }
         },
         "cs": {
@@ -16314,7 +16314,7 @@
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opladning"
+            "value": "Oplader"
           }
         },
         "de": {
@@ -16332,7 +16332,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carga"
+            "value": "Cargando"
           }
         },
         "fi": {
@@ -16380,31 +16380,31 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carica"
+            "value": "In carica"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "充電"
+            "value": "充電中"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "충전"
+            "value": "충전 중"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pengecasan"
+            "value": "Mengecas"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lading"
+            "value": "Lades"
           }
         },
         "nl": {
@@ -16422,13 +16422,13 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carregamento"
+            "value": "Carregando"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carregamento"
+            "value": "A carregar"
           }
         },
         "ro": {
@@ -16458,7 +16458,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Laddning"
+            "value": "Laddar"
           }
         },
         "th": {
@@ -16482,19 +16482,19 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sạc"
+            "value": "Đang sạc"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "充电"
+            "value": "正在充电"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "充電"
+            "value": "充電中"
           }
         }
       }
@@ -27621,7 +27621,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khusus"
+            "value": "Kustom"
           }
         },
         "it": {
@@ -27735,7 +27735,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自定"
+            "value": "自定义"
           }
         },
         "zh-Hant": {
@@ -29671,7 +29671,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fermer"
+            "value": "Terminé"
           }
         },
         "he": {
@@ -32785,7 +32785,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Εστίαση"
+            "value": "Συγκέντρωση"
           }
         },
         "es": {
@@ -32797,7 +32797,7 @@
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keskittyminen"
+            "value": "Keskity-tila"
           }
         },
         "fr": {
@@ -32875,7 +32875,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skupienie"
+            "value": "Tryb skupienia"
           }
         },
         "pt-BR": {
@@ -32905,7 +32905,7 @@
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sústredenie"
+            "value": "Môj čas"
           }
         },
         "sl": {
@@ -33998,210 +33998,210 @@
         }
       }
     },
-    "For the tray, the gestures and hiding macOS's own banners.": {
+    "For the tray, the volume keys and Live Activities' buttons.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "للدرج والإيماءات وإخفاء لافتات macOS."
+            "value": "للدرج ومفاتيح مستوى الصوت وأزرار الأنشطة المباشرة."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per a la safata, els gestos i amagar els bàners del macOS."
+            "value": "Per a la safata, les tecles de volum i els botons de les activitats en directe."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro přihrádku, gesta a skrývání vlastních bannerů macOS."
+            "value": "Pro přihrádku, klávesy hlasitosti a tlačítka živých aktivit."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Til bakken, bevægelserne og skjul af macOS’ egne bannere."
+            "value": "Til bakken, lydstyrketasterne og liveaktiviteternes knapper."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für die Ablage, die Gesten und das Ausblenden der Banner von macOS."
+            "value": "Für die Ablage, die Lautstärketasten und die Tasten der Live-Aktivitäten."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Για τον δίσκο, τις χειρονομίες και την απόκρυψη των πανό του macOS."
+            "value": "Για τον δίσκο, τα πλήκτρα έντασης και τα κουμπιά των ζωντανών δραστηριοτήτων."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para la bandeja, los gestos y ocultar los avisos del propio macOS."
+            "value": "Para la bandeja, las teclas de volumen y los botones de las actividades en directo."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alustalle, eleille ja macOS:n omien bannerien piilottamiseen."
+            "value": "Alustalle, äänenvoimakkuusnäppäimille ja liveseurannan painikkeille."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour le plateau, les gestes et le masquage des bannières de macOS."
+            "value": "Pour le plateau, les touches de volume et les boutons des activités en direct."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "עבור המגש, המחוות והסתרת הבאנרים של macOS."
+            "value": "עבור המגש, מקשי עוצמת השמע והכפתורים של פעילויות בזמן אמת."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "ट्रे, जेस्चर और macOS के अपने बैनर छिपाने के लिए।"
+            "value": "ट्रे, वॉल्यूम कुंजियों और लाइव ऐक्टिविटी के बटन के लिए।"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Za ladicu, geste i skrivanje macOS-ovih natpisa."
+            "value": "Za ladicu, tipke za glasnoću i tipke aktivnosti uživo."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "A tálcához, a gesztusokhoz és a macOS saját értesítéseinek elrejtéséhez."
+            "value": "A tálcához, a hangerőgombokhoz és az élő tevékenységek gombjaihoz."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Untuk baki, gerakan, dan menyembunyikan banner macOS sendiri."
+            "value": "Untuk baki, tombol volume, dan tombol Aktivitas Langsung."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per il vassoio, i gesti e per nascondere i banner di macOS."
+            "value": "Per il vassoio, i tasti del volume e i pulsanti delle attività in tempo reale."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "トレイ、ジェスチャ、macOS自身のバナーを隠すため。"
+            "value": "トレイ、音量キー、ライブアクティビティのボタンのため。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "트레이, 제스처, macOS 자체 배너 숨기기용입니다."
+            "value": "트레이, 음량 키, 실시간 현황의 버튼용입니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Untuk dulang, gerak isyarat dan menyembunyikan sepanduk macOS sendiri."
+            "value": "Untuk dulang, kekunci kelantangan dan butang Aktiviti Langsung."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "For skuffen, bevegelsene og skjuling av macOS’ egne bannere."
+            "value": "For skuffen, volumtastene og knappene i løpende oppdateringer."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voor de lade, de gebaren en het verbergen van de eigen banners van macOS."
+            "value": "Voor de lade, de volumetoetsen en de knoppen van live activiteiten."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Do tacki, gestów i ukrywania banerów systemu macOS."
+            "value": "Do tacki, klawiszy głośności i przycisków wydarzeń na żywo."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para a bandeja, os gestos e ocultar os banners do próprio macOS."
+            "value": "Para a bandeja, as teclas de volume e os botões das Atividades ao Vivo."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para o tabuleiro, os gestos e ocultar os banners do próprio macOS."
+            "value": "Para o tabuleiro, as teclas de volume e os botões das atividades em tempo real."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pentru tavă, gesturi și ascunderea bannerelor macOS."
+            "value": "Pentru tavă, tastele de volum și butoanele activităților live."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для лотка, жестов и скрытия собственных баннеров macOS."
+            "value": "Для лотка, клавиш громкости и кнопок эфира активности."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pre zásobník, gestá a skrývanie vlastných bannerov macOS."
+            "value": "Pre zásobník, klávesy hlasitosti a tlačidlá aktivít naživo."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Za pladenj, kretnje in skrivanje lastnih pasic sistema macOS."
+            "value": "Za pladenj, tipke za glasnost in gumbe aktivnosti v živo."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "För brickan, gesterna och för att dölja macOS egna banderoller."
+            "value": "För brickan, volymtangenterna och liveaktiviteternas knappar."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "สำหรับถาด ท่าทาง และการซ่อนแบนเนอร์ของ macOS เอง"
+            "value": "สำหรับถาด ปุ่มระดับเสียง และปุ่มของกิจกรรมสด"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tepsi, hareketler ve macOS’in kendi afişlerini gizlemek için."
+            "value": "Tepsi, ses tuşları ve Canlı Etkinlikler’in düğmeleri için."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для лотка, жестів і приховування власних банерів macOS."
+            "value": "Для лотка, клавіш гучності й кнопок дій наживо."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dành cho khay, cử chỉ và ẩn biểu ngữ của chính macOS."
+            "value": "Dành cho khay, phím âm lượng và các nút của Hoạt động trực tiếp."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于托盘、手势以及隐藏 macOS 自己的横幅。"
+            "value": "用于托盘、音量键和实时活动的按钮。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用於托盤、手勢以及隱藏 macOS 自己的橫幅。"
+            "value": "用於托盤、音量鍵和即時動態的按鈕。"
           }
         }
       }
@@ -34431,13 +34431,13 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Přeposlat"
+            "value": "Vpřed"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Videresend"
+            "value": "Frem"
           }
         },
         "de": {
@@ -34479,25 +34479,25 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "फ़ॉरवर्ड करें"
+            "value": "आगे"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pretraži unaprijed"
+            "value": "Naprijed"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Előretekerés"
+            "value": "Előre"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teruskan"
+            "value": "Maju"
           }
         },
         "it": {
@@ -34527,19 +34527,19 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Videresend"
+            "value": "Fram"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stuur door"
+            "value": "Vooruit"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dalej"
+            "value": "Do przodu"
           }
         },
         "pt-BR": {
@@ -34551,7 +34551,7 @@
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seguinte"
+            "value": "Avançar"
           }
         },
         "ro": {
@@ -34605,7 +34605,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tiếp theo"
+            "value": "Tiến"
           }
         },
         "zh-Hans": {
@@ -34669,7 +34669,7 @@
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kutsuja: %@"
+            "value": "Lähettäjä: %@"
           }
         },
         "fr": {
@@ -38595,7 +38595,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help"
+            "value": "Nápověda"
           }
         },
         "da": {
@@ -38613,7 +38613,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help"
+            "value": "Βοήθεια"
           }
         },
         "es": {
@@ -38673,7 +38673,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help"
+            "value": "ヘルプ"
           }
         },
         "ko": {
@@ -38721,7 +38721,7 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help"
+            "value": "Ajutor"
           }
         },
         "ru": {
@@ -38763,7 +38763,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help"
+            "value": "Довідка"
           }
         },
         "vi": {
@@ -38781,7 +38781,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Help"
+            "value": "輔助說明"
           }
         }
       }
@@ -42037,7 +42037,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dados"
+            "value": "Informações"
           }
         },
         "pt-PT": {
@@ -51647,7 +51647,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Izklopljen mikrofon"
+            "value": "Izklopi zvok"
           }
         },
         "sv": {
@@ -52561,7 +52561,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next"
+            "value": "Επόμενο"
           }
         },
         "es": {
@@ -52621,7 +52621,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next"
+            "value": "次へ"
           }
         },
         "ko": {
@@ -52651,7 +52651,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next"
+            "value": "Następny"
           }
         },
         "pt-BR": {
@@ -52663,13 +52663,13 @@
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next"
+            "value": "Seguinte"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next"
+            "value": "Următorul"
           }
         },
         "ru": {
@@ -52723,13 +52723,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next"
+            "value": "下一个"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next"
+            "value": "下一個"
           }
         }
       }
@@ -53375,7 +53375,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bez komprese"
+            "value": "Žádné"
           }
         },
         "da": {
@@ -53405,7 +53405,7 @@
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ei mikään"
+            "value": "Ei mitään"
           }
         },
         "fr": {
@@ -53507,7 +53507,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отсутствует"
+            "value": "Нет"
           }
         },
         "sk": {
@@ -61073,19 +61073,19 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "إيقاف مؤقت"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Posa en pausa"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Pozastavit"
           }
         },
         "da": {
@@ -61097,13 +61097,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Anhalten"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Παύση"
           }
         },
         "es": {
@@ -61115,13 +61115,13 @@
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Keskeytä"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Mettre en pause"
           }
         },
         "he": {
@@ -61139,19 +61139,19 @@
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Pauziraj"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Szünet"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Jeda"
           }
         },
         "it": {
@@ -61163,19 +61163,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "一時停止"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "일시 정지"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Jeda"
           }
         },
         "nb": {
@@ -61187,7 +61187,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Pauzeer"
           }
         },
         "pl": {
@@ -61199,25 +61199,25 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Pausar"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Pausar"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Suspendați"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Приостановить"
           }
         },
         "sk": {
@@ -61241,37 +61241,37 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "หยุดพัก"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Duraklat"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Призупинити"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "Tạm dừng"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "暂停"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause"
+            "value": "暫停"
           }
         }
       }
@@ -64015,13 +64015,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bisher"
+            "value": "Zurück"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Παρελθόν"
+            "value": "Προηγούμενο"
           }
         },
         "es": {
@@ -64045,7 +64045,7 @@
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "קודם"
+            "value": "הקודם"
           }
         },
         "hi": {
@@ -64081,7 +64081,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "以前"
+            "value": "前へ"
           }
         },
         "ko": {
@@ -64183,13 +64183,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "之前"
+            "value": "上一个"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "之前"
+            "value": "上一個"
           }
         }
       }
@@ -64479,7 +64479,7 @@
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "gyorsnézet"
+            "value": "Gyorsnézet"
           }
         },
         "id": {
@@ -67155,7 +67155,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo"
+            "value": "Opakovat akci"
           }
         },
         "da": {
@@ -67173,7 +67173,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo"
+            "value": "Επανάληψη"
           }
         },
         "es": {
@@ -67233,7 +67233,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo"
+            "value": "やり直す"
           }
         },
         "ko": {
@@ -67281,7 +67281,7 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo"
+            "value": "Refaceți"
           }
         },
         "ru": {
@@ -67323,7 +67323,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo"
+            "value": "Повторити"
           }
         },
         "vi": {
@@ -67341,7 +67341,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo"
+            "value": "重做"
           }
         }
       }
@@ -69439,7 +69439,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Resetovat"
           }
         },
         "da": {
@@ -69451,25 +69451,25 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset-Taste"
+            "value": "Zurücksetzen"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Επαναφορά"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reinicio"
+            "value": "Restablecer"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Nollaa"
           }
         },
         "fr": {
@@ -69517,7 +69517,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "リセット"
           }
         },
         "ko": {
@@ -69535,19 +69535,19 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Nullstill"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Stel opnieuw in"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Wyzeruj"
           }
         },
         "pt-BR": {
@@ -69559,19 +69559,19 @@
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Repor"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Resetați"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сброс"
+            "value": "Сбросить"
           }
         },
         "sk": {
@@ -69607,7 +69607,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "Скинути"
           }
         },
         "vi": {
@@ -69625,7 +69625,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reset"
+            "value": "重置"
           }
         }
       }
@@ -83597,7 +83597,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "Zastavit"
           }
         },
         "da": {
@@ -83615,7 +83615,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "Διακοπή"
           }
         },
         "es": {
@@ -83627,7 +83627,7 @@
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seis"
+            "value": "Lopeta"
           }
         },
         "fr": {
@@ -83669,13 +83669,13 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "Interrompi"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "停止"
           }
         },
         "ko": {
@@ -83717,13 +83717,13 @@
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "Parar"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "Opriți"
           }
         },
         "ru": {
@@ -83735,7 +83735,7 @@
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "Zastaviť"
           }
         },
         "sl": {
@@ -83765,7 +83765,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "Зупинити"
           }
         },
         "vi": {
@@ -83783,7 +83783,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop"
+            "value": "停止"
           }
         }
       }
@@ -88589,7 +88589,7 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "‏System"
+            "value": "النظام"
           }
         },
         "ca": {
@@ -88613,13 +88613,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Systemtaste"
+            "value": "System"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "Σύστημα"
           }
         },
         "es": {
@@ -88679,7 +88679,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "システム"
           }
         },
         "ko": {
@@ -88703,7 +88703,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "Systeem"
           }
         },
         "pl": {
@@ -88721,13 +88721,13 @@
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "Sistema"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "Sistem"
           }
         },
         "ru": {
@@ -88763,13 +88763,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "Sistem"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "Система"
           }
         },
         "vi": {
@@ -88781,13 +88781,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "系统"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "系統"
           }
         }
       }
@@ -91305,7 +91305,7 @@
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "časovač"
+            "value": "Minutka"
           }
         },
         "da": {
@@ -91401,7 +91401,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tidsinnstilling"
+            "value": "Nedtelling"
           }
         },
         "nl": {
@@ -91461,7 +91461,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เวลานับถอยหลัง"
+            "value": "นาฬิกานับถอยหลัง"
           }
         },
         "tr": {
@@ -96523,7 +96523,7 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Undo"
+            "value": "Αναίρεση"
           }
         },
         "es": {
@@ -96583,7 +96583,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Undo"
+            "value": "取り消す"
           }
         },
         "ko": {
@@ -96673,7 +96673,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Undo"
+            "value": "Відмінити"
           }
         },
         "vi": {
@@ -96691,7 +96691,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Undo"
+            "value": "還原"
           }
         }
       }
