@@ -87,11 +87,11 @@ struct GlanceMarkTests {
             let notch = Self.first(from: 0) { !framePath.contains(CGPoint(x: side / 2, y: $0), using: .evenOdd) }
             let under = Self.first(from: notch) { panelPath.contains(CGPoint(x: side / 2, y: $0)) }
             #expect(isClose(notch, line + GlanceMark.hang, tolerance: 0.2) && isClose(under - notch, line, tolerance: 0.2))
-            #expect(panel.minY >= 2 * line - GlanceMark.nearer && panel.minY < 2 * line + line / 4)
+            #expect(panel.minY >= 2 * line - GlanceMark.nearer.top - 0.01 && panel.minY < 2 * line + line / 4)
         }
     }
 
-    @Test("The gap is as wide as the frame all the way round, to a tenth of it where the notch meets the frame")
+    @Test("The gap is as wide as the frame all the way round, to a fiftieth of it, and to a tenth beside the notch")
     func evenGap() throws {
         let line = GlanceMark.line
         for mark in [GlanceMark.icon, .menuBar] {
@@ -99,18 +99,19 @@ struct GlanceMarkTests {
             // The frame's two lines and the panel's one, with nothing left over from cutting them out.
             #expect(frame.count == 2 && panels.count == 1)
             // The frame's inner line starts further in than its outer one.
-            let inner = frame.max { ($0.map(\.x).min() ?? 0) < ($1.map(\.x).min() ?? 0) }
-            let opening = try #require(inner), panel = try #require(panels.first)
-            #expect(opening.count > 300 && panel.count > 300)
-            for (points, other) in [(opening, panel), (panel, opening)] {
+            let sorted = frame.sorted { ($0.map(\.x).min() ?? 0) < ($1.map(\.x).min() ?? 0) }
+            let edge = try #require(sorted.first), opening = try #require(sorted.last), panel = try #require(panels.first)
+            #expect(edge.count > 300 && opening.count > 300 && panel.count > 300)
+            for (points, other, beside) in [(opening, panel, true), (panel, opening, true), (edge, opening, false), (opening, edge, false)] {
                 /// How far the gap is from the frame's width at the worst of these points.
                 func off(_ checked: (CGPoint) -> Bool) -> CGFloat {
                     points.filter(checked).map { point in
                         abs((other.map { hypot($0.x - point.x, $0.y - point.y) }.min() ?? 0) - line)
                     }.max() ?? .infinity
                 }
-                #expect(off { $0.y < 4 * line } <= line / 10)
-                #expect(off { $0.y >= 4 * line } <= 0.2)
+                // At the top the frame is as thick as the notch hangs.
+                #expect(!beside || off { $0.y < 4 * line } <= line / 10)
+                #expect(off { $0.y >= 4 * line } <= line / 50)
             }
         }
     }
@@ -122,12 +123,14 @@ struct GlanceMarkTests {
         #expect(isClose(GlanceMark.side / 2 * 2.squareRoot() - corner, 409, tolerance: 1))
     }
 
-    @Test("The menu bar's logo is 16 points across, a template, and sharp on a Retina display")
+    @Test("The menu bar's logo is 16 points across, a template, and its panel and notch are sharp on a Retina display")
     @MainActor
     func menuBarImage() {
         #expect(GlanceLogo.menuBar.size == NSSize(width: 16, height: 16))
         #expect(GlanceLogo.menuBar.isTemplate)
-        let pixels: [(measure: CGFloat, wanted: CGFloat)] = [(GlanceMark.line, 2), (GlanceMark.hang, 3), (GlanceMark.menuBar.notch, 10)]
+        let pixels: [(measure: CGFloat, wanted: CGFloat)] = [
+            (GlanceMark.line, 2.5), (2 * GlanceMark.line, 5), (GlanceMark.hang, 3), (GlanceMark.menuBar.notch, 10),
+        ]
         for (measure, wanted) in pixels {
             #expect(isClose(measure * 32 / GlanceMark.side, wanted, tolerance: 0.001))
         }
@@ -179,7 +182,7 @@ struct GlanceMarkTests {
         look.performAsCurrentDrawingAppearance { image.draw(in: NSRect(origin: .zero, size: image.size)) }
         NSGraphicsContext.restoreGraphicsState()
         // The logo's in the middle of the picture, which can be larger.
-        let ends = [height / 2 - 8, height / 2 + 10].map { drawn.colorAt(x: width / 2, y: $0)?.alphaComponent ?? 0 }
+        let ends = [height / 2 - 6, height / 2 + 8].map { drawn.colorAt(x: width / 2, y: $0)?.alphaComponent ?? 0 }
         return (ends[0], ends[1])
     }
 
