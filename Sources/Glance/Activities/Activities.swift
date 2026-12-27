@@ -13,7 +13,7 @@ import SwiftUI
 /// own: plugged in, low on battery, AirPods connecting, a timer done. It takes the closed notch's sides over for a few seconds, then whatever was there
 /// comes back.
 struct NotchAlert: Identifiable, Equatable {
-    enum Kind: Equatable {
+    enum Kind: CaseIterable {
         case charging, lowBattery, device, deviceBattery, caseBattery, timerDone, incomingCall, focus, alarm, level, control
 
         /// A device or its case running low: its ring red.

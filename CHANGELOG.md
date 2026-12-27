@@ -34,6 +34,9 @@
   keyboard and mouse, the notch says which, in place of macOS 27.4's notice in
   the menu bar. Any that already did as Glance opened are named then, and beside
   them the other apps on macOS's list, with what they used.
+- Fixed the top of `App Control`'s name and icons being hidden as it opened on a
+  display without a camera, and part of the volume, the brightness and a low
+  battery as the notch was pulled down.
 - Changed a shared screen's row to be only as wide as the app it's turned to
   needs.
 - Changed macOS's microphone and screen-sharing pill to no longer come into the

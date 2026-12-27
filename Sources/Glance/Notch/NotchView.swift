@@ -1390,6 +1390,7 @@ struct NotchView: View {
     @AppStorage(Preferences.tray) private var trayOn = true
     /// The tray shown: Glance's own, or the welcome tour's made-up one.
     @Environment(\.tray) private var trayStore
+    @Environment(\.drawsHousing) private var drawsHousing
     @Namespace private var hero
 
     init(model: NotchModel, display: String, background: MusicBackground? = nil) {
@@ -1521,15 +1522,18 @@ struct NotchView: View {
             // shape over an activity coming or going: what rides in with the wings' ends as they fold
             // passes under it. Kept at the closed size while open, so closing it never shrinks from the
             // open notch's height over the glass, and back only once the notch has all but closed.
-            // Never taller than the notch itself, so what's announced below the camera shows; a device
-            // extended, than the camera, as its words run just under it.
+            // Never taller than the camera under what's announced taller than the notch, pulled down too,
+            // as its words run just under it. Without a camera, an announcement extended has the notch to
+            // itself, as what's open does: over App Control's row, which starts higher there, this hid the
+            // top of its name and icons (the user, 2026-12-27).
+            let lifts = isOpen || model.alertExtended && !model.hasCamera
             let rest = isOpen ? model.metrics(for: .closed) : m
-            let restHeight = model.alertExtended ? closed.height : min(rest.height, model.metrics(for: isOpen ? .closed : model.state, short: true).height)
+            let restHeight = model.restingTall ? closed.height : min(rest.height, model.metrics(for: isOpen ? .closed : model.state, short: true).height)
             NotchShape(corners: model.corners).fill(.black)
                 .frame(width: model.closedSize.width + model.corners.radii(forHeight: restHeight).flare * 2, height: restHeight)
                 .frame(width: m.totalWidth, height: m.height, alignment: .top)
                 .allowsHitTesting(false)
-                .animation(isOpen ? .easeOut(duration: 0.1) : .easeOut(duration: 0.1).delay(0.2)) { $0.opacity(isOpen ? 0 : 1) }
+                .animation(lifts ? .easeOut(duration: 0.1) : .easeOut(duration: 0.1).delay(0.2)) { $0.opacity(lifts || !drawsHousing ? 0 : 1) }
             Group {
                 expandedTimer(shown: expandedShown)
                 expandedCall(shown: expandedShown)
@@ -2356,6 +2360,8 @@ extension EnvironmentValues {
     @Entry var activityPreview = false
     /// The display has a camera in the middle of the notch, which nothing shows behind.
     @Entry var hasCamera = true
+    /// Whether the notch at rest is drawn over what the wings show. Off only in its tests, which look for what it hides.
+    @Entry var drawsHousing = true
     @Entry var soundMenuChanged = SoundMenuAction()
     @Entry var tray: Tray? = nil
 }
