@@ -250,14 +250,16 @@ struct AppControlTests {
         #expect(control.app(nil) == Self.app(1) && control.app("2") == Self.app(2) && control.app("3") == Self.app(1))
     }
 
-    @Test("Anything else going on has the notch before App Control, which is never detached beside it")
+    /// The user, 2026-12-27, with music playing: "app control should appear on the notch".
+    @Test("Anything else going on has the notch before App Control, which is detached beside it, unless there's another for that")
     func comesLast() {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         model.control = AppControl.example
         #expect(model.activities == [.control] && model.wing > 0 && model.expansion(fromBubble: false) == .control && model.opensStraight == false)
-        // Music starts after it, and takes the notch whole.
+        // Music starts after it, and takes the notch, with App Control beside it to open.
         model.activity = true
-        #expect(model.activities == [.music, .control] && model.second == nil && model.detached == nil && model.expansion(fromBubble: false) == nil)
+        #expect(model.activities == [.music, .control] && model.second == .control && model.detached == .control)
+        #expect(model.expansion(fromBubble: false) == nil && model.expansion(fromBubble: true) == .control)
         model.stopwatch = .running(since: .now)
         #expect(model.activities == [.music, .stopwatch, .control] && model.second == .stopwatch)
         #expect(NotchModel.controlLast([.control, .timer]) == [.timer, .control] && NotchModel.controlLast([.timer]) == [.timer])

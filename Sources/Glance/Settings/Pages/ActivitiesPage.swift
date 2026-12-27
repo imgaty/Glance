@@ -33,7 +33,10 @@ struct ActivitiesPage: View {
         let color: Color
         var image: NSImage? = nil
         let keys: [String]
+        /// It rings, so it can't be hidden: it would go on ringing with nothing there to answer or stop it.
+        var rings = false
         var id: String { keys[0] }
+        var places: [KindPlace] { KindPlace.allCases.filter { $0 != .hide || !rings } }
 
         /// What the picture shows of it, in the order of its switches.
         var shows: [PreviewActivity] { keys.compactMap { key in ActivitiesPage.previews.first { $0.key == key }?.shows } }
@@ -43,7 +46,7 @@ struct ActivitiesPage: View {
     static var kinds: [Kind] {
         var kinds = [
             Kind(name: "Now Playing", symbol: "play.fill", color: .pink, keys: [Preferences.liveActivity, Preferences.musicTrackPop]),
-            Kind(name: "Calls", symbol: "phone.fill", color: .green, keys: [Preferences.activityCalls]),
+            Kind(name: "Calls", symbol: "phone.fill", color: .green, keys: [Preferences.activityCalls], rings: true),
         ]
         if BatteryWatch.hasBattery {
             kinds.append(Kind(name: "Battery", symbol: "battery.100percent", color: .green, keys: [Preferences.activityCharging, Preferences.activityLowBattery]))
@@ -52,8 +55,8 @@ struct ActivitiesPage: View {
             Kind(name: "Devices", symbol: "airpods", color: .gray, keys: [Preferences.activityDevices]),
             Kind(name: "AirDrop", symbol: "airdrop", color: .blue, image: AirDropSymbol.image, keys: [Preferences.activityAirDrop]),
             Kind(name: "Recordings", symbol: "record.circle", color: .red, keys: [Preferences.activityScreenRecording, Preferences.activityScreenSharing, Preferences.activityVoiceMemos]),
-            Kind(name: "Clock", symbol: "timer", color: .orange, keys: [Preferences.activityClockTimers, Preferences.activityStopwatch]),
-            Kind(name: "Alarms", symbol: "alarm.fill", color: .orange, keys: [Preferences.activityAlarms]),
+            Kind(name: "Clock", symbol: "timer", color: .orange, keys: [Preferences.activityClockTimers, Preferences.activityStopwatch], rings: true),
+            Kind(name: "Alarms", symbol: "alarm.fill", color: .orange, keys: [Preferences.activityAlarms], rings: true),
             Kind(name: "Focus", symbol: "moon.fill", color: .indigo, keys: [Preferences.activityFocus]),
             Kind(name: "Volume and Brightness", symbol: "speaker.wave.2.fill", color: .pink, keys: [Preferences.activityLevels]),
             Kind(name: "Music Recognition", symbol: "shazam.logo.fill", color: .blue, keys: [Preferences.activityRecognition]),
@@ -80,7 +83,7 @@ struct ActivitiesPage: View {
             if place == .custom {
                 Section {
                     ForEach(Self.kinds) { kind in
-                        KindPlace(kind: kind)
+                        KindRow(kind: kind)
                             .showsInPreview(.activities(kind.shows))
                     }
                 }
@@ -91,17 +94,22 @@ struct ActivitiesPage: View {
     }
 }
 
-/// Where a kind shows with `Custom` chosen, named as the choices above are: the notch while any of
-/// its switches is on, and setting them all.
-private struct KindPlace: View {
+/// Where a kind shows with `Custom` chosen, named as the choices above are, or nowhere.
+private struct KindRow: View {
     let kind: ActivitiesPage.Kind
     /// Read again whenever a choice changes, as the kinds' keys aren't each an `AppStorage`.
-    @State private var inNotch = false
+    @State private var place = KindPlace.notch
+
+    private var chosen: Binding<KindPlace> {
+        Binding(get: { place }) { new in
+            LiveActivityPlace.setCustom(new, for: kind.keys)
+            place = new
+        }
+    }
 
     var body: some View {
-        Picker(selection: Binding(get: { inNotch }, set: { LiveActivityPlace.setCustom($0, for: kind.keys); inNotch = $0 })) {
-            Text(LiveActivityPlace.notch.title).tag(true)
-            Text(LiveActivityPlace.menuBar.title).tag(false)
+        Picker(selection: chosen) {
+            ForEach(kind.places) { Text($0.title).tag($0) }
         } label: {
             Label {
                 Text(kind.name)
@@ -110,7 +118,7 @@ private struct KindPlace: View {
             }
         }
         .pickerStyle(.menu)
-        .onAppear { inNotch = kind.keys.contains { UserDefaults.standard.bool(forKey: $0) } }
+        .onAppear { place = LiveActivityPlace.custom(kind.keys) }
     }
 }
 

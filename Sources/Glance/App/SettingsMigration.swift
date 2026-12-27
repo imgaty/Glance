@@ -69,7 +69,7 @@ extension Preferences {
         case bool
         /// From 0 to 1: a slider's place, or a delay in seconds.
         case fraction
-        /// Words: apps or displays, comma separated.
+        /// Words: apps, displays or kinds of Live Activity, comma separated.
         case text
         /// One of these, by raw value.
         case choice([String])
@@ -97,7 +97,7 @@ extension Preferences {
             notchHiddenDisplays: .text, musicHiddenApps: .text, musicSeenApps: .text, trayIgnoredApps: .text,
             shortcutMusic: .shortcut, shortcutTray: .shortcut,
             NotchModel.orderKey: .list(NotchModel.Activity.allCases.map(\.rawValue)),
-            LiveActivityPlace.customKey: .switches(LiveActivityPlace.switches),
+            LiveActivityPlace.customKey: .switches(LiveActivityPlace.switches), LiveActivityPlace.hiddenKey: .text,
         ]
         let bools =
             [

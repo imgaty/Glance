@@ -132,12 +132,12 @@ final class LevelChange: @unchecked Sendable {
 
     // MARK: The levels
 
-    /// Whether a key's Glance's to answer: with a notch there to show its level, and for what macOS would
-    /// change the same way. Left to it are an output that takes no level or can't be muted, a Mac whose
+    /// Whether a key's Glance's to answer: with a notch there to show its level, or none to show anywhere, and
+    /// for what macOS would change the same way. Left to it are an output that takes no level or can't be muted, a Mac whose
     /// loudest is limited, a call ringing, which the mute key silences, and the brightness with several
     /// displays it can change, as it goes by the keyboard pressed, or held in a reference mode.
     private func takes(_ key: LevelKey) -> Bool {
-        guard LevelWatch.shows(), LevelWatch.inSight.withLock({ $0 }) else { return false }
+        guard LevelWatch.silences() else { return false }
         switch key.name {
         case .mute: return SoundOutput.current()?.isMuted != nil && !Self.callRings.withLock { $0 }
         case .soundUp, .soundDown: return SoundOutput.current()?.canSet == true && !SoundOutput.isLimited

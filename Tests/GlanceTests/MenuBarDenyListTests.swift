@@ -49,7 +49,7 @@ struct MenuBarDenyListTests {
         #expect(store.listWrites == 0)
     }
 
-    @Test("macOS's pill of the apps in control is hidden while the notch shows App Control, and back once it doesn't")
+    @Test("macOS's pill of the apps in control is hidden while the notch shows App Control, back once it doesn't, and gone from both once it's hidden")
     func controlPill() {
         let suite = "dev.vibe.Glance.tests.control-pill"
         let defaults = UserDefaults(suiteName: suite)!
@@ -62,11 +62,14 @@ struct MenuBarDenyListTests {
         apply()
         #expect(store.list?.contains(pill) == true)
         // Left out of the notch, alone.
-        defaults.set([Preferences.activityControl: false], forKey: LiveActivityPlace.customKey)
         LiveActivityPlace.choose(.custom, in: defaults)
+        LiveActivityPlace.setCustom(.menuBar, for: [Preferences.activityControl], in: defaults)
         apply()
         #expect(store.list?.contains(pill) == false && store.list?.contains(MenuBarLiveActivities.nowPlayingPill) == true)
         #expect(!store.added.contains(pill))
+        LiveActivityPlace.setCustom(.hide, for: [Preferences.activityControl], in: defaults)
+        apply()
+        #expect(store.list?.contains(pill) == true && store.added.contains(pill) && !defaults.bool(forKey: Preferences.activityControl))
     }
 
     @Test("Looking again changes nothing, so it can run on every check")

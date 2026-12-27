@@ -113,6 +113,24 @@ struct LevelActivityTests {
         #expect(!LevelWatch.shows(defaults: defaults, atBench: false))
     }
 
+    @Test("macOS's banner stays away while a notch in sight shows the level, and hidden, always")
+    func silences() throws {
+        let name = "LevelActivityTests.silences"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: Preferences.notchEnabled)
+        func silences(inSight: Bool) -> Bool { LevelWatch.silences(defaults: defaults, atBench: false, inSight: inSight) }
+        LiveActivityPlace.choose(.custom, in: defaults)
+        #expect(silences(inSight: true) && !silences(inSight: false))
+        LiveActivityPlace.setCustom(.menuBar, for: [Preferences.activityLevels], in: defaults)
+        #expect(!silences(inSight: true) && !silences(inSight: false))
+        LiveActivityPlace.setCustom(.hide, for: [Preferences.activityLevels], in: defaults)
+        #expect(silences(inSight: true) && silences(inSight: false) && !LevelWatch.shows(defaults: defaults, atBench: false))
+        #expect(!LevelWatch.silences(defaults: defaults, atBench: true, inSight: true))
+        defaults.set(false, forKey: Preferences.notchEnabled)
+        #expect(!silences(inSight: true))
+    }
+
     @Test("A level shows at once in place of what shows, which ends")
     @MainActor
     func jumpsAhead() {

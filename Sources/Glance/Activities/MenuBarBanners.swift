@@ -57,7 +57,7 @@ final class MenuBarBanners: @unchecked Sendable {
     }
 
     /// Whether the notch says what a banner does, so macOS's is kept out of sight: with the notch on
-    /// and its live activity on. At the bench, devices, a low battery and Focus are off, but what's
+    /// and its live activity on, or hidden, when nothing says it. At the bench, devices, a low battery and Focus are off, but what's
     /// tried isn't to be talked over, so their banners stay out of sight too (the user, 2026-12-14,
     /// of a Focus banner seen while trying a live activity: "it should have been hidden").
     static func hides(
@@ -65,10 +65,10 @@ final class MenuBarBanners: @unchecked Sendable {
     ) -> Bool {
         guard defaults.bool(forKey: Preferences.notchEnabled) else { return false }
         switch banner {
-        case .device: return defaults.bool(forKey: Preferences.activityDevices) || atBench
-        case .lowBattery: return defaults.bool(forKey: Preferences.activityLowBattery) || atBench
-        case .focus: return defaults.bool(forKey: Preferences.activityFocus) || atBench
-        case .level: return inSight && LevelWatch.shows(defaults: defaults, atBench: atBench)
+        case .device: return LiveActivityPlace.silences(Preferences.activityDevices, in: defaults) || atBench
+        case .lowBattery: return LiveActivityPlace.silences(Preferences.activityLowBattery, in: defaults) || atBench
+        case .focus: return LiveActivityPlace.silences(Preferences.activityFocus, in: defaults) || atBench
+        case .level: return LevelWatch.silences(defaults: defaults, atBench: atBench, inSight: inSight)
         }
     }
 

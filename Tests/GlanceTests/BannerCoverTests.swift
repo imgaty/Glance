@@ -129,9 +129,12 @@ struct BannerCoverTests {
         // Each on its own, with Custom; one the notch has nothing for stays covered.
         LiveActivityPlace.choose(.custom, in: defaults)
         for (index, kind) in kinds.enumerated() {
-            LiveActivityPlace.setCustom(false, for: [kind.key], in: defaults)
+            LiveActivityPlace.setCustom(.menuBar, for: [kind.key], in: defaults)
             #expect(covered() == (0..<5).map { $0 != index })
-            LiveActivityPlace.setCustom(true, for: [kind.key], in: defaults)
+            // Hidden, it shows nowhere.
+            LiveActivityPlace.setCustom(.hide, for: [kind.key], in: defaults)
+            #expect(covered() == [true, true, true, true, true])
+            LiveActivityPlace.setCustom(.notch, for: [kind.key], in: defaults)
             #expect(covered() == [true, true, true, true, true])
         }
         defaults.set(false, forKey: Preferences.notchEnabled)

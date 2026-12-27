@@ -64,9 +64,9 @@ struct MenuBarDenyList {
     }
 
     /// Whether AirDrop's is wanted hidden: while the hider hides, and Glance's own `AirDrop` switch
-    /// is on, so what comes in over AirDrop still shows somewhere.
+    /// is on, so what comes in over AirDrop still shows somewhere, or AirDrop is to show nowhere.
     nonisolated static func hides(_ hiding: Bool, in defaults: UserDefaults = .standard) -> Bool {
-        hiding && defaults.bool(forKey: Preferences.activityAirDrop)
+        hiding && LiveActivityPlace.silences(Preferences.activityAirDrop, in: defaults)
     }
 
     /// Whether it's hidden now: as wanted, but only while a request would be seen (see

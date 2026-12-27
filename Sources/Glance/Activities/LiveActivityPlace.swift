@@ -13,7 +13,8 @@ import Foundation
 /// menubar, custom"). Any that don't show in the notch, macOS shows as it does without Glance: in
 /// the menu bar, or as its own banner. The choice works by each kind's own switch, which everything
 /// reads where it always did: Notch turns every one on, Menu Bar every one off, and Custom puts back
-/// the user's own (see `choose`).
+/// the user's own (see `choose`). With Custom, a kind can also be hidden: off as for the menu bar, with
+/// macOS's own kept out of sight as for the notch (see `KindPlace`).
 enum LiveActivityPlace: String, CaseIterable, Identifiable {
     case notch, menuBar, custom
 
@@ -31,6 +32,8 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
     static var switches: [String] { [Preferences.liveActivity] + ActivitiesPage.previews.map(\.key) }
     /// The user's own switches, kept apart for `Custom` while another choice holds.
     static let customKey = "liveActivityCustom"
+    /// The switches of the kinds that show nowhere with `Custom` chosen, comma separated: each is off.
+    static let hiddenKey = "liveActivityHidden"
 
     /// Makes the choice: saves it and sets every kind's switch to match, at once.
     static func choose(_ place: LiveActivityPlace, in defaults: UserDefaults = .standard) {
@@ -53,15 +56,39 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
         }
     }
 
-    /// One of the user's own switches, turned on or off with `Custom` chosen: kept for when Custom
-    /// is chosen again.
-    static func setCustom(_ on: Bool, for keys: [String], in defaults: UserDefaults = .standard) {
+    /// Where a kind is to show with `Custom` chosen, by its switches: kept for when Custom is chosen
+    /// again. Everything follows each of these at once, so what's to be hidden is said first, and what no
+    /// longer is last: macOS's own never comes for a moment in between.
+    static func setCustom(_ place: KindPlace, for keys: [String], in defaults: UserDefaults = .standard) {
+        let hidden = hidden(defaults.string(forKey: hiddenKey) ?? "").filter { !keys.contains($0) } + (place == .hide ? keys : [])
+        func saveHidden() { defaults.set(hidden.joined(separator: ","), forKey: hiddenKey) }
+        if place == .hide { saveHidden() }
         var custom = defaults.dictionary(forKey: customKey) as? [String: Bool] ?? [:]
         for key in keys {
-            custom[key] = on
-            defaults.set(on, forKey: key)
+            custom[key] = place == .notch
+            defaults.set(place == .notch, forKey: key)
         }
         defaults.set(custom, forKey: customKey)
+        if place != .hide { saveHidden() }
+    }
+
+    /// Where a kind shows with `Custom` chosen, by its switches: the notch while any of them is on.
+    static func custom(_ keys: [String], in defaults: UserDefaults = .standard) -> KindPlace {
+        keys.contains { defaults.bool(forKey: $0) } ? .notch : keys.contains { hides($0, in: defaults) } ? .hide : .menuBar
+    }
+
+    /// The switches of the kinds hidden, as they're saved.
+    static func hidden(_ saved: String) -> [String] { saved.split(separator: ",").map(String.init) }
+
+    /// Whether a kind shows nowhere, by its switch's key: nothing of it in the notch, nor macOS's own.
+    static func hides(_ key: String, in defaults: UserDefaults = .standard) -> Bool {
+        current(in: defaults) == .custom && hidden(defaults.string(forKey: hiddenKey) ?? "").contains(key)
+    }
+
+    /// Whether macOS's own of a kind is kept out of sight, by its switch's key: the notch shows it, or
+    /// nothing is to.
+    static func silences(_ key: String, in defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: key) || hides(key, in: defaults)
     }
 
     // MARK: As one switch, in the welcome tour
@@ -70,7 +97,7 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
     /// turned off by themselves stay off.
     static func turn(on: Bool, in defaults: UserDefaults = .standard) {
         // With `Notch` chosen, every one is on, whatever `Custom` once had.
-        if current(in: defaults) == .notch { defaults.removeObject(forKey: customKey) }
+        if current(in: defaults) == .notch { for key in [customKey, hiddenKey] { defaults.removeObject(forKey: key) } }
         choose(!on ? .menuBar : switches.allSatisfy { isOn([$0], in: defaults) } ? .notch : .custom, in: defaults)
     }
 
@@ -95,4 +122,20 @@ enum LiveActivityPlace: String, CaseIterable, Identifiable {
     /// Whether song searches begun outside Glance, from Control Center, Siri or another app, show in
     /// the notch, as shortcuts run elsewhere do.
     static func allowsRecognitionsElsewhere(in defaults: UserDefaults = .standard) -> Bool { current(in: defaults) != .menuBar }
+}
+
+/// Where one kind shows with `Custom` chosen: in either place, or in neither, with nothing said of it either
+/// (the user, 2026-12-27: "add another that is just hide so it never shows nor alerts the user in anyway").
+enum KindPlace: CaseIterable, Identifiable {
+    case notch, menuBar, hide
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .notch: LiveActivityPlace.notch.title
+        case .menuBar: LiveActivityPlace.menuBar.title
+        case .hide: String(localized: "Hide")
+        }
+    }
 }

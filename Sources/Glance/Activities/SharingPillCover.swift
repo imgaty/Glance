@@ -226,7 +226,7 @@ final class SharingPillCover {
 
     /// Whether the pill's room in the menu bar is taken away, so it doesn't come at all: whatever it would
     /// show while the welcome tour is open, and else while the microphone's is to be out of sight, unless
-    /// it has something the notch doesn't show: the screen being shared, with `share` off, or a camera in
+    /// it has something left to macOS: the screen being shared, with `share` off, or a camera in
     /// use with no share, as a share's own names the apps using one.
     nonisolated static func hides(touring: Bool = false, share: Bool, capture: Capture, defaults: UserDefaults = .standard) -> Bool {
         touring || coversMicrophone(defaults: defaults) && (capture.othersScreen ? share : !capture.camera)
@@ -354,7 +354,8 @@ final class SharingPillCover {
         // Its tests, run by another app, leave the menu bar's pills be.
         guard NotchSwipes.isGlance, !stopping else { return }
         let setting = SharingPillRoom()
-        let hides = Self.hides(touring: touring, share: ScreenSharingWatch.enabled, capture: capture)
+        let share = ScreenSharingWatch.enabled || LiveActivityPlace.hides(Preferences.activityScreenSharing)
+        let hides = Self.hides(touring: touring, share: share, capture: capture)
         let room = Self.room(hides: hides, gone: setting.isGone, up: up)
         if room == .left, !leftUp { Self.log.notice("The microphone and sharing pill is up already: its room goes once it has") }
         if room != nil { leftUp = room == .left }

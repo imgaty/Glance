@@ -279,9 +279,9 @@ final class DeviceWatch {
         guard firstWarning(alert) else { return }
         Task {
             guard await DeviceTurn.prepare(model) != nil, news || !Activities.shared.settling,
-                UserDefaults.standard.bool(forKey: Preferences.activityDevices)
+                LiveActivityPlace.silences(Preferences.activityDevices)
             else { return }
-            Activities.shared.post(alert)
+            post(alert)
             SystemNotices.hideBluetoothBanner()
             SystemNotices.closeAirPodsReminder()
         }
@@ -316,7 +316,7 @@ final class DeviceWatch {
     /// `news` when macOS announced it too, which it may as the Mac wakes, when what reconnects isn't
     /// otherwise announced.
     private func announce(_ name: String, battery: Battery, news: Bool = false) async {
-        guard news || !Activities.shared.settling, UserDefaults.standard.bool(forKey: Preferences.activityDevices),
+        guard news || !Activities.shared.settling, LiveActivityPlace.silences(Preferences.activityDevices),
             let alert = Self.connection(name: Self.shortName(name), battery: battery),
             case .device(let model, _) = alert.content,
             await DeviceTurn.prepare(model) != nil
@@ -329,8 +329,13 @@ final class DeviceWatch {
             caseBatteries[name] = battery.casePercent
             guard firstWarning(alert) else { return }
         }
-        Activities.shared.post(alert)
+        post(alert)
         SystemNotices.hideBluetoothBanner()
+    }
+
+    /// Hidden, the notch says nothing in place of macOS's banner either.
+    private func post(_ alert: NotchAlert) {
+        if !LiveActivityPlace.hides(Preferences.activityDevices) { Activities.shared.post(alert) }
     }
 
     /// An already-low case is more useful than the earbuds' connection level, even when the

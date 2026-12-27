@@ -67,8 +67,10 @@ over its cable, rather than always the MacBook's own display.
 Song searches started from Control Center or Siri, and shortcuts started from
 the Shortcuts app or anywhere else, show beside the camera too.
 On macOS 27.4, an app that can control your Mac, or read your keyboard and
-mouse, shows there as well while nothing else does, for as long as it can, in
-place of macOS's notice in the menu bar.
+mouse, shows there as well, after anything else that's going on, for as long as
+it can, in place of macOS's notice in the menu bar.
+Each kind can show in the notch, stay in the menu bar, or show nowhere at all,
+but for calls, Clock and alarms, which ring and can't be hidden.
 See the [User Manual](USER-MANUAL.md#live-activities).
 
 ### Timed lyrics

@@ -28,6 +28,8 @@ struct IslandBubble: View {
     var alarm: AlarmShown? = nil
     var recognition: MusicRecognitionActivity.State? = nil
     var shortcut: ShortcutShown? = nil
+    /// Or App Control, by macOS's symbol alone, as macOS shows its own smallest.
+    var control: AppControl? = nil
     /// Or a recording: the screen's dot, or Voice Memos' waveform.
     var recording: Recording? = nil
     /// Or a call, by its phone.
@@ -60,12 +62,13 @@ struct IslandBubble: View {
     @State private var keptAlarm: AlarmShown?
     @State private var keptRecognition: MusicRecognitionActivity.State?
     @State private var keptShortcut: ShortcutShown?
+    @State private var keptControl = false
     @State private var keptRecording: Recording?
     @State private var keptCall: CallShown?
     @State private var keptMusic = false
     @State private var keptArtwork: NSImage?
     /// Counted, so what's kept goes only if nothing has come since.
-    @State private var changes = (clock: 0, airdrop: 0, music: 0, recording: 0, call: 0, recognition: 0, alarm: 0, shortcut: 0)
+    @State private var changes = (clock: 0, airdrop: 0, music: 0, recording: 0, call: 0, recognition: 0, alarm: 0, shortcut: 0, control: 0)
 
     /// Off the notch's end, by its height: 7.5 points off a 34.5 point island.
     static let gap: CGFloat = 0.217
@@ -126,7 +129,7 @@ struct IslandBubble: View {
         .animation(.linear(duration: 0.01)) {
             $0.opacity(
                 shown || kept != nil || keptAirDrop != nil || keptRecording != nil || keptCall != nil || keptAlarm != nil || keptRecognition != nil
-                    || keptShortcut != nil || keptMusic
+                    || keptShortcut != nil || keptControl || keptMusic
                     ? 1 : 0)
         }
         .allowsHitTesting(false)
@@ -205,6 +208,15 @@ struct IslandBubble: View {
                 if changes.shortcut == change { keptShortcut = nil }
             }
         }
+        .onChange(of: control != nil, initial: true) { _, new in
+            changes.control += 1
+            if new { return keptControl = true }
+            let change = changes.control
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.keeping)
+                if changes.control == change { keptControl = false }
+            }
+        }
         .onChange(of: recognition, initial: true) { _, new in
             changes.recognition += 1
             if let new { return keptRecognition = new }
@@ -258,6 +270,10 @@ struct IslandBubble: View {
                     AlarmCompactView(shown: keptAlarm, minimal: true, restingHeight: h)
                 } else if let keptShortcut {
                     ShortcutRunGlyph(run: keptShortcut.run, look: keptShortcut.shownLook, restingHeight: h)
+                } else if keptControl {
+                    // As beside the camera.
+                    let side = SystemActivityView.side(h)
+                    AppControlMark(size: LiveActivityView.textSize(for: h)).frame(width: side, height: side)
                 } else if let keptRecognition {
                     MusicRecognitionCompactView(state: keptRecognition, minimal: true, restingHeight: h)
                 }
@@ -306,6 +322,12 @@ struct IslandBubble: View {
             Color.clear
                 .accessibilityElement()
                 .accessibilityLabel(shortcut.spoken)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, open)
+        } else if shown, !hidden, let control {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(control.spoken)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(.default, open)
         } else if shown, !hidden, let recognition {

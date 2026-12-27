@@ -56,6 +56,7 @@ struct SettingsMigrationTests {
                 display(Preferences.glassDarkness): 0.3, otherDisplay(Preferences.musicBackground): MusicBackground.spotlight.rawValue,
                 otherDisplay(Preferences.hideInFullScreen): false, Preferences.haptics: true, Preferences.shortcutMusic: try Self.shortcut(),
                 Preferences.musicSeenApps: "com.apple.Music,com.spotify.client", Preferences.clickDelay: 0.3,
+                LiveActivityPlace.hiddenKey: Preferences.activityControl,
                 // Not Glance's settings, or read elsewhere.
                 "NSWindow Frame Settings": "100 100 600 400 0 0 1512 949 ", "SUHasLaunchedBefore": true,
                 "automationPermission.com.apple.Music": true, Preferences.showOnExternalDisplays: false,
@@ -83,7 +84,7 @@ struct SettingsMigrationTests {
             for key in [
                 Preferences.onboardingDone, Preferences.musicRightButton, Preferences.trayDragOut, display(Preferences.glassDarkness),
                 otherDisplay(Preferences.musicBackground), otherDisplay(Preferences.hideInFullScreen), Preferences.haptics, Preferences.shortcutMusic,
-                Preferences.musicSeenApps, Preferences.clickDelay, "NSWindow Frame Settings", "SUHasLaunchedBefore", "automationPermission.com.apple.Music",
+                Preferences.musicSeenApps, Preferences.clickDelay, LiveActivityPlace.hiddenKey, "NSWindow Frame Settings", "SUHasLaunchedBefore", "automationPermission.com.apple.Music",
                 Preferences.showOnExternalDisplays, Preferences.defaultsVersion, Preferences.everyLiveActivityShown,
             ] {
                 #expect((stored(key) as? NSObject) == (earlier[key] as? NSObject), "\(key)")

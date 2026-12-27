@@ -558,6 +558,7 @@ struct PreviewHeader: View {
     @AppStorage(Preferences.musicLayout) private var layout = PlayerLayout.top
     @AppStorage(Preferences.tray) private var trayOn = true
     @AppStorage(Preferences.liveActivityPlace) private var place = LiveActivityPlace.notch
+    @AppStorage(LiveActivityPlace.hiddenKey) private var hidden = ""
     private var controls = ChosenControls()
     @EnvironmentObject private var nowPlaying: NowPlaying
     @ObservedObject private var motion = MotionArtworkStore.shared
@@ -638,7 +639,7 @@ struct PreviewHeader: View {
         }
         // On the Live Activities page, each kind in turn, in the notch or the menu bar, wherever it
         // shows; with Reduce Motion, it rests.
-        .task(id: "\(pane == .activities) \(place) \(preview.activityRequests) \(reduceMotion) \(identity) \(chosenActivities ?? []) \(pane == .activities ? ObjectIdentifier(song) : nil)") {
+        .task(id: "\(pane == .activities) \(place) \(hidden) \(preview.activityRequests) \(reduceMotion) \(identity) \(chosenActivities ?? []) \(pane == .activities ? ObjectIdentifier(song) : nil)") {
             preview.clearActivities()
             guard pane == .activities, !reduceMotion else { return preview.turnPicture(toMenuBar: pane == .activities && place == .menuBar) }
             await preview.playActivities(song: song, startingAt: preview.requestedActivity, only: chosenActivities)

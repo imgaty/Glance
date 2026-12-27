@@ -856,19 +856,19 @@ seconds, with the pause symbol while it's stopped.
 With two activities going on, the one that started first keeps the left of the
 notch, and the other moves out into a round bubble of its own off the notch's
 right end, as the iPhone shows two activities at once: with music playing first,
-the music shows its cover and the timer its ring in the bubble. The
-bubble shows only the activity's icon, such as a call's phone. A timer that
-keeps the notch shows its time beside its ring, in short units such as `3m` or
-`27s`, as the iPhone's Clock does with two activities. A third waits
-its turn. As on the iPhone, they take their turns in the order they started,
-whatever they are; one that ends and starts again, such as music paused for a
-while, goes to the back. There are two exceptions. A song search, which listens
-to the music, takes the notch ahead of music, and the music shows in the bubble.
-[App Control](#app-control) comes after everything else, and shows only with the
-notch to itself. The order is kept when Glance opens again: what was
-still going on takes its place back as it's found. While a new song's name
-shows, the bubble runs back into the notch, and comes out again after it. With
-Reduce Motion on, it fades in and out where it rests.
+the music shows its cover and the timer its ring in the bubble. The bubble shows
+only the activity's icon, such as a call's phone. A timer that keeps the notch
+shows its time beside its ring, in short units such as `3m` or `27s`, as the
+iPhone's Clock does with two activities. A third waits its turn. As on the
+iPhone, they take their turns in the order they started, whatever they are; one
+that ends and starts again, such as music paused for a while, goes to the back.
+There are two exceptions. A song search, which listens to the music, takes the
+notch ahead of music, and the music shows in the bubble.
+[App Control](#app-control) comes after everything else, so beside one other
+it's always the one in the bubble. The order is kept when Glance opens again:
+what was still going on takes its place back as it's found. While a new song's
+name shows, the bubble runs back into the notch, and comes out again after it.
+With Reduce Motion on, it fades in and out where it rests.
 
 Hover over or click the notch while a timer has it, or click the timer's bubble,
 and it opens to the timer, as tall as the iPhone's: pause or resume it, or
@@ -1163,21 +1163,24 @@ can: a blue stack with a pointer at its left end, and the app's icon at its
 right, the latest app's with several. Apps that already did as Glance opened
 show too, once the welcome tour is over.
 
-Hover over or click the notch while App Control has it, and it opens to the
-app's name in blue over what it can do, and the app's icon: click it to switch
-to that app. With several, each has its icon: click one to see what it can do.
-After the apps in control now come the others on macOS's own list: those that
-used another app, or the keyboard and mouse, since you logged in, with what they
-used. They're listed only beside an app that's in control now.
+Hover over or click the notch while App Control has it, or click its bubble, and
+it opens to the app's name in blue over what it can do, and the app's icon:
+click it to switch to that app. With several, each has its icon: click one to
+see what it can do. After the apps in control now come the others on macOS's own
+list: those that used another app, or the keyboard and mouse, since you logged
+in, with what they used. They're listed only beside an app that's in control
+now.
 
-App Control is always the last in line, and never in the bubble: while music, a
-timer, a call or anything else is going on, the notch shows that. An app that
-takes control meanwhile shows over it for a few seconds, and opens the same way.
-With nothing else going on, the player and the tray are a swipe sideways away,
-or a shortcut: see [Opening and closing](#opening-and-closing).
+App Control is always the last in line. While music, a timer, a call or anything
+else has the notch, it's in the bubble, by its blue stack alone, and with two
+others going on it waits its turn. An app that takes control meanwhile shows
+over them for a few seconds, and opens the same way. With nothing else going on,
+the player and the tray are a swipe sideways away, or a shortcut: see
+[Opening and closing](#opening-and-closing).
 
-Set `App Control` to `Menu Bar` under `Custom` in **Settings > Live Activities**
-to leave it to macOS.
+Under `Custom` in **Settings > Live Activities**, set `App Control` to `Menu
+Bar` to leave it to macOS, or to `Hide` to have neither show it, or say when an
+app takes control.
 
 ### Voice Memos
 
@@ -1349,8 +1352,8 @@ second bubble open separately, after the pointer rests on them or with the
 chosen click. The cycle waits while an activity is open. Its sample controls do
 not change real calls, recordings, timers, or sound routes. With Reduce Motion
 on, the preview stays on what's playing. With `Custom` chosen, pointing at a
-kind in the list shows only that kind in the picture, whether it's on or not,
-until you point at another.
+kind in the list shows only that kind in the picture, in the notch or the menu
+bar, until you point at another. One that's hidden isn't in it.
 
 `Show Live Activities in` chooses where they show. `Notch`, the first value,
 shows every one beside the camera, and hides macOS's own in the menu bar, and
@@ -1360,17 +1363,22 @@ shows ringing alarms nowhere, not even as a notification. AirDrop's shows only
 while a request someone sends you waits for an answer. `Menu Bar` shows none in
 the notch, not even the song's, and leaves them all to macOS, in the menu bar or
 as its own banners. `Custom` lists each kind, as in the table below, with
-`Notch` or `Menu Bar` beside it, all `Notch` at first: those set to `Menu Bar`
-stay macOS's. On macOS 27.3, Glance covers macOS's banners for the kinds the
-notch shows, and for anything else unless `Menu Bar` is chosen. Unless `Menu
-Bar` is chosen, it also keeps macOS's pill with its orange microphone out of the
-menu bar while an app uses the microphone. A camera in use still shows its pill.
-Each choice takes effect at once, even for an activity already showing, which
-goes on in the other place as it stands.
-Turning the notch off or quitting Glance gives macOS back its own, unless Glance
-is only reopening after a rebuild or an update. Glance never turns anything off
-in **System Settings > Menu Bar > Live Activities**, and turns back on what
-earlier versions turned off there.
+`Notch`, `Menu Bar` or `Hide` beside it, all `Notch` at first. Those set to
+`Menu Bar` stay macOS's. Those set to `Hide` show nowhere and are never
+announced: not in the notch, and macOS's own is kept out of sight as well.
+Calls, Clock and Alarms can't be hidden, as they would go on ringing with
+nothing there to answer or stop them, and with AirDrop hidden, a request someone
+sends you still shows in the menu bar until you answer it. With `Recordings`
+hidden, stop a screen recording with Command-Control-Escape. On macOS 27.3,
+Glance covers macOS's banners for the kinds the notch shows and for those
+hidden, and for anything else unless `Menu Bar` is chosen. Unless `Menu Bar` is
+chosen, it also keeps macOS's pill with its orange microphone out of the menu
+bar while an app uses the microphone. A camera in use still shows its pill. Each
+choice takes effect at once, even for an activity already showing, which goes on
+in the other place as it stands. Turning the notch off or quitting Glance gives
+macOS back its own, unless Glance is only reopening after a rebuild or an
+update. Glance never turns anything off in **System Settings > Menu Bar > Live
+Activities**, and turns back on what earlier versions turned off there.
 
 | Setting | Operation |
 | --- | --- |

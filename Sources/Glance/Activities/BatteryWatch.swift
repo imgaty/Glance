@@ -67,20 +67,21 @@ final class BatteryWatch {
         defer { last = now }
         guard let last, let alert = Self.alert(from: last, to: now) else { return }
         let key = alert.kind == .charging ? Preferences.activityCharging : Preferences.activityLowBattery
-        guard UserDefaults.standard.bool(forKey: key) else { return }
-        Activities.shared.post(alert)
+        guard LiveActivityPlace.silences(key) else { return }
+        if !LiveActivityPlace.hides(key) { Activities.shared.post(alert) }
         if alert.kind == .lowBattery {
             saidLow = .now
             Self.hideSystemWarning()
         }
     }
 
-    /// macOS has warned of a low battery: the notch says so, unless it just has, in its place.
+    /// macOS has warned of a low battery: the notch says so, unless it just has, in its place, or
+    /// nothing does.
     private func warned() {
         guard IOPSGetBatteryWarningLevel() != kIOPSLowBatteryWarningNone, let now = Self.read(), !now.onPower,
-            UserDefaults.standard.bool(forKey: Preferences.activityLowBattery)
+            LiveActivityPlace.silences(Preferences.activityLowBattery)
         else { return }
-        if saidLow.map({ Date.now.timeIntervalSince($0) > 120 }) ?? true {
+        if !LiveActivityPlace.hides(Preferences.activityLowBattery), saidLow.map({ Date.now.timeIntervalSince($0) > 120 }) ?? true {
             saidLow = .now
             Activities.shared.post(Self.lowBattery(now))
         }

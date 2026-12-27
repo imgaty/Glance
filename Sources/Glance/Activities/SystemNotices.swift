@@ -80,8 +80,8 @@ enum SystemNotices {
     static func sweep() {
         let defaults = UserDefaults.standard
         guard AXIsProcessTrusted(), defaults.bool(forKey: Preferences.notchEnabled) else { return }
-        if defaults.bool(forKey: Preferences.activityLowBattery) { sweep(sayings: lowBatterySaying) }
-        if defaults.bool(forKey: Preferences.activityDevices) { sweep(sayings: airPodsSaying) }
+        if LiveActivityPlace.silences(Preferences.activityLowBattery, in: defaults) { sweep(sayings: lowBatterySaying) }
+        if LiveActivityPlace.silences(Preferences.activityDevices, in: defaults) { sweep(sayings: airPodsSaying) }
     }
 
     private static func sweep(sayings: (app: String, words: String)) {

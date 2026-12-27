@@ -167,6 +167,14 @@ final class LevelWatch {
         defaults.bool(forKey: Preferences.notchEnabled) && defaults.bool(forKey: Preferences.activityLevels) && !atBench
     }
 
+    /// Whether macOS's banners for them are kept away: while a notch in sight shows them, or nothing is to.
+    nonisolated static func silences(
+        defaults: UserDefaults = .standard, atBench: Bool = ActivityBench.scene != nil, inSight: Bool = LevelWatch.inSight.withLock { $0 }
+    ) -> Bool {
+        guard !atBench, defaults.bool(forKey: Preferences.notchEnabled) else { return false }
+        return LiveActivityPlace.hides(Preferences.activityLevels, in: defaults) || inSight && shows(defaults: defaults, atBench: atBench)
+    }
+
     /// Whether any notch is in sight to show them: with each hidden under a full-screen app, they're left
     /// to macOS and its banner. Said by `NotchManager`, for the keys' own thread too.
     nonisolated static let inSight = OSAllocatedUnfairLock(initialState: true)

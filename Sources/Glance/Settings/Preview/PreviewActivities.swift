@@ -13,7 +13,7 @@ import SwiftUI
 enum PreviewActivity: CaseIterable {
     case announcement, charging, lowBattery, device, call, airDrop, screenRecording, screenSharing, voiceMemo, timer, stopwatch, alarm, focus, level, recognition, shortcut, control
 
-    private var key: String {
+    var key: String {
         switch self {
         case .announcement: Preferences.musicTrackPop
         case .charging: Preferences.activityCharging
@@ -58,7 +58,7 @@ struct PreviewTurn: Equatable {
     let inMenuBar: Bool
 
     /// The turns of a round: those chosen, each where its kind shows, or else all there are, where
-    /// they show. The notch's come first, so the picture goes over to the menu bar once a round.
+    /// they show, and none for a kind that shows nowhere. The notch's come first, so the picture goes over to the menu bar once a round.
     /// Charging has none in the menu bar: how macOS says it there isn't known.
     static func round(of chosen: [PreviewActivity]? = nil, in defaults: UserDefaults = .standard, hasBattery: Bool) -> [PreviewTurn] {
         let inNotch = PreviewActivity.turnedOn(in: defaults, hasBattery: true)
@@ -70,6 +70,7 @@ struct PreviewTurn: Equatable {
             return place == .menuBar || defaults.object(forKey: Preferences.liveActivity) as? Bool == false
         }
         let all = (chosen ?? PreviewActivity.allCases.filter { (hasBattery || ![.charging, .lowBattery].contains($0)) && ($0 != .control || AppControl.isTold) })
+            .filter { !LiveActivityPlace.hides($0.key, in: defaults) }
         let notch = all.filter { !showsInMenuBar($0) && (chosen != nil || inNotch.contains($0)) }
         var menuBar: [PreviewActivity] = []
         for activity in all.filter(showsInMenuBar) {
@@ -99,7 +100,11 @@ extension SettingsPreview {
         var next = chosen == nil ? first : nil
         while !Task.isCancelled {
             let round = PreviewTurn.round(of: chosen, hasBattery: hasBattery)
-            if round.isEmpty { await pause(1) }
+            if round.isEmpty {
+                // Hidden: the notch as it is with nothing to show.
+                turnPicture(toMenuBar: false)
+                await pause(1)
+            }
             let start = next.flatMap { first in round.firstIndex { $0.activity == first } } ?? 0
             next = nil
             for turn in round.dropFirst(start) {

@@ -41,6 +41,7 @@ struct NotchPreview: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
     @AppStorage(Preferences.liveActivity) private var liveActivity = true
     @AppStorage(Preferences.liveActivityPlace) private var place = LiveActivityPlace.notch
+    @AppStorage(LiveActivityPlace.hiddenKey) private var hidden = ""
     @AppStorage(Preferences.openTrigger) private var trigger = OpenTrigger.click
     private var controls = ChosenControls()
     @State private var pressing = false
@@ -251,7 +252,9 @@ struct NotchPreview: View {
 
     /// Whether what's playing shows in the notch: where it's chosen to, or to be put away.
     private var songShowsInNotch: Bool { liveActivity || demo == .gesture(.putAway) }
-    private var songShowsInMenuBar: Bool { place == .menuBar || !liveActivity }
+    private var songShowsInMenuBar: Bool {
+        place == .menuBar || !liveActivity && !LiveActivityPlace.hidden(hidden).contains(Preferences.liveActivity)
+    }
 
     /// What the menu bar's end shows, while it can be seen.
     private var menuBarLife: MenuBarLife? {

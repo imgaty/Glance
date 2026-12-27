@@ -650,9 +650,9 @@ final class NotchModel: ObservableObject {
         return order
     }
 
-    /// The other exception: App Control is always last, as macOS ranks its own, and never the one detached
-    /// (see `second`). With a clipboard or a window manager it's there all day, and it would keep the notch
-    /// from what plays, and the waveform from beside it.
+    /// The other exception: App Control is always last, as macOS ranks its own. With a clipboard or a window
+    /// manager it's there all day, and it would keep the notch from what plays. Beside one other, it's the
+    /// one detached (the user, 2026-12-27, with music playing: "app control should appear on the notch").
     nonisolated static func controlLast(_ order: [Activity]) -> [Activity] {
         guard let control = order.firstIndex(of: .control), control < order.count - 1 else { return order }
         var order = order
@@ -746,9 +746,8 @@ final class NotchModel: ObservableObject {
         return second
     }
 
-    /// The second of those showing, which is detached while the notch is closed: never App Control (see
-    /// `controlLast`).
-    var second: Activity? { activities.dropFirst().first.flatMap { $0 == .control ? nil : $0 } }
+    /// The second of those showing, which is detached while the notch is closed.
+    var second: Activity? { activities.dropFirst().first }
 
     /// What's announced goes on, and is opened to from its announcement: an app that takes control as
     /// something else has the notch.
@@ -1831,6 +1830,7 @@ struct NotchView: View {
                 alarm: activity == .alarm ? model.alarm : nil,
                 recognition: activity == .recognition ? model.recognition : nil,
                 shortcut: activity == .shortcut ? model.shortcut : nil,
+                control: activity == .control ? model.control : nil,
                 recording: activity.flatMap(model.recording(of:)),
                 call: activity == .call ? model.call : nil,
                 music: activity == .music, artwork: activity == .music ? nowPlaying.artwork : nil,

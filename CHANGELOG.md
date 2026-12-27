@@ -33,8 +33,12 @@
 - Added `App Control`: while an app can control your Mac, or read your keyboard
   and mouse, the notch shows which, in place of macOS 27.4's notice in the menu
   bar, and opens to every app on macOS's list, with what each can do or used.
-  Anything else going on comes before it, and an app that takes control
-  meanwhile shows over that for a few seconds.
+  Beside music, a call or anything else going on, it's in the bubble, and an app
+  that takes control meanwhile shows over that for a few seconds.
+- Added `Hide` for each kind of Live Activity, beside `Notch` and `Menu Bar`
+  under `Custom`: nothing shows it or says so any more, macOS included. Calls,
+  Clock and Alarms can't be hidden, as they would ring with nothing there to
+  answer or stop them.
 - Changed how much glass shows to go by how tall what's open is, with
   `Gradient glass` too: a short live activity is black, a taller one shows some
   of the glass, and the player shows all of it.

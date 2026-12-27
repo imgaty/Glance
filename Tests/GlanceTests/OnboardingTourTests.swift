@@ -322,7 +322,7 @@ struct OnboardingTourTests {
         }
         #expect(turn(on: false) == .menuBar && turn(on: true) == .notch)
         LiveActivityPlace.choose(.custom, in: defaults)
-        LiveActivityPlace.setCustom(false, for: [Preferences.activityCalls], in: defaults)
+        LiveActivityPlace.setCustom(.menuBar, for: [Preferences.activityCalls], in: defaults)
         #expect(turn(on: false) == .menuBar && turn(on: true) == .custom)
         #expect(!defaults.bool(forKey: Preferences.activityCalls))
     }

@@ -86,20 +86,21 @@ final class MenuBarLiveActivities {
 
     /// The pills left showing. Clock's always: Glance reads a ringing alarm from its pill alone, and
     /// with it hidden the alarm would show nowhere, not even as a notification. The others while
-    /// the notch doesn't show what they show, as `Menu Bar` or `Custom` says, so it shows in the menu bar.
+    /// the notch doesn't show what they show, as `Menu Bar` or `Custom` says, so it shows in the menu bar,
+    /// unless it's to show nowhere.
     nonisolated static func kept(in defaults: UserDefaults = .standard) -> Set<String> {
         var kept: Set<String> = [clockPill]
         let switches = [
             nowPlayingPill: Preferences.liveActivity, capture: Preferences.activityScreenRecording, voiceMemos: Preferences.activityVoiceMemos,
             musicRecognition: Preferences.activityRecognition, shortcutsPill: Preferences.activityShortcuts, controlPill: Preferences.activityControl,
         ]
-        for (pill, key) in switches where !defaults.bool(forKey: key) { kept.insert(pill) }
+        for (pill, key) in switches where !LiveActivityPlace.silences(key, in: defaults) { kept.insert(pill) }
         return kept
     }
 
     /// The apps hidden while the notch shows Live Activities: those Glance knows, but those kept;
     /// those whose pills have shown with `Notch` chosen, as no switch is theirs; and AirDrop's while
-    /// the notch shows AirDrop.
+    /// the notch shows AirDrop, or nothing is to.
     nonisolated static func hidden(
         seen: Set<String>, in defaults: UserDefaults = .standard, tours: Bool = tours, tourPill: String? = tourPill
     ) -> Set<String> {
