@@ -50,11 +50,11 @@ import UIKit
     /// Lays it out, and says how large it is.
     private static func ready(_ view: some View) -> CGSize { UIHostingController(rootView: view.fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000)) }
 
-    /// Where its buttons are, from its top left corner: whatever there is to press.
+    /// Where its buttons are, from its top left corner: whatever there is to press, and not what fades as it goes.
     var buttons: [CGRect] { buttons(in: view) }
 
     private func buttons(in view: UIView) -> [CGRect] {
-        view.subviews.flatMap { view in
+        view.subviews.filter { $0.alpha > 0.99 }.flatMap { view in
             let isOne = view is UIControl || view.gestureRecognizers?.contains { $0 is UITapGestureRecognizer || $0 is UILongPressGestureRecognizer } == true
             return isOne ? [view.layer.convert(view.layer.bounds, to: self.view.layer)] : buttons(in: view)
         }

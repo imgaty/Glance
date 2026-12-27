@@ -39,11 +39,19 @@ extension NotchModel {
         CallActions(openSource: {}, accept: {}, decline: {}, end: { [weak self] in self?.endRehearsed?() }, output: { _ in })
     }
 
-    /// Stops the recording made up: the screen's is saved, as a real one is, and a voice memo goes.
+    /// Stops the recording made up: the screen's is saved, as a real one is, and goes a while after, and a voice memo
+    /// goes at once.
     func stopRehearsed(_ activity: Activity) {
-        guard activity == .screenRecording, let recording = screenRecording, recording.isRecording else { endRehearsed?() ?? (); return }
+        guard activity == .screenRecording, let recording = screenRecording, recording.isRecording else {
+            endRehearsed?()
+            return
+        }
         let folder = FileManager.default.displayName(atPath: NSHomeDirectory() + "/Desktop")
         turn { screenRecording = .saved(length: recording.length(), folder: folder, preview: ActivityBench.photo()) }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(ScreenRecordingWatch.savedFor))
+            if self?.screenRecording?.isSaved == true { self?.endRehearsed?() }
+        }
     }
 }
 

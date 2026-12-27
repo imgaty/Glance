@@ -10,8 +10,8 @@ import AppKit
 /// macOS's own pills round what the apps draw in them, and the cards they open to, as the menu bar's own code has them (see
 /// `MenuBarAgent`): how black they are, their arrow and their light, a card's window, glass, size and place, what a click does,
 /// and how all of it moves. What an app draws is in the layers of another helper. Glance has a menu bar item show a pill, says
-/// where macOS has put it, and passes on the clicks; a card is a window of this program's. Nothing of how they look is known
-/// here.
+/// where macOS has put it, and passes on the clicks; a card is a window of this program's. An app that uses the camera or the
+/// microphone has macOS's own sign for that at its pill's end (see `Sign`). Nothing of how they look is known here.
 @MainActor final class MenuBarPill: Show {
     /// All there is of one of them, whenever any of it changes (`ApplePill`).
     fileprivate struct Order: Decodable {
@@ -24,6 +24,8 @@ import AppKit
         var layers: [String: Layer]
         /// What the app has the card's glass tinted with: red, green, blue and how much.
         var tint: [Double]?
+        /// What of the Mac's the app uses, which macOS then says itself at the pill's end.
+        var uses: Sign.Use?
         /// Where the pill is, from the top left corner of the first display, and as high as the menu bar. Until it's in one,
         /// whichever it will be in is enough.
         var place: CGRect
@@ -73,6 +75,10 @@ import AppKit
     /// The scenes it's made of, by what each is for, and the group they're in: the app's own, until macOS has asked for its.
     private var scenes: [(role: String, id: Any)], group: Any
     private var pill: MenuBarWindow?, cards: [UUID: MenuBarWindow] = [:]
+    /// macOS's own sign for what the app uses, and which scene macOS asks for it.
+    private var sign: Sign?, signID: Any?
+    /// Should a macOS have it another way, the app's own end is there.
+    private var isUnsigned = false
     /// What the app draws in each.
     private var contents: [String: Contents] = [:]
     private let ids: (pill: Any, activity: Any, drag: Any, bar: Any)
@@ -121,13 +127,39 @@ import AppKit
         let compact = try pick(
             agent.type("IntegratedVisibilityMode"), "visible",
             holding: pick(agent.type("IntegratedLayoutMode"), "standard", holding: pick(agent.type("IntegratedStandardLayoutMode"), "compact")))
+        var given: [String: Any] = try [
+            "id": ids.activity, "creationTime": now, "localizedName": order.name, "priority": agent.new("MenuBarLayoutPriority"),
+            "desiredVisibilityMode": made(seen, ["value": compact, "timestamp": now]), "allowsUserHiding": true,
+            "integratedSceneGroups": dictionary(groups, [(self.group, made(group, ["id": self.group, "scenes": dictionary(all, own)]))]),
+            "foregroundAppSuppression": pick(agent.type("ForegroundAppSuppression"), "exempt"), "siblingStanding": pick(agent.type("SiblingStanding"), "unranked"),
+        ]
+        if order.uses != nil {
+            let program = try agent.new("ProcessIdentity", ["bundleIdentifier": app()])
+            (given["sceneTargetIdentity"], given["requesterIdentity"]) = (program, program)
+        }
+        return try made(element, given)
+    }
+
+    /// Whose the pill is, by which the menu bar knows whose the sign is.
+    private func app() throws -> Any {
+        let app = try agent.type("BundleIdentifier")
+        return try made(app, ["symbol": pick(kind("symbol", of: app), "other", holding: "tour")])
+    }
+
+    /// The sign for what the app uses, as Control Center would have macOS know of it.
+    private func signed() throws -> Any {
+        let element = try agent.type("ComponentAVModuleClientElement"), scenes = try kind("menuBarScenes", of: element), all = try kind("attachedMinimal", of: scenes)
+        let scene = try held(in: all), settings = try kind("settings", of: scene), size = try kind("preferredSize", of: settings)
+        let own = try signID.map { id in
+            let large = sign?.layer.size ?? .zero, given = try ["preferredSize": made(size, ["rawValue": SIMD2(Double(large.width), large.height)])]
+            return (id, try made(scene, ["id": id, "isContentReady": true, "settings": made(settings, given), "auxiliaryWindows": agent.new("ComponentSceneAuxiliaryWindows")]) as Any)
+        }
         return try made(
             element,
             [
-                "id": ids.activity, "creationTime": now, "localizedName": order.name, "priority": agent.new("MenuBarLayoutPriority"),
-                "desiredVisibilityMode": made(seen, ["value": compact, "timestamp": now]), "allowsUserHiding": true,
-                "integratedSceneGroups": dictionary(groups, [(self.group, made(group, ["id": self.group, "scenes": dictionary(all, own)]))]),
-                "foregroundAppSuppression": pick(agent.type("ForegroundAppSuppression"), "exempt"), "siblingStanding": pick(agent.type("SiblingStanding"), "unranked"),
+                "id": agent.new("ComponentAVModuleElementID", ["rawValue": "sign"]), "creationTime": made(kind("creationTime", of: element), ["rawValue": mach_absolute_time()]),
+                "associatedBundleIDs": list([app()], as: kind("associatedBundleIDs", of: element)),
+                "menuBarScenes": made(scenes, ["attachedMinimal": dictionary(all, own.map { [$0] } ?? [])]),
             ])
     }
 
@@ -135,7 +167,9 @@ import AppKit
     private func tell() throws -> [MenuBarPart.Change] {
         let model = try agent.type("MenuBarLiveActivityModel"), display = try Screens.display(screen, agent), settings = windows.settings
         let height = Double(order.place.height)
-        let live = try made(model, ["elements": dictionary(kind("elements", of: model), [(ids.activity, activity())]), "hidden": agent.new("HiddenLiveActivityStack")])
+        var known: [String: Any] = try ["elements": dictionary(kind("elements", of: model), [(ids.activity, activity())]), "hidden": agent.new("HiddenLiveActivityStack")]
+        if order.uses != nil { known["avModuleElement"] = try signed() }
+        let live = try made(model, known)
         var changes = [try places.take(["liveActivities": live])]
         let assigned = try get(places.given(), "slotAssignment")
         changes.append(
@@ -158,6 +192,7 @@ import AppKit
             "lockScreen": agent.new("LockScreenEnvironment", ["showsLiveActivities": true]),
             "systemLayoutDirection": pick(kind("systemLayoutDirection", of: agent.activities.input), order.isMirrored ? "rightToLeft" : "leftToRight"),
         ]
+        if order.uses != nil { input["resolvedAVModuleSizing"] = try get(sized, "resolvedAVModuleSizing") }
         // Where its card goes by.
         if let id = try? get(item(), "id") {
             let view = try agent.type("ComponentClientView")
@@ -178,6 +213,15 @@ import AppKit
         let rooms = try zip(scenes, asked).map { ($0.role, try room(get($1, "settings.metrics"))) }, encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         say("rooms", String(decoding: try encoder.encode(Dictionary(uniqueKeysWithValues: rooms)), as: UTF8.self))
+    }
+
+    /// Has the sign drawn in the room macOS has for it.
+    private func sign(_ use: Sign.Use) throws {
+        let asked = try pairs(get(sized, "resolvedAVModuleSizing.avModuleServerElement.menuBarScenes.attachedMinimal"))
+        guard let (id, scene) = asked.first else { throw Missing(name: "sign") }
+        let sign = try self.sign ?? Sign()
+        try sign.say(use, in: room(get(scene, "settings.metrics")))
+        (self.sign, signID) = (sign, id)
     }
 
     private func room(_ sizes: Any) throws -> Room {
@@ -224,7 +268,20 @@ import AppKit
             if pill != nil { try change { changes } }
         }
         guard !order.layers.isEmpty else { return }
-        if pill == nil || order.layers != old.layers || order.tint != old.tint || order.isDark != old.isDark { try change(tell) }
+        var isOther = pill == nil || order.layers != old.layers || order.tint != old.tint || order.isDark != old.isDark
+        if isUnsigned { order.uses = nil }
+        if let use = order.uses, signID == nil || use != old.uses {
+            isOther = true
+            do {
+                // The menu bar's code has to have asked for it first.
+                if signID == nil { _ = try tell() }
+                try sign(use)
+            } catch {
+                (isUnsigned, order.uses) = (true, nil)
+                say("unsigned", "\(error)")
+            }
+        }
+        if isOther { try change(tell) }
         switch order.click {
         case .pill: try press()
         case .elsewhere: try pressElsewhere()
@@ -350,14 +407,14 @@ import AppKit
         func fill(_ window: NSWindow?, _ parts: [String]) {
             let slots = window?.contentView.map(slots) ?? [], across = slots.sorted { $0.convert(NSPoint.zero, to: nil).x < $1.convert(NSPoint.zero, to: nil).x }
             for (slot, name) in zip(order.isMirrored ? across.reversed() : across, parts) {
-                guard let layer = order.layers[name] else { continue }
+                guard let layer = name == "sign" ? sign.map({ .init(number: $0.layer.number, size: $0.layer.size) }) : order.layers[name] else { continue }
                 let one = contents[name] ?? Contents()
                 contents[name] = one
                 one.show(layer.number, layer.size)
                 if one.superview !== slot { slot.addSubview(one) }
             }
         }
-        fill(pill?.window, ["compactLeading", "compactTrailing"])
+        fill(pill?.window, ["compactLeading", order.uses == nil ? "compactTrailing" : "sign"])
         cards.values.forEach { fill($0.window, ["banner"]) }
     }
 

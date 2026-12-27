@@ -23,7 +23,7 @@ struct ApplePillTests {
     /// What the menu bar's code is told.
     private struct Bar: Decodable {
         struct Layer: Decodable { var number: UInt32, size: CGSize }
-        var kind: String, name: String, layers: [String: Layer], tint: [Double]?, place: CGRect, click: String?
+        var kind: String, name: String, layers: [String: Layer], tint: [Double]?, uses: String?, place: CGRect, click: String?
     }
 
     private func told<Line: Decodable>(_ name: String, _: Line.Type = Order.self) -> [Line] {
@@ -125,6 +125,9 @@ struct ApplePillTests {
         pills.prepare(nil)
         try await settle("Not all of them") { all.allSatisfy { pills.ready($0) != nil } }
         #expect(Set(told("bar", Bar.self).map(\.kind)) == Set(all.map(\.rawValue)) && told("app").count == all.count && !told("app").contains(where: \.shows))
+        // macOS says at the end of its pill what of the Mac's an app uses.
+        try await settle("Not told what they use") { Set(told("bar", Bar.self).filter { $0.uses != nil }.map(\.kind)) == ["call", "voiceMemo"] }
+        #expect(told("bar", Bar.self).filter { !$0.layers.isEmpty }.allSatisfy { $0.uses == ["call": "camera", "voiceMemo": "mic"][$0.kind] })
         #expect(try String(contentsOf: folder.appending(path: "bars"), encoding: .utf8) == "started\n")
         // Each hears only what's its own.
         pills.ready(.call)?.click(.pill)
@@ -140,11 +143,11 @@ struct ApplePillTests {
         for (kind, count, names) in [
             (ApplePill.Kind.call, 5, ["Video", "Mute", "More", "End"]), (.stopwatch, 2, ["Pause", "Lap"]), (.recognition, 1, ["Stop"]),
             // Should a macOS have another number of them, which is which isn't known any longer, but for the last.
-            (.call, 4, ["End"]), (.timer, 1, ["Stop"]),
+            (.call, 3, ["End"]), (.timer, 1, ["Stop"]),
         ] {
             let places = (0..<count).map { [16.0 + 54 * Double($0), 68, 38, 38] }
             let pills = try pills("printf '\(Self.layers)buttons \(places)\\ntint 1.0 0.5 0.0 1.0\\n'"), pill = try #require(await pills.pill(kind, nil))
-            pill.show(since: .now - ActivityTurns.stopwatch.gone)
+            pill.show(since: .now - 48)
             var left = 0
             pill.leaves = { left += 1 }
             // What an app has its card's glass tinted with is passed on.
@@ -163,15 +166,17 @@ struct ApplePillTests {
                 return try #require(told("app").last)
             }
             if names.count == 4 {
-                #expect(try await press(0).isVideo)
+                // It comes with its camera on.
+                #expect(told("app").last?.isVideo == true)
+                #expect(try await !press(0).isVideo)
                 let muted = try await press(1)
-                #expect(muted.isMuted && muted.isVideo && pill.buttons[1].name == String(localized: "Unmute"))
+                #expect(muted.isMuted && !muted.isVideo && pill.buttons[1].name == String(localized: "Unmute"))
                 #expect(try await !press(1).isMuted)
             } else if kind == .stopwatch {
-                // It comes with one done, for the line there is for it on Clock's card.
-                #expect(told("app").last?.laps == [ActivityTurns.stopwatch.lap])
+                // It comes with none done.
+                #expect(told("app").last?.laps == [])
                 let laps = try await press(1).laps
-                #expect(laps.count == 2 && abs(laps[1] - ActivityTurns.stopwatch.gone) < 1)
+                #expect(laps.count == 1 && abs(laps[0] - 48) < 1)
                 #expect(try await press(0).stopped != nil && pill.buttons.map(\.name) == ["Resume", "Stop"].map { String(localized: String.LocalizationValue($0)) })
             }
             #expect(left == 0)
@@ -182,7 +187,9 @@ struct ApplePillTests {
         }
     }
 
-    @Test("With a call's camera on the keypad is gone, FaceTime's own window may be over the last button, and the menu is Apple's", arguments: [false, true])
+    @Test(
+        "With a call's camera on, as it comes, there's no keypad, FaceTime's own window may be over the last button, the menu is Apple's, and macOS's sign goes by it",
+        arguments: [false, true])
     func video(isLocked: Bool) async throws {
         guard #available(macOS 27.3, *) else { return }
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -190,23 +197,19 @@ struct ApplePillTests {
         // Three in a row and two in the last column, the upper one last as it's told of, and mirrored where the card is.
         let column = isMirrored ? 16.0 : 231, row = isMirrored ? [231.0, 159.5, 87.5] : [16.0, 87.5, 159.5]
         let on = row.map { [$0, 68, 38, 38] } + [[column, 68, 38, 38]] + (isLocked ? [] : [[column, 16, 38, 38]])
-        let hears = "read -r line; echo \"$line\" >> app; ", first = "menu 5 159.0 127.0\\n\(Self.layers)buttons \(off)\\n", then = "menu 5 168.0 235.0\\nbuttons \(on)\\n"
+        let hears = "read -r line; echo \"$line\" >> app; ", first = "menu 5 168.0 235.0\\n\(Self.layers)buttons \(on)\\n", then = "menu 5 159.0 127.0\\nbuttons \(off)\\n"
         let pills = try pills("printf '\(first)'; \(hears)\(hears)printf '\(then)'")
         let pill = try #require(await pills.pill(.call, nil))
         func names() -> [String] { pill.buttons.map(\.name) }
         func own(_ names: String...) -> [String] { names.map { String(localized: String.LocalizationValue($0)) } }
         pill.show(since: .now - 30)
-        try await settle("No buttons") { names() == own("Video", "Mute", "More", "End") && told("app").count == 2 }
-        #expect(pill.buttons.map { $0.menu?.number } == [nil, nil, 5, nil] && pill.buttons[2].menu?.size == CGSize(width: 159, height: 127))
-        #expect(pill.buttons[2].place.minX == (isMirrored ? 70 : 178))
+        let all = isLocked ? own("Video", "Mute", "More", "End") : own("Video", "Mute", "More", "Info", "End")
+        try await settle("No buttons") { names() == all && told("app").count == 2 }
+        #expect(pill.buttons.map { $0.menu?.number } == [nil, nil, 5] + (isLocked ? [nil] : [nil, nil]) && pill.buttons[2].menu?.size == CGSize(width: 168, height: 235))
+        #expect(told("app").last?.isVideo == true && pill.buttons[2].place.minX == 159.5 && pill.buttons.last?.place.origin == CGPoint(x: column, y: 68))
         // What it opens from Glance has macOS show, and Apple's code isn't told.
         pill.buttons[2].press()
-        #expect(told("app").count == 2)
-
-        pill.buttons[0].press()
-        let all = isLocked ? own("Video", "Mute", "More", "End") : own("Video", "Mute", "More", "Info", "End")
-        try await settle("The camera never comes on") { names() == all && pill.buttons[2].menu?.size.height == 235 }
-        #expect(told("app").last?.isVideo == true && pill.buttons[2].place.minX == 159.5 && pill.buttons.last?.place.origin == CGPoint(x: column, y: 68))
+        #expect(told("app").count == 2 && told("bar", Bar.self).last?.uses == "camera")
         if !isLocked {
             // FaceTime would come to the front, and there's none behind this: its card closes as it would then.
             pill.click(.pill)
@@ -215,6 +218,11 @@ struct ApplePillTests {
             pill.buttons[3].press()
             try await settle("Never closes") { !pill.isOpen }
         }
+
+        pill.buttons[0].press()
+        try await settle("The camera never goes off") { names() == own("Video", "Mute", "More", "End") && pill.buttons[2].menu?.size.height == 127 }
+        #expect(pill.buttons[2].place.minX == (isMirrored ? 70 : 178) && pill.buttons.map { $0.menu?.number } == [nil, nil, 5, nil])
+        #expect(told("app").last?.isVideo == false && told("bar", Bar.self).last?.uses == "mic")
         pills.forget()
     }
 

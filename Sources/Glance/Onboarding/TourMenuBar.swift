@@ -19,7 +19,7 @@ final class TourMenuBar {
     private static let log = Logger(subsystem: "dev.vibe.Glance", category: "tour")
     private var song: NowPlaying?
     private var shown: PreviewActivity?
-    private let pills = ApplePills()
+    private let pills = ApplePills(), clips = TourClips()
     private var pill: ApplePill?
     private var item: TourItem?
     /// What plays, as macOS has been told.
@@ -47,7 +47,7 @@ final class TourMenuBar {
         // From one pill to the next the item stays where it is.
         if ready == nil || item == nil { takePillAway() }
         banner?.leave()
-        (banner, shown) = (nil, activity)
+        (banner, shown, isMissing) = (nil, activity, false)
         guard let activity else { return }
         watchesIcons = true
         if activity == .announcement {
@@ -68,8 +68,18 @@ final class TourMenuBar {
         pills.forget()
     }
 
-    /// It was ended on its card, or this macOS has none of its own.
-    var isOver: Bool { shown == nil }
+    /// It was ended on its card or closed, or there's none.
+    var isOver: Bool { shown == nil || banner?.isShown == false }
+
+    /// This macOS has none of its own, or Apple's code broke off.
+    private(set) var isMissing = false
+
+    /// How long macOS has what it only announces show: 4 seconds, or 1 after the last press for the sound. (Read from
+    /// MenuBarAgent, 27.4, and its log.) Nil for a Live Activity, which stays.
+    static func lasts(_ activity: PreviewActivity) -> Double? {
+        guard MacBanners.has(activity) else { return nil }
+        return activity == .level ? Double(ActivityTurns.soundSteps.steps.count) * ActivityTurns.soundSteps.every + 1 : 4
+    }
 
     /// It's open, or the pointer is on it, or by it in the menu bar.
     var isHeld: Bool {
@@ -81,15 +91,18 @@ final class TourMenuBar {
     // MARK: Pills
 
     private func tellOfSong() {
-        told = song.flatMap { TourSong($0) }
+        told = song.flatMap { TourSong($0, clips: clips) }
         following = Task { [weak self] in
             let isThere = await self?.told?.isThere() == true
             guard !Task.isCancelled, let self else { return }
             guard isThere else {
                 Self.log.error("There's no telling macOS of a song")
-                return leave()
+                return leave(isMissing: true)
             }
             MenuBarLiveActivities.shared.tour(true, showing: MenuBarLiveActivities.nowPlayingPill)
+            try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled else { return }
+            told?.beginAgain()
         }
     }
 
@@ -97,7 +110,7 @@ final class TourMenuBar {
         self.pill?.hide()
         self.pill = pill
         pill.show(since: start)
-        pill.leaves = { [weak self] in self?.leave() }
+        pill.leaves = { [weak self, weak pill] in self?.leave(isMissing: pill?.isOver != false) }
         if let item { item.show(pill) } else { item = TourItem(pill) }
     }
 
@@ -108,13 +121,13 @@ final class TourMenuBar {
             guard !Task.isCancelled, let self else { return }
             if isThere, let pill { return put(pill, since: start) }
             Self.log.error("This macOS has no \(kind.rawValue, privacy: .public) of its own")
-            leave()
+            leave(isMissing: true)
         }
     }
 
     /// It's over by itself, before the next is asked for.
-    private func leave() {
-        shown = nil
+    private func leave(isMissing: Bool) {
+        (shown, self.isMissing) = (nil, isMissing)
         takePillAway()
     }
 
@@ -168,6 +181,7 @@ final class TourBanner {
     private let window: TourPanel
     private let view: NSView
     private let go: (@escaping () -> Void) -> Void
+    private let isUp: () -> Bool
     private var monitors: [Any] = []
 
     /// Nil for what macOS has in the menu bar itself, or doesn't announce.
@@ -175,7 +189,7 @@ final class TourBanner {
         guard #available(macOS 27.3, *), let banner = MacBanner(activity) else { return nil }
         let view = NotchHostingView(rootView: banner.view)
         view.sizingOptions = []
-        (self.view, go) = (view, { banner.leave(gone: $0) })
+        (self.view, go, isUp) = (view, { banner.leave(gone: $0) }, { banner.isShown })
         window = TourPanel(
             frame: MacBanners.frame(
                 middle: MacBanners.middle(activity), on: screen.frame, menuBar: NotchController.resting(on: screen).menuBar,
@@ -206,6 +220,9 @@ final class TourBanner {
 
     var hasPointer: Bool { frame?.contains(NSEvent.mouseLocation) == true }
 
+    /// Until it's closed with its own button.
+    var isShown: Bool { isUp() }
+
     private func takeClicks() {
         // Not in the middle of a drag, which may well go past it.
         guard NSEvent.pressedMouseButtons == 0 else { return }
@@ -217,7 +234,11 @@ final class TourBanner {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         window.ignoresMouseEvents = true
-        // Held until it's gone.
-        go { self.window.orderOut(nil) }
+        // Held until it's gone. Closed with its own button, it's on its way already.
+        let isGoing = !isShown
+        go {
+            guard isGoing else { return self.window.orderOut(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.window.orderOut(nil) }
+        }
     }
 }

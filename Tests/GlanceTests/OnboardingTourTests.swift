@@ -343,10 +343,10 @@ struct OnboardingTourTests {
         #expect(Set(looks.map(\.symbol)).count == looks.count)
     }
 
-    @Test("The Live Activities show one after another; one clicked shows at once and stays, and stopped, they leave the notch bare")
+    @Test("The Live Activities show one after another; one clicked shows at once and stays, or comes again and again, and stopped, they leave the notch bare")
     func round() async throws {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
-        let round = TourRound(holds: 0.4, rests: 0.05), song = NowPlaying.demo(.tour, looksUpSong: false)
+        let round = TourRound(holds: 0.4, rests: 0.05, returns: 0.3), song = NowPlaying.demo(.tour, looksUpSong: false)
         round.play(on: model, song: song)
         #expect(round.shown == nil || round.shown == .announcement)
         try await settle("No call") { model.call != nil }
@@ -362,20 +362,36 @@ struct OnboardingTourTests {
             try await Task.sleep(for: .seconds(0.1))
             #expect(round.shown == .stopwatch && model.stopwatch != nil)
         }
-        // Another takes its place, and one that's only announced stays too.
+        // It begins with nothing, as Clock's does.
+        #expect(model.stopwatch.map { $0.isRunning && $0.elapsed() < 5 } == true)
+        // Ended with its own button, it's gone, and comes back from the start, still the one that was clicked.
+        let start = model.stopwatch
+        round.end()
+        try await settle("Never ended") { model.stopwatch == nil }
+        #expect(round.shown == .stopwatch && round.locked == .stopwatch)
+        try await settle("Never came back") { model.stopwatch != nil && model.stopwatch != start }
+        // Another takes its place. One that's only announced goes after its time, and clicked while it's away, it's back.
         round.choose(.focus)
         #expect(round.shown == .focus && round.locked == .focus)
         try await settle("No Focus") { model.alert?.kind == .focus && model.stopwatch == nil }
-        try await Task.sleep(for: .seconds(FocusChange.shows + 0.6))
-        #expect(model.alert?.kind == .focus && round.shown == .focus)
-        // Clicked again, or ended, it's let go of.
+        try await settle("The Focus never goes") { model.alert == nil }
+        #expect(round.shown == .focus && round.locked == .focus)
+        round.choose(.focus)
+        try await settle("No Focus once it was clicked") { model.alert?.kind == .focus }
+        // Clicked while it shows, it's let go of.
+        #expect(round.locked == .focus)
         round.choose(.focus)
         #expect(round.locked == nil)
         try await settle("Never went on") { model.alert?.kind != .focus && round.shown != .focus }
+        // Ended without having been clicked, it comes back once, and then the next has its turn.
         round.choose(.stopwatch)
         try await settle("No stopwatch again") { model.stopwatch != nil }
-        round.letGo()
-        try await settle("Never went on once it was ended") { round.shown == .recognition }
+        let again = model.stopwatch
+        round.choose(.stopwatch)
+        round.end()
+        try await settle("Never came back though nobody clicked it") { model.stopwatch != nil && model.stopwatch != again }
+        #expect(round.locked == nil)
+        try await settle("Never went on once it was back") { round.shown == .recognition }
         round.stop()
         #expect(round.shown == nil && round.locked == nil)
         try await settle("Left something behind") { model.recognition == nil && model.stopwatch == nil && model.alert == nil }
@@ -442,8 +458,8 @@ struct OnboardingTourTests {
     @Test("In the menu bar every one shows as macOS has it, a pill or a banner, with the notch bare, and back in the notch it's the same one")
     func roundInMenuBar() async throws {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
-        let round = TourRound(holds: 0.3, rests: 0.05), song = NowPlaying.demo(.tour, looksUpSong: false)
-        var pills: [PreviewActivity?] = [], since = Date.distantPast, ended = 0, isOver = false
+        let round = TourRound(holds: 0.3, rests: 0.05, returns: 0.2), song = NowPlaying.demo(.tour, looksUpSong: false)
+        var pills: [PreviewActivity?] = [], since = Date.distantPast, ended = 0, isOver = false, isMissing = false
         round.menuBar = .init(
             show: {
                 pills.append($0)
@@ -452,7 +468,7 @@ struct OnboardingTourTests {
             end: {
                 pills.append(nil)
                 ended += 1
-            }, isOver: { isOver })
+            }, isOver: { isOver }, isMissing: { isMissing }, lasts: { MacBanners.has($0) ? 0.3 : nil })
         round.play(on: model, song: song)
         try await settle("No call") { model.call != nil }
         #expect(pills.isEmpty)
@@ -465,16 +481,27 @@ struct OnboardingTourTests {
         // A song of macOS's own, Apple's code or a banner.
         if #available(macOS 27.3, *) { #expect(TourRound.activities.allSatisfy { [$0 == .announcement, ApplePill.Kind($0) != nil, MacBanners.has($0)].filter(\.self).count == 1 }) }
         #expect(model.call == nil && model.timer == nil && model.stopwatch == nil && model.alert == nil)
+        // A banner that was clicked goes by itself, and comes again and again.
         round.choose(.device)
         try await settle("No AirPods under the menu bar") { pills.last == .device }
+        let banners = pills.count
+        if #available(macOS 27.3, *) {
+            try await settle("The banner doesn't come again") { pills.count >= banners + 4 }
+            #expect(pills[(banners - 1)...].prefix(5) == [.device, nil, .device, nil, .device] && round.locked == .device)
+        }
         let count = pills.count
         round.choose(.stopwatch)
         try await settle("No stopwatch in the menu bar") { pills.last == .stopwatch }
         // Straight from one to the other, and then there until it's let go of.
         try await Task.sleep(for: .seconds(0.8))
         #expect(pills.count == count + 1 && pills.last == .stopwatch)
-        // Ended on its card, it's let go of by itself.
-        (isOver, round.menuBar.show) = (true, { [show = round.menuBar.show] in (isOver, _) = (false, show($0, $1)) })
+        // Ended on its card, it comes back from the start, still the one that was clicked.
+        let first = since
+        (isOver, round.menuBar.show) = (true, { [show = round.menuBar.show] in (isOver, isMissing, _) = (false, false, show($0, $1)) })
+        try await settle("Never came back") { pills.suffix(3) == [.stopwatch, nil, .stopwatch] }
+        #expect(round.locked == .stopwatch && since > first)
+        // One this macOS doesn't have isn't waited for.
+        (isOver, isMissing) = (true, true)
         try await settle("Never went on") { pills.last == .recognition }
         #expect(round.locked == nil)
         round.choose(.stopwatch)

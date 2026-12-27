@@ -417,8 +417,10 @@ func lazily(_ object: AnyObject) throws -> Any {
     return lazily(object)
 }
 
-/// These as a list of their own type.
+/// These as a list of their own type, or as a set.
 func list(_ all: [Any], as type: Any.Type) throws -> Any {
+    func set<T: SetAlgebra>(_: T.Type) -> Any? { (all as? [T.Element]).map { T($0) } }
+    if let type = type as? any SetAlgebra.Type, let set = set(type) { return set }
     func list<T>(_: T.Type) -> Any? { (all as? T).map { $0 as Any } }
     guard let list = _openExistential(type, do: list) else { throw Missing(name: "\(type)") }
     return list

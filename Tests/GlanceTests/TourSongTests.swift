@@ -39,11 +39,11 @@ struct TourSongTests {
         let program = try program(
             "for ask in pause 'seek 30' play; do read -r line; echo \"$line\" >> told; echo ready; echo \"$ask\"; done; while read -r line; do echo \"$line\" >> told; done; touch over")
         let song = NowPlaying.demo(.tour, looksUpSong: false)
-        let macOS = try #require(TourSong(song, program: program))
+        let macOS = try #require(TourSong(song, clips: TourClips { _ in nil }, program: program))
         #expect(await macOS.isThere())
         try await settle("Not told of every change") { told().count == 4 }
         let told = told(), now = Date.now.timeIntervalSinceReferenceDate
-        #expect(told.allSatisfy { $0.title == song.title && $0.artist == song.artist && $0.album == song.album && $0.length == song.duration })
+        #expect(told.allSatisfy { $0.title == song.title && $0.artist == song.artist && $0.album == song.album && $0.length == song.duration && $0.sound == nil })
         #expect(told.map { $0.stopped == nil } == [true, false, false, true])
         let paused = try #require(told[2].stopped) - told[2].start
         #expect(abs(paused - 30) < 0.5 && song.isPlaying && abs(now - told[3].start - song.position(at: .now)) < 0.5)
@@ -59,12 +59,42 @@ struct TourSongTests {
         try await settle("Never quits") { FileManager.default.fileExists(atPath: folder.appending(path: "over").path) }
     }
 
+    @Test("Half a minute of it goes along for macOS's own bars, fetched once for the whole tour, and it begins again once its pill is up")
+    func sounds() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var asked: [String] = []
+        let clips = TourClips { song in
+            asked.append(song.title)
+            return Data(song.title.utf8)
+        }
+        let program = try program("while read -r line; do echo \"$line\" >> told; echo ready; done")
+        let song = NowPlaying(followsPlayers: false)
+        song.receive(Data("{\"title\": \"Paranoid\", \"artist\": \"Black Sabbath\", \"playing\": true, \"app\": \"com.example.player\", \"artwork\": \"\"}\n".utf8))
+        func heard(_ order: TourSong.Order?) -> String? { order?.sound.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } }
+        for _ in 1...2 {
+            try? FileManager.default.removeItem(at: folder.appending(path: "told"))
+            let macOS = try #require(TourSong(song, clips: clips, program: program))
+            try await settle("Its sound never comes") { heard(told().last) == "Paranoid" }
+            // At once, whether or not its sound is there.
+            #expect(told()[0].sound == nil && told()[0].stopped == nil && told().count == 2)
+            macOS.beginAgain(after: .seconds(0.05))
+            try await settle("Never begins again") { told().count == 4 }
+            let last = told().suffix(2)
+            #expect(last.map { $0.stopped == nil } == [false, true] && abs(last.first!.start - last.last!.start) < 0.2 && heard(last.last) == "Paranoid")
+            macOS.leave()
+        }
+        #expect(asked == ["Paranoid"] && song.isPlaying)
+        // A song of no album of the tour's has none.
+        #expect(await clips.clip(of: "Someone's own") == nil && asked.count == 1)
+    }
+
     @Test("Without the program, or with one that quits, there's no waiting for macOS's pill, and Glance goes on")
     func fails() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let song = NowPlaying.demo(.tour, looksUpSong: false)
-        #expect(TourSong(song, program: folder.appending(path: "none")) == nil)
-        let macOS = try #require(TourSong(song, program: program("exit 1")))
+        let clips = TourClips { _ in nil }
+        #expect(TourSong(song, clips: clips, program: folder.appending(path: "none")) == nil)
+        let macOS = try #require(TourSong(song, clips: clips, program: program("exit 1")))
         let start = ContinuousClock.now
         #expect(await !macOS.isThere())
         #expect(ContinuousClock.now - start < .seconds(2))
@@ -83,7 +113,7 @@ struct TourSongTests {
             return next.isNews(after: song, now: now)
         }
         #expect(song.isNews(after: nil, now: 130) && !isNews { _ in })
-        #expect(isNews { $0.title = "Iron Man" } && isNews { $0.picture = "cover-2" } && isNews { $0.picture = nil })
+        #expect(isNews { $0.title = "Iron Man" } && isNews { $0.picture = "cover-2" } && isNews { $0.picture = nil } && isNews { $0.sound = "clip" })
         #expect(isNews { $0.stopped = 130 } && isNews { $0.start = 90 } && !isNews { $0.start = 100.2 })
         // Paused, it stays where it is, however late it's said again.
         var paused = song, later = song

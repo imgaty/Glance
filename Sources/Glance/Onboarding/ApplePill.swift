@@ -110,9 +110,12 @@ final class ApplePill {
         var title: String, length = 300.0, start: Double, stopped: Double?, laps: [Double], isMuted: Bool, isVideo: Bool, picture: String?, levels: String?, shows: Bool
     }
 
+    /// What of the Mac's an app uses, which macOS says itself at the end of its pill, in place of what the app has there.
+    enum Use: String, Encodable { case camera, mic }
+
     /// All that the menu bar's code is to go by for one of them (see `MenuBarPill` there).
     struct BarOrder: Encodable {
-        var kind: String, name: String, layers: [String: Layer] = [:], tint: [Double]?
+        var kind: String, name: String, layers: [String: Layer] = [:], tint: [Double]?, uses: Use?
         var place: CGRect, copy: CGRect?, isDark: Bool, isMirrored: Bool
         var click: Click?, isHidden: Bool
 
@@ -132,6 +135,8 @@ final class ApplePill {
     /// While it's open.
     private(set) var card: Card?
     var isOpen: Bool { card != nil }
+    /// Without macOS's own sign for what its app uses, which this macOS has another way.
+    private(set) var isUnsigned = false
     var isOver: Bool { app.isOver || bar.isOver }
     /// What the app draws, by macOS's names for the ends of a pill and its card.
     private var layers: [String: Layer] = [:]
@@ -140,7 +145,9 @@ final class ApplePill {
     /// Where the card's buttons are, in the order they're read, and from the top down where one is over another.
     private var places: [CGRect] = []
     private var tint: [Double]?
-    private var moment = Moment()
+    private var moment: Moment
+    /// What the menu bar's code was last told that the app uses.
+    @ObservationIgnored private var saidUse: Use?
     /// It's to go: it was ended on its card, or Apple's code has quit.
     @ObservationIgnored var leaves: () -> Void = {}
     @ObservationIgnored private var place = Place.coming
@@ -153,7 +160,7 @@ final class ApplePill {
     init?(_ kind: Kind, in bar: PillsHelper, rooms: String, sound: PicturedSound? = nil, helpers: URL) {
         let folder = PillsHelper.folder()
         guard let app = PillsHelper(kind.rawValue, folder: folder, program: helpers.appending(path: kind.program.lastPathComponent), rooms: rooms) else { return nil }
-        (self.kind, self.app, self.bar, levels) = (kind, app, bar, kind == .recognition ? folder.appending(path: "levels") : nil)
+        (self.kind, self.app, self.bar, levels, moment) = (kind, app, bar, kind == .recognition ? folder.appending(path: "levels") : nil, Self.beginning(of: kind))
         if let levels {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? Self.levels(of: sound ?? PicturedSound()).write(to: levels)
@@ -173,8 +180,7 @@ final class ApplePill {
     /// From here on it's seen, as far along as if it had begun at `start`.
     func show(since start: Date) {
         resting?.cancel()
-        let lap = ActivityTurns.stopwatch.lap
-        (isShown, moment) = (true, Moment(start: start, laps: kind == .stopwatch && Date.now.timeIntervalSince(start) > lap ? [lap] : []))
+        (isShown, moment) = (true, Self.beginning(of: kind, at: start))
         tell()
     }
 
@@ -186,7 +192,7 @@ final class ApplePill {
         resting = Task {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
-            (isShown, moment) = (false, Moment())
+            (isShown, moment) = (false, Self.beginning(of: kind))
             tell()
         }
     }
@@ -239,8 +245,19 @@ final class ApplePill {
             // closes the card, but not with the Mac locked.
             let info = CardButton(name: String(localized: "Info")) { [weak self] in self?.click(.elsewhere) }
             let isOverLast = places.count == 5 && Self.areInOneColumn(places[3], places[4])
-            return [video, mute] + (isOverLast ? [more, info] : places.count == 4 && moment.isVideo ? [more] : [nil, more]) + [end]
+            return [video, mute] + (isOverLast ? [more, info] : places.count == 4 ? [more] : [nil, more]) + [end]
         case .airDrop, .voiceMemo, .screenRecording, .recognition, .shortcut: return [end]
+        }
+    }
+
+    /// A call is one with the camera on.
+    private static func beginning(of kind: Kind, at start: Date = .now) -> Moment { Moment(start: start, isVideo: kind == .call) }
+
+    private var use: Use? {
+        switch kind {
+        case .call: moment.isVideo ? .camera : .mic
+        case .voiceMemo: .mic
+        case .timer, .stopwatch, .airDrop, .screenRecording, .recognition, .shortcut: nil
         }
     }
 
@@ -249,13 +266,15 @@ final class ApplePill {
             Order(
                 title: kind.title, start: moment.start.timeIntervalSinceReferenceDate, stopped: moment.stopped?.timeIntervalSinceReferenceDate, laps: moment.laps,
                 isMuted: moment.isMuted, isVideo: moment.isVideo, picture: kind == .airDrop ? ActivityBench.photoFile?.path : nil, levels: levels?.path, shows: isShown))
+        if use != saidUse { tellBar() }
     }
 
     /// Not before the app has drawn all of it: its card comes last.
     private func tellBar(_ click: Click? = nil) {
         guard layers["banner"] != nil else { return }
         var order = BarOrder(kind, at: place)
-        (order.layers, order.tint, order.click) = (layers, tint, click)
+        (order.layers, order.tint, order.uses, order.click) = (layers, tint, use, click)
+        saidUse = use
         bar.tell(order)
     }
 
@@ -273,6 +292,7 @@ final class ApplePill {
         case "compactLeading", "compactTrailing", "banner":
             layers[words[0]] = layer
             tellBar()
+        case "unsigned": isUnsigned = true
         case "menu": menu = layer
         case "buttons":
             let all = try? JSONDecoder().decode([[Double]].self, from: Data(rest.utf8)), isMirrored = NotchController.readsRightToLeft

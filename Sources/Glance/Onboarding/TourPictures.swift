@@ -651,7 +651,8 @@ struct TourPlayers: View {
 
 /// The kinds of Live Activities, each an icon: the one that shows now in a color of its own, the rest gray (the
 /// user, 2026-12-25: "colored only when selected"). Clicked, one shows and stays. They answer the pointer as the
-/// player's controls do (the user, 2026-12-27: "nothing on hover and on click become lighten").
+/// player's controls do, with a light only while they're pressed (the user, 2026-12-27: "nothing on hover and on click
+/// become lighten").
 struct TourActivities: View {
     @ObservedObject var round: TourRound
     /// The pointer moved among them.
@@ -678,29 +679,24 @@ struct TourActivities: View {
     }
 
     private func kind(_ activity: PreviewActivity) -> some View {
-        let isLit = round.shown == activity, isLocked = round.locked == activity
+        let isLit = round.shown == activity
         return Button {
             round.choose(activity)
         } label: {
             icon(activity, tint: isLit ? Self.color(of: activity, inMenuBar: round.inMenuBar) : TourPicture.gray)
-                // Clicked, it's there at once.
-                .animation(isLocked ? nil : .easeInOut(duration: 0.25), value: isLit)
+                // Clicked, the color comes as the symbol springs back from the press.
+                .animation(round.locked == nil ? .easeInOut(duration: 0.25) : TransportGlyph.quick, value: isLit)
                 .fixedSize()
         }
-        .buttonStyle(Press(isLocked: isLocked))
+        .buttonStyle(Press())
         .accessibilityLabel(Self.look(of: activity).name)
-        .accessibilityAddTraits(isLocked ? .isSelected : [])
+        .accessibilityAddTraits(round.locked == activity ? .isSelected : [])
     }
 
-    /// The player's own press, over all of its part of the grid, with a light on all along once it's locked in.
+    /// The player's own press, over all of its part of the grid.
     private struct Press: ButtonStyle {
-        let isLocked: Bool
-
         func makeBody(configuration: Configuration) -> some View {
             IslandPress(contactSize: 36, transport: true).makeBody(configuration: configuration)
-                .background {
-                    Circle().fill(.white.opacity(isLocked ? 0.14 : 0)).animation(.easeOut(duration: 0.15), value: isLocked)
-                }
                 .frame(width: cell.width, height: cell.height)
                 .contentShape(Rectangle())
         }

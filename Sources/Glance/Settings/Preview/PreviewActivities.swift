@@ -171,8 +171,10 @@ struct ActivityTurns {
     var width = CGFloat.infinity
     /// The Focus turned on, or Work.
     var focus: NotchAlert?
-    /// The one that shows stays past its time.
+    /// The one that shows stays past its time, unless it's only announced.
     var isHeld: () -> Bool = { false }
+    /// The one that shows was ended with its own button.
+    var isEnded: () -> Bool = { false }
 
     private func pause(_ seconds: Double) async {
         try? await Task.sleep(for: .seconds(seconds))
@@ -208,9 +210,6 @@ struct ActivityTurns {
     static var airDrop: AirDropShown { AirDropShown(id: "preview", sender: "iPhone", preview: ActivityBench.photo(), fraction: sent(after: 0)) }
     /// How much of something large has come: ever more, but never all of it.
     static func sent(after seconds: Double) -> Double { min(1 - exp(-(max(seconds, 0) + 4) / 20), 0.98) }
-    /// How long a stopwatch has been on, and when its lap was. With none, the line Clock's card keeps for one is empty, and the
-    /// time stands low under it.
-    static let stopwatch = (gone: 48.0, lap: 41.0)
     /// Part of the way through, as its ring says.
     static var shortcut: ShortcutShown {
         var run = ShortcutRun.fixture()
@@ -223,13 +222,16 @@ struct ActivityTurns {
         let level = LevelActivity.preview
         level.set(LevelShown(kind: .volume, value: 6.0 / 16))
         return Task {
-            for step in 7...10 {
-                try? await Task.sleep(for: .seconds(0.4))
+            for step in soundSteps.steps {
+                try? await Task.sleep(for: .seconds(soundSteps.every))
                 guard !Task.isCancelled else { return }
                 level.set(level.shown.changed(to: .volume, value: Double(step) / 16, showing: true))
             }
         }
     }
+
+    /// Which sixteenths it's turned up to, and how long after one another.
+    static let soundSteps = (steps: 7...10, every: 0.4)
 
     /// `start` is when a call, a timer or a recording began, for one that goes on from the menu bar.
     func show(_ activity: PreviewActivity, song: NowPlaying, since start: Date = .now) async {
@@ -342,7 +344,7 @@ struct ActivityTurns {
         }
         var left = alert.stays ? holds : alert.seconds
         var wasExtended = false, wasLeft = false
-        while left > 0 || isHeld(), !Task.isCancelled {
+        while left > 0, !Task.isCancelled {
             await pause(0.1)
             left -= 0.1
             // Left by the pointer, it stays extended a while, then shows beside the camera again.
@@ -363,10 +365,12 @@ struct ActivityTurns {
 
     /// An activity that stays on screen, here for a few seconds.
     private func hold<Value>(_ activity: ReferenceWritableKeyPath<NotchModel, Value?>, _ value: Value) async {
-        let model = model
+        let model = model, end = Date.now + holds
         model.changeActivityPresentation { model[keyPath: activity] = value }
-        await pause(holds)
-        while model.state != .closed || isHeld(), !Task.isCancelled { await pause(0.3) }
+        while .now < end || model.state != .closed || isHeld(), !isEnded(), !Task.isCancelled {
+            let left = end.timeIntervalSinceNow
+            await pause(left > 0 ? min(left, 0.1) : 0.1)
+        }
         guard !Task.isCancelled else { return }
         model.changeActivityPresentation(animation: IslandMotion.fold) { model[keyPath: activity] = nil }
     }

@@ -1027,13 +1027,15 @@
 - Changed the welcome to fold into a drop that flies into the notch and
   splashes, and each lesson's card to pour out of it and back.
 - Added trying Live Activities in the welcome tour: they open, their buttons
-  work on what the tour made up, and from macOS 27.3 **Use menu bar** has
-  macOS itself show them. The song shows in macOS's own player, and in the menu
-  bar all the others look and move just as macOS's own do, and open to the same
-  cards, all on the same glass, even once a macOS update changes those. A call's
-  card turns the camera on, and **…** opens the same menu there. Clicking a
-  symbol on the tour's card shows that one and keeps it there, in the notch or
-  the menu bar, until you click it again. Your own stay hidden on every display
+  work on what the tour made up, and from macOS 27.3 **Use menu bar** has macOS
+  itself show them. The song shows in macOS's own player, its waveform moving
+  without a sound, and in the menu bar all the others look and move just as
+  macOS's own do, and open to the same cards, even once a macOS update changes
+  those. A call and a voice memo have macOS's camera or microphone sign there,
+  as a real one has. A call's card turns the camera on, and **…** opens the same
+  menu there. Clicking a symbol on the tour's card shows that one and keeps it
+  there, in the notch or the menu bar, until you click it again. One you stop or
+  close comes back two seconds later. Your own stay hidden on every display
   until the tour is over, but for what rings.
 - Added an arrow to the welcome tour's cards that goes back a step.
 - Fixed the corners and the outline that showed, and the jumps, as the welcome

@@ -114,10 +114,10 @@ final class TourLessons {
     private func playActivities() {
         guard progress.step == .activities, let notch else { return }
         round.play(on: notch.model, song: song, inMenuBar: LiveActivityPlace.current() == .menuBar)
-        // Ended with its own button, one that's locked in goes too.
+        // Ended with its own button, it goes, and comes back.
         notch.model.endRehearsed = { [weak self] in
             self?.notch?.closeAfterLesson()
-            self?.round.letGo()
+            self?.round.end()
         }
     }
 

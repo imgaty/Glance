@@ -339,8 +339,7 @@ private struct LaysCard<A: ActivityAttributes> { let out: (ActivityViewContext<A
         let ends = ["ListeningAccessoryView", "WaveformAccessoryView"]
         let hears = try Dictionary(uniqueKeysWithValues: ends.map { ($0, ["state": try pick(field("state", of: types.find($0)).type, "matching")]) })
         (start, end) = try provider.pill(activity, told: hears)
-        // The only app with a color of its own behind its card, solid black, which stood out from the others (the user, 2026-12-26).
-        card = try provider.card(activity, only: "MatchingView", isClear: true)
+        card = try provider.card(activity, only: "MatchingView")
     }
 
     func take(_ order: Order) { sound.take(order) }

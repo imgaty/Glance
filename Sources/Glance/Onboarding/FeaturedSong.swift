@@ -80,7 +80,7 @@ struct FeaturedSong {
     func sound() async -> SongSound? {
         let file = Self.kept.appending(path: "\(albumID).sound")
         if let kept = (try? Data(contentsOf: file)).flatMap({ try? PropertyListDecoder().decode(SongSound.self, from: $0) }) { return kept }
-        guard let address = await fromApple()?.previewUrl.flatMap(URL.init(string:)), let clip = await Self.fetch(address) else { return nil }
+        guard let clip = await clip() else { return nil }
         let heard = FileManager.default.temporaryDirectory.appending(path: "Glance-\(UUID().uuidString).m4a")
         defer { try? FileManager.default.removeItem(at: heard) }
         guard (try? clip.write(to: heard)) != nil, let sound = await SongSound.heard(in: heard) else { return nil }
@@ -89,6 +89,12 @@ struct FeaturedSong {
         encoder.outputFormat = .binary
         try? encoder.encode(sound).write(to: file)
         return sound
+    }
+
+    /// The half minute of it in Apple's catalog, or nil if it can't be reached.
+    func clip() async -> Data? {
+        guard let address = await fromApple()?.previewUrl.flatMap(URL.init(string:)) else { return nil }
+        return await Self.fetch(address)
     }
 
     /// The song as Apple's catalog has it, from its album, or, should the album have moved, searched

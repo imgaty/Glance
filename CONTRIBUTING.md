@@ -134,14 +134,17 @@ the item up, as the pill has a light of its own.
 What's in macOS's own pills, and on the cards they open to, is drawn by Clock,
 AirDrop and the other apps they come from. All that's round it is
 MenuBarAgent's, the program that runs the menu bar: a pill's black and its
-arrow, its card's window and glass, and how they open and close. So that the
-tour's look and move as macOS's do, after every update of macOS too, helpers
-call the functions macOS calls for both, with a Live Activity that's made up.
-They make a copy of each program that can be loaded as a library, from the Mac
-they're on and again with every new macOS, and nothing of Apple's comes with
-Glance. They find the functions, and what they're given, by the names they have
-there. A few of MenuBarAgent's have no name, and are found by which functions
-call them, never by their address, as that changes with every update.
+arrow, its card's window and glass, and how they open and close. While an app
+uses the camera or the microphone, MenuBarAgent has Control Center's sign for it
+take the right end of the app's pill, so a call's and a voice memo's have it. So
+that the tour's look and move as macOS's do, after every update of macOS too,
+helpers call the functions macOS calls for all three, with a Live Activity
+that's made up. They make a copy of each program that can be loaded as a
+library, from the Mac they're on and again with every new macOS, and nothing of
+Apple's comes with Glance. They find the functions, and what they're given, by
+the names they have there. A few of MenuBarAgent's have no name, and are found
+by which functions call them, never by their address, as that changes with every
+update.
 
 There are two programs of it, as a call's pill and Voice Memos' come from iPad
 code, which macOS runs through Mac Catalyst, and one program can't load that and
@@ -158,13 +161,13 @@ and Glance's menu bar item shows the pill as it runs there. The card is a window
 of the menu bar helper's own. As starting one takes half a second, one of each
 waits from the start of the step, drawn and at rest, so a pill comes as soon as
 its symbol is clicked. Glance only says where the pill is and what was pressed,
-and sets no size, color or motion. All it leaves out is the black Music
-Recognition has behind its card, so the glass shows there as on the others. The
-real menu bar goes on as it is: what MenuBarAgent takes it over with is never
-called. The buttons on a card are only seen: there are some of Glance's own over
-them, as pressing Apple's could reach what's really going on, such as your own
-stopwatch. They're in a window one level over the card's, which the helper says:
-under it, no press would reach them.
+and sets no size, color or motion. A button on a call's card tells Apple's own
+model of the call what has changed, as FaceTime does, so the card changes the
+way Apple has it change. The real menu bar goes on as it is: what MenuBarAgent
+takes it over with is never called. The buttons on a card are only seen: there
+are some of Glance's own over them, as pressing Apple's could reach what's
+really going on, such as your own stopwatch. They're in a window one level over
+the card's, which the helper says: under it, no press would reach them.
 
 If a macOS update changes what the helpers go by, that pill doesn't show, and
 `MacActivitiesTests` names it. `build.sh` builds both programs by itself, for
@@ -175,9 +178,15 @@ arm64e, as Apple's are, which the package manager can't.
 macOS shows its own pill and player for anything that says it plays, so the
 tour's song takes nothing of Glance's: `GlancePills` tells macOS about it, as
 any player does. It isn't Glance that does, as macOS takes a program that has
-played for what plays until it quits, even once it has stopped. Nothing sounds,
-what the Mac really plays goes on, and Glance leaves the tour's song out of the
-notch's own player.
+played for what plays until it quits, even once it has stopped. What the Mac
+really plays goes on, and Glance leaves the tour's song out of the notch's own
+player.
+
+The bars of macOS's pill go by what the program that plays is heard to play, so
+the helper plays half a minute of the song, from Apple's catalog. No one hears
+it: a program can ask macOS to mute it, as macOS mutes one for another that
+listens to it, and what listens still hears it. The helper plays nothing unless
+macOS says it's muted, and stops for good should the sound service start over.
 
 A made-up call can be told to macOS too, but for each one macOS pauses what
 plays and opens FaceTime. For the other kinds, macOS only takes the word of its

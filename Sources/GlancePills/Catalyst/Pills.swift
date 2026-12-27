@@ -31,9 +31,11 @@ import os
     /// Apple's own word on what a FaceTime call can do, which its card has the buttons for, and whom it's with: it turns into a
     /// video call only with someone who has an address. Nobody has this one.
     private let provider: NSObject, address: NSObject
-    /// macOS's own record of the call, which the menu goes by.
-    private lazy var record = try? object(named: "TUProxyCall", "initWithUniqueProxyIdentifier:", "tour")
     private var order = Order()
+    /// Apple's model of the call on the card, and whom that's with.
+    private var shown: (model: AnyObject, name: String)?
+    /// What "..." opens, for a call with video and for one without, each with what it hangs on.
+    private var menus: [Bool: (menu: AnyView, holds: [AnyObject])] = [:]
 
     init() throws {
         // The app that shows it, which says how big things are.
@@ -71,7 +73,15 @@ import os
         (caller.givenName, caller.familyName) = (name?.givenName ?? order.title, name?.familyName ?? "")
         let center = try made("FTNMockCallCenter", in: core, "$s24FaceTimeNotificationCore17FTNMockCallCenterCACycfC")
         let presenter = try made("PreviewCallConfirmationPresenter", in: notice, "$s22FaceTimeNotificationUI32PreviewCallConfirmationPresenterCACycfC")
-        let model = try model(of: call(from: caller, order), center, presenter)
+        let call = try call(from: caller, order)
+        // Should a macOS have it another way, the card is as good without it.
+        let hasVideo = order.isVideo == true
+        if menus[hasVideo] == nil { menus[hasVideo] = try? menu(of: model(of: call, center, presenter), hasVideo: hasVideo) }
+        menu = menus[hasVideo]?.menu
+        // The same call goes on: its model is told how it is now, as FaceTime does, and Apple's code changes the card.
+        if let shown, shown.name == order.title { return try tell(shown.model, of: call) }
+        let model = try model(of: call, center, presenter)
+        shown = (model, order.title)
         let kind = try mac.find("ActivityManager"), models = try field("_viewModels", of: kind).type
         let manager = try object(
             kind,
@@ -84,8 +94,11 @@ import os
         start = try view(mac.find("ActivityCompactLeadingView"), ["manager": manager, "avatarSize": room.most.height - room.margins.top - room.margins.bottom])
         end = try view(mac.find("ActivityCompactTrailingView"), ["manager": manager])
         card = try placed(mac.find("ActivityExpandedView"), ["manager": manager])
-        // Should a macOS have it another way, the card is as good without it.
-        menu = try? menu(of: model)
+    }
+
+    private func tell(_ model: AnyObject, of call: AnyObject) throws {
+        let set = try function("$s22FaceTimeNotificationUI04CallC9ViewModelC03setE0yy0abC4Core7FTNCall_pFTj")
+        _ = swift_call(set, unsafeBitCast(model, to: UnsafeRawPointer.self), nil, unsafeBitCast(call, to: UnsafeRawPointer.self), try table(call, "7FTNCall"), nil, nil)
     }
 
     /// One of its views, told which of three places it's in.
@@ -99,19 +112,20 @@ import os
 
     /// What "..." opens. Apple's code makes it as that's pressed, and here a second press closes it at once: in this program
     /// there's no window for it to open from.
-    private func menu(of model: AnyObject) throws -> AnyView {
+    private func menu(of model: AnyObject, hasVideo: Bool) throws -> (AnyView, [AnyObject]) {
         let call = unsafeBitCast(model, to: UnsafeRawPointer.self), pressed = kept(try pick(notice.find("CallAction"), "toggleMoreMenu"))
         let press = try function("$s22FaceTimeNotificationUI04CallC9ViewModelC7perform6actionyAA0E6ActionO_tFTj")
         let open = try function("$s22FaceTimeNotificationUI04CallC9ViewModelC08moreMenufG020CommunicationsUICore06FTMenufG0CSgvgTj")
         _ = swift_call(press, call, nil, pressed, nil, nil, nil)
         let opened = swift_call(open, call, nil, nil, nil, nil, nil)
         _ = swift_call(press, call, nil, pressed, nil, nil, nil)
-        guard let opened, let record else { throw Missing(name: "moreMenuViewModel") }
+        guard let opened else { throw Missing(name: "moreMenuViewModel") }
         let menu = Unmanaged<AnyObject>.fromOpaque(opened).takeRetainedValue()
         // What's in it hangs on macOS's record of the call. It finds none of one that's made up, so it's handed one.
+        let record = try object(named: "TUProxyCall", "initWithUniqueProxyIdentifier:", "tour")
         for (name, value) in [
             ("CallStatus", 1), ("Provider", provider), ("Handle", address), ("RemoteParticipantHandles", NSSet(object: address)), ("HostedOnCurrentDevice", true),
-            ("IsVideo", order.isVideo == true),
+            ("IsVideo", hasVideo),
         ] as [(String, Any)] {
             guard record.responds(to: NSSelectorFromString("set\(name):")) else { throw Missing(name: "TUProxyCall.\(name)") }
             record.setValue(value, forKey: name)
@@ -123,7 +137,7 @@ import os
         (Unmanaged.passUnretained(asks).toOpaque() + place.at).assumingMemoryBound(to: Weakly.self).pointee.object = record
         changed.send()
         // Another view with each of them, or it goes on with the one it has.
-        return AnyView(try placed(notice.find("MoreMenuNavigationView"), ["viewModel": menu]).id(ObjectIdentifier(menu)))
+        return (AnyView(try placed(notice.find("MoreMenuNavigationView"), ["viewModel": menu]).id(ObjectIdentifier(menu))), [model, record])
     }
 
     /// As Swift keeps an object that it doesn't hold on to.

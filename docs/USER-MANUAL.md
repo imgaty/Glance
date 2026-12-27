@@ -82,14 +82,24 @@ permissions later, use **Settings > General > Permissions**.
 
 Near the end, Live Activities show in the notch one after another, made up.
 Click a symbol on the card to see that one and keep it there, and click it again
-to go on with the rest. Open it as you would any other, and try its buttons,
-which change nothing on your Mac. From macOS 27.3, **Use menu bar** has macOS
-show them, in the menu bar or as a banner under it. A click opens one there too,
-with buttons to try. On a call's card, **…** opens the menu macOS has there,
-which any click closes again, and the keypad is gray, as a FaceTime call has no
-use for it. **Use notch** brings them back: yours show wherever they are. Until
-the tour is over yours stay hidden, on every display, but for what rings: a
-call, a timer or an alarm.
+to go on with the rest. What's only said for a moment, such as a low battery,
+goes by itself and comes again. Open one as you would any other, and try its
+buttons, which change nothing on your Mac: one you stop or close is back two
+seconds later.
+
+From macOS 27.3, **Use menu bar** has macOS show them, in the menu bar or as a
+banner under it. A click opens one there too, with buttons to try. A call has
+macOS's own sign for the camera at its right end, or for the microphone once you
+turn the camera off on its card, and a voice memo has the microphone's, as macOS
+says there what a real one uses. On a call's card, **…** opens the menu macOS
+has there, which any click closes again, and the keypad is gray, as a FaceTime
+call has no use for it. The song's waveform moves as macOS has it move: for five
+seconds as the song begins, and while the pointer is on it. It moves to half a
+minute of the song, which plays without a sound and needs the internet. **Use
+notch** brings them back: yours show wherever they are.
+
+Until the tour is over yours stay hidden, on every display, but for what rings:
+a call, a timer or an alarm.
 
 **Allow** means macOS asks next. **Skip** goes on to the next step, and the arrow
 beside them goes back to the one before. A permission can't be skipped.

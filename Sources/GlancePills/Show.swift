@@ -27,8 +27,9 @@ struct Order: Decodable {
     var laps: [Double]?
     /// A call's microphone is off, and its camera on.
     var isMuted: Bool?, isVideo: Bool?
-    /// Files: a song's cover or a photo that's sent, and how far up each of six bars of sound is, reading after reading.
-    var picture: String?, levels: String?
+    /// Files: a song's cover or a photo that's sent, some of the song itself, and how far up each of six bars of sound is,
+    /// reading after reading.
+    var picture: String?, sound: String?, levels: String?
     /// It's seen. Until then it's drawn, and stands still.
     var shows: Bool?
 
@@ -111,20 +112,21 @@ enum Pills {
 /// they change.
 @MainActor final class Stage: Show {
     private let pill: any Pill
-    private var layers: [String: Live] = [:], buttons: [CGRect] = [], tint = ""
+    private var layers: [String: Live] = [:], buttons: [CGRect] = [], lastSeen: [CGRect] = [], tint = ""
 
     init(_ pill: any Pill) {
         self.pill = pill
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.find() } }
     }
 
-    /// From left to right, each as x, y, width and height. Where one has taken another's place, such as Resume that of Pause,
-    /// both are still there: they count as one.
+    /// From left to right, each as x, y, width and height, and not while they move. Where one has taken another's place, such as
+    /// Resume that of Pause, both are still there: they count as one.
     private func find() {
         let now = (layers["banner"]?.buttons ?? []).sorted { $0.minX < $1.minX }.reduce(into: [CGRect]()) { all, next in
             if !all.contains(where: { abs($0.midX - next.midX) < 4 && abs($0.midY - next.midY) < 4 }) { all.append(next) }
         }
-        guard now != buttons else { return }
+        defer { lastSeen = now }
+        guard now == lastSeen, now != buttons else { return }
         buttons = now
         print("buttons \(now.map { [$0.minX, $0.minY, $0.width, $0.height].map(Double.init) })")
     }

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-`Created: 11 October 2026` | `Last updated: 24 December 2026`
+`Created: 11 October 2026` | `Last updated: 27 December 2026`
 
 Glance bundles one third-party library, Sparkle, for its updates. Its license,
 along with the licenses of the code Sparkle includes, is reproduced in full
@@ -184,9 +184,9 @@ nothing with **Lyrics** turned off in Settings.
 
 ### Apple
 
-Animated album covers, songwriter credits, and the welcome tour song's cover,
-from the iTunes Search API and Apple Music. Glance sends the song's title,
-artist and album.
+Animated album covers, songwriter credits, and the cover and half a minute of
+each song of the welcome tour's, from the iTunes Search API and Apple Music.
+Glance sends the song's title, artist and album.
 
 ### GitHub
 

@@ -41,23 +41,25 @@ struct MacActivitiesTests {
         _ = await eventually(timeout: .seconds(10)) { pills.allSatisfy(\.isOpen) }
         let opened = Set(pills.filter(\.isOpen).map(\.kind))
         // One that's pressed gives way to another, as Pause does to Resume, and there are as many as before (2026-12-27: with
-        // more, nothing but the last was known any longer).
-        func names() -> [[String]] { pills.map { $0.buttons.map(\.name) } }
-        let ready = names()
-        for pill in pills where pill.buttons.count > 1 { pill.buttons[0].press() }
-        try await Task.sleep(for: .seconds(0.7))
-        // A call with its camera on has one more, unless the Mac is locked.
-        let info = String(localized: "Info"), now = names().map { $0.filter { $0 != info } }
-        #expect(now.map(\.count) == ready.map(\.count) && now.contains([String(localized: "Resume"), String(localized: "Stop")]))
-        #expect(now.contains([String(localized: "Video"), String(localized: "Mute"), String(localized: "More"), String(localized: "End")]))
+        // more, nothing but the last was known any longer). A call with its camera on has one more, unless the Mac is locked.
+        let info = String(localized: "Info")
+        func names() -> [[String]] { pills.map { $0.buttons.map(\.name).filter { $0 != info } } }
         // What its "..." opens is Apple's too, and goes by whether there's video.
         func menu() -> ApplePill.Layer? { pills.first { $0.kind == .call }?.buttons.compactMap(\.menu).first }
-        let withVideo = menu()?.size
+        let ready = names(), withVideo = menu()?.size
         for pill in pills where pill.buttons.count > 1 { pill.buttons[0].press() }
-        try await Task.sleep(for: .seconds(0.7))
-        #expect(names() == ready)
-        let without = menu()?.size
+        _ = await eventually(timeout: .seconds(5)) { menu()?.size != withVideo && names().contains([String(localized: "Resume"), String(localized: "Stop")]) }
+        try await Task.sleep(for: .seconds(1))
+        let now = names(), without = menu()?.size
+        #expect(now.map(\.count) == ready.map(\.count) && now.contains([String(localized: "Resume"), String(localized: "Stop")]))
+        #expect(now.contains([String(localized: "Video"), String(localized: "Mute"), String(localized: "More"), String(localized: "End")]))
         #expect(without != nil && withVideo != nil && without != withVideo, "A call's menu: \(String(describing: without)), \(String(describing: withVideo)) with video")
+        for pill in pills where pill.buttons.count > 1 { pill.buttons[0].press() }
+        try await Task.sleep(for: .seconds(1))
+        #expect(names() == ready)
+        // And so is the sign for what an app uses, at the end of its pill.
+        let unsigned = pills.filter(\.isUnsigned).map(\.kind)
+        #expect(unsigned.isEmpty, "\(ProcessInfo.processInfo.operatingSystemVersionString) has the camera's and the microphone's sign another way: \(unsigned)")
         pills.forEach { $0.click(.elsewhere) }
         _ = await eventually(timeout: .seconds(10)) { !pills.contains(where: \.isOpen) }
         let gone = Set(TourRound.activities + [.charging, .screenRecording]).filter { activity in
