@@ -549,60 +549,35 @@ struct TourScreenshot: View {
     }
 }
 
-/// The bars that move with what's playing, large: at rest for as long as Glance can't hear it, but for a while
-/// every few seconds, which is how they'd go.
+/// The bars that move with what's playing, large: as the notch's own do with the tour's song, which goes round without
+/// an end, so they never rest nor start over (the user, 2026-12-27: "it was better if it looped better and moved for
+/// the way the actual waveform moves").
 struct TourBars: View {
-    let allowed: Bool
+    @ObservedObject var song: NowPlaying
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Since when they move, out of the dots they rest as.
-    @State private var since: Date?
+    @State private var began = Date.now
+
+    /// How often they hear the song, a second: half as often as the notch's, which this large never seem to rest (the
+    /// user, 2026-12-25: "too agitated, make them slower and more smooth").
+    static let pace = WaveformGlyph.demoRate / 2
+    /// From wherever the last reading has got them, and as fast as they were going, so they turn without stopping.
+    static let takingUp = Animation.spring(response: 0.35, dampingFraction: 1)
 
     var body: some View {
+        Beating(every: 1 / Self.pace, paused: reduceMotion) { now in
+            bars(reduceMotion ? WaveformGlyph.motionless : Self.levels(of: song, after: now.timeIntervalSince(began)))
+                .animation(Self.takingUp, value: now)
+        }
         // With nothing round them, as wide as the picture (the user, 2026-12-25: "remove the white border around").
-        TourCalmBars(since: reduceMotion ? nil : since)
-            .frame(width: TourPicture.size.width, height: TourPicture.size.width * 45 / 62)
-            .frame(width: TourPicture.size.width, height: TourPicture.size.height)
-            .accessibilityHidden(true)
-            .task(id: allowed) {
-                while !allowed, !Task.isCancelled {
-                    since = nil
-                    try? await Task.sleep(for: .seconds(1.2))
-                    guard !Task.isCancelled else { return }
-                    since = .now
-                    try? await Task.sleep(for: .seconds(3.2))
-                }
-                if allowed, since == nil { since = .now }
-            }
+        .frame(width: TourPicture.size.width, height: TourPicture.size.width * 45 / 62)
+        .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+        .accessibilityHidden(true)
     }
 
-}
-
-/// The bars themselves, as large as their place, rising and falling slowly: with every beat of a song, as in the
-/// notch, bars this large never rest (the user, 2026-12-25: "too agitated, make them slower and more smooth").
-struct TourCalmBars: View {
-    /// When they began to move, out of the dots they rest as: told with them, as a start noticed a moment later drew
-    /// them full for one beat first, each time round (the user, 2026-12-26: "stutters when looping").
-    let since: Date?
-
-    /// From one height to the next at an even pace, so they never stop on the way.
-    private static let step = 1.0 / 12
-
-    var body: some View {
-        Beating(every: Self.step, paused: since == nil) { now in
-            bars(since.map { Self.levels(at: now.timeIntervalSinceReferenceDate, since: now.timeIntervalSince($0)) } ?? WaveformGlyph.resting)
-                .animation(since == nil ? WaveformGlyph.settling : .linear(duration: Self.step), value: now)
-        }
-    }
-
-    /// Two slow waves through the bars, one the other way, taller in the middle; `since` they began, over the first second.
-    static func levels(at time: Double, since: Double = .infinity) -> [Float] {
-        let there = TourFlight.ease(0, 1, since)
-        return (0..<AudioLevels.bands).map { band in
-            let place = Double(band), middle = Double(AudioLevels.bands - 1) / 2
-            let wave = 0.65 * sin(time * 2 * .pi / 2.8 - place * 0.9) + 0.35 * sin(time * 2 * .pi / 4.3 + place * 1.7)
-            let tall = 1 - 0.3 * abs(place - middle) / middle
-            return Float(there * tall * (0.56 + 0.34 * wave))
-        }
+    /// The song's readings one after another, none left out however late a beat of theirs comes.
+    static func levels(of song: NowPlaying, after seconds: TimeInterval) -> [Float] {
+        let reading = (seconds * pace).rounded()
+        return TourSound.levels(of: song, at: Date(timeIntervalSinceReferenceDate: (reading + 0.5) / WaveformGlyph.demoRate))
     }
 
     private func bars(_ levels: [Float]) -> some View {

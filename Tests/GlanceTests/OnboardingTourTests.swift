@@ -300,6 +300,16 @@ struct OnboardingTourTests {
         #expect(song.picturedSound?.levels(at: 3) == WaveformGlyph.demoLevels(at: 3))
     }
 
+    @Test("The large bars go through the song reading by reading, however late a beat comes, and before Glance may hear it too")
+    func largeBars() {
+        let song = NowPlaying.demo(.tour, looksUpSong: false)
+        song.isUnheard = true
+        for beat in 0..<400 {
+            let late = [0, 0.02, 0.06][beat % 3]
+            #expect(TourBars.levels(of: song, after: Double(beat) / TourBars.pace + late) == WaveformGlyph.demoLevels(at: (Double(beat) + 0.5) / WaveformGlyph.demoRate))
+        }
+    }
+
     @Test("Menu Bar leaves the Live Activities to macOS, and with Notch, those turned off by themselves stay off")
     func liveActivities() {
         let name = "GlanceTests.tour.\(UUID().uuidString)", defaults = UserDefaults(suiteName: name)!

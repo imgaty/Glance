@@ -351,7 +351,7 @@ private struct TourLesson: View {
         switch progress.step {
         // Theirs are of each way.
         case .open, .songs, .close, .pages: EmptyView()
-        case .sound: TourBars(allowed: !lessons.song.isUnheard)
+        case .sound: TourBars(song: lessons.song)
         case .lyrics: TourLyrics(song: lessons.song)
         case .players: TourPlayers()
         case .drop: if let photo = lessons.photo { TourPhoto(file: photo, moved: lessons.dragged) }
