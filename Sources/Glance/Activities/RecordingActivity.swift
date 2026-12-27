@@ -297,7 +297,9 @@ enum RecordingLook {
     }
 
     @MainActor
-    static func entry(_ app: ScreenSharing.App) -> AppRow.Entry { AppRow.Entry(name: app.name, doing: app.doing, symbol: openInk(app.use).ink.width) }
+    static func entry(_ app: ScreenSharing.App) -> AppRow.Entry {
+        AppRow.Entry(id: app.bundle, name: app.name, doing: app.doing, color: symbol(app.use).color, ink: openInk(app.use).ink, icon: AppRow.icon(bundle: app.bundle))
+    }
 
     /// What brings the second line's baseline as close under the first's as the iPhone's.
     static var lineGap: CGFloat { NotchType.size * lines - LiveActivityView.lineHeight(NotchType.size) }
@@ -949,7 +951,7 @@ struct ExpandedRecordingView: View {
             case .screen(let screen):
                 screenRow(screen, h: h, grows: grows, rise: rise, spread: spread)
             case .sharing(let sharing):
-                sharingRow(sharing, h: h, grows: grows, spread: spread)
+                sharingRow(sharing, h: h)
             }
         }
         .frame(width: width, height: row)
@@ -1080,128 +1082,17 @@ struct ExpandedRecordingView: View {
 
     /// The screen shared, and whatever else macOS's pill lists with it, an app at a time: its symbol and
     /// its name beside the camera, what it's doing in Apple's words under them, and on the other side
-    /// every app's icon, which switch it (see `SharingApps`).
-    @ViewBuilder
-    private func sharingRow(_ sharing: ScreenSharing, h: CGFloat, grows: Bool, spread: CGFloat) -> some View {
-        let app = sharing.app(turnedTo)
-        ZStack {
-            if let app {
-                sharingWords(app, among: sharing.apps, h: h, grows: grows, spread: spread)
-                    // One into the other: the island's own fade would leave the row empty between them.
-                    .id(app.bundle)
-                    .transition(.opacity)
-                SharingApps(apps: sharing.apps, shown: app.bundle, h: h) { chosen in
-                    withAnimation(IslandMotion.resize) { turn(chosen.bundle) }
-                } open: { app in
-                    if let openAction { openAction() } else { ScreenSharingWatch.shared.open(app) }
-                }
-                .modifier(IslandReveal(hidden: !revealed))
-                .padding(.trailing, TimerLayout.buttonEdge(h))
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-        }
-        .frame(width: width, height: TimerLayout.rowHeight(h))
-        // Opened again, it starts from the one sharing, whose symbol the closed notch shows.
-        .task(id: revealed) {
-            guard !revealed, turnedTo != nil, (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
-            turn(nil)
-        }
-    }
-
-    @ViewBuilder
-    private func sharingWords(_ app: ScreenSharing.App, among apps: [ScreenSharing.App], h: CGFloat, grows: Bool, spread: CGFloat) -> some View {
-        let edge = TimerLayout.buttonEdge(h)
-        let open = RecordingLook.openInk(app.use)
+    /// every app's icon, which switch it (see `AppRowView`).
+    private func sharingRow(_ sharing: ScreenSharing, h: CGFloat) -> some View {
         let closed = RecordingLook.shareInk(h).ink
-        let baseline = AppRow.baseline(apps.map(\.name), restingHeight: h)
-        let lineMiddle = baseline - (AppRow.font.ascender + AppRow.font.descender) / 2
-        // The symbol slides out from beside the camera to before the name: down from the first line
-        // to the closed notch's middle.
-        let symbolFrom = CGSize(
-            width: bubbleCenter.map { $0 + width / 2 - edge - closed.width / 2 }
-                ?? (LiveActivityView.concentric(closed.height, in: h) - edge - spread), height: h / 2 + closedDrop - lineMiddle)
-        AppRowWords(
-            entry: RecordingLook.entry(app), color: RecordingLook.symbol(app.use).color, width: width, camera: camera, restingHeight: h,
-            among: apps.count, baseline: baseline, revealed: revealed
-        ) {
-            ShareSymbol(use: app.use, size: open.size, ink: open.ink)
-                .modifier(GrowsOut(out: grows, scale: closed.height / open.ink.height, anchor: .leading, from: symbolFrom))
-                .modifier(IslandReveal(hidden: !revealed))
-        }
-    }
-}
-
-/// Every app macOS's pill lists, by its icon, side by side in the room beside the camera, as large as the
-/// recordings' buttons. The one the words are for is lit; pressing another turns to it, as its name does
-/// in macOS's own panel, and pressing the lit one brings its app forward, where what it's doing is
-/// stopped. Their names in a row of their own under the words left the notch half empty (the user,
-/// 2026-12-23: "i dislike where it is, too much wasted space"). More than three scroll, fading out at
-/// either end.
-struct SharingApps: View {
-    let apps: [ScreenSharing.App]
-    let shown: String
-    let h: CGFloat
-    let choose: (ScreenSharing.App) -> Void
-    let open: (ScreenSharing.App) -> Void
-
-    /// On the keyboard, as many as there are controls for.
-    private static let order: [PlayerControl] = [.activityFirst, .activitySecond, .activityThird, .activityFourth]
-    static func controls(for sharing: ScreenSharing?) -> [PlayerControl] { Array(order.prefix(sharing?.apps.count ?? 0)) }
-
-    var body: some View {
-        let width = AppRow.icons(apps.count, restingHeight: h)
-        if apps.count > AppRow.most {
-            ScrollViewReader { scroll in
-                ScrollView(.horizontal) { icons }
-                    .scrollIndicators(.never)
-                    .contentMargins(.horizontal, AppRow.fade, for: .scrollContent)
-                    .mask { AppRowFade() }
-                    .onChange(of: shown) { withAnimation(IslandMotion.resize) { scroll.scrollTo(shown) } }
-            }
-            .frame(width: width + AppRow.fade * 2, height: TimerLayout.content(h))
-            .padding(.horizontal, -AppRow.fade)
-        } else {
-            icons
-        }
-    }
-
-    private var icons: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(apps.enumerated()), id: \.element.bundle) { index, app in
-                SharingAppButton(
-                    app: app, h: h, lit: app.bundle == shown, among: apps.count > 1, control: Self.order.indices.contains(index) ? Self.order[index] : nil
-                ) { app.bundle == shown ? open(app) : choose(app) }
-            }
-        }
-    }
-}
-
-/// An app by its icon, among those sharing the screen or using the camera or the microphone.
-private struct SharingAppButton: View {
-    let app: ScreenSharing.App
-    let h: CGFloat
-    /// The words are for it. Dim, it's one to turn to.
-    let lit: Bool
-    let among: Bool
-    let control: PlayerControl?
-    let action: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        let label = lit ? String(localized: "Open \(app.name)") : app.name
-        let button = Button(action: action) {
-            AppRowIcon(icon: AppRow.icon(bundle: app.bundle), side: TimerLayout.content(h), lit: lit, hovered: hovered)
-        }
-        .buttonStyle(IslandPress(highlight: false, contactSize: nil))
-        .onHover { hovered = $0 }
-        .notchControl()
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(among && lit ? .isSelected : [])
-        .help(label)
-        if let control {
-            button.keyControl(control, outset: CGSize(width: 3, height: 3), spoken: label, action: action)
-        } else {
-            button
+        return AppRowView(
+            apps: sharing.apps.map(RecordingLook.entry), turnedTo: turnedTo, closedInk: closed, closedEdge: LiveActivityView.concentric(closed.height, in: h),
+            restingHeight: h, camera: camera, width: width, revealed: revealed, closedWidth: closedWidth, closedDrop: closedDrop, turn: turn
+        ) { bundle in
+            if let openAction { return openAction() }
+            if let app = sharing.apps.first(where: { $0.bundle == bundle }) { ScreenSharingWatch.shared.open(app) }
+        } symbol: { entry in
+            if let use = sharing.apps.first(where: { $0.bundle == entry.id })?.use { ShareSymbol(use: use, size: RecordingLook.openInk(use).size, ink: entry.ink) }
         }
     }
 }

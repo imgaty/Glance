@@ -77,7 +77,7 @@ final class ClockActivity: ObservableObject {
     /// An isolated preview can supply a delayed or failed restart without touching Clock.
     private let repeatAction: (@MainActor (TimeInterval, String?) async -> Found?)?
     private var poll: Timer?
-    private var changes: ClockChanges?
+    private var changes: SettingsChanges?
     private var lastRead = Date.distantPast
     /// What a press makes of the timer and the stopwatch, shown at once, until macOS's own says so,
     /// or for a few seconds, if Clock never does.
@@ -120,7 +120,7 @@ final class ClockActivity: ObservableObject {
         RunLoop.main.add(poll, forMode: .common)
         self.poll = poll
         // And as soon as Clock keeps something new.
-        changes = ClockChanges { [weak self] in self?.read() }
+        changes = SettingsChanges(of: "com.apple.mobiletimerd", keys: ["MTTimers", "MTStopwatches"]) { [weak self] in self?.read() }
         // Chosen for the notch or the menu bar, they come or go at once.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -834,27 +834,5 @@ final class ClockActivity: ObservableObject {
         // Its own action, named in the system's language, beside Press and Show Menu.
         guard let remove = (actions as? [String])?.first(where: { $0.hasPrefix("Name:") }) else { return }
         AXUIElementPerformAction(item, remove as CFString)
-    }
-}
-
-/// Says when Clock's timers or stopwatch change: macOS tells every app observing another's settings,
-/// 50 ms after Clock's button was pressed (measured 2026-12-19).
-private final class ClockChanges: NSObject {
-    private static let keys = ["MTTimers", "MTStopwatches"]
-    private let defaults = UserDefaults(suiteName: "com.apple.mobiletimerd")
-    private let changed: @MainActor () -> Void
-
-    init(_ changed: @escaping @MainActor () -> Void) {
-        self.changed = changed
-        super.init()
-        for key in Self.keys { defaults?.addObserver(self, forKeyPath: key, options: [], context: nil) }
-    }
-
-    deinit {
-        for key in Self.keys { defaults?.removeObserver(self, forKeyPath: key) }
-    }
-
-    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
-        DispatchQueue.main.async { [changed] in MainActor.assumeIsolated { changed() } }
     }
 }

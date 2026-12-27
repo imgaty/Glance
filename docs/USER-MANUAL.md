@@ -860,9 +860,10 @@ keeps the notch shows its time beside its ring, in short units such as `3m` or
 `27s`, as the iPhone's Clock does with two activities. A third waits
 its turn. As on the iPhone, they take their turns in the order they started,
 whatever they are; one that ends and starts again, such as music paused for a
-while, goes to the back. The one exception is a song search, which listens to
-the music: it takes the notch ahead of music, and the music shows in the
-bubble. The order is kept when Glance opens again: what was
+while, goes to the back. There are two exceptions. A song search, which listens
+to the music, takes the notch ahead of music, and the music shows in the bubble.
+[App Control](#app-control) comes after everything else, and shows only with the
+notch to itself. The order is kept when Glance opens again: what was
 still going on takes its place back as it's found. While a new song's name
 shows, the bubble runs back into the notch, and comes out again after it. With
 Reduce Motion on, it fades in and out where it rests.
@@ -1154,20 +1155,27 @@ only in the pill.
 
 ### App control
 
-As an app starts to control your Mac, or to read your keyboard and mouse, macOS
-27.4 says so in the menu bar. The notch says it in its place, once: a blue stack
-with a pointer beside the camera. Apps that already did as Glance opened are
-named together then, or once the welcome tour is over. Hover over or click it
-while it shows, and it opens to the app's name over what it can do, and its
-icon: click it to switch to that app. With several, each has its icon: click one
-to see what it can do.
+While an app can control your Mac, or read your keyboard and mouse, macOS 27.4
+says so in the menu bar. The notch shows it in its place, for as long as the app
+can: a blue stack with a pointer at its left end, and the app's icon at its
+right, the latest app's with several. Apps that already did as Glance opened
+show too, once the welcome tour is over.
 
+Hover over or click the notch while App Control has it, and it opens to the
+app's name in blue over what it can do, and the app's icon: click it to switch
+to that app. With several, each has its icon: click one to see what it can do.
 After the apps in control now come the others on macOS's own list: those that
 used another app, or the keyboard and mouse, since you logged in, with what they
 used. They're listed only beside an app that's in control now.
 
+App Control is always the last in line, and never in the bubble: while music, a
+timer, a call or anything else is going on, the notch shows that. An app that
+takes control meanwhile shows over it for a few seconds, and opens the same way.
+With nothing else going on, the player and the tray are a swipe sideways away,
+or a shortcut: see [Opening and closing](#opening-and-closing).
+
 Set `App Control` to `Menu Bar` under `Custom` in **Settings > Live Activities**
-to leave it to macOS, whose own sign stays for as long as the app can.
+to leave it to macOS.
 
 ### Voice Memos
 
@@ -1371,7 +1379,7 @@ earlier versions turned off there.
 | `Volume and Brightness` | Shows the volume, the display's brightness and the keyboard's as you press their keys, in place of macOS's banners for them, from macOS 27.3 |
 | `Music Recognition` | Enables recognition started from Glance's menu, and follows song searches started from Control Center, Siri or another app |
 | `Shortcuts` | Shows shortcuts as they run, wherever you start them, with a button to stop each; turning this off does not interrupt them |
-| `App Control` | Says which app can control your Mac, or read your keyboard and mouse, as it starts to, in place of macOS 27.4's notice in the menu bar |
+| `App Control` | Shows which app can control your Mac, or read your keyboard and mouse, for as long as it can, in place of macOS 27.4's notice in the menu bar |
 
 ### Behavior
 

@@ -24,7 +24,7 @@ extension NotchModel {
             return .expanded(page, expanded, transfer: expanded == .airdrop ? airdrop?.id : nil, stage: activityStage, available: !expandedGone)
         }
         if let alert { return .announcement(String(describing: alert.id), extended: alertExtended) }
-        let shown = Array(activities.prefix(2))
+        let shown = [activities.first, second].compactMap { $0 }
         return shown.isEmpty ? .hardware : .compact(shown, transfer: shown.contains(.airdrop) ? airdrop?.id : nil, title: pop)
     }
 

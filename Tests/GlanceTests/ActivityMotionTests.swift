@@ -28,6 +28,7 @@ struct ActivityMotionTests {
         case .voiceMemo: model.voiceMemo = .recording(since: start)
         case .alarm: model.alarm = ActivityBench.alarmFixture()
         case .shortcut: model.shortcut = .init(run: .fixture())
+        case .control: model.control = AppControl.example
         case .recognition:
             model.recognitionIdentity = UUID()
             model.recognition = .recognizing

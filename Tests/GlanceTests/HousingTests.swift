@@ -59,6 +59,7 @@ struct HousingTests {
             model.recognition = .recognizing
         case .alarm: model.alarm = ActivityBench.alarmFixture()
         case .shortcut: model.shortcut = ActivityTurns.shortcut
+        case .control: model.control = AppControl.example
         }
     }
 
@@ -78,7 +79,7 @@ struct HousingTests {
             all.append(
                 Shown(name: "\(kind), extended", tall: true) { model in
                     show(model)
-                    model.alertExtendedWing = NotchController.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) ?? 0
+                    model.alertExtendedWing = NotchController.extendedWing(for: alert, closed: model.closedSize) ?? 0
                     (model.alertExtended, model.state) = (true, .peek)
                 })
         }

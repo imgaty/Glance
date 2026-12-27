@@ -343,7 +343,6 @@ final class NotchModel: ObservableObject {
             guard alert?.id != oldValue?.id else { return }
             pressedAlertButton = nil
             if focusedAlertButton != nil { focusedAlertButton = nil }
-            if alertApp != nil { alertApp = nil }
         }
     }
     @NotchValue var alertWing: CGFloat = 0
@@ -391,6 +390,10 @@ final class NotchModel: ObservableObject {
     @NotchValue var screenSharing: ScreenSharing? {
         didSet { arrived(.screenSharing, screenSharing != nil) }
     }
+    /// The apps in control of the Mac (see `AppControlWatch`).
+    @NotchValue var control: AppControl? {
+        didSet { arrived(.control, control != nil) }
+    }
     /// A file coming in over AirDrop (see `AirDropWatch`).
     @NotchValue var airdrop: AirDropShown? {
         didSet { arrived(.airdrop, airdrop != nil) }
@@ -422,8 +425,9 @@ final class NotchModel: ObservableObject {
     @NotchValue var rehearses = false
     /// Puts away what the tour made up, its own button pressed (see `clockActions`).
     var endRehearsed: (() -> Void)?
-    /// Which of the apps in the sharing row it's turned to.
+    /// Which of the apps in the sharing row it's turned to, and in App Control's.
     @NotchValue var sharingApp: String?
+    @NotchValue var controlApp: String?
     @NotchValue var demoPressing = false
     /// Which page the open notch shows: the player, or the tray.
     @NotchValue var page: NotchPage = .player
@@ -498,19 +502,6 @@ final class NotchModel: ObservableObject {
     @NotchValue var pressedAlertButton: AlertButton?
     /// The one with the ring, while the keyboard is on an announcement.
     @NotchValue var focusedAlertButton: AlertButton?
-    /// The app App Control's extended to; none, the one that has just begun.
-    @NotchValue var alertApp: pid_t?
-
-    /// An app's icon in App Control pressed: it turns to it, or, on it already, brings it forward.
-    func press(_ app: AppControl.App) {
-        guard case .control(let control)? = alert?.content, control.apps.contains(app) else { return }
-        guard control.app(alertApp) != app else { return app.open() }
-        withAnimation(IslandMotion.resize) {
-            alertApp = app.pid
-            alertExtendedWing = AppControlExtendedView.wing(
-                for: control, chosen: app.pid, restingHeight: closedSize.height, closedWidth: closedSize.width, hasCamera: hasCamera)
-        }
-    }
 
     /// Opened to an activity's own view, as the Dynamic Island expands one, rather than to the
     /// player: AirDrop, the timer, the stopwatch, or an alarm.
@@ -518,9 +509,9 @@ final class NotchModel: ObservableObject {
 
     /// What can show at once: a call, the screen being recorded, the screen shared, a voice memo being
     /// recorded, music, a file coming in over AirDrop, Clock's timer, its stopwatch, an alarm, Music
-    /// Recognition, a shortcut.
+    /// Recognition, a shortcut, the apps in control of the Mac.
     enum Activity: String, Hashable, CaseIterable {
-        case call, screenRecording, screenSharing, voiceMemo, music, airdrop, timer, stopwatch, recognition, alarm, shortcut
+        case call, screenRecording, screenSharing, voiceMemo, music, airdrop, timer, stopwatch, recognition, alarm, shortcut, control
     }
 
     /// When each one going on started, in turn: as on the iPhone, they take the notch first come,
@@ -629,9 +620,10 @@ final class NotchModel: ObservableObject {
         if alarm != nil { shown.append(.alarm) }
         if recognition != nil { shown.append(.recognition) }
         if shortcut != nil { shown.append(.shortcut) }
+        if control != nil { shown.append(.control) }
         let ordered = shown.filter { !dismissed.contains($0) }.enumerated()
             .sorted { (arrivals[$0.element] ?? .max, $0.offset) < (arrivals[$1.element] ?? .max, $1.offset) }.map(\.element)
-        return Self.searchBeforeMusic(ordered)
+        return Self.controlLast(Self.searchBeforeMusic(ordered))
     }
 
     /// A new song's name, for its moment, takes the notch wherever the music is: everything folds
@@ -655,6 +647,16 @@ final class NotchModel: ObservableObject {
         var order = order
         order.remove(at: search)
         order.insert(.recognition, at: music)
+        return order
+    }
+
+    /// The other exception: App Control is always last, as macOS ranks its own, and never the one detached
+    /// (see `second`). With a clipboard or a window manager it's there all day, and it would keep the notch
+    /// from what plays, and the waveform from beside it.
+    nonisolated static func controlLast(_ order: [Activity]) -> [Activity] {
+        guard let control = order.firstIndex(of: .control), control < order.count - 1 else { return order }
+        var order = order
+        order.append(order.remove(at: control))
         return order
     }
 
@@ -689,7 +691,7 @@ final class NotchModel: ObservableObject {
     /// An activity's timer or stopwatch, if it's one.
     func clock(of activity: Activity) -> ClockShown? {
         switch activity {
-        case .call, .screenRecording, .screenSharing, .voiceMemo, .music, .airdrop, .recognition, .alarm, .shortcut: nil
+        case .call, .screenRecording, .screenSharing, .voiceMemo, .music, .airdrop, .recognition, .alarm, .shortcut, .control: nil
         case .timer: timer.map(ClockShown.timer)
         case .stopwatch: stopwatch.map(ClockShown.stopwatch)
         }
@@ -703,6 +705,11 @@ final class NotchModel: ObservableObject {
         case .screen(let screen): RecordingLook.screenWidth(restingHeight: closedSize.height, camera: camera, length: screen.length())
         case .sharing(let sharing): RecordingLook.sharingWidth(restingHeight: closedSize.height, camera: camera, apps: sharing.apps, shown: sharing.app(sharingApp), hasCamera: hasCamera)
         }
+    }
+
+    /// Opened to App Control: as wide as the app it's turned to needs.
+    func openWidth(of control: AppControl) -> CGFloat {
+        AppControlRow.width(of: control, turnedTo: controlApp, restingHeight: closedSize.height, camera: camera, hasCamera: hasCamera)
     }
 
     /// A recording countdown has no expanded view: neither resting on it nor a click opens it.
@@ -739,12 +746,18 @@ final class NotchModel: ObservableObject {
         return second
     }
 
-    /// The second of those showing, which is detached while the notch is closed.
-    var second: Activity? { activities.dropFirst().first }
+    /// The second of those showing, which is detached while the notch is closed: never App Control (see
+    /// `controlLast`).
+    var second: Activity? { activities.dropFirst().first.flatMap { $0 == .control ? nil : $0 } }
 
-    /// What opening shows, as the Dynamic Island expands what was clicked: the detached activity,
-    /// or the notch's. Nil for music, which opens to the player.
+    /// What's announced goes on, and is opened to from its announcement: an app that takes control as
+    /// something else has the notch.
+    var announced: Activity? { alert?.kind == .control && control != nil ? .control : nil }
+
+    /// What opening shows, as the Dynamic Island expands what was clicked: what's announced, the detached
+    /// activity, or the notch's. Nil for music, which opens to the player.
     func expansion(fromBubble onBubble: Bool) -> Activity? {
+        if let announced { return announced }
         let activity = (onBubble ? detached : nil) ?? activities.first
         return activity == .music ? nil : activity
     }
@@ -764,6 +777,7 @@ final class NotchModel: ObservableObject {
         case .screenSharing: screenSharing == nil
         case .voiceMemo: voiceMemo == nil
         case .airdrop: airdrop == nil
+        case .control: control == nil
         case .music, nil: false
         }
     }
@@ -782,6 +796,7 @@ final class NotchModel: ObservableObject {
         case .alarm: alarm?.alarm.title ?? String(localized: "Alarm")
         case .recognition: String(localized: "Music Recognition")
         case .shortcut: shortcut?.run.shortcut.name ?? String(localized: "Shortcuts")
+        case .control: String(localized: "App Control")
         }
     }
     var camera: CGFloat { closedSize.width }
@@ -855,6 +870,7 @@ final class NotchModel: ObservableObject {
             return max(MusicRecognitionCompactView.wing(for: recognition, restingHeight: closedSize.height), resting)
         }
         if activities.first == .shortcut, let shortcut { return max(ShortcutRunMark.wing(for: shortcut, restingHeight: closedSize.height), resting) }
+        if activities.first == .control { return max(AppControlCompactView.wing(restingHeight: h), resting) }
         return activities.isEmpty ? 0 : resting
     }
 
@@ -892,7 +908,7 @@ final class NotchModel: ObservableObject {
         case .device: return ExpandedDeviceLayout.height(name: alert?.name ?? "", low: alert?.kind.runsLow == true, restingHeight: h)
         default: break
         }
-        if alertExtended, alert?.kind == .focus || alert?.kind == .control { return TimerLayout.rowHeight(h) }
+        if alertExtended, alert?.kind == .focus { return TimerLayout.rowHeight(h) }
         return TimerLayout.tallHeight(h)
     }
 
@@ -946,6 +962,8 @@ final class NotchModel: ObservableObject {
                     (expanded.flatMap(recording(of:)).map { RecordingLook.openHeight($0, restingHeight: closedSize.height) } ?? TimerLayout.rowHeight(closedSize.height))
                         + pull
                 )
+            case .open where expanded == .control && control != nil:
+                (openWidth(of: control!) + pull * 0.35 + across, TimerLayout.rowHeight(closedSize.height) + pull)
             case .open where expanded != nil:
                 (
                     ahead { date in
@@ -1232,10 +1250,13 @@ extension NotchModel {
     /// Opening grows straight out of the compact only when it opens what the notch already shows, and
     /// nothing is detached beside it: its own activity, or the player for music beside the camera.
     /// Beside a detached one, over an announcement or in the middle of a change, it passes through the
-    /// housing. Growing over a detached one at once, as the Mac's island does, the notch jumped out to
-    /// one side first (the user, 2026-12-23: it "should collapse everything and expand the selected").
+    /// housing, but to what's announced itself. Growing over a detached one at once, as the Mac's island
+    /// does, the notch jumped out to one side first (the user, 2026-12-23: it "should collapse everything
+    /// and expand the selected").
     var opensStraight: Bool {
-        guard state != .open, alert == nil, second == nil, !activityFolded, !collapsed else { return false }
+        guard state != .open, !activityFolded, !collapsed else { return false }
+        if let announced { return expanded == announced }
+        guard alert == nil, second == nil else { return false }
         if let expanded { return expanded == activities.first }
         return activities.first == nil || activities.first == .music
     }
@@ -1502,10 +1523,11 @@ struct NotchView: View {
                 shortcut: model.activities.first == .shortcut && !model.folded ? model.shortcut : nil,
                 call: model.activities.first == .call && !model.folded ? model.call : nil,
                 recording: model.folded ? nil : model.activities.first.flatMap(model.recording(of:)),
+                control: model.activities.first == .control && !model.folded ? model.control : nil,
                 timerName: model.activities.first.map(model.name(of:)) ?? String(localized: "Timer"),
                 leadingOnly: model.detached != nil, grown: isOpen && grownFrom != nil, hoveredButton: model.hoveredButton,
                 open: { model.openNotch() },
-                extended: model.alertExtended, turnedTo: model.alertApp, press: { model.press($0) },
+                extended: model.alertExtended,
                 notch: CGSize(width: m.bodyWidth, height: m.height)
             )
             .environment(\.pressedAlertButton, model.pressedAlertButton)
@@ -1542,6 +1564,7 @@ struct NotchView: View {
                 expandedAlarm(shown: expandedShown)
                 expandedRecognition(shown: expandedShown)
                 expandedShortcut(shown: expandedShown)
+                expandedControl(shown: expandedShown)
             }
             // With another detached, the trailing side showed nothing beside the camera.
             .environment(\.trailingGrows, model.second == nil)
@@ -1949,6 +1972,22 @@ struct NotchView: View {
                 .accessibilityHidden(true, isEnabled: !visible)
                 .transition(IslandMotion.fade)
             }
+        }
+    }
+
+    @ViewBuilder private func expandedControl(shown: Bool) -> some View {
+        if let control = model.control {
+            let visible = shown && model.expanded == .control
+            AppControlRow(
+                control: control, turnedTo: model.controlApp, restingHeight: model.closedSize.height, camera: model.camera,
+                width: model.openWidth(of: control), revealed: visible, closedWidth: grownOrigin(.control),
+                turn: { model.controlApp = $0 }, open: { if !activityPreview { AppControlWatch.shared.open($0) } }
+            )
+            .environment(\.notchControls, visible && !inPicture)
+            .environment(\.hasCamera, model.hasCamera)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(true, isEnabled: !visible)
+            .transition(IslandMotion.fade)
         }
     }
 

@@ -37,6 +37,8 @@ struct SystemActivityView: View {
     var call: CallShown? = nil
     /// A recording, of the screen or a voice memo, when that has the notch.
     var recording: Recording? = nil
+    /// The apps in control of the Mac, when they have the notch.
+    var control: AppControl? = nil
     /// The timer's name, as VoiceOver says it.
     var timerName = String(localized: "Timer")
     /// A Clock preview can exercise reduced motion without changing the Mac's setting.
@@ -53,9 +55,6 @@ struct SystemActivityView: View {
     var open: () -> Void = {}
     /// A device being announced is extended, with the pointer on it.
     var extended = false
-    /// App Control extended: the app it's turned to, and what pressing one's icon does.
-    var turnedTo: pid_t? = nil
-    var press: (AppControl.App) -> Void = { _ in }
     /// The size the notch is going to, less its flares.
     var notch = CGSize.zero
     /// What shows, kept on once it's gone as it fades while the wings fold, so it rides in with their
@@ -96,6 +95,12 @@ struct SystemActivityView: View {
                     .islandFade(!grown)
                     .transition(IslandMotion.fade)
                     .modifier(RecordingOpenAction(recording: recording, open: open))
+            } else if shownAlert == nil, let control {
+                AppControlCompactView(control: control, restingHeight: restingHeight)
+                    .islandFade(!grown)
+                    .transition(IslandMotion.fade)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, open)
             } else if let alert = shownAlert, case .alarm = alert.content, let ringing = ringingAlarm ?? alarm ?? leavingAlarm {
                 AlarmRingingView(
                     shown: ringing, restingHeight: restingHeight, width: closedWidth + wing * 2, mode: .alert(hovered: hoveredButton),
@@ -141,13 +146,11 @@ struct SystemActivityView: View {
                     .transition(IslandMotion.fade)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(alert.spoken)
-            } else if let alert = shownAlert, extended, case .control(let control) = alert.content {
-                AppControlExtendedView(control: control, chosen: turnedTo, hovered: hoveredButton, camera: closedWidth, restingHeight: restingHeight, press: press)
-                    .modifier(IslandReveal(hidden: self.alert == nil))
-                    .id("\(alert.id)-extended")
+            } else if let alert = shownAlert, case .control(let control) = alert.content {
+                AppControlCompactView(control: control, restingHeight: restingHeight)
+                    .islandFade(self.alert != nil)
+                    .id(alert.id)
                     .transition(IslandMotion.fade)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(alert.spoken)
             } else if let alert = shownAlert {
                 // Each side kept to its own end, so it rides in and out with it, and from the end
                 // within it.
@@ -356,8 +359,8 @@ struct SystemActivityView: View {
 
     @ViewBuilder private func leading(_ content: NotchAlert.Content, side: CGFloat, size: CGFloat) -> some View {
         switch content {
-        // Laid out on its own (see `DeviceActivityView`).
-        case .device:
+        // Laid out on their own (see `DeviceActivityView` and `AppControlCompactView`).
+        case .device, .control:
             EmptyView()
         case .battery(let title, _):
             Text(title)
@@ -366,9 +369,6 @@ struct SystemActivityView: View {
                 .lineLimit(1)
         case .status(let symbol, let tint, _, _):
             ArrivingSymbol(symbol: symbol, color: tint, size: size + 2, side: side)
-        // It fills more of its size than other symbols do.
-        case .control:
-            AppControlMark(size: size).frame(width: side, height: side)
         // Laid out on their own (see `TimerDoneView`, `LowBatteryView` and `IncomingCallView`).
         case .timerDone, .lowBattery, .incomingCall, .alarm, .level:
             EmptyView()
@@ -377,7 +377,7 @@ struct SystemActivityView: View {
 
     @ViewBuilder private func trailing(_ content: NotchAlert.Content, side: CGFloat, size: CGFloat) -> some View {
         switch content {
-        case .device:
+        case .device, .control:
             EmptyView()
         case .battery(_, let level):
             HStack(spacing: restingHeight * BatteryGlyph.gap) {
@@ -390,8 +390,6 @@ struct SystemActivityView: View {
         case .status(_, let tint, let text, _):
             MarqueeText(text: text, font: IslandType.font(size, weight: .semibold, restingHeight: restingHeight), active: true, alignment: .trailing)
                 .foregroundStyle(tint)
-        case .control(let control):
-            if let app = control.apps.first { AppControlIcon(app: app, side: side) }
         case .timerDone, .lowBattery, .incomingCall, .alarm, .level:
             EmptyView()
         }
@@ -528,6 +526,8 @@ struct SystemActivityView: View {
             switch alert.content {
             case .device, .timerDone, .lowBattery, .incomingCall, .alarm, .level:
                 (0, 0)
+            case .control:
+                (AppControlCompactView.wing(restingHeight: restingHeight), 0)
             case .battery(let title, let level):
                 (
                     inset + width(title, size, .semibold) + gap,
@@ -536,8 +536,6 @@ struct SystemActivityView: View {
                 )
             case .status(_, _, let text, _):
                 (inset + side + gap, gap + width(text, size, .semibold) + outset)
-            case .control:
-                (inset + side + gap, gap + side + outset)
             }
         return min(max(left, right), maxWing)
     }

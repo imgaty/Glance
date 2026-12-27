@@ -6,14 +6,16 @@
 //
 
 import AppKit
+import OSLog
 import SwiftUI
 
-/// The apps that control the Mac now, or read its keyboard and mouse, told of as another begins to.
-/// macOS 27.4 shows them in the menu bar for as long as they do, which with a clipboard or a window
-/// manager is always; the notch says it once, as an app begins (the user, 2026-12-24: "put it on the
-/// notch"), and opens to them all. macOS's own pill is hidden while it does (see `MenuBarLiveActivities`;
-/// the user, the same day: "other ones are showing even if on the notch"), and shows with Menu Bar
-/// chosen, or App Control turned off.
+/// The apps that control the Mac now, or read its keyboard and mouse. macOS 27.4 shows them in the menu
+/// bar for as long as any does, which with a clipboard or a window manager is always, and so does the
+/// notch (the user, 2026-12-24: "put it on the notch"; 2026-12-27, of it said only as an app began: it
+/// "doesnt show on the notch"). Anything else going on has the notch first (see `NotchModel.controlLast`),
+/// with an app that begins said over it for a moment, and it opens to a row of them all. macOS's own pill
+/// is hidden while it does (see `MenuBarLiveActivities`; the user, 2026-12-24: "other ones are showing even
+/// if on the notch"), and shows with Menu Bar chosen, or App Control turned off.
 struct AppControl: Equatable, Sendable {
     /// Which it is, in macOS's words for it.
     enum Reach: String, Sendable {
@@ -32,6 +34,7 @@ struct AppControl: Equatable, Sendable {
         /// What it did before, for one that isn't at it any more; nil while it is.
         var before: Before?
 
+        var id: String { String(pid) }
         /// macOS's own words, in its language.
         @MainActor var words: String { before?.words ?? SystemNotices.words(reach.rawValue, table: "Localizable", of: AppControl.agent) }
         @MainActor var icon: NSImage { AppRow.icon(path: path) }
@@ -61,13 +64,13 @@ struct AppControl: Equatable, Sendable {
         }
     }
 
-    /// The one that has just begun, then the others, the latest first.
+    /// Those in control now, the one that began last first, then the others macOS lists, which were before.
     let apps: [App]
 
     /// The one the row's turned to, while it's there, or else the first.
-    func app(_ chosen: pid_t?) -> App? { apps.first { $0.pid == chosen } ?? apps.first }
+    func app(_ chosen: String?) -> App? { apps.first { $0.id == chosen } ?? apps.first }
 
-    /// How long it shows beside the camera: as a Focus does.
+    /// How long one that begins is said over something else: as a Focus is.
     static let shows = FocusChange.shows
     static let blue = Color.blue
 
@@ -75,9 +78,11 @@ struct AppControl: Equatable, Sendable {
     /// Only from macOS 27.4 is there such a thing to tell.
     static let isTold: Bool = { if #available(macOS 27.4, *) { true } else { false } }()
 
+    /// The app that began last, and what it can do, for VoiceOver.
+    @MainActor var spoken: String { apps.first.map { "\($0.name), \($0.words)" } ?? "" }
+
     @MainActor var alert: NotchAlert {
-        let app = apps.first, name = app?.name ?? ""
-        return NotchAlert(kind: .control, content: .control(self), spoken: "\(name), \(app?.words ?? "")", seconds: Self.shows, name: name)
+        NotchAlert(kind: .control, content: .control(self), spoken: spoken, seconds: Self.shows, name: apps.first?.name ?? "")
     }
 
     /// macOS's symbol for it, from the app that shows its own.
@@ -126,20 +131,47 @@ struct AppControlLine: Equatable, Sendable {
     }
 }
 
-/// The apps macOS's own pill lists besides those at it now: all that controlled another app, or the keyboard and
-/// mouse, since the Mac was logged in to. It keeps them in its accessibility settings; its log says nothing of those that
-/// began before Glance did (the user, 2026-12-25: "menubar shows 3 app controls, notch showed only vorssaint").
+/// An app macOS's own pill lists besides those at it now, as it lists all that controlled another app, or the keyboard and
+/// mouse, since the Mac was logged in to (the user, 2026-12-25: "menubar shows 3 app controls, notch showed only
+/// vorssaint").
 struct AppControlPast: Equatable, Sendable {
     let bundle: String
     let name: String
     let path: String
     let before: AppControl.Before
 
-    /// None from before the Mac last started: `boot` is this start's own name.
-    static func read(_ data: Data, boot: String?) -> [AppControlPast] {
-        guard let state = try? PropertyListDecoder().decode(State.self, from: data), boot == nil || state.session.bootSessionUUID == boot else { return [] }
+    /// Told from the processes, which have numbers above 0, and the same each time it's asked for.
+    var number: pid_t { -1000 - pid_t(path.hashValue & 0xFFFFFF) }
+}
+
+/// What macOS saves of App Control in its accessibility settings, which every app can read. Its log names those in control only
+/// as they begin, which can be days before Glance opens.
+struct AppControlSaved: Equatable, Sendable {
+    static let domain = "com.apple.universalaccess", key = "DisplayInUseState"
+
+    /// Those in control, the latest first, each as macOS's log has it (see `AppControlLine.client`). Saved as that changes, and
+    /// about every half a minute while any holds on to the keyboard or the mouse.
+    var inControl: [String] = []
+    /// All that were, the latest first.
+    var past: [AppControlPast] = []
+
+    /// Nothing from before the Mac last started: `boot` is this start's own name.
+    static func read(_ data: Data, boot: String?) -> AppControlSaved {
+        guard let state = try? PropertyListDecoder().decode(State.self, from: data), boot == nil || state.session.bootSessionUUID == boot else {
+            return AppControlSaved()
+        }
+        return AppControlSaved(
+            inControl: state.clients.sorted { $0.addedTime > $1.addedTime }.compactMap { client in
+                // Its process is the sixth word, and which of those that had its number the eighth.
+                let words = client.client.auditToken
+                return words.count == 8 ? "\(words[5]).\(words[7])" : nil
+            },
+            past: past(state.usage))
+    }
+
+    private static func past(_ usage: [Use]) -> [AppControlPast] {
         var order: [String] = [], uses: [String: [Use]] = [:]
-        for use in state.usage.sorted(by: { $0.usage.lastUsageTime > $1.usage.lastUsageTime }) {
+        for use in usage.sorted(by: { $0.usage.lastUsageTime > $1.usage.lastUsageTime }) {
             if uses[use.source.identityKey] == nil { order.append(use.source.identityKey) }
             uses[use.source.identityKey, default: []].append(use)
         }
@@ -152,13 +184,10 @@ struct AppControlPast: Equatable, Sendable {
         }
     }
 
-    static func now() -> [AppControlPast] {
-        guard let data = UserDefaults(suiteName: "com.apple.universalaccess")?.data(forKey: "DisplayInUseState") else { return [] }
+    static func now() -> AppControlSaved {
+        guard let data = UserDefaults(suiteName: domain)?.data(forKey: key) else { return AppControlSaved() }
         return read(data, boot: boot)
     }
-
-    /// Told from the processes, which have numbers above 0, and the same each time it's asked for.
-    var number: pid_t { -1000 - pid_t(path.hashValue & 0xFFFFFF) }
 
     private static let boot: String? = {
         var size = 0
@@ -171,10 +200,26 @@ struct AppControlPast: Equatable, Sendable {
     /// What macOS calls the keyboard and the mouse as a whole.
     private static let everywhere = "*allApps"
 
+    /// Either list in another shape, as another macOS may have it, leaves the other as it is.
     private struct State: Decodable {
         struct Session: Decodable { let bootSessionUUID: String }
         let session: Session
+        let clients: [Client]
         let usage: [Use]
+
+        enum CodingKeys: CodingKey { case session, clients, usage }
+
+        init(from decoder: any Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            session = try values.decode(Session.self, forKey: .session)
+            clients = (try? values.decode([Client].self, forKey: .clients)) ?? []
+            usage = (try? values.decode([Use].self, forKey: .usage)) ?? []
+        }
+    }
+    private struct Client: Decodable {
+        struct Process: Decodable { let auditToken: [UInt32] }
+        let client: Process
+        let addedTime: Double
     }
     private struct Use: Decodable {
         struct Party: Decodable {
@@ -189,44 +234,102 @@ struct AppControlPast: Equatable, Sendable {
     }
 }
 
-/// Tells of each app once for as long as it runs: macOS drops one that's quiet for a while, and adds it
-/// again as it next does something.
+/// Follows the apps in control, for the notch to show for as long as any is, and tells of each once for as long as it
+/// runs: macOS drops one that's quiet for a while, and adds it again as it next does something.
 @MainActor
-final class AppControlWatch {
+final class AppControlWatch: ObservableObject {
     static let shared = AppControlWatch()
+
+    /// Those in control, then the others macOS lists. None with nobody in control, or while the notch isn't to show it.
+    @Published private(set) var control: AppControl?
+
+    /// What's followed: `log stream --predicate 'subsystem == "dev.vibe.Glance" AND category == "appControl"'`.
+    private static let log = Logger(subsystem: "dev.vibe.Glance", category: "appControl")
 
     /// The app a process is, or nil for one that's gone or not to be told of.
     var app: (pid_t) -> (name: String, path: String)? = AppControlWatch.running
-    /// Those with a hold on the keyboard or the mouse: they're on macOS's list for as long as they have it,
-    /// so those there before Glance opened are known without reading hours of its log, 9 s of work.
+    /// Those with a hold on the keyboard or the mouse: they're on macOS's list for as long as they have it.
     var holding: () -> [(pid: pid_t, reach: AppControl.Reach)] = AppControlWatch.taps
-    /// Those macOS lists though they aren't at it any more.
-    var past: () -> [AppControlPast] = AppControlPast.now
+    /// What macOS has saved of them, and of those that were before.
+    var saved: () -> AppControlSaved = AppControlSaved.now
     /// A process as macOS's log has it, by its number and which of those that had it.
     var client: (pid_t) -> String = AppControlWatch.numbered
+    /// The notch is where App Control shows, rather than macOS's own pill.
+    var isShown: () -> Bool = AppControlWatch.enabled
     /// The welcome tour has the notch, which shows nothing of this then: it's told once that's over.
     var isTouring: () -> Bool = { OnboardingWindowController.isOpen }
-    /// Those macOS has added since, the latest first.
+    /// Those macOS's log has added since, the latest first.
     private var now: [AppControl.App] = []
+    /// What macOS last saved, and which of those in control have stopped since.
+    private var kept = AppControlSaved()
+    private var stopped: Set<String> = []
+    private var wasShown = false
     private var told: Set<String> = []
     private var waits = false
+    private var benching = false
     private var onChange: ((AppControl) -> Void)?
     private var reader: LogFeed.Reader?
     private var retry: Task<Void, Never>?
+    private var savedChanges: SettingsChanges?
     /// How long the notch takes to be there, as Glance opens or the tour ends.
     private let settles: Double
 
     init(settles: Double = 1.5) { self.settles = settles }
 
     func start(onChange: @escaping (AppControl) -> Void) {
+        guard AppControl.isTold, ActivityBench.scene == nil, self.onChange == nil else { return }
         self.onChange = onChange
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.update() }
+        }
+        // One that quits is out of control at once, whenever macOS says so.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.publish() }
+        }
+        update()
         follow()
+    }
+
+    nonisolated static func enabled() -> Bool {
+        let defaults = UserDefaults.standard
+        return defaults.bool(forKey: Preferences.activityControl) && defaults.bool(forKey: Preferences.notchEnabled)
+            && LiveActivityPlace.allows(Preferences.activityControl, in: defaults)
+    }
+
+    /// It came to the notch, or left it for the menu bar. Coming, those already in control are told of again: told of only
+    /// once, they never showed in a notch picked after they began (the user, 2026-12-27).
+    func update() {
+        guard !benching, isShown() != wasShown else { return }
+        wasShown.toggle()
+        savedChanges = wasShown ? SettingsChanges(of: AppControlSaved.domain, keys: [AppControlSaved.key]) { [weak self] in self?.look() } : nil
+        look()
+        guard wasShown else { return }
+        told = []
+        settled { $0.catchUp() }
+    }
+
+    /// Reads again what macOS saved.
+    private func look() {
+        kept = isShown() ? saved() : AppControlSaved()
+        stopped.formIntersection(kept.inControl)
+        publish()
+    }
+
+    /// Those in control now, for the notch.
+    func publish() {
+        guard !benching else { return }
+        let active = isShown() ? active : []
+        let next = active.isEmpty ? nil : AppControl(apps: listed(after: active))
+        guard next != control else { return }
+        Self.log.notice("In control: \(active.isEmpty ? "none" : active.map(\.name).joined(separator: ", "), privacy: .public)")
+        control = next
     }
 
     private func follow() {
         guard AppControl.isTold, reader == nil else { return }
         // What went on unheard may have ended.
-        now = []
+        (now, stopped) = ([], [])
+        look()
         let lines = LogLines(), started = Date.now
         reader = LogFeed.shared.read(.control) { [weak self] data in
             for message in lines.take(data) {
@@ -265,19 +368,28 @@ final class AppControlWatch {
 
     private func took(_ line: AppControlLine) {
         now.removeAll { $0.pid == line.pid }
-        guard case .began(let reach) = line.event, let app = named(line.pid, reach) else { return }
-        now.insert(app, at: 0)
-        guard told.insert(line.client).inserted else { return }
-        tell(everyone)
+        guard case .began(let reach) = line.event else {
+            stopped.insert(line.client)
+            return publish()
+        }
+        stopped.remove(line.client)
+        let app = named(line.pid, reach)
+        if let app { now.insert(app, at: 0) }
+        // The notch has it before it's told of, which it isn't where it already shows.
+        publish()
+        guard app != nil, isShown(), told.insert(line.client).inserted else { return }
+        tell(listed(after: active))
     }
 
     /// Those who began before Glance listened: macOS's log says so once, as they begin, which can be days before
     /// (the user, 2026-12-25: "not showing on the notch when its running").
     func catchUp(onChange: ((AppControl) -> Void)? = nil) {
         if let onChange { self.onChange = onChange }
-        let everyone = everyone, new = everyone.filter { $0.before == nil && told.insert(client($0.pid)).inserted }
+        guard isShown() else { return }
+        look()
+        let active = active, new = active.filter { told.insert(client($0.pid)).inserted }
         guard !new.isEmpty else { return }
-        tell(new + everyone.filter { !new.contains($0) })
+        tell(new + listed(after: active).filter { !new.contains($0) })
     }
 
     private func tell(_ apps: [AppControl.App]) {
@@ -288,30 +400,53 @@ final class AppControlWatch {
     /// The notch is back at what it does: those still in control are told of, if any began meanwhile.
     func tourEnded() {
         guard waits else { return }
-        settled { if !$0.active.isEmpty { $0.tell($0.everyone) } }
+        settled {
+            let active = $0.isShown() ? $0.active : []
+            if !active.isEmpty { $0.tell($0.listed(after: active)) }
+        }
     }
 
-    /// All macOS lists, the latest first: those at it now, then those that were before.
-    private var everyone: [AppControl.App] {
-        let active = active
+    /// All macOS lists: those in control, then those that were before.
+    private func listed(after active: [AppControl.App]) -> [AppControl.App] {
         func place(_ path: String) -> String { URL(filePath: path).standardizedFileURL.path }
         let there = Set(active.map { place($0.path) })
         return active
-            + past().filter { !there.contains(place($0.path)) && $0.bundle != Bundle.main.bundleIdentifier && !Self.isApples($0.path) }.map {
+            + kept.past.filter { !there.contains(place($0.path)) && $0.bundle != Bundle.main.bundleIdentifier && !Self.isApples($0.path) }.map {
                 AppControl.App(pid: $0.number, name: $0.name, path: $0.path, reach: .controls, before: $0.before)
             }
     }
 
-    /// Those macOS has told of, and any others with a hold on the keyboard or the mouse.
+    /// Those in control, the latest first: those macOS's log has told of, those it had saved that are still there, and any others
+    /// with a hold on the keyboard or the mouse.
     private var active: [AppControl.App] {
-        now.filter { app($0.pid) != nil }
-            + holding().filter { held in !now.contains { $0.pid == held.pid } }.compactMap { held in
-                named(held.pid, held.reach).flatMap { Self.isApples($0.path) ? nil : $0 }
-            }
+        let holding = holding()
+        var found = now.filter { named($0.pid, $0.reach) == $0 }
+        func add(_ pid: pid_t, _ reach: AppControl.Reach) {
+            guard !found.contains(where: { $0.pid == pid }), let app = named(pid, reach), !Self.isApples(app.path) else { return }
+            found.append(app)
+        }
+        for saved in kept.inControl where !stopped.contains(saved) {
+            // Another process may have its number by now.
+            guard let pid = saved.split(separator: ".").first.flatMap({ pid_t($0) }), client(pid) == saved else { continue }
+            add(pid, holding.first { $0.pid == pid }?.reach ?? .controls)
+        }
+        for held in holding { add(held.pid, held.reach) }
+        return found
     }
 
     private func named(_ pid: pid_t, _ reach: AppControl.Reach) -> AppControl.App? {
         app(pid).map { AppControl.App(pid: pid, name: $0.name, path: $0.path, reach: reach) }
+    }
+
+    /// Brings an app forward, from its icon; at the bench, the made-up one stops.
+    func open(_ app: AppControl.App) {
+        if benching { ActivityBench.shared.stopped(.control) } else { app.open() }
+    }
+
+    /// Made up, at the bench, or none.
+    func bench(_ control: AppControl?) {
+        benching = true
+        self.control = control
     }
 
     /// macOS's own programs, which it doesn't show.
@@ -365,11 +500,14 @@ struct AppControlMark: View {
         }
     }
 
-    /// The size it's drawn at for its ink to be this tall, and how wide it is then.
-    @MainActor static func ink(height: CGFloat) -> (size: CGFloat, width: CGFloat) {
-        guard let (_, ink) = drawn, ink.height > 0 else { return (height, height) }
-        return (100 * height / ink.height, ink.width * height / ink.height)
+    /// How large its ink is, drawn at this size.
+    @MainActor static func ink(size: CGFloat) -> CGSize {
+        guard let (_, ink) = drawn, ink.height > 0 else { return CGSize(width: size, height: size) }
+        return CGSize(width: ink.width * size / 100, height: ink.height * size / 100)
     }
+
+    /// The size it's drawn at for its ink to be this tall.
+    @MainActor static func size(inkHeight height: CGFloat) -> CGFloat { height * height / max(ink(size: height).height, 1) }
 
     @MainActor private static func toMiddle(_ size: CGFloat) -> CGSize {
         guard let (whole, ink) = drawn else { return .zero }
@@ -393,82 +531,73 @@ struct AppControlIcon: View {
     }
 }
 
-/// Clicked, or pointed at: a row of every app that controls the Mac, as the screen shared opens to those
-/// sharing it (the user, 2026-12-24: "put the image on the right, text on the left, keep the elements the
-/// same size as in other live activities ... and make a ways to see multiple"). Pressing an icon turns the
-/// row to it, and pressing the lit one brings its app forward.
-struct AppControlExtendedView: View {
+/// Beside the camera: macOS's symbol at one end and, at the other, the app that took control last (the user, 2026-12-24:
+/// "put the image on the right, text on the left, keep the elements the same size as in other live activities").
+struct AppControlCompactView: View {
     let control: AppControl
-    /// The one it's turned to; none, the one that has just begun.
-    let chosen: pid_t?
-    var hovered: AlertButton?
-    let camera: CGFloat
     let restingHeight: CGFloat
-    var press: (AppControl.App) -> Void = { _ in }
-    @Environment(\.hasCamera) private var hasCamera
 
-    /// As tall as the symbol of a screen shared.
-    @MainActor private static var ink: (size: CGFloat, width: CGFloat) { AppControlMark.ink(height: RecordingLook.openShareInk.ink.height) }
+    /// Each side of the camera, as wide as its symbol and its icon need.
+    static func wing(restingHeight h: CGFloat) -> CGFloat { LiveActivityView.inset + SystemActivityView.side(h) + LiveActivityView.cameraGap }
 
-    @MainActor private static func entry(_ app: AppControl.App) -> AppRow.Entry { AppRow.Entry(name: app.name, doing: app.words, symbol: ink.width) }
+    var body: some View {
+        let side = SystemActivityView.side(restingHeight)
+        ZStack {
+            // It fills more of its size than other symbols do.
+            AppControlMark(size: LiveActivityView.textSize(for: restingHeight))
+                .frame(width: side, height: side)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let app = control.apps.first {
+                AppControlIcon(app: app, side: side)
+                    .id(app.path)
+                    .transition(.opacity)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(.horizontal, LiveActivityView.inset)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(control.spoken)
+    }
+}
 
-    @MainActor static func width(of control: AppControl, chosen: pid_t?, restingHeight h: CGFloat, camera: CGFloat, hasCamera: Bool) -> CGFloat {
-        AppRow.width(of: control.app(chosen).map(entry), among: control.apps.count, camera: camera, hasCamera: hasCamera, restingHeight: h)
+/// Opened: a row of every app macOS lists, as the screen shared opens to those sharing it (the user, 2026-12-24:
+/// "make a ways to see multiple"; see `AppRow`).
+struct AppControlRow: View {
+    let control: AppControl
+    /// The one it's turned to; none, the one that took control last.
+    let turnedTo: String?
+    let restingHeight: CGFloat
+    let camera: CGFloat
+    let width: CGFloat
+    var revealed = true
+    /// How wide the notch is closed, if it shows App Control there, and grows out of that.
+    var closedWidth: CGFloat?
+    let turn: (String?) -> Void
+    let open: (AppControl.App) -> Void
+
+    /// Its symbol as tall as a shared screen's.
+    @MainActor private static var size: CGFloat { AppControlMark.size(inkHeight: RecordingLook.openShareInk.ink.height) }
+
+    @MainActor private static func entry(_ app: AppControl.App) -> AppRow.Entry {
+        AppRow.Entry(id: app.id, name: app.name, doing: app.words, color: AppControl.blue, ink: AppControlMark.ink(size: size), icon: app.icon)
     }
 
-    /// Each side of the camera.
-    @MainActor static func wing(for control: AppControl, chosen: pid_t? = nil, restingHeight h: CGFloat, closedWidth: CGFloat, hasCamera: Bool = true) -> CGFloat {
-        ((width(of: control, chosen: chosen, restingHeight: h, camera: closedWidth, hasCamera: hasCamera) - closedWidth) / 2).rounded(.up)
+    @MainActor static func width(of control: AppControl, turnedTo: String?, restingHeight h: CGFloat, camera: CGFloat, hasCamera: Bool) -> CGFloat {
+        AppRow.width(of: control.app(turnedTo).map(entry), among: control.apps.count, camera: camera, hasCamera: hasCamera, restingHeight: h)
     }
 
     var body: some View {
-        let h = restingHeight, width = camera + Self.wing(for: control, chosen: chosen, restingHeight: h, closedWidth: camera, hasCamera: hasCamera) * 2
-        if let app = control.app(chosen) {
-            ZStack {
-                AppRowWords(
-                    entry: Self.entry(app), color: AppControl.blue, width: width, camera: camera, restingHeight: h, among: control.apps.count,
-                    baseline: AppRow.baseline(control.apps.map(\.name), restingHeight: h)
-                ) {
-                    AppControlMark(size: Self.ink.size).accessibilityHidden(true)
-                }
-                // One into the other, as the screen shared turns to another app.
-                .id(app)
-                .transition(.opacity)
-                icons(lit: app)
-                    .padding(.trailing, TimerLayout.buttonEdge(h))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .frame(width: width, height: TimerLayout.rowHeight(h))
+        let h = restingHeight, closed = AppControlMark.ink(size: LiveActivityView.textSize(for: h))
+        AppRowView(
+            apps: control.apps.map(Self.entry), turnedTo: turnedTo, closedInk: closed,
+            closedEdge: LiveActivityView.inset + (SystemActivityView.side(h) - closed.width) / 2,
+            restingHeight: h, camera: camera, width: width, revealed: revealed, closedWidth: closedWidth, turn: turn
+        ) { id in
+            if let app = control.apps.first(where: { $0.id == id }) { open(app) }
+        } symbol: { _ in
+            AppControlMark(size: Self.size).accessibilityHidden(true)
         }
-    }
-
-    /// Those that show when there are more than there's room for: the lit one in the middle, or as near
-    /// it as the row's ends allow, so pressing the last in sight brings the next.
-    static func shown(of count: Int, lit: Int) -> Range<Int> {
-        let first = min(max(lit - AppRow.most / 2, 0), max(count - AppRow.most, 0))
-        return first..<min(first + AppRow.most, count)
-    }
-
-    @ViewBuilder private func icons(lit: AppControl.App) -> some View {
-        let side = TimerLayout.content(restingHeight), count = control.apps.count
-        let shown = Self.shown(of: count, lit: control.apps.firstIndex(of: lit) ?? 0)
-        let row = HStack(spacing: 0) {
-            ForEach(Array(control.apps.enumerated()), id: \.element) { index, app in
-                let isLit = app == lit, button = AlertButton.app(app)
-                AppRowIcon(icon: app.icon, side: side, lit: isLit, hovered: hovered == button)
-                    .reportsFrame(shown.contains(index) ? button : nil, fills: false)
-                    .spokenButton(isLit ? String(localized: "Open \(app.name)") : app.name) { press(app) }
-                    .accessibilityAddTraits(count > 1 && isLit ? .isSelected : [])
-            }
-        }
-        if count > AppRow.most {
-            row
-                .offset(x: AppRow.fade - CGFloat(shown.lowerBound) * side)
-                .frame(width: AppRow.icons(count, restingHeight: restingHeight) + AppRow.fade * 2, alignment: .leading)
-                .mask { AppRowFade() }
-                .padding(.horizontal, -AppRow.fade)
-        } else {
-            row
-        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(control.spoken)
     }
 }

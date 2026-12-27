@@ -227,13 +227,7 @@ final class Activities: ObservableObject {
             else { return }
             self?.post(change.alert(kind: .focus))
         }
-        AppControlWatch.shared.start { [weak self] control in
-            guard ActivityBench.scene == nil,
-                UserDefaults.standard.bool(forKey: Preferences.notchEnabled),
-                UserDefaults.standard.bool(forKey: Preferences.activityControl)
-            else { return }
-            self?.post(control.alert)
-        }
+        AppControlWatch.shared.start { [weak self] control in self?.post(control.alert) }
     }
 
     /// Just woken, things reconnecting are expected, not announced.

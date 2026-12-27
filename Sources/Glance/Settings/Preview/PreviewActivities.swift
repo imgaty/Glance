@@ -179,7 +179,7 @@ struct ActivityTurns {
         guard
             alert && model.alert != nil || model.pop || model.airdrop != nil
                 || model.timer != nil || model.stopwatch != nil || model.screenRecording != nil || model.screenSharing != nil || model.voiceMemo != nil
-                || model.call != nil || model.recognition != nil || model.alarm != nil || model.shortcut != nil
+                || model.call != nil || model.recognition != nil || model.alarm != nil || model.shortcut != nil || model.control != nil
         else { return }
         model.changeActivityPresentation(animation: atOnce ? nil : IslandMotion.fold) {
             if alert { model.alert = nil }
@@ -195,6 +195,7 @@ struct ActivityTurns {
             model.recognition = nil
             model.recognitionIdentity = nil
             model.shortcut = nil
+            model.control = nil
         }
     }
 
@@ -231,7 +232,7 @@ struct ActivityTurns {
         case .focus:
             await say(focus ?? ActivityBench.focus())
         case .control:
-            await say(AppControl.example.alert)
+            await hold(\.control, AppControl.example)
         case .level:
             let presses = Self.turnUpSound()
             await say(NotchAlert(kind: .level, content: .level, spoken: LevelActivity.preview.shown.spoken, seconds: 2.8))
@@ -328,7 +329,7 @@ struct ActivityTurns {
     private func say(_ alert: NotchAlert) async {
         let model = model
         let wing = SystemActivityView.wing(for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
-        let extended = NotchController.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera)
+        let extended = NotchController.extendedWing(for: alert, closed: model.closedSize)
         model.changeActivityPresentation {
             model.alertWing = wing
             model.alert = alert

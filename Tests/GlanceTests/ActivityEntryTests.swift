@@ -20,6 +20,7 @@ struct ActivityEntryTests {
         case .voiceMemo: model.voiceMemo = .paused(length: 20)
         case .alarm: model.alarm = ActivityBench.alarmFixture()
         case .shortcut: model.shortcut = .init(run: .fixture())
+        case .control: model.control = AppControl.example
         case .recognition:
             model.recognitionIdentity = UUID()
             model.recognition = .recognizing

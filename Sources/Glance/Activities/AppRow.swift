@@ -12,12 +12,16 @@ import SwiftUI
 /// doing under them, and at the other end every app's icon, as large as the recordings' buttons, which
 /// turns the row to it. The screen shared opens to one, and so does App Control.
 enum AppRow {
-    /// One of its apps, as it's measured.
-    struct Entry: Equatable {
+    /// One of its apps.
+    struct Entry: Identifiable {
+        let id: String
         let name: String
+        /// What it's doing, in macOS's words.
         let doing: String
-        /// How wide the symbol before its name is.
-        let symbol: CGFloat
+        /// Its name's color, and its symbol's before it, with how large that one's ink is.
+        let color: Color
+        let ink: CGSize
+        let icon: NSImage
     }
 
     /// As many icons as show at once.
@@ -39,7 +43,7 @@ enum AppRow {
     /// to the icons. On a display without a camera nothing is in the name's way either.
     static func width(of entry: Entry?, among count: Int, camera: CGFloat, hasCamera: Bool = true, restingHeight h: CGFloat) -> CGFloat {
         let edge = TimerLayout.buttonEdge(h), gap = LiveActivityView.cameraGap, icons = icons(count, restingHeight: h)
-        let name = entry.map { $0.symbol + Self.gap + min(width($0.name), nameMost) } ?? 0
+        let name = entry.map { $0.ink.width + Self.gap + min(width($0.name), nameMost) } ?? 0
         let under = edge + (entry.map { width($0.doing) } ?? 0) + gap + icons + edge
         guard hasCamera else { return max(edge + name + gap + icons + edge, under, camera + edge * 2).rounded(.up) }
         return max(camera + max(gap + icons + edge, edge + name + gap) * 2, under).rounded(.up)
@@ -69,10 +73,80 @@ enum AppRow {
     @MainActor private static var icons: [String: NSImage] = [:]
 }
 
+/// The opened row: the words for the app it's turned to, its symbol grown out of the closed notch's own, and
+/// every app's icon at the other end.
+struct AppRowView<Symbol: View>: View {
+    let apps: [AppRow.Entry]
+    /// The one it's turned to; none, or one that has gone, the first.
+    let turnedTo: String?
+    /// The symbol's ink beside the camera, and how far in from the notch's end it stands there.
+    let closedInk: CGSize
+    let closedEdge: CGFloat
+    let restingHeight: CGFloat
+    let camera: CGFloat
+    let width: CGFloat
+    var revealed = true
+    /// How wide the notch is closed, if the symbol shows beside the camera there, and grows out of that.
+    var closedWidth: CGFloat?
+    var closedDrop: CGFloat = 0
+    /// Turns it to another app, or back to the first.
+    let turn: (String?) -> Void
+    /// The lit icon pressed.
+    let open: (String) -> Void
+    @ViewBuilder let symbol: (AppRow.Entry) -> Symbol
+    @Environment(\.activityBubbleCenter) private var bubbleCenter
+
+    var body: some View {
+        ZStack {
+            if let app = apps.first(where: { $0.id == turnedTo }) ?? apps.first {
+                words(app)
+                    // One into the other: the island's own fade would leave the row empty between them.
+                    .id(app.id)
+                    .transition(.opacity)
+                AppRowIcons(apps: apps, shown: app.id, h: restingHeight) { chosen in
+                    withAnimation(IslandMotion.resize) { turn(chosen) }
+                } open: {
+                    open(app.id)
+                }
+                .modifier(IslandReveal(hidden: !revealed))
+                .padding(.trailing, TimerLayout.buttonEdge(restingHeight))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .frame(width: width, height: TimerLayout.rowHeight(restingHeight))
+        // Opened again, it starts from the first, whose symbol the closed notch shows.
+        .task(id: revealed) {
+            guard !revealed, turnedTo != nil, (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            turn(nil)
+        }
+    }
+
+    private func words(_ app: AppRow.Entry) -> some View {
+        let h = restingHeight, edge = TimerLayout.buttonEdge(h)
+        let baseline = AppRow.baseline(apps.map(\.name), restingHeight: h)
+        let lineMiddle = baseline - (AppRow.font.ascender + AppRow.font.descender) / 2
+        let spread = ((closedWidth ?? width) - width) / 2
+        // The symbol slides out from beside the camera to before the name: down from the first line
+        // to the closed notch's middle.
+        let from = CGSize(
+            width: bubbleCenter.map { $0 + width / 2 - edge - closedInk.width / 2 } ?? (closedEdge - edge - spread),
+            height: h / 2 + closedDrop - lineMiddle)
+        return AppRowWords(entry: app, width: width, camera: camera, restingHeight: h, among: apps.count, baseline: baseline, revealed: revealed) {
+            symbol(app)
+                .frame(width: app.ink.width, height: app.ink.height)
+                .modifier(
+                    GrowsOut(
+                        out: revealed || closedWidth == nil && bubbleCenter == nil,
+                        scale: closedInk.height / max(app.ink.height, 1), anchor: .leading, from: from)
+                )
+                .modifier(IslandReveal(hidden: !revealed))
+        }
+    }
+}
+
 /// The row's words: the symbol and the name in its color, and under them what the app's doing.
-struct AppRowWords<Symbol: View>: View {
+private struct AppRowWords<Symbol: View>: View {
     let entry: AppRow.Entry
-    let color: Color
     /// Of the whole row, and the camera's.
     let width: CGFloat
     let camera: CGFloat
@@ -80,7 +154,7 @@ struct AppRowWords<Symbol: View>: View {
     /// How many icons are at the other end.
     let among: Int
     let baseline: CGFloat
-    var revealed = true
+    let revealed: Bool
     @ViewBuilder let symbol: Symbol
     @Environment(\.hasCamera) private var hasCamera
 
@@ -90,13 +164,13 @@ struct AppRowWords<Symbol: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(entry.name)
                 .font(IslandType.title(h))
-                .foregroundStyle(color)
+                .foregroundStyle(entry.color)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 // The name stops short of the camera, or of the icons.
-                .frame(maxWidth: max(room - entry.symbol - AppRow.gap - LiveActivityView.cameraGap, 0), alignment: .leading)
+                .frame(maxWidth: max(room - entry.ink.width - AppRow.gap - LiveActivityView.cameraGap, 0), alignment: .leading)
                 .modifier(IslandReveal(hidden: !revealed))
-                .padding(.leading, entry.symbol + AppRow.gap)
+                .padding(.leading, entry.ink.width + AppRow.gap)
                 .overlay(alignment: .leading) { symbol }
             Text(entry.doing)
                 .font(IslandType.title(h))
@@ -113,8 +187,84 @@ struct AppRowWords<Symbol: View>: View {
     }
 }
 
+/// Every app in the row, by its icon, side by side in the room beside the camera, as large as the
+/// recordings' buttons. The one the words are for is lit; pressing another turns to it, as its name does
+/// in macOS's own panel, and pressing the lit one brings its app forward, where what it's doing is
+/// stopped. Their names in a row of their own under the words left the notch half empty (the user,
+/// 2026-12-23: "i dislike where it is, too much wasted space"). More than three fade out at either end,
+/// and the lit one goes to the middle, for those past it to be reached: two fingers on the notch are the
+/// notch's own.
+struct AppRowIcons: View {
+    let apps: [AppRow.Entry]
+    let shown: String
+    let h: CGFloat
+    let choose: (String) -> Void
+    let open: () -> Void
+
+    /// On the keyboard, as many as there are controls for.
+    private static let order: [PlayerControl] = [.activityFirst, .activitySecond, .activityThird, .activityFourth]
+    static func controls(among count: Int) -> [PlayerControl] { Array(order.prefix(count)) }
+
+    var body: some View {
+        let width = AppRow.icons(apps.count, restingHeight: h)
+        if apps.count > AppRow.most {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal) { icons }
+                    .scrollIndicators(.never)
+                    .contentMargins(.horizontal, AppRow.fade, for: .scrollContent)
+                    .mask { AppRowFade() }
+                    .onChange(of: shown) { withAnimation(IslandMotion.resize) { scroll.scrollTo(shown, anchor: .center) } }
+            }
+            .frame(width: width + AppRow.fade * 2, height: TimerLayout.content(h))
+            .padding(.horizontal, -AppRow.fade)
+        } else {
+            icons
+        }
+    }
+
+    private var icons: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
+                AppRowButton(
+                    app: app, h: h, lit: app.id == shown, among: apps.count > 1, control: Self.order.indices.contains(index) ? Self.order[index] : nil
+                ) { app.id == shown ? open() : choose(app.id) }
+            }
+        }
+    }
+}
+
+/// An app by its icon, among those in the row.
+private struct AppRowButton: View {
+    let app: AppRow.Entry
+    let h: CGFloat
+    /// The words are for it. Dim, it's one to turn to.
+    let lit: Bool
+    let among: Bool
+    let control: PlayerControl?
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        let label = lit ? String(localized: "Open \(app.name)") : app.name
+        let button = Button(action: action) {
+            AppRowIcon(icon: app.icon, side: TimerLayout.content(h), lit: lit, hovered: hovered)
+        }
+        .buttonStyle(IslandPress(highlight: false, contactSize: nil))
+        .onHover { hovered = $0 }
+        .notchControl()
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(among && lit ? .isSelected : [])
+        .help(label)
+        if let control {
+            button.keyControl(control, outset: CGSize(width: 3, height: 3), spoken: label, action: action)
+        } else {
+            button
+        }
+    }
+}
+
 /// An app's icon in the row: whole while the words are for it, or else dimmed, as one to turn to.
-struct AppRowIcon: View {
+private struct AppRowIcon: View {
     let icon: NSImage
     let side: CGFloat
     let lit: Bool
@@ -132,7 +282,7 @@ struct AppRowIcon: View {
 }
 
 /// Fades the icons out at either end, where there are more than show.
-struct AppRowFade: View {
+private struct AppRowFade: View {
     var body: some View {
         HStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: AppRow.fade)

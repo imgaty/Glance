@@ -519,10 +519,10 @@ struct ScreenSharingTests {
         // Room for every icon beside the camera, up to three; any more scroll in the same room.
         #expect(width(2) >= 185 + 2 * (TimerLayout.content(h) * 2 + TimerLayout.buttonEdge(h)))
         #expect(width(1) <= width(2) && width(2) < width(3) && width(3) == width(9))
-        #expect(SharingApps.controls(for: nil).isEmpty)
-        #expect(SharingApps.controls(for: sharing(1)) == [.activityFirst])
-        #expect(SharingApps.controls(for: sharing(2)) == [.activityFirst, .activitySecond])
-        #expect(SharingApps.controls(for: sharing(9)).count == 4)
+        #expect(AppRowIcons.controls(among: 0).isEmpty)
+        #expect(AppRowIcons.controls(among: 1) == [.activityFirst])
+        #expect(AppRowIcons.controls(among: 2) == [.activityFirst, .activitySecond])
+        #expect(AppRowIcons.controls(among: 9).count == 4)
     }
 
     @Test("Said as Apple's Audio and Video Live Activity says it")

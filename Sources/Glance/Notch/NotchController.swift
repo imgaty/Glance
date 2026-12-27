@@ -171,6 +171,7 @@ final class NotchController {
     private var savedRecordingWatch: AnyCancellable?
     private var sharingWatch: AnyCancellable?
     private var sharingShownWatch: AnyCancellable?
+    private var controlWatch: AnyCancellable?
     private var recordingRefit: Task<Void, Never>?
     private var airDropWatch: AnyCancellable?
     private var alarmWatch: AnyCancellable?
@@ -530,6 +531,10 @@ final class NotchController {
         sharingWatch = ScreenSharingWatch.shared.$sharing.removeDuplicates().sink { [weak self] sharing in
             MainActor.assumeIsolated { self?.show(sharing: sharing) }
         }
+        // The apps in control of the Mac (see `AppControlWatch`).
+        controlWatch = AppControlWatch.shared.$control.removeDuplicates().sink { [weak self] control in
+            MainActor.assumeIsolated { self?.show(control: control) }
+        }
         // The tour's shows no share.
         if ActivityBench.scene == nil, !touring, let display = displayNumber {
             sharingShownWatch = model.$screenSharing.map { $0 != nil }
@@ -838,7 +843,7 @@ final class NotchController {
         [
             playingWatch, titleWatch, settingsWatch, songWatch, alertWatch, timerWatch,
             clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch, sharingWatch, sharingShownWatch,
-            airDropWatch, alarmWatch, recognitionWatch, shortcutWatch, lookWatch, trayWatch, trayNamesWatch, trayTouch,
+            controlWatch, airDropWatch, alarmWatch, recognitionWatch, shortcutWatch, lookWatch, trayWatch, trayNamesWatch, trayTouch,
         ].forEach { $0?.cancel() }
         if sharingShownWatch != nil, let display = displayNumber {
             SharingPillCover.shared.notch(ObjectIdentifier(self), on: display, shows: false)
@@ -982,14 +987,17 @@ final class NotchController {
     /// Announcements use the same housing midpoint as activity opens and switches. Their data is
     /// set immediately; the shared transition chooses when the new presentation becomes visible.
     private func show(_ new: NotchAlert?) {
-        let alert = touring && new?.kind.showsInTour == false ? nil : new
+        // An app that takes control is in App Control's own view already, where the notch shows that.
+        let seen = new?.kind == .control && showsControl
+        if seen, let new { Task { Activities.shared.dismiss(id: new.id) } }
+        let alert = seen || touring && new?.kind.showsInTour == false ? nil : new
         if touring, alert == nil, model.alert == nil { return }
         // The one showing, changed: in place, its wings sliding to what it now says.
         if let alert, let shown = model.alert, shown.id == alert.id {
             withAnimation(IslandMotion.resize) {
                 model.alert = alert
                 model.alertWing = SystemActivityView.wing(for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
-                if let wing = Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) { model.alertExtendedWing = wing }
+                if let wing = Self.extendedWing(for: alert, closed: model.closedSize) { model.alertExtendedWing = wing }
             }
             return
         }
@@ -1026,7 +1034,7 @@ final class NotchController {
             if let alert {
                 model.alertWing = SystemActivityView.wing(
                     for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
-                if let wing = Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) {
+                if let wing = Self.extendedWing(for: alert, closed: model.closedSize) {
                     model.alertExtendedWing = wing
                 } else {
                     model.alertExtended = false
@@ -1362,13 +1370,28 @@ final class NotchController {
         if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
     }
 
+    /// An app took control of the Mac, or left it: its wings come, change or go.
+    private func show(control: AppControl?) {
+        guard !touring else { return }
+        model.changeActivityPresentation(animation: control == nil ? IslandMotion.fold : IslandMotion.open) {
+            if control?.apps.first?.pid != model.control?.apps.first?.pid { model.dismissed.remove(.control) }
+            model.control = control
+        }
+        if model.state == .open, model.expandedGone { close(holdUntilExit: true) }
+    }
+
+    /// App Control has the notch, closed or opened to it.
+    private var showsControl: Bool { model.state == .open ? model.expanded == .control : model.activities.first == .control }
+
     /// This notch's display, by the number macOS gives it.
     private var displayNumber: CGDirectDisplayID? {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 
     /// Tool opening retains its original merge; activity opening uses the housing midpoint.
-    private func openMerging() { model.open(onCollapse: model.expanded == nil ? { Opening.tap() } : Opening.openingTap) }
+    private func openMerging(ending: Bool = false) {
+        model.open(ending: ending, onCollapse: model.expanded == nil ? { Opening.tap() } : Opening.openingTap)
+    }
 
     private var presentTask: Task<Void, Never>?
     /// What opened the notch by itself, which its own end closes, and nothing else's.
@@ -1670,16 +1693,14 @@ final class NotchController {
         let touch = model.state == .open ? (notch: false, bubble: false) : touching(at: p)
         switch model.state {
         case .closed, .peek:
-            // An extended announcement's icons are in it, not over it: on one, the pointer's on the notch.
-            let onButton = button != nil && !model.alertExtended
-            let onBubble = !onButton && touch.bubble
+            let onBubble = button == nil && touch.bubble
             if onBubble != model.bubbleHovered { hoverBubble(onBubble, at: p) }
-            let onNotch = !onButton && !onBubble && touch.notch
+            let onNotch = button == nil && !onBubble && touch.notch
             // The outline swells under the pointer, leaning toward it, the notch's or the bubble's,
             // even with nothing to open (the user, 2026-12-07: "the notch should follow").
             model.hover(at: onNotch && model.swells ? IslandSwell.place(of: p, in: restingRect, rightToLeft: Self.readsRightToLeft) : nil)
             model.hoverBubble(at: onBubble ? bubbleZone.map { IslandSwell.place(of: p, in: $0, rightToLeft: Self.readsRightToLeft) } : nil)
-            if onButton {
+            if button != nil {
                 // On a done timer's button the notch stays as it is, so a click there is the button's.
                 openTask?.cancel()
             } else if onBubble {
@@ -1737,11 +1758,10 @@ final class NotchController {
         }
     }
 
-    /// The button of a timer that's done, or Low Battery's, or an app's icon in App Control extended, in
-    /// the closed notch, at a point on the screen.
+    /// The button of a timer that's done, or Low Battery's, in the closed notch, at a point on the
+    /// screen.
     private func alertButton(at p: CGPoint) -> AlertButton? {
-        guard !model.activityControlsHidden, !locked, model.alert?.tall == true || model.alertExtended, model.state != .open, let view = panel.contentView
-        else { return nil }
+        guard !model.activityControlsHidden, !locked, model.alert?.tall == true, model.state != .open, let view = panel.contentView else { return nil }
         let local = view.convert(panel.convertPoint(fromScreen: p), from: nil)
         let inNotch = CGPoint(x: local.x, y: local.y - Layout.pastTop)
         return model.alertButtons.first { $0.value.contains(inNotch) }?.key
@@ -1909,7 +1929,6 @@ final class NotchController {
         case .alarmStop: AlarmActivity.shared.perform(.stop, expectedID: model.alarm?.alarm.id)
         case .lowPower:
             LowPowerMode.shared.toggle()
-        case .app(let app): return model.press(app)
         }
         model.hoveredButton = nil
     }
@@ -2004,10 +2023,10 @@ final class NotchController {
         if model.alertExtended, let announcement { Activities.shared.keep(announcement.kind, for: announcement.seconds) }
         let outcome = Self.hoverOutcome(
             onHover: opening.onHover, buttonHeld: Opening.buttonHeld(), announcement: announcement != nil,
-            extendable: announcement.map { Self.extendedWing(for: $0, closed: model.closedSize) != nil } ?? false,
+            extendable: announcement.map { Self.extendedWing(for: $0, closed: model.closedSize) != nil || model.announced != nil } ?? false,
             twoActivities: model.detached != nil)
-        // Opening extends an announcement that has an extended view (see `open`). With nothing to
-        // open, it only swells.
+        // Opening extends an announcement that has an extended view, or opens to what it's of (see
+        // `open`). With nothing to open, it only swells.
         if outcome != .swell, opensOnHover { scheduleOpen(after: opening.hoverDelay) }
     }
 
@@ -2053,11 +2072,10 @@ final class NotchController {
     /// does, never by itself (the user, 2026-11-28: the extended view "is a view for when the user
     /// clicks/hovers on the notch"; 2026-12-16, of AirPods running low: "shows in line and on hover
     /// expands").
-    static func extendedWing(for alert: NotchAlert, closed: CGSize, hasCamera: Bool = true) -> CGFloat? {
+    static func extendedWing(for alert: NotchAlert, closed: CGSize) -> CGFloat? {
         switch alert.content {
         case .device: ExpandedDeviceLayout.wing(name: alert.name ?? "", restingHeight: closed.height, closedWidth: closed.width)
         case .status where alert.kind == .focus: FocusExtendedView.wing(restingHeight: closed.height, closedWidth: closed.width)
-        case .control(let control): AppControlExtendedView.wing(for: control, restingHeight: closed.height, closedWidth: closed.width, hasCamera: hasCamera)
         default: nil
         }
     }
@@ -2065,7 +2083,7 @@ final class NotchController {
     /// An announcement with an extended view extends, clicked or under the pointer as **Open with**
     /// allows, and stays as long again.
     private func extend(_ alert: NotchAlert) {
-        guard let wing = Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) else { return }
+        guard let wing = Self.extendedWing(for: alert, closed: model.closedSize) else { return }
         model.alertExtendedWing = wing
         lingerTask?.cancel()
         model.extend()
@@ -2128,9 +2146,10 @@ final class NotchController {
             if byClick { Self.clicks.notice("Click on the lock screen: nothing opens") }
             return
         }
-        // Closed for a moment: what's announced goes, and it opens back to where it was.
-        if !forDrop, !holds.contains(.keyboard), reopening != nil, let alert = model.alert, !alert.stays,
-            Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) == nil
+        // Closed for a moment: what's announced goes, and it opens back to where it was, but for what has
+        // a view of its own to open to.
+        if !forDrop, !holds.contains(.keyboard), reopening != nil, let alert = model.alert, !alert.stays, model.announced == nil,
+            Self.extendedWing(for: alert, closed: model.closedSize) == nil
         {
             if byClick {
                 reopening?.holds.insert(.clicked)
@@ -2141,7 +2160,7 @@ final class NotchController {
         // An announcement with an extended view opens to that, as clicking any live activity opens
         // its own; the keyboard still opens the player.
         if !forDrop, !holds.contains(.keyboard), let alert = model.alert, !model.collapsed,
-            Self.extendedWing(for: alert, closed: model.closedSize, hasCamera: model.hasCamera) != nil
+            Self.extendedWing(for: alert, closed: model.closedSize) != nil
         {
             if byClick { Self.clicks.notice("Extending an announcement on a click: \(String(describing: alert.kind), privacy: .public)") }
             openedByHover = byHover
@@ -2154,15 +2173,20 @@ final class NotchController {
         // opens the player.
         // A lesson of the tour is on the page it asked for.
         let paused = !holds.contains(.keyboard) && songOutOfSight && !touring
-        guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty, paused: paused, trayOn: Tray.isOn) else {
+        // It opens to what was clicked, as the Dynamic Island expands it: a bubble's own activity, or the
+        // notch's; a timer to its own view, music to the player.
+        let expansion = forDrop || holds.contains(.keyboard) ? nil : model.expansion(fromBubble: model.bubbleHovered)
+        guard let page = Self.openingPage(asked, forDrop: forDrop, playerEmpty: playerEmpty && expansion == nil, paused: paused, trayOn: Tray.isOn) else {
             Self.clicks.notice(
                 "Nothing to open: song \(self.nowPlaying.hasMedia, privacy: .public), playing \(self.nowPlaying.isPlaying, privacy: .public), activities \(self.model.activities.count, privacy: .public)"
             )
             return
         }
         reopening = nil
-        // Dismissing the announcement and choosing the open destination share one housing fold.
-        if !forDrop { foldAnnouncement() }
+        // Dismissing the announcement and choosing the open destination share one housing fold. Opened to
+        // what it's of, the notch grows out of it instead.
+        let fromAnnouncement = model.announced != nil && expansion == model.announced
+        if !forDrop, !fromAnnouncement { foldAnnouncement() }
         // The screen recording's countdown has nothing to open to, as on the iPhone.
         if !forDrop, model.opensToNothing(fromBubble: model.bubbleHovered) {
             Self.clicks.notice("Opens to nothing: a recording's countdown")
@@ -2170,7 +2194,7 @@ final class NotchController {
         }
         // At the bench, it opens only to what's being tried, never to the player, unless what's tried
         // is announced, which is what opening is tried against.
-        if !ActivityBench.opensToPlayer, model.expansion(fromBubble: model.bubbleHovered) == nil {
+        if !ActivityBench.opensToPlayer, expansion == nil {
             Self.clicks.notice("Bench: not opening to the player")
             return
         }
@@ -2187,10 +2211,7 @@ final class NotchController {
         closeTask?.cancel()
         closeTask = nil
         popTask?.cancel()
-        // Closed, nothing of either page shows: the page is simply set. It opens to what was clicked,
-        // as the Dynamic Island expands it: a bubble's own activity, or the notch's; a timer to its
-        // own view, music to the player.
-        let expansion = model.expansion(fromBubble: model.bubbleHovered)
+        // Closed, nothing of either page shows: the page is simply set.
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
@@ -2205,7 +2226,7 @@ final class NotchController {
             // would.
             model.change(\.openedFromBubble, to: (model.bubbleHovered && model.detached != nil) || (page == .player && expansion == nil && model.songAnnouncedAhead))
             model.change(\.bubbleHovered, to: false)
-            model.change(\.expanded, to: page == .player && !forDrop && !holds.contains(.keyboard) ? expansion : nil)
+            model.change(\.expanded, to: page == .player ? expansion : nil)
             model.change(\.page, to: page)
             model.change(\.pageStretch, to: 0)
             if !forDrop {
@@ -2218,7 +2239,8 @@ final class NotchController {
         openedByHover = byHover
         if byClick { stayOpen() }
         if touring, !rehearses { holds.insert(.tour) }
-        openMerging()
+        openMerging(ending: fromAnnouncement)
+        if fromAnnouncement { Activities.shared.dismiss(.control) }
         startPolling()
         // Accessibility may have been allowed since.
         NotchSwipes.shared.start()
@@ -2234,11 +2256,12 @@ final class NotchController {
         return paused && trayOn ? .tray : asked
     }
 
-    /// Nothing for the player to show: no song, and no live activity it would open to or show.
+    /// Nothing for the player to show: no song, and no live activity it would open to or show. App Control,
+    /// there all day, isn't one: its own view is opened from it.
     private var playerEmpty: Bool { Self.playerEmpty(hasMedia: nowPlaying.hasMedia, activities: model.activities) }
 
     nonisolated static func playerEmpty(hasMedia: Bool, activities: [NotchModel.Activity]) -> Bool {
-        !hasMedia && activities.allSatisfy { $0 == .music }
+        !hasMedia && activities.allSatisfy { $0 == .music || $0 == .control }
     }
 
     /// A song that isn't playing, with nothing in the closed notch: its live activity folds away a
@@ -2253,9 +2276,9 @@ final class NotchController {
     }
 
     /// Whether hovering the closed notch leads anywhere: with an empty player and the tray off,
-    /// there's nothing to open, unless an announcement is showing. It still swells under the pointer
-    /// and gives under a click, as the Mac's own island does with nothing going on.
-    private var opensOnHover: Bool { !playerEmpty || Tray.isOn || model.alert != nil }
+    /// there's nothing to open, unless an announcement is showing, or App Control. It still swells under
+    /// the pointer and gives under a click, as the Mac's own island does with nothing going on.
+    private var opensOnHover: Bool { !playerEmpty || Tray.isOn || model.alert != nil || model.activities.first == .control }
 
     /// Whether the open notch can turn to a page: never to an empty player.
     private func canTurn(to page: NotchPage) -> Bool { page != .player || !playerEmpty }
@@ -2528,7 +2551,8 @@ final class NotchController {
         case .recognition: model.recognition.map(MusicRecognitionActivityView.controls(for:)) ?? []
         case .shortcut: model.shortcut.map(ShortcutRunView.controls(for:)) ?? []
         case .voiceMemo: [.activityFirst]
-        case .screenSharing: SharingApps.controls(for: model.screenSharing)
+        case .screenSharing: AppRowIcons.controls(among: model.screenSharing?.apps.count ?? 0)
+        case .control: AppRowIcons.controls(among: model.control?.apps.count ?? 0)
         // Saving, never saved and unavailable saved files have no action to focus.
         case .screenRecording:
             {

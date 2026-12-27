@@ -641,8 +641,6 @@ enum AlertButton: Hashable {
     case accept, decline
     /// A ringing alarm's.
     case snooze, alarmStop
-    /// An app's icon among those controlling the Mac.
-    case app(AppControl.App)
 
     /// Its name, said to VoiceOver as the keyboard reaches it.
     @MainActor var spoken: String {
@@ -653,7 +651,6 @@ enum AlertButton: Hashable {
         case .accept: String(localized: "Accept")
         case .decline: String(localized: "Decline")
         case .snooze: String(localized: "Snooze")
-        case .app(let app): app.name
         }
     }
 

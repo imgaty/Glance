@@ -63,7 +63,7 @@ final class ActivityBench {
         case alarm, alarmNoSnooze, alarmUnavailable, alarmPending, alarmFailed
         /// Local invocation snapshots only; these scenarios never execute a user shortcut.
         case shortcut, shortcutStarting, shortcutStopping, shortcutStopDelayed, shortcutComplete, shortcutStopped, shortcutEndedAfterStop, shortcutFailed, shortcutConcurrent
-        /// An app that began to control the Mac.
+        /// The apps in control of the Mac.
         case control
         case recognition, recognitionFound, recognitionFoundOpen, recognitionPermission, recognitionMatch, recognitionNoMatch, recognitionDenied, recognitionRestricted, recognitionOffline, recognitionFailed, recognitionCancelled
         /// AirDrop alone, nothing made up: for real files, coming in or going out.
@@ -74,7 +74,7 @@ final class ActivityBench {
         var playsMusic: Bool { self == .music || self == .musicOpened || self == .musicPaging || self == .volumeSweep || self == .volumeSlider || self == .lyrics }
 
         /// Said for a moment, with no view of its own to open to.
-        var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus, .levels, .control].contains(self) }
+        var announces: Bool { [.charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery, .focus, .levels].contains(self) }
 
         /// How the menu names it, in English, as the menu is only in builds made from source.
         var title: String {
@@ -165,7 +165,8 @@ final class ActivityBench {
                 ]
             ),
             ("Shortcuts", [.shortcut, .shortcutStarting, .shortcutStopping, .shortcutStopDelayed, .shortcutComplete, .shortcutStopped, .shortcutEndedAfterStop, .shortcutFailed, .shortcutConcurrent]),
-            ("Announced", [.focus, .control, .levels, .charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery]),
+            ("App Control", [.control]),
+            ("Announced", [.focus, .levels, .charging, .lowBattery, .lowBatteryReal, .headphones, .deviceBattery, .caseBattery]),
         ]
 
         /// What can be tried beside another: all but those that touch something real.
@@ -306,7 +307,7 @@ final class ActivityBench {
         case .voiceMemo: await voiceMemo(paused: false)
         case .voiceMemoPaused: await voiceMemo(paused: true)
         case .focus: await announce([{ Self.focus() }], every: 6)
-        case .control: await announce([{ AppControl.example.alert }], every: 6)
+        case .control: await control()
         case .levels: await levels()
         case .charging: await announce(Self.charging(), every: 6)
         case .lowBattery, .lowBatteryReal: await announce(Self.lowBatteries(), every: 10)
@@ -484,6 +485,17 @@ final class ActivityBench {
         while !Task.isCancelled {
             watch.bench(two ? Self.sharingTwoFixture : Self.sharingFixture)
             await round(of: .screenSharing)
+            watch.bench(nil)
+            await wait(Self.rest)
+        }
+    }
+
+    /// The apps in control for the round, or until one is opened from its icon.
+    private func control() async {
+        let watch = AppControlWatch.shared
+        while !Task.isCancelled {
+            watch.bench(AppControl.example)
+            await round(of: .control)
             watch.bench(nil)
             await wait(Self.rest)
         }

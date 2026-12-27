@@ -30,10 +30,11 @@
   microphone meanwhile, to the open screen share: click one to see what it's
   doing, and again to switch to it. A share now shows in one place, the notch or
   the menu bar, never both.
-- Added `App Control`: as an app starts to control your Mac, or to read your
-  keyboard and mouse, the notch says which, in place of macOS 27.4's notice in
-  the menu bar. Any that already did as Glance opened are named then, and beside
-  them the other apps on macOS's list, with what they used.
+- Added `App Control`: while an app can control your Mac, or read your keyboard
+  and mouse, the notch shows which, in place of macOS 27.4's notice in the menu
+  bar, and opens to every app on macOS's list, with what each can do or used.
+  Anything else going on comes before it, and an app that takes control
+  meanwhile shows over that for a few seconds.
 - Fixed the top of `App Control`'s name and icons being hidden as it opened on a
   display without a camera, and part of the volume, the brightness and a low
   battery as the notch was pulled down.
