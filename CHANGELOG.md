@@ -35,6 +35,9 @@
   bar, and opens to every app on macOS's list, with what each can do or used.
   Anything else going on comes before it, and an app that takes control
   meanwhile shows over that for a few seconds.
+- Fixed live activities staying almost black whatever glass is set in
+  **Settings > Appearance**. Opened, or taller than the notch, they now show it
+  down to their bottom edge, as the player does.
 - Fixed the top of `App Control`'s name and icons being hidden as it opened on a
   display without a camera, and part of the volume, the brightness and a low
   battery as the notch was pulled down.

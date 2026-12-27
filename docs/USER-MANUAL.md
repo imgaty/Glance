@@ -1268,6 +1268,10 @@ picture at the top shows what it does.
 
 ### Appearance
 
+The player, the tray and every live activity that's open, or taller than the
+notch, have the look set here: black at the top, and the glass clearer toward
+the bottom edge. Closed, the notch is always black.
+
 The Liquid Glass slider shows clear and filled glass symbols. The Blur slider
 shows a sharp circle at one end and the same circle blurred at the other.
 

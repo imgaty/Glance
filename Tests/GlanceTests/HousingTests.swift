@@ -101,10 +101,14 @@ struct HousingTests {
         shown.put(model)
         model.stretch = pulled
         let black = PicturedSettings(look: LookSliders(darkness: 1, blur: 0, fades: false), background: MusicBackground.none)
-        let renderer = ImageRenderer(
-            content: NotchView(model: model, display: "tests").environmentObject(player)
+        return try pixels(
+            of: NotchView(model: model, display: "tests").environmentObject(player)
                 .environment(\.drawsHousing, housing).environment(\.picturedSettings, black)
                 .frame(width: size.width, height: size.height + pulled, alignment: .top).background(.black))
+    }
+
+    private func pixels(of view: some View) throws -> [UInt8] {
+        let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         let image = try #require(renderer.cgImage), w = image.width, h = image.height
         var pixels = [UInt8](repeating: 0, count: w * h)
@@ -116,6 +120,32 @@ struct HousingTests {
             context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         }
         return pixels
+    }
+
+    /// The user, 2026-12-27: "the notch even on live activities should follow the normal background set on the settings".
+    @Test("Every activity taller than the notch shows the glass that's set down to its bottom edge, as the player does; closed, the notch is black", arguments: [true, false])
+    func glass(camera: Bool) throws {
+        let player = NowPlaying.demo(.tour, looksUpSong: false)
+        let size = camera ? CGSize(width: 185, height: 32) : CGSize(width: 184, height: 30)
+        /// The lightest just inside the notch's bottom edge, over white, seen from afar as Settings pictures it, where clear glass is a veil.
+        func bottom(_ put: @MainActor (NotchModel) -> Void) throws -> UInt8 {
+            let model = NotchModel(closedSize: size, layout: .top, hasCamera: camera)
+            model.activityReducesMotion = false
+            put(model)
+            let clear = PicturedSettings(look: LookSliders(darkness: 0, blur: 0, fades: false), background: MusicBackground.none)
+            let pixels = try pixels(
+                of: NotchView(model: model, display: "tests").environmentObject(player)
+                    .environment(\.notchThumbnail, true).environment(\.picturedSettings, clear)
+                    .frame(width: 120, height: model.metrics.height, alignment: .top).background(.white))
+            // Above the glass's bright rim, and below what an activity shows.
+            return pixels.suffix(240 * 8).prefix(240 * 2).max() ?? 0
+        }
+        let open = try bottom { ($0.activity, $0.state) = (true, .open) }
+        #expect(open > 120)
+        for shown in everything {
+            let light = try bottom(shown.put)
+            #expect(shown.tall ? light >= open - 16 : light < 24, "\(shown.name): \(light), the player \(open)")
+        }
     }
 
     @Test("Every activity, closed, extended and opened, is as it is without the notch's black over it", arguments: [true, false])

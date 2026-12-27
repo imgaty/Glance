@@ -1545,10 +1545,10 @@ struct NotchView: View {
             // passes under it. Kept at the closed size while open, so closing it never shrinks from the
             // open notch's height over the glass, and back only once the notch has all but closed.
             // Never taller than the camera under what's announced taller than the notch, pulled down too,
-            // as its words run just under it. Without a camera, an announcement extended has the notch to
-            // itself, as what's open does: over App Control's row, which starts higher there, this hid the
-            // top of its name and icons (the user, 2026-12-27).
-            let lifts = isOpen || model.alertExtended && !model.hasCamera
+            // as its words run just under it. Without a camera, that has the notch to itself, as what's open
+            // does: this hid the top of what stands higher there (the user, 2026-12-27, of App Control's
+            // name and icons), and stands out from the glass around it.
+            let lifts = isOpen || tall && !model.hasCamera
             let rest = isOpen ? model.metrics(for: .closed) : m
             let restHeight = model.restingTall ? closed.height : min(rest.height, model.metrics(for: isOpen ? .closed : model.state, short: true).height)
             NotchShape(corners: model.corners).fill(.black)
@@ -1686,7 +1686,8 @@ struct NotchView: View {
         // comes back early, so the top is never lighter on the way (see `switchGradient`); in
         // Settings' pictures, it goes as Spotlight's look comes in.
         .background(alignment: .top) {
-            shade.opacity(1 - visible * (thumbnail ? gradient : shadeGone))
+            NotchShade(top: closed.height * Self.shadeTop, height: tall ? m.height : model.openSize.height)
+                .opacity(1 - visible * (thumbnail ? gradient : shadeGone))
                 .modifier(outline)
         }
         .environment(\.demoPointer, model.demoPointer)
@@ -2201,7 +2202,7 @@ struct NotchView: View {
         VStack(spacing: 0) {
             ZStack {
                 LinearGradient(
-                    stops: Self.shadeStops(start: model.closedSize.height * 0.6 / model.openSize.height, inverted: true),
+                    stops: Self.shadeStops(start: model.closedSize.height * Self.shadeTop / model.openSize.height, inverted: true),
                     startPoint: .top, endPoint: .bottom)
                 Color.black.opacity(lights ? 1 : 0)
             }
@@ -2211,22 +2212,13 @@ struct NotchView: View {
         .frame(width: lightSize.width, height: lightSize.height, alignment: .top)
     }
 
-    /// Black at the top, fading smoothly all the way down to fully transparent glass at the open
-    /// player's bottom edge. Pinned to the top, as a mask, so however tall the notch stands it shows as
-    /// much glass as it reaches: a resting notch all black, a short activity a little, a tall one more.
-    private var shade: some View {
-        let height = model.openSize.height
-        return LinearGradient(
-            stops: Self.shadeStops(start: model.closedSize.height * 0.6 / height, inverted: false),
-            startPoint: .top, endPoint: .bottom
-        )
-        .frame(height: height)
-    }
+    /// How far down the closed notch the shade starts to fade, by its height.
+    private static let shadeTop: CGFloat = 0.6
 
     /// Eased in perceived brightness rather than opacity, and flat at both ends, so the fade has no
     /// visible line where it starts or ends. Inverted, it's clear exactly where the black is, so
     /// what shows through it stands just where the glass does.
-    private static func shadeStops(start: CGFloat, inverted: Bool) -> [Gradient.Stop] {
+    fileprivate static func shadeStops(start: CGFloat, inverted: Bool) -> [Gradient.Stop] {
         let fade = (0...48).map { i -> Gradient.Stop in
             let t = CGFloat(i) / 48
             let black = shadeBlack(t)
@@ -2994,6 +2986,28 @@ private struct GlassShown<Content: View>: View, Animatable {
 
     var body: some View {
         content.opacity(whole ? (shown > 0 ? 1 : 0) : shown)
+    }
+}
+
+/// Black at the top, fading smoothly all the way down to fully transparent glass at the bottom edge of
+/// what's open. The player and the tray share the player's height, pinned to the top, so the tray shows as
+/// much of the glass as it reaches. A live activity opened, extended or announced taller than the notch has
+/// it over its own: over the player's, it was all but black whatever glass was set (the user, 2026-12-27:
+/// "the notch even on live activities should follow the normal background set on the settings"). Closing, the
+/// player's height comes back with the notch's motion, and leaves it all black beside the camera.
+private struct NotchShade: View, Animatable {
+    /// Where the fade starts.
+    let top: CGFloat
+    var height: CGFloat
+
+    var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
+
+    var body: some View {
+        LinearGradient(stops: NotchView.shadeStops(start: min(top / max(height, 1), 1), inverted: false), startPoint: .top, endPoint: .bottom)
+            .frame(height: max(height, 0))
     }
 }
 
