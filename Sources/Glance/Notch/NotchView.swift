@@ -358,8 +358,12 @@ final class NotchModel: ObservableObject {
     /// The screen is locked: kept to the housing, the notch still swells under the pointer (see
     /// `NotchController.locked`).
     @NotchValue var locked = false
+    /// The pointer is up at the menu bar's titles, one of them under the notch (see `MenuTitles`): the closed notch
+    /// draws in to the camera, off them, unless something's announced.
+    @NotchValue var titlesInUse = false
+    var drawnIn: Bool { titlesInUse && state != .open && alert == nil && !(musicShown && pop) }
     /// Nothing shows beside the camera for now.
-    var folded: Bool { activityFolded || switching || collapsed || entering }
+    var folded: Bool { activityFolded || switching || collapsed || entering || drawnIn }
     /// Holds every activity while an external display's housing slides into place.
     @NotchValue var entering = false
     @Published var soundMenuShown = false
@@ -848,19 +852,25 @@ final class NotchModel: ObservableObject {
     /// needs, against the camera too.
     var wing: CGFloat {
         let resting = LiveActivityView.restingWing(restingHeight: closedSize.height)
-        let h = closedSize.height
         if folded { return 0 }
         if alert != nil { return max(alertExtended ? alertExtendedWing : alertWing, resting) }
+        // Only while the song shows in the notch, which it takes as it's announced.
+        if activity, pop, musicShown { return max(popWing, resting) }
+        return restingWing(besideAnother: detached != nil)
+    }
+
+    /// The same for what's going on alone, with nothing announced, another detached beside it or not.
+    private func restingWing(besideAnother: Bool) -> CGFloat {
+        let resting = LiveActivityView.restingWing(restingHeight: closedSize.height)
+        let h = closedSize.height
         // With another detached, the first keeps its own side as it is; its trailing side folds away
         // (see `NotchMetrics.fold`), the other taking its place in a bubble. A time is made room for
         // a moment before it gains a digit (see `ahead`).
         if activities.first == .call, let call { return ahead { CallLayout.wing(for: call, restingHeight: h, at: $0) } }
         if let recording = activities.first.flatMap(recording(of:)) { return ahead { RecordingLook.wing(for: recording, restingHeight: h, at: $0) } }
-        // Only while the song shows in the notch, which it takes as it's announced.
-        if activity, pop, musicShown { return max(popWing, resting) }
         // A timer or the stopwatch with the notch. A timer with another activity detached keeps its
         // time beside its ring, squeezed.
-        if case .timer(let timer)? = notchClock, detached != nil {
+        if case .timer(let timer)? = notchClock, besideAnother {
             return max(ahead { SystemActivityView.squeezedWing(for: timer, restingHeight: h, at: $0) }, resting)
         }
         if notchClock != nil { return max(timerWing, resting) }
@@ -871,6 +881,18 @@ final class NotchModel: ObservableObject {
         if activities.first == .shortcut, let shortcut { return max(ShortcutRunMark.wing(for: shortcut, restingHeight: closedSize.height), resting) }
         if activities.first == .control { return max(AppControlCompactView.wing(restingHeight: h), resting) }
         return activities.isEmpty ? 0 : resting
+    }
+
+    /// How far the closed notch goes to either side of its middle with what's going on, whatever's announced or open
+    /// over it, and how far the activity detached beside it does: what the menu bar's titles keep clear of (see
+    /// `MenuTitles`).
+    var reach: (leading: CGFloat, trailing: CGFloat, detached: CGFloat) {
+        let half = closedSize.width / 2
+        guard !collapsed, !entering else { return (half, half, half) }
+        let wing = restingWing(besideAnother: second != nil)
+        guard second != nil else { return (half + wing, half + wing, half + wing) }
+        let end = half + min(wing, pastHousing)
+        return (half + wing, end, end + closedSize.height * (IslandBubble.gap + 1))
     }
 
     /// How long before a time it shows gains a digit the notch slides wider for it: about as long
@@ -1253,7 +1275,7 @@ extension NotchModel {
     /// does, the notch jumped out to one side first (the user, 2026-12-23: it "should collapse everything
     /// and expand the selected").
     var opensStraight: Bool {
-        guard state != .open, !activityFolded, !collapsed else { return false }
+        guard state != .open, !activityFolded, !collapsed, !drawnIn else { return false }
         if let announced { return expanded == announced }
         guard alert == nil, second == nil else { return false }
         if let expanded { return expanded == activities.first }

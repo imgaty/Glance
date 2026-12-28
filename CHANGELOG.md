@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 27 December 2026`
+`Created: 11 October 2026` | `Last updated: 28 December 2026`
 
 <br>
 
@@ -20,6 +20,10 @@
   version of macOS: with macOS's own question or, where it doesn't ask, with the
   permission's list open in **System Settings**, which closes by itself once
   Glance is allowed.
+- Added room for the notch between the titles of the app's menus: on macOS 27,
+  they slide aside as the closed notch widens, for the bubble beside it too, and
+  back as it narrows, as far apart as macOS sets them. As the pointer comes up
+  to them, they go back to their own places.
 - Fixed stopping a recording, or controlling Clock's timer and stopwatch, doing
   nothing on macOS 27.4 without `Accessibility`. The list to allow Glance in now
   opens.

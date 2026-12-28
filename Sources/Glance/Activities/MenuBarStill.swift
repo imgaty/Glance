@@ -175,6 +175,26 @@ enum MenuBarStill {
         return start
     }
 
+    // MARK: The app's titles
+
+    /// A display's menu bars, one for each of its desktops, by the desktop.
+    static func menuBars(of display: CGRect, among windows: [BannerCover.Shown]) -> [UInt64: BannerCover.Shown] {
+        let bars = windows.filter { isMenuBar($0, of: display) }.flatMap { bar in NotchSpace.desktops(with: bar.id).map { ($0, bar) } }
+        return Dictionary(bars, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// As wide as the display, at its top, and no taller than a menu bar, as WindowServer has another window at its
+    /// level as tall as a display. One that's hidden is above the top.
+    static func isMenuBar(_ window: BannerCover.Shown, of display: CGRect) -> Bool {
+        window.level == menuBarLevel && window.frame.height < 60 && window.frame.origin == display.origin && window.frame.width == display.width
+    }
+
+    /// Those in a menu bar, `camera` where its display's housing is from its left edge.
+    static func titles(in bar: BannerCover.Shown, camera: ClosedRange<CGFloat>?, rightToLeft: Bool) -> MenuTitlePicture? {
+        guard let still = picture(of: bar.id, in: bar.frame), let pixels = Pixels(still, colors: still.colorSpace) else { return nil }
+        return MenuTitlePicture(pixels, scale: CGFloat(pixels.width) / bar.frame.width, camera: camera, rightToLeft: rightToLeft)
+    }
+
     // MARK: Pictures
 
     /// A picture's pixels, red, green, blue and alpha, the top row first.

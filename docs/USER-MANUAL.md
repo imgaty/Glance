@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 27 December 2026`
+`Created: 11 October 2026` | `Last updated: 28 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -643,6 +643,16 @@ activity needs, the same on both sides, with nothing under the camera. Each
 side sits at its own end, as far in from it as from the top and bottom, and on
 the taller views, both ends alike. Any room to spare is beside the camera. The
 notch widens or narrows as a timer or the stopwatch gains or loses a digit.
+
+On macOS 27, the titles of the app's menus make room for the closed notch in the
+menu bar, as they do for the camera. As it widens, or an activity goes in the
+bubble beside it, they slide closer together, and any there's no more room for
+on the left goes on to its right. As it narrows, they slide back. What's only
+there for a moment, an announcement, a new song's name or the open notch, goes
+over them. Move the pointer up to the titles, or open a menu from the keyboard,
+and they go back to where macOS has them, so each menu opens under its title. If
+one of them is under the notch, the notch folds until you're done. With no room
+left before the icons on the right, a title stays under the notch until then.
 
 What needs you opens the notch by itself; everything else, AirPods or their case
 running low included, shows beside the camera and opens only when you hover over

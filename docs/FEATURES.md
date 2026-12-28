@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 27 December 2026`
+`Created: 11 October 2026` | `Last updated: 28 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -58,6 +58,8 @@ pill in the menu bar. With several at once, the first keeps the left of the
 notch and the second goes in a bubble of its own off the right, as on the
 iPhone. With more than one display, music, timers, calls and recordings show on
 all of them, and what comes and goes only on the one in focus.
+On macOS 27, the titles of the app's menus slide aside in the menu bar to make
+room for the notch as it widens, and back as it narrows.
 Clock alarms appear when an identifiable ringing alert is available, with the
 actions that alert actually offers. Focus changes appear as short
 announcements, and the volume and the brightness show as you press their keys,
@@ -107,6 +109,11 @@ later.
 they can only show in the notch or be turned off. The keyboard's brightness
 doesn't show, nor does `App Control`, which macOS 27.4 is the first to have. The
 welcome tour shows its Live Activities in the notch only.
+
+**Titles in the menu bar.** macOS sets the titles of an app's menus round the
+camera and nothing else, and lets no other app move them. Glance shows them
+aside, and shows them where they are again as the pointer comes up to them. On
+macOS 26, a wide notch covers some of them.
 
 **Shuffle, repeat and favorites.** They work in `Music` and `Spotify`
 (favorites in `Music` only); for other apps, and in `Spotify` while its DJ or a

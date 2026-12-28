@@ -436,9 +436,9 @@ final class BannerCover {
         var frame: CGRect
     }
 
-    /// The windows on the screen now.
-    nonisolated static func shownWindows() -> [Shown] {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    /// The windows on the screen now, or every one there is.
+    nonisolated static func shownWindows(orNot: Bool = false) -> [Shown] {
+        let windows = CGWindowListCopyWindowInfo(orNot ? [.optionAll] : [.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.compactMap { info in
             guard let id = (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value, let app = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
                 let level = (info[kCGWindowLayer as String] as? NSNumber)?.intValue, let bounds = info[kCGWindowBounds as String],

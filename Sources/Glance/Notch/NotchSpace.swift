@@ -49,6 +49,53 @@ enum NotchSpace {
         return displays.flatMap { ($0["Spaces"] as? [[String: Any]] ?? []).compactMap { ($0["id64"] as? NSNumber)?.uint64Value } }
     }
 
+    // MARK: One desktop
+
+    /// Puts a window in one desktop alone, in sight or not, to slide along with it.
+    static func put(_ window: NSWindow, on desktop: UInt64) {
+        guard let calls, let moveWindows else { return }
+        _ = moveWindows(calls.connection(), [window.windowNumber] as CFArray, desktop)
+        staysLive(window)
+    }
+
+    /// The desktops of a display, by its identifier, but for its full-screen apps, and which of them is in sight.
+    static func desktops(of display: String) -> (shown: UInt64?, all: [UInt64]) {
+        guard let calls, let displays = copySpaces?(calls.connection())?.takeRetainedValue() as? [[String: Any]] else { return (nil, []) }
+        return desktops(of: display, among: displays)
+    }
+
+    nonisolated static func desktops(of display: String, among displays: [[String: Any]]) -> (shown: UInt64?, all: [UInt64]) {
+        // With one set of Spaces for every display, it goes by "Main".
+        guard let own = [display, "Main"].lazy.compactMap({ id in displays.first { $0["Display Identifier"] as? String == id } }).first else { return (nil, []) }
+        func desktop(_ space: [String: Any]) -> UInt64? {
+            space["type"] as? Int == desktopKind ? (space["id64"] as? NSNumber)?.uint64Value : nil
+        }
+        return ((own["Current Space"] as? [String: Any]).flatMap(desktop), (own["Spaces"] as? [[String: Any]] ?? []).compactMap(desktop))
+    }
+
+    /// The desktops a window is on, whichever app it's of.
+    nonisolated static func desktops(with window: CGWindowID) -> [UInt64] {
+        guard let (connection, copy) = windowSpaces else { return [] }
+        // Those in sight and those that aren't.
+        return copy(connection(), 7, [window] as CFArray)?.takeRetainedValue() as? [UInt64] ?? []
+    }
+
+    static var placesWindows: Bool { calls != nil && copySpaces != nil && moveWindows != nil && windowSpaces != nil }
+
+    private typealias MoveWindows = @convention(c) (Int32, CFArray, UInt64) -> Int32
+    private static let moveWindows: MoveWindows? = {
+        guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return nil }
+        return dlsym(skyLight, "SLSMoveWindowsToManagedSpace").map { unsafeBitCast($0, to: MoveWindows.self) }
+    }()
+
+    private typealias CopyWindowSpaces = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
+    nonisolated private static let windowSpaces: (Calls.Connection, CopyWindowSpaces)? = {
+        guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
+            let connection = dlsym(skyLight, "SLSMainConnectionID"), let copy = dlsym(skyLight, "SLSCopySpacesForWindows")
+        else { return nil }
+        return (unsafeBitCast(connection, to: Calls.Connection.self), unsafeBitCast(copy, to: CopyWindowSpaces.self))
+    }()
+
     static func remove(_ window: NSWindow, underLock: Bool = false) {
         guard let calls, let space = underLock ? lowSpace : space, window.windowNumber > 0 else { return }
         calls.remove(calls.connection(), [window.windowNumber] as CFArray, [space] as CFArray)
@@ -220,7 +267,8 @@ enum NotchSpace {
         return isAnimating(connection, display as CFString) || isAnimating(connection, "Main" as CFString)
     }
 
-    /// A full-screen app's Space, among WindowServer's kinds of Space.
+    /// A desktop's Space and a full-screen app's, among WindowServer's kinds of Space.
+    nonisolated private static let desktopKind = 0
     private static let fullScreenKind = 4
 
     private typealias CopySpaces = @convention(c) (Int32) -> Unmanaged<CFArray>?

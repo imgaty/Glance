@@ -173,6 +173,11 @@ final class NotchController {
     private var sharingShownWatch: AnyCancellable?
     private var controlWatch: AnyCancellable?
     private var recordingRefit: Task<Void, Never>?
+    /// The app's titles in the menu bar, which keep clear of the closed notch, and the model followed for it, once a
+    /// turn of the run loop.
+    private var menuTitles: MenuTitles?
+    private var reachWatch: AnyCancellable?
+    private var reachChanged = false
     private var airDropWatch: AnyCancellable?
     private var alarmWatch: AnyCancellable?
     private var recognitionWatch: AnyCancellable?
@@ -285,6 +290,7 @@ final class NotchController {
             } else {
                 untuck()
             }
+            keepTitlesClear()
         }
     }
 
@@ -675,6 +681,20 @@ final class NotchController {
                 }
             },
         ]
+        if MenuTitles.isAvailable {
+            menuTitles = MenuTitles(
+                screen: screen, camera: model.hasCamera ? restingPlace : nil, bare: restingPlace, rightToLeft: Self.readsRightToLeft
+            ) { [weak self] drawnIn in
+                withAnimation(drawnIn ? IslandMotion.fold : IslandMotion.open) { self?.model.change(\.titlesInUse, to: drawnIn) }
+            }
+            reachWatch = model.objectWillChange.sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !self.reachChanged else { return }
+                    self.reachChanged = true
+                    DispatchQueue.main.async { MainActor.assumeIsolated { self.keepTitlesClear() } }
+                }
+            }
+        }
         if takesTouch {
             // The touch target follows the closed notch as its wings and bubbles come and go, once
             // they have.
@@ -704,6 +724,24 @@ final class NotchController {
                     self.showActivity(self.nowPlaying.isPlaying, immediately: true)
                 }
             }
+    }
+
+    /// The closed notch with nothing in it, from the display's left edge.
+    private var restingPlace: ClosedRange<CGFloat> {
+        let middle = centerX - screen.frame.minX, half = model.closedSize.width / 2
+        return middle - half...middle + half
+    }
+
+    /// The app's titles in the menu bar keep clear of the closed notch as it is with what's going on (see `MenuTitles`).
+    /// In a full-screen app or on the lock screen, where there are none, those out of sight stay as they are, for the
+    /// notch to come back to.
+    private func keepTitlesClear() {
+        reachChanged = false
+        guard let menuTitles, !tornDown, !hidden, !tucked else { return }
+        guard model.vanish == 0 else { return menuTitles.stop() }
+        let reach = model.reach, middle = centerX - screen.frame.minX
+        menuTitles.keepClear(
+            of: Self.readsRightToLeft ? middle - reach.detached...middle + reach.leading : middle - reach.leading...middle + reach.detached)
     }
 
     /// A recording shows on every display, and what came of it only on the one in focus as it ends.
@@ -849,6 +887,8 @@ final class NotchController {
             SharingPillCover.shared.notch(ObjectIdentifier(self), on: display, shows: false)
         }
         stopPolling()
+        reachWatch = nil
+        menuTitles?.stop(atOnce: !collapsing)
         touchWatch = nil
         touchTarget?.orderOut(nil)
         collapsing ? collapse() : fadeOut()
@@ -1691,6 +1731,7 @@ final class NotchController {
         if model.pressedAlertButton != pressed { model.pressedAlertButton = pressed }
         // On the closed notch or its bubble once the arrow touches it, as the pointer starts shrinking.
         let touch = model.state == .open ? (notch: false, bubble: false) : touching(at: p)
+        menuTitles?.pointerMoved(to: p, onNotch: touch.notch || touch.bubble || model.state == .open && openZone.contains(p))
         switch model.state {
         case .closed, .peek:
             let onBubble = button == nil && touch.bubble
