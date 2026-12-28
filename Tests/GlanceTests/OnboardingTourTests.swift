@@ -475,7 +475,8 @@ struct OnboardingTourTests {
         round.play(on: model, song: song, inMenuBar: true)
         try await settle("No call in the menu bar") { pills.last == .call && model.call == nil }
         // One taken away before the next, all the way round.
-        try await settle("Never came round again") { pills.filter { $0 == .call }.count == 2 }
+        // Longer than it takes, as macOS wakes everything else late while a game is in front.
+        try await settle("Never came round again", timeout: .seconds(15)) { pills.filter { $0 == .call }.count == 2 }
         #expect(zip(pills, pills.dropFirst()).allSatisfy { $0 == nil || $1 == nil })
         #expect(TourRound.activities.allSatisfy { pills.contains($0) })
         // A song of macOS's own, Apple's code or a banner.
@@ -805,7 +806,9 @@ struct OnboardingTourTests {
         window.contentView = view
         window.orderFrontRegardless()
         defer { window.close() }
-        view.show(still, TourRun(frames: frames, begins: CACurrentMediaTime()))
+        // Slow enough not to be over by the last look at it, however late macOS wakes this.
+        let slow = TourFrames(lasts: 2, appears: true, goes: true) { Path(CGRect(x: 0, y: 0, width: 10 + $0 * 400, height: 10)) }
+        view.show(still, TourRun(frames: slow, begins: CACurrentMediaTime()))
         CATransaction.flush()
         let black = try #require(view.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
         // As it is on screen, with this thread held up all along.

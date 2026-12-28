@@ -798,6 +798,8 @@
   their windows were closed.
 - Fixed Settings' pictures of the desktop showing the old wallpaper after it was
   changed, until Glance was opened again.
+- Fixed the player flashing pale for a moment as the notch turned from it to the
+  tray.
 
 ### Lyrics
 

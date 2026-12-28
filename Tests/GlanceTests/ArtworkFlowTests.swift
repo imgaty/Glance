@@ -292,6 +292,36 @@ struct ArtworkFlowTests {
         #expect(engine.motion.time > time)
     }
 
+    @Test("Asked for in another shape, as the notch turns to the tray, the colors showing stand in until that's drawn, first time or not")
+    func anotherShape() async throws {
+        let flow = try #require(ArtworkFlow.of(Self.cover()))
+        let engine = BackdropEngine()
+        var told = 0
+        let subscription = engine.objectWillChange.sink { told += 1 }
+        defer { subscription.cancel() }
+        func ask(_ aspect: Double, at time: Double, frozen: Bool) throws -> CGImage {
+            try #require(engine.frame(for: flow, at: time, aspect: aspect, reduceMotion: false, frozen: frozen))
+        }
+        var time = 100.0
+        for visit in 0..<2 {
+            // The player for a while, its colors moving on.
+            var player = flow.bars
+            for _ in 0..<40 {
+                time += 1.0 / 30
+                player = try ask(3, at: time, frozen: false)
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(player !== flow.bars)
+            // The tray, where they're held still as they fade.
+            let turned = try ask(2, at: time, frozen: true)
+            #expect(turned !== flow.bars && turned.width / turned.height == player.width / player.height, "visit \(visit)")
+            let before = told
+            for _ in 0..<100 where told == before { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(told == before + 1)
+            #expect(try ask(2, at: time, frozen: true) !== turned)
+        }
+    }
+
     @Test("A new cover fades in over the last as the colors keep moving, rather than starting over")
     func newCoverFades() async throws {
         let engine = BackdropEngine()

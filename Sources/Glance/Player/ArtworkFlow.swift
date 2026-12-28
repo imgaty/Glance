@@ -226,10 +226,16 @@ final class BackdropEngine: @MainActor ObservableObject {
     @MainActor private final class Picture {
         var renderer: ArtworkBackdrop?
         var latest: CGImage?
+        /// When `latest` is from, as `stamp` counts.
+        var latestFrame = -1
         var drawing = false
         var drawnFrame = -1
+        /// Another shape's shows in its place for now.
+        var stoodIn = false
     }
     private var pictures: [Int: Picture] = [:]
+    /// The last one drawn, of whatever shape.
+    private var newest: (image: CGImage, frame: Int)?
     private let variant = Int.random(in: 0..<5)
     private var clock = ArtworkFlowClock()
     private var frames = 0
@@ -274,9 +280,10 @@ final class BackdropEngine: @MainActor ObservableObject {
             if pictures.count >= 6, let old = pictures.keys.first { pictures.removeValue(forKey: old) }
             pictures[key] = picture
         }
-        guard !picture.drawing, picture.latest == nil || picture.drawnFrame != stamp, let cover else { return picture.latest ?? flow.bars }
+        guard !picture.drawing, picture.latest == nil || picture.drawnFrame != stamp, let cover else { return shown(for: picture) ?? flow.bars }
         picture.drawing = true
         picture.drawnFrame = stamp
+        let drawn = stamp
         let motion = motion, previous = previous, variant = variant, reference = Self.referenceWidth
         let renderer = picture.renderer
         Self.queue.async { [weak self] in
@@ -292,13 +299,25 @@ final class BackdropEngine: @MainActor ObservableObject {
                     picture.renderer = renderer
                     picture.drawing = false
                     if let image {
-                        if picture.latest == nil { self?.objectWillChange.send() }
+                        if picture.latest == nil || picture.stoodIn { self?.objectWillChange.send() }
                         picture.latest = image
+                        picture.latestFrame = drawn
+                        picture.stoodIn = false
+                        self?.newest = (image, drawn)
                     }
                 }
             }
         }
-        return picture.latest ?? flow.bars
+        return shown(for: picture) ?? flow.bars
+    }
+
+    /// What shows until the next is drawn: the last of its shape, or where another shape's is well newer, that one, spread
+    /// over its room. Turning to the tray, the player's colors fade as they were; the cover's bars, or the colors from
+    /// the last time the notch was there, flashed for a frame.
+    private func shown(for picture: Picture) -> CGImage? {
+        guard let newest, newest.frame - picture.latestFrame > 4 else { return picture.latest }
+        picture.stoodIn = true
+        return newest.image
     }
 }
 
