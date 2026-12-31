@@ -37,7 +37,7 @@ struct TourLessonsTests {
         let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
         let before = Set(NSApp.windows.map(ObjectIdentifier.init))
         let access = TourAccess(dialogs: { [] }, read: { _, _ in .granted }, ask: { _, _ in })
-        let lessons = TourLessons(permissions: Permissions(), access: access, dragged: {}, ended: {})
+        let lessons = TourLessons(permissions: Permissions(), access: access, tray: .empty(), dragged: {}, ended: {})
         let notch = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: lessons.song, touring: true))
         let panel = try #require(NSApp.windows.compactMap { $0 as? NotchPanel }.first { !before.contains(ObjectIdentifier($0)) && $0.contentView is NotchEventView })
         // Behind the wallpaper, and taking nothing from the real pointer.
@@ -236,7 +236,7 @@ struct TourLessonsTests {
         Preferences.registerDefaults()
         var allowed: Set<Permissions.Permission> = []
         let access = TourAccess(dialogs: { [] }, read: { allowed.contains($1) ? .granted : .notDetermined }, ask: { _, _ in })
-        let lessons = TourLessons(permissions: Permissions(), access: access, dragged: {}, ended: {})
+        let lessons = TourLessons(permissions: Permissions(), access: access, tray: .empty(), dragged: {}, ended: {})
         lessons.start()
         defer { lessons.end() }
         let steps = TourStep.all(.here)
@@ -265,7 +265,7 @@ struct TourLessonsTests {
         Preferences.registerDefaults()
         try #require(LiveActivityPlace.current() == .notch)
         let access = TourAccess(dialogs: { [] }, read: { _, _ in .notDetermined }, ask: { _, _ in })
-        let lessons = TourLessons(permissions: Permissions(), access: access, dragged: {}, ended: {})
+        let lessons = TourLessons(permissions: Permissions(), access: access, tray: .empty(), dragged: {}, ended: {})
         lessons.start()
         defer {
             lessons.end()

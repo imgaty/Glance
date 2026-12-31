@@ -10,27 +10,31 @@ import IOKit
 import SwiftUI
 
 /// What the welcome tour teaches, one thing at a time, by having it done at the notch itself. Nothing shows
-/// there's something at the top of the screen to use, so first it's found and opened. What macOS has to
-/// allow comes where it's first of use, with what it's for in sight, and is asked for before that's taught
-/// (the user, 2026-12-22: "it should ask before"). How the notch looks is for Settings.
+/// there's something at the top of the screen to use, so first it's found and opened. What's done in the player comes
+/// next, all of it before that's closed again, and asks for nothing: then what macOS has to allow for it, with the notch
+/// out of the way of its questions, then the tray, then what comes by itself (the user, 2026-12-31: "reorder the steps
+/// of the onboarding so they are more fitting and prudent"). A permission comes with what it's for in sight, and is asked
+/// for before that's taught (the user, 2026-12-22: "it should ask before"). How the notch looks is for Settings.
 enum TourStep: CaseIterable {
     /// Closed, to be opened.
     case open
-    /// Two fingers sideways, then two up or down.
-    case songs, close
-    /// The bars that move with what's playing: audio from apps.
-    case sound
-    /// The same bars, clicked in the player, for the words to the song (the user, 2026-12-24: "teach that the
-    /// waveform on the player opens lyrics").
+    /// Two fingers sideways.
+    case songs
+    /// The player's bars, clicked for the words to the song (the user, 2026-12-24: "teach that the waveform on the player
+    /// opens lyrics").
     case lyrics
+    /// Two fingers up or down.
+    case close
+    /// The same bars, beside the camera now, that move with what's playing: audio from apps.
+    case sound
     /// The player's buttons: control of Music and Spotify.
     case players
     /// A photo, to be dragged up into the tray.
     case drop
-    /// Screenshots going into the tray by themselves: the folder macOS saves them in.
-    case screenshots
     /// Three fingers, from the player to that photo.
     case pages
+    /// Screenshots going into the tray by themselves: the folder macOS saves them in.
+    case screenshots
     /// What comes to the notch by itself, there one after another (the user, 2026-12-23: "a page on the
     /// onboarding dedicated to live activities"), and whether it does or stays in the menu bar.
     case activities

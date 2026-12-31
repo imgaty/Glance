@@ -13,10 +13,41 @@ struct OnboardingTourTests {
     func steps() {
         let all = TourStep.all(TourStep.Room())
         #expect(all == TourStep.allCases)
-        #expect(all.prefix(3).allSatisfy { $0.asksFirst.isEmpty })
+        #expect(all.prefix(4).allSatisfy { $0.asksFirst.isEmpty })
         let asked = all.flatMap(\.asksFirst)
         #expect(asked == [.audio, .music, .spotifyControl, .captures, .power])
         #expect(Set(all.map { TourWords($0).title }).count == all.count)
+    }
+
+    @Test("What's done in the player comes before it's closed, and the photo is found right after it's dropped")
+    func order() throws {
+        let all = TourStep.allCases
+        func place(_ step: TourStep) throws -> Int { try #require(all.firstIndex(of: step)) }
+        #expect(Array(all.prefix(4)) == [.open, .songs, .lyrics, .close])
+        #expect(try place(.pages) == place(.drop) + 1 && place(.screenshots) == place(.pages) + 1)
+        // The bars Glance may hear, and the battery's button, right after what they're part of.
+        #expect(try place(.sound) == place(.close) + 1 && place(.battery) == place(.activities) + 1)
+        #expect(all.last == .ready)
+    }
+
+    @Test("Skipped, the photo is in the tray all the same, to be found there, and goes with the tour")
+    func skippedPhoto() throws {
+        Preferences.registerDefaults()
+        let access = TourAccess(dialogs: { [] }, read: { _, _ in .granted }, ask: { _, _ in }), tray = Tray.empty()
+        let lessons = TourLessons(permissions: .shared, access: access, tray: tray, dragged: {}, ended: {})
+        defer { lessons.end() }
+        lessons.start()
+        guard lessons.steps.contains(.pages), let photo = lessons.photo else { return }
+        while lessons.progress.step != .drop { lessons.goOn() }
+        #expect(tray.items.isEmpty)
+        // Gone back to and skipped again, it's still the one.
+        for _ in 0..<2 {
+            lessons.goOn()
+            #expect(lessons.progress.step == .pages && tray.items.map(\.names) == [[photo.lastPathComponent]])
+            lessons.goBack()
+        }
+        lessons.tidy()
+        #expect(tray.items.isEmpty)
     }
 
     /// Answers kept by the test: nothing is asked of this Mac.
@@ -217,7 +248,7 @@ struct OnboardingTourTests {
                     access: TourAccess(dialogs: { [] }) { _, _ in
                         taught ? .granted : .notDetermined
                     } ask: { _, _ in
-                    }, dragged: {}, ended: {})
+                    }, tray: .empty(), dragged: {}, ended: {})
                 lessons.progress.arrive(at: step, .shared)
                 let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true), place = TourCardPlace()
                 place.out = true
@@ -267,7 +298,7 @@ struct OnboardingTourTests {
 
     @Test("Nothing is taught that this Mac doesn't have, or that's off")
     func fewerSteps() {
-        let still: [TourStep] = [.open, .sound, .lyrics, .players, .drop, .screenshots, .activities, .battery, .ready]
+        let still: [TourStep] = [.open, .lyrics, .sound, .players, .drop, .screenshots, .activities, .battery, .ready]
         #expect(TourStep.all(TourStep.Room(trackpad: false)) == still)
         #expect(TourStep.all(TourStep.Room(skips: false, closes: false, turns: false)) == still)
         #expect(!TourStep.all(TourStep.Room(players: false)).contains(.players))
@@ -908,7 +939,7 @@ struct OnboardingTourTests {
     func stepsFade() async throws {
         Preferences.registerDefaults()
         let access = TourAccess(dialogs: { [] }, read: { _, _ in .granted }, ask: { _, _ in })
-        let lessons = TourLessons(permissions: .shared, access: access, dragged: {}, ended: {})
+        let lessons = TourLessons(permissions: .shared, access: access, tray: .empty(), dragged: {}, ended: {})
         lessons.start()
         defer { lessons.end() }
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true), place = TourCardPlace()
@@ -1058,4 +1089,9 @@ struct OnboardingTourTests {
         // Never changed, nothing is kept.
         #expect(MenuBarItem.shown(in: [:], hasBattery: true) == [.battery, .wifi, .spotlight, .controlCenter])
     }
+}
+
+extension Tray {
+    /// Nothing a test does is kept in the tray of whoever's Mac it runs on.
+    static func empty() -> Tray { Tray(folder: FileManager.default.temporaryDirectory.appending(path: "GlanceTray-\(UUID().uuidString)")) }
 }

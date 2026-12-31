@@ -82,7 +82,7 @@ final class OnboardingWindowController {
             takeKeyboard()
             onItsDisplay { access.ask(permissions, permission) }
         }
-        let lessons = TourLessons(permissions: permissions, access: asking) { [weak self] in
+        let lessons = TourLessons(permissions: permissions, access: asking, tray: .shared) { [weak self] in
             self?.notches?.pointerMoved(nil)
             self?.takeClicks()
         } ended: { [weak self] in

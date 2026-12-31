@@ -18,6 +18,8 @@ final class TourLessons {
     /// The notch plays it while the tour is on, so nothing done in a lesson changes what the Mac plays.
     let song = NowPlaying.playlist(FeaturedSong.playlist)
     let permissions: Permissions
+    /// Where the photo goes: a test has one of its own.
+    private let tray: Tray
     /// The photo is being dragged: the notches look where it is.
     let dragged: () -> Void
     private let ended: () -> Void
@@ -42,8 +44,9 @@ final class TourLessons {
     }
     static let keptKey = "tourPhotos"
 
-    init(permissions: Permissions, access: TourAccess, dragged: @escaping () -> Void, ended: @escaping () -> Void) {
+    init(permissions: Permissions, access: TourAccess, tray: Tray, dragged: @escaping () -> Void, ended: @escaping () -> Void) {
         self.permissions = permissions
+        self.tray = tray
         self.dragged = dragged
         self.ended = ended
         progress.access = access
@@ -73,7 +76,7 @@ final class TourLessons {
         notch.model.$lyrics.dropFirst().sink { [weak self] on in
             Task { if on, self?.progress.step == .lyrics { self?.did() } }
         }.store(in: &watches)
-        Tray.shared.$items.dropFirst().sink { [weak self] items in Task { self?.look(in: items) } }.store(in: &watches)
+        tray.$items.dropFirst().sink { [weak self] items in Task { self?.look(in: items) } }.store(in: &watches)
         if !steps.isEmpty { ready() }
     }
 
@@ -81,8 +84,19 @@ final class TourLessons {
         canGoBack = before(step) != nil
         progress.arrive(at: step, permissions)
         song.isUnheard = progress.access.read(permissions, .audio) != .granted
+        if step == .pages { leavePhoto() }
         ready()
         say()
+    }
+
+    /// Skipped, the photo is in the tray all the same, for this one to have it found.
+    private func leavePhoto() {
+        guard let photo, !tray.items.contains(where: { kept.contains($0.id) }) else { return }
+        let before = Set(tray.items.map(\.id)), board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.writeObjects([photo as NSURL])
+        tray.drop(board)
+        kept.formUnion(tray.items.map(\.id).filter { !before.contains($0) })
     }
 
     /// The notch as the step needs it.
@@ -204,7 +218,7 @@ final class TourLessons {
 
     /// Nothing of the lessons is left in the tray.
     func tidy() {
-        if !kept.isEmpty { Tray.shared.remove(kept) }
+        if !kept.isEmpty { tray.remove(kept) }
         kept = []
         try? FileManager.default.removeItem(at: Self.folder)
     }

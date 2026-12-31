@@ -1087,6 +1087,9 @@
   **Settings > General > Permissions**.
 - Changed the tick after a step of the welcome tour to show for a second,
   whatever the step.
+- Changed the order of the welcome tour: the player comes first, then the tray,
+  Live Activities and the battery, and finding the photo you dropped comes right
+  after dropping it.
 - Changed the pictures on the welcome tour's cards to go on as one scene: the
   notch stays in sight, and the pointer, the fingers and the keys come and go
   round it, where each picture started over before.
