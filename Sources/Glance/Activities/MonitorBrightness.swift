@@ -47,6 +47,8 @@ final class MonitorBrightness: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dev.vibe.Glance.monitorBrightness", qos: .userInteractive)
     private let lock = NSLock()
     private var monitors: [CGDirectDisplayID: Monitor] = [:]
+    /// The levels its slider was last dragged to, until they're set: a monitor takes some 20 ms for each.
+    private var dragged: [CGDirectDisplayID: Double] = [:]
     /// Counted up with each look for monitors, so an earlier one's retries stop.
     private var looks = 0
     @MainActor private var started = false
@@ -140,24 +142,41 @@ final class MonitorBrightness: @unchecked Sendable {
                 monitor.value = read.value
                 monitor.level = Double(read.value) / Double(monitor.most)
             }
-            monitor.level = LevelChange.step(from: monitor.level, up: key.up, fine: key.fine)
-            let value = Int((monitor.level * Double(monitor.most)).rounded())
-            let level = monitor.level
-            if value != monitor.value {
-                guard monitor.line.write(value) else {
-                    // Not taken: the keys are macOS's again until it answers.
-                    lock.withLock { monitors[display] = nil }
-                    Self.log.notice("Display \(display, privacy: .public) didn't take \(value, privacy: .public)")
-                    look()
-                    return
-                }
-                monitor.value = value
-            }
-            monitor.known = .now
-            lock.withLock { if monitors[display] != nil { monitors[display] = monitor } }
-            Self.log.notice("Display \(display, privacy: .public) at \(value, privacy: .public) of \(monitor.most, privacy: .public)")
-            DispatchQueue.main.async { MainActor.assumeIsolated { LevelWatch.shared.changed(monitor: level) } }
+            let level = LevelChange.step(from: monitor.level, up: key.up, fine: key.fine)
+            guard set(level, on: display, monitor) else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { LevelWatch.shared.changed(monitor: display, to: level) } }
         }
+    }
+
+    /// Its slider dragged to a level in the notch: set at once, the latest alone.
+    func drag(_ display: CGDirectDisplayID, to level: Double) {
+        let waits = lock.withLock { dragged.updateValue(level, forKey: display) != nil }
+        guard !waits else { return }
+        queue.async { [self] in
+            let (level, monitor) = lock.withLock { (dragged.removeValue(forKey: display), monitors[display]) }
+            if let level, let monitor { _ = set(level, on: display, monitor) }
+        }
+    }
+
+    /// Changes a monitor to a level; whether it took it.
+    private func set(_ level: Double, on display: CGDirectDisplayID, _ old: Monitor) -> Bool {
+        var monitor = old
+        monitor.level = level
+        let value = Int((level * Double(monitor.most)).rounded())
+        if value != monitor.value {
+            guard monitor.line.write(value) else {
+                // Not taken: the keys are macOS's again until it answers.
+                lock.withLock { monitors[display] = nil }
+                Self.log.notice("Display \(display, privacy: .public) didn't take \(value, privacy: .public)")
+                look()
+                return false
+            }
+            monitor.value = value
+        }
+        monitor.known = .now
+        lock.withLock { if monitors[display] != nil { monitors[display] = monitor } }
+        Self.log.notice("Display \(display, privacy: .public) at \(value, privacy: .public) of \(monitor.most, privacy: .public)")
+        return true
     }
 }
 

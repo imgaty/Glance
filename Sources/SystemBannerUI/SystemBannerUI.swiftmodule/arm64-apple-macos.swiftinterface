@@ -158,6 +158,11 @@ public struct DisplayBrightnessSystemBannerContent : SystemBannerUI.SliderSystem
   public static func == (a: SystemBannerUI.DisplayBrightnessSystemBannerContent, b: SystemBannerUI.DisplayBrightnessSystemBannerContent) -> Swift.Bool
 }
 @available(macOS 27.3, *)
+public struct KeyboardBrightnessSystemBannerContent : SystemBannerUI.SliderSystemBannerContent {
+  public var description: Swift.String { get }
+  public static func == (a: SystemBannerUI.KeyboardBrightnessSystemBannerContent, b: SystemBannerUI.KeyboardBrightnessSystemBannerContent) -> Swift.Bool
+}
+@available(macOS 27.3, *)
 extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.LowBatterySystemBannerContent {
   public static func lowBattery(batteryLevel: SystemBannerUI.SystemBannerBatteryLevel, style: SystemBannerUI.LowBatterySystemBannerStyle, powerStateText: SwiftUICore.Text?, toggleHandler: @escaping (Swift.Bool) -> Swift.Void) -> SystemBannerUI.LowBatterySystemBannerContent
 }
@@ -176,6 +181,10 @@ extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.Volume
 @available(macOS 27.3, *)
 extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.DisplayBrightnessSystemBannerContent {
   public static func displayBrightness(displayName: Swift.String?, value: Swift.Double, range: Swift.ClosedRange<Swift.Double>, isEnabled: Swift.Bool, duration: Swift.Double?, targetDisplayID: Swift.UInt32?, onValueChanged: ((Swift.Double, Swift.Double) -> Swift.Void)?) -> SystemBannerUI.DisplayBrightnessSystemBannerContent
+}
+@available(macOS 27.3, *)
+extension SystemBannerUI.SystemBannerContent where Self == SystemBannerUI.KeyboardBrightnessSystemBannerContent {
+  public static func keyboardBrightness(value: Swift.Double, range: Swift.ClosedRange<Swift.Double>, isEnabled: Swift.Bool, duration: Swift.Double?, onValueChanged: ((Swift.Double, Swift.Double) -> Swift.Void)?) -> SystemBannerUI.KeyboardBrightnessSystemBannerContent
 }
 @available(macOS 27.3, *)
 public class SystemBannerPresenter {

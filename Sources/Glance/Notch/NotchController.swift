@@ -163,6 +163,7 @@ final class NotchController {
 
     /// What the Mac announces, and the timer, followed into the closed notch.
     private var alertWatch: AnyCancellable?
+    private var levelWatch: AnyCancellable?
     private var timerWatch: AnyCancellable?
     private var clockNameWatch: AnyCancellable?
     private var callWatch: AnyCancellable?
@@ -325,6 +326,10 @@ final class NotchController {
 
     /// When the last move of the pointer followed was made (see `pointerMoved`).
     private var followedMove: TimeInterval?
+    /// Where the pointer last was, and where it was as a level came: it holds the level once it's moved from there.
+    private var followed: CGPoint?
+    private var levelRest = CGPoint.zero
+    private var onLevel = false
 
     /// Where the pointer came to rest, with two activities showing (see `openOnRest`).
     private var restPoint: CGPoint?
@@ -452,10 +457,8 @@ final class NotchController {
             self.takeKeys()
         }
         eventView.passesThrough = { [weak self] point in
-            guard let model = self?.model, model.state == .open, !model.activityControlsHidden else { return false }
-            // In the notch's own points, which start below the strip past the top.
-            let inNotch = CGPoint(x: point.x, y: point.y - Layout.pastTop)
-            return model.controlFrames.contains { $0.contains(inNotch) }
+            guard let self, self.model.state == .open || self.showsLevel, !self.model.activityControlsHidden else { return false }
+            return self.onControl(point)
         }
         eventView.registerForDraggedTypes(
             [.fileURL, .URL, .string, .png, .tiff, .rtf, .html] + NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) })
@@ -507,6 +510,14 @@ final class NotchController {
         let display = screen.notchID, place = ActivityDisplay.shared
         alertWatch = Activities.shared.alert(on: display).sink { [weak self] alert in
             MainActor.assumeIsolated { self?.show(alert) }
+        }
+        // A level's slider let go of, wherever that is, the notch follows the pointer again.
+        levelWatch = LevelActivity.shared.$isPressed.dropFirst().sink { [weak self] pressed in
+            guard !pressed else { return }
+            Task { @MainActor in
+                guard let self, self.showsLevel else { return }
+                self.pointerMoved(to: NSEvent.mouseLocation)
+            }
         }
         // Clock's timer and stopwatch (see `ClockActivity`).
         ClockActivity.shared.start()
@@ -879,7 +890,7 @@ final class NotchController {
         model.cancelActivityTransition()
         returns.values.forEach { $0.cancel() }
         [
-            playingWatch, titleWatch, settingsWatch, songWatch, alertWatch, timerWatch,
+            playingWatch, titleWatch, settingsWatch, songWatch, alertWatch, levelWatch, timerWatch,
             clockNameWatch, callWatch, callMinutes, recordingWatch, savedRecordingWatch, sharingWatch, sharingShownWatch,
             controlWatch, airDropWatch, alarmWatch, recognitionWatch, shortcutWatch, lookWatch, trayWatch, trayNamesWatch, trayTouch,
         ].forEach { $0?.cancel() }
@@ -1043,6 +1054,8 @@ final class NotchController {
         }
         if alert != nil { endBrief() }
         let shown = model.alert?.kind
+        onLevel = false
+        if alert?.kind == .level { levelRest = followed ?? NSEvent.mouseLocation }
         // On its way back open, or a level just over: it's left to open, as it would have stayed open.
         if let alert, let place = reopening, model.state != .open, shown == .level || shown == nil && model.toolPresentation,
             alert.stays || !Self.givesWay(to: alert.kind, heldBy: place.holds)
@@ -1692,6 +1705,7 @@ final class NotchController {
     func pointerMoved(to p: CGPoint, move: TimeInterval? = nil) {
         guard !tornDown else { return }
         defer { pointerShrink.moved(to: p) }
+        followed = p
         if let move {
             guard move != followedMove else { return }
             followedMove = move
@@ -1717,6 +1731,8 @@ final class NotchController {
             closeTask = nil
             return
         }
+        // So does a level as its slider's dragged.
+        if showsLevel, LevelActivity.shared.isPressed { return }
         // Locked with no camera, it's up out of sight, and stays there (see `locked`).
         if locked, !model.hasCamera {
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
@@ -1731,18 +1747,25 @@ final class NotchController {
         if model.pressedAlertButton != pressed { model.pressedAlertButton = pressed }
         // On the closed notch or its bubble once the arrow touches it, as the pointer starts shrinking.
         let touch = model.state == .open ? (notch: false, bubble: false) : touching(at: p)
+        // On a level's slider, as on a button of an alert's.
+        let onSlider = levelSlider(at: p)
+        // The pointer brought to a level holds it, as it does macOS's banner; one resting there as it came doesn't. Where
+        // the notch opens under the pointer, or is to open again after it, only on its slider.
+        onLevel =
+            showsLevel && touch.notch && (onLevel || hypot(p.x - levelRest.x, p.y - levelRest.y) > Self.restTremble)
+            && (onSlider || !Opening.current.onHover && reopening == nil)
         menuTitles?.pointerMoved(to: p, onNotch: touch.notch || touch.bubble || model.state == .open && openZone.contains(p))
         switch model.state {
         case .closed, .peek:
-            let onBubble = button == nil && touch.bubble
+            let onBubble = button == nil && !onSlider && touch.bubble
             if onBubble != model.bubbleHovered { hoverBubble(onBubble, at: p) }
-            let onNotch = button == nil && !onBubble && touch.notch
+            let onNotch = button == nil && !onSlider && !onBubble && touch.notch
             // The outline swells under the pointer, leaning toward it, the notch's or the bubble's,
             // even with nothing to open (the user, 2026-12-07: "the notch should follow").
             model.hover(at: onNotch && model.swells ? IslandSwell.place(of: p, in: restingRect, rightToLeft: Self.readsRightToLeft) : nil)
             model.hoverBubble(at: onBubble ? bubbleZone.map { IslandSwell.place(of: p, in: $0, rightToLeft: Self.readsRightToLeft) } : nil)
-            if button != nil {
-                // On a done timer's button the notch stays as it is, so a click there is the button's.
+            if button != nil || onSlider {
+                // On a done timer's button, or a level's slider, the notch stays as it is, so a click there is the button's.
                 openTask?.cancel()
             } else if onBubble {
                 // The bubble's own: the notch beside it stays as it is.
@@ -1806,6 +1829,23 @@ final class NotchController {
         let local = view.convert(panel.convertPoint(fromScreen: p), from: nil)
         let inNotch = CGPoint(x: local.x, y: local.y - Layout.pastTop)
         return model.alertButtons.first { $0.value.contains(inNotch) }?.key
+    }
+
+    /// Whether a level shows here, whose slider takes its own clicks though the notch is closed. Not over the lock
+    /// screen, where nothing of the notch's does.
+    private var showsLevel: Bool { model.alert?.kind == .level && model.state != .open && !locked }
+
+    /// Whether a point on the screen is on that slider.
+    private func levelSlider(at p: CGPoint) -> Bool {
+        guard showsLevel, !model.activityControlsHidden, let view = panel.contentView else { return false }
+        return onControl(view.convert(panel.convertPoint(fromScreen: p), from: nil))
+    }
+
+    /// Whether a point in the notch's window is on a control that shows.
+    private func onControl(_ point: CGPoint) -> Bool {
+        // In the notch's own points, which start below the strip past the top.
+        let inNotch = CGPoint(x: point.x, y: point.y - Layout.pastTop)
+        return model.controlFrames.contains { $0.contains(inNotch) }
     }
 
     func clicked(outsideAt p: CGPoint) {
@@ -3334,7 +3374,8 @@ final class NotchController {
 
     /// The pointer's on an announcement, or the keyboard, which waits for it while it has a button.
     var holdsAlert: Bool {
-        model.alert != nil && (model.hoveredButton != nil || model.focusedAlertButton != nil || interactiveZone.contains(NSEvent.mouseLocation))
+        if model.alert?.kind == .level { return onLevel || showsLevel && LevelActivity.shared.isPressed }
+        return model.alert != nil && (model.hoveredButton != nil || model.focusedAlertButton != nil || interactiveZone.contains(NSEvent.mouseLocation))
     }
 
     /// A live activity swiped away, for a moment: still going, it comes back by itself after

@@ -257,7 +257,7 @@ final class Activities: ObservableObject {
     }
 
     private func keepsPlace(_ shown: NotchAlert) -> Bool {
-        shown.stays || (shown.waitsToBeReached && (Self.assisted || holding?() == true))
+        shown.stays || (shown.waitsToBeReached && (Self.assisted || holding?() == true)) || (shown.kind == .level && holding?() == true)
     }
 
     /// Something else takes the notch, as a new song's name does: what's announced ends for it.
@@ -305,10 +305,27 @@ final class Activities: ObservableObject {
         guard let alert, alert.kind == kind, !alert.stays else { return }
         shownTask?.cancel()
         shownTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds), tolerance: .zero)
+            await self?.wait(seconds, for: alert)
             if holds { await self?.waitWhileReached(alert) }
             guard !Task.isCancelled else { return }
             self?.next()
+        }
+    }
+
+    /// Waits as long as an announcement shows. A level's time stands still with the pointer on it, or its slider
+    /// held, as under macOS's banner, so it's never gone from under the finger.
+    private func wait(_ seconds: Double, for alert: NotchAlert) async {
+        // To the frame, as the Dynamic Island's: the system would otherwise wake it when it suits.
+        guard alert.kind == .level, let holding else {
+            try? await Task.sleep(for: .seconds(seconds), tolerance: .zero)
+            return
+        }
+        var left = Duration.seconds(seconds), last = ContinuousClock.now
+        while left > .zero, !Task.isCancelled {
+            try? await Task.sleep(for: min(left, .milliseconds(50)), tolerance: .zero)
+            let now = ContinuousClock.now
+            if !holding() { left -= last.duration(to: now) }
+            last = now
         }
     }
 
@@ -368,8 +385,7 @@ final class Activities: ObservableObject {
             return
         }
         shownTask = Task { [weak self] in
-            // To the frame, as the Dynamic Island's: the system would otherwise wake it when it suits.
-            try? await Task.sleep(for: .seconds(alert.seconds), tolerance: .zero)
+            await self?.wait(alert.seconds, for: alert)
             await self?.waitWhileReached(alert)
             guard !Task.isCancelled else { return }
             self?.next()

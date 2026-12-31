@@ -12,10 +12,10 @@
 
 - Changed the open notch to close for the volume and the brightness as you
   press their keys, show the level, and open again right after to what it
-  showed. Click the level to go back at once.
-- Changed the keys for the volume and the display's brightness to be answered by
-  Glance while a notch is in sight, so macOS's banner no longer shows beside the
-  notch, or a second time. It needs `Accessibility`.
+  showed. Click the level beside its slider to go back at once.
+- Changed the keys for the volume, the display's brightness and the keyboard's
+  to be answered by Glance while a notch is in sight, so macOS's banner no
+  longer shows beside the notch, or a second time. It needs `Accessibility`.
 - Changed every permission you turn on to be asked for the same way on any
   version of macOS: with macOS's own question or, where it doesn't ask, with the
   permission's list open in **System Settings**, which closes by itself once
@@ -166,9 +166,10 @@
 
 - Added the volume, the display's brightness and the keyboard's to the notch on
   macOS 27.3 as you press their keys, as macOS's own banners show them: a symbol
-  and a slider in 16 steps. They come in place of whatever the notch shows, and
-  go a second after the last press. Turn them off with `Volume and Brightness`
-  in **Settings > Live Activities**.
+  and a slider in 16 steps. Drag the slider to set the level, as in macOS's
+  banner. They come in place of whatever the notch shows, and go a second after
+  the last press, or once the pointer has left the slider. Turn them off with
+  `Volume and Brightness` in **Settings > Live Activities**.
 - Added the sound's output to the volume in the notch: AirPods, Beats, a HomePod,
   a TV or a display shows as itself in place of the speaker while the sound
   plays there, as in macOS's own banner.

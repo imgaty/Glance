@@ -8,12 +8,12 @@
 import AppKit
 import os
 
-/// Hears the sound's and the brightness's keys ahead of macOS. What Glance can change itself goes no
-/// further, so macOS has no banner to show for it: the sound and the MacBook's own brightness (see
-/// `LevelChange`), and with a monitor in focus that macOS can't change, that monitor's (see
-/// `MonitorBrightness`).
+/// Hears the sound's, the brightness's and the keyboard's light's keys ahead of macOS. What Glance can
+/// change itself goes no further, so macOS has no banner to show for it: the sound, the MacBook's own
+/// brightness and its keyboard's light (see `LevelChange`), and with a monitor in focus that macOS can't
+/// change, that monitor's (see `MonitorBrightness`).
 ///
-/// Any other press, as of the keyboard's light, goes on as it was and macOS changes the level, but it's
+/// Any other press, as with Option held, goes on as it was and macOS changes the level, but it's
 /// held back until macOS's banner for it is covered (see `BannerCover`), a tenth of a second at most
 /// times, and only as no cover is up yet: macOS puts the banner on the screen 55 to 75 ms after it says
 /// so, and the cover's first picture takes about 95 ms when none was taken for a while, so 2 of 9 showed

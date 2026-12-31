@@ -1556,7 +1556,8 @@ struct NotchView: View {
             .environment(\.activityPreview, activityPreview)
             .environment(\.hasCamera, model.hasCamera)
             .atNotchStep(width: m.bodyWidth, height: m.height)
-            .allowsHitTesting(false)
+            // Only a level's slider takes the pointer itself; the notch presses every other button here.
+            .allowsHitTesting(!isOpen && model.alert?.kind == .level)
             // What grew out of it fades on its own, as the Mac's island's does: gone at once as the
             // notch opens, and back out of a blur as it closes. Faded here too, it would fade twice.
             // AirDrop's symbol has nothing opened that grows out of it, so it fades here.

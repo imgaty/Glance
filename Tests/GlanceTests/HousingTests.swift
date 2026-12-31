@@ -103,7 +103,7 @@ struct HousingTests {
         let black = PicturedSettings(look: LookSliders(darkness: 1, blur: 0, fades: false), background: MusicBackground.none)
         return try pixels(
             of: NotchView(model: model, display: "tests").environmentObject(player)
-                .environment(\.drawsHousing, housing).environment(\.picturedSettings, black)
+                .environment(\.drawsHousing, housing).environment(\.picturedSettings, black).environment(\.macDrawsLevel, false)
                 .frame(width: size.width, height: size.height + pulled, alignment: .top).background(.black))
     }
 
@@ -138,7 +138,7 @@ struct HousingTests {
             put(model)
             let pixels = try pixels(
                 of: NotchView(model: model, display: "tests").environmentObject(player)
-                    .environment(\.notchThumbnail, true).environment(\.picturedSettings, look)
+                    .environment(\.notchThumbnail, true).environment(\.picturedSettings, look).environment(\.macDrawsLevel, false)
                     .frame(width: 120, height: model.metrics.height, alignment: .top).background(.white))
             return stride(from: 0, to: pixels.count, by: 240).map { pixels[$0..<$0 + 240].min() ?? 0 }
         }

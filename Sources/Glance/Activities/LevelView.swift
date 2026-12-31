@@ -32,6 +32,10 @@ enum LevelLayout {
     /// 4 tall in the middle of it; the level's leading corners 2 points round, its trailing ones only
     /// once it's full.
     static let slider = CGSize(width: 214, height: 14)
+    static let sliderTrailing: CGFloat = 31
+    /// How far round it a click is the slider's to take or to leave, rather than the notch's, so one that just misses
+    /// it doesn't open the notch.
+    static let reach: CGFloat = 9
     static let track: CGFloat = 4
     static let fillCorner: CGFloat = 2
     /// Cut into 16 even steps by 15 gaps a point wide, each starting a step along.
@@ -88,12 +92,30 @@ extension VerticalAlignment {
     static let levelCapCenter = VerticalAlignment(LevelCapCenter.self)
 }
 
-/// The level as it changes (see `LevelActivity`); in the picture in Settings, the made-up one.
+/// The level as it changes (see `LevelActivity`); in the picture in Settings, the made-up one. macOS draws it and has its
+/// slider dragged (see `MacLevelView`); Glance draws it only before macOS 27.3, which had no such banner.
 struct LiveLevelView: View {
     @Environment(\.activityPreview) private var preview
+    @Environment(\.macDrawsLevel) private var isMacs
     let restingHeight: CGFloat
 
-    var body: some View { Followed(level: preview ? .preview : .shared, restingHeight: restingHeight) }
+    var body: some View {
+        let level = preview ? LevelActivity.preview : .shared
+        if #available(macOS 27.3, *), isMacs, MacBanners.has(.level) {
+            MacLevelView(level: level, acts: !preview)
+                .frame(width: LevelLayout.width, height: LevelLayout.height(restingHeight: restingHeight))
+                .background {
+                    Color.clear
+                        .frame(height: LevelLayout.slider.height + LevelLayout.reach * 2)
+                        .notchControl(enabled: !preview)
+                        .padding(.leading, LevelLayout.symbolLeading + LevelLayout.symbolColumn + LevelLayout.symbolTrailing - LevelLayout.reach)
+                        .padding(.trailing, LevelLayout.sliderTrailing - LevelLayout.reach)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else {
+            Followed(level: level, restingHeight: restingHeight)
+        }
+    }
 
     private struct Followed: View {
         @ObservedObject var level: LevelActivity
@@ -101,6 +123,11 @@ struct LiveLevelView: View {
 
         var body: some View { LevelView(shown: level.shown, restingHeight: restingHeight) }
     }
+}
+
+extension EnvironmentValues {
+    /// Off where the notch is drawn into a picture, which takes no slider of macOS's: Glance draws the level there.
+    @Entry var macDrawsLevel = true
 }
 
 /// The banner's slider, which only shows here: the track, the level over it, both cut into steps.

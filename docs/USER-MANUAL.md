@@ -716,7 +716,7 @@ sliding under the notch as it folds:
 | AirPods or Beats connecting | The AirPods or Beats themselves in 3D, from Apple's and Beats' own models, turning, and their battery as a ring: the lower earbud's |
 | A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside, for as long as the Mac's low battery shows. Extended, it says `Low Battery` with its name |
 | The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It extends as the earbuds do. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
-| Pressing the keys for the volume, the display's brightness or the keyboard's | The notch grows taller, with the speaker, the sun or the keyboard's light at the left end and a slider in 16 steps, as macOS's own banner shows it. While the sound plays through AirPods, Beats, a HomePod, a TV or a display, that shows in place of the speaker. Each press changes it in place, and it goes a second after the last one. It comes at once, in place of whatever the notch shows. Before macOS 27.3, that's only for the volume and the display's brightness, with `Accessibility` allowed |
+| Pressing the keys for the volume, the display's brightness or the keyboard's | The notch grows taller, with the speaker, the sun or the keyboard's light at the left end and a slider in 16 steps, as macOS's own banner shows it. While the sound plays through AirPods, Beats, a HomePod, a TV or a display, that shows in place of the speaker. Each press changes it in place, and it goes a second after the last one. Drag the slider, or click on it, to set the level there, as in macOS's banner: it stays while the pointer is on the slider. It comes at once, in place of whatever the notch shows. Before macOS 27.3, it needs `Accessibility`, and the slider shows the level but can't be dragged |
 | A call coming in | The notch grows as tall as the Alarm: the caller and what the call is over, with a red button to decline and a green one to accept, in place of macOS's popup, or from macOS 27.3, of the call's banner and pill in the menu bar, which stay out of sight while the notch's buttons press them. FaceTime and phone callers show their initial in a purple to teal circle; other apps' show no picture. Swiped away, a gray handset stays beside the camera while it rings, with the caller's initial for FaceTime and phone calls |
 | A phone call you place from your Mac | From macOS 27.3, from the moment you place it: a green phone beside the camera, with no time until they answer, in place of the call's pill in the menu bar, which stays out of sight, as does macOS's banner saying the call ended. Click it and the notch opens to who you're calling, or `Phone` when macOS doesn't say, with a red button to end the call. Without `Accessibility` and `Screen & System Audio Recording`, only macOS's pill can end it, so that stays in the menu bar and the notch has no red button. Once they answer, it's as on a call |
 | On a call | A green phone and the call's time beside the camera, and on the other side a waveform of both voices, the other person's green from the left and yours orange from the right, each crossing the whole waveform and fading as it goes, yellow where they overlap, so quiet bars are yellow dots. With Reduce Motion on, each bar follows the voices without flickering on its own. Click it and the notch opens. What's beside the camera goes at once, and the open call comes in out of a blur. For FaceTime and phone calls it's laid out as the player: the caller's photo from Contacts in the top corner, or their initial in a circle when they have none, and beside it their name, with the call's time on the circle's bottom edge; under them, buttons for the sound output, video, which is off, muting your microphone, going to the call, and a red one to end it. For calls in other apps it's one row, as tall as the Alarm: the caller's name, a button for the sound output and, where Glance can press the app's own, a red one to end it. Click the caller to go to the call. If you mute your microphone from the notch, it's unmuted when the call ends. With music or anything else going on, whichever started first keeps its side by the camera as it is, and the other takes the notch's right side's place in a bubble off its end: the call as a pill as wide as its green phone and time need, the time as large as beside the camera, or a circle with its phone while it rings or goes out, music by its cover, dimmed while paused |
@@ -810,26 +810,29 @@ Low Battery stays while the
 pointer is on it, and with VoiceOver or Switch Control on, it stays until you
 press its button or swipe it away.
 
-With `Accessibility` allowed, Glance answers the keys for the volume and the
-display's brightness itself while a notch is in sight, so macOS shows no banner
-for them. Each press is the step macOS takes. The keyboard's brightness, the
-keys with Option, Command or Control held, and what Glance can't change, such as
-an output with no volume of its own, stay with macOS. On macOS 27.3, its banner
-for those is covered the same way while the notch shows the level. Glance reads
+With `Accessibility` allowed, Glance answers the keys for the volume, the
+display's brightness and the keyboard's itself while a notch is in sight, so
+macOS shows no banner for them. Each press is the step macOS takes. The keys
+with Option, Command or Control held, and what Glance can't change, such as an
+output with no volume of its own, stay with macOS. On macOS 27.3, its banner for
+those is covered the same way while the notch shows the level. Glance reads
 macOS's log to know when you press them, which needs an administrator account.
-macOS shows the brightness's banner on the MacBook's own display even while
-another display is in focus, so it's covered there, while the level shows on the
-display in focus. macOS can show its other banners on any display, and moves one
-as you go from one display to another, so with more than one display, each is
-covered on all of them while it's up.
+Dragging the slider needs no permission. Most MacBooks with Apple silicon have
+no keys for the keyboard's brightness, so that shows only with another
+keyboard's, or with keys set to be them. macOS shows the brightness's banner on
+the MacBook's own display even while another display is in focus, so it's
+covered there, while the level shows on the display in focus. macOS can show its
+other banners on any display, and moves one as you go from one display to
+another, so with more than one display, each is covered on all of them while
+it's up.
 
 With the notch open, it closes to show the level, then opens again right after
-to what it showed: the player, the tray, or a live activity. Click the level to
-go back at once. Swipe up on it, press Escape or click anywhere else, and the
-notch stays closed. It doesn't open again if you opened it by hovering and the
-pointer has left it, or if what it showed has ended. With a menu open from the
-notch, or while you drag something to it or it listens for Siri, it stays open
-and the level doesn't show.
+to what it showed: the player, the tray, or a live activity. Click the level
+beside its slider to go back at once. Swipe up on it, press Escape or click
+anywhere else, and the notch stays closed. It doesn't open again if you opened
+it by hovering and the pointer has left it, or if what it showed has ended. With
+a menu open from the notch, or while you drag something to it or it listens for
+Siri, it stays open and the level doesn't show.
 
 With a monitor in focus, the brightness keys change that monitor, where macOS
 changes the MacBook's own display whichever is in focus. Glance sets it over the

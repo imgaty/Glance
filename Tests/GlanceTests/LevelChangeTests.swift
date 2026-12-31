@@ -45,7 +45,7 @@ struct LevelChangeTests {
 
     @Test("Each key is told, pressed, held or let go, alone or with Shift and Option")
     func keys() {
-        for (number, name) in [(0, LevelKey.Name.soundUp), (1, .soundDown), (7, .mute), (2, .brighter), (3, .dimmer)] {
+        for (number, name) in [(0, LevelKey.Name.soundUp), (1, .soundDown), (7, .mute), (2, .brighter), (3, .dimmer), (21, .lightUp), (22, .lightDown)] {
             let pressed = LevelKey(subtype: 8, data: number << 16 | 0xA00, flags: [])
             #expect(pressed?.name == name && pressed?.pressed == true && pressed?.again == false && pressed?.fine == false)
             // Held, with Caps Lock and the function key down too.
@@ -60,11 +60,14 @@ struct LevelChangeTests {
             }
             #expect(LevelKey(subtype: 8, data: number << 16 | 0xB00, flags: [])?.pressed == false)
         }
+        let kinds = [0, 7, 1, 2, 3, 21, 22].map { LevelKey(subtype: 8, data: $0 << 16 | 0xA00, flags: []) }
+        #expect(kinds.map { $0?.kind } == [.volume, .volume, .volume, .display, .display, .keyboard, .keyboard])
+        #expect(kinds.map { $0?.up } == [true, false, false, true, false, true, false])
         // Shift alone turns the sound's click round, and means nothing for the brightness.
         #expect(LevelKey(subtype: 8, data: 0xA00, flags: .shift)?.shift == true)
         #expect(LevelKey(subtype: 8, data: 2 << 16 | 0xA00, flags: .shift) == nil)
-        // The keyboard's light's, play, and another kind of event.
-        for key in [21, 22, 23, 16] { #expect(LevelKey(subtype: 8, data: key << 16 | 0xA00, flags: []) == nil) }
+        // The one that turns the keyboard's light on and off, with which macOS does nothing, play, and another kind of event.
+        for key in [23, 16] { #expect(LevelKey(subtype: 8, data: key << 16 | 0xA00, flags: []) == nil) }
         #expect(LevelKey(subtype: 1, data: 0xA00, flags: []) == nil)
         #expect(LevelKey(subtype: 8, data: 0xC00, flags: []) == nil)
     }
@@ -80,7 +83,7 @@ struct LevelChangeTests {
         #expect(MenuBarBanners.hides(.focus, defaults: defaults, atBench: false, inSight: false))
     }
 
-    @Test("The output and the display read as macOS has them")
+    @Test("The output, the display and the keyboard's light read as macOS has them")
     func reading() {
         if let output = SoundOutput.current(), let level = output.level {
             #expect((0...1).contains(level))
@@ -89,5 +92,6 @@ struct LevelChangeTests {
         if let display = DisplayServices.only() {
             #expect(DisplayServices.brightness(of: display).map((0...1).contains) == true)
         }
+        #expect(KeyboardLight.level.map((0...1).contains) == (KeyboardLight.isThere ? true : nil))
     }
 }

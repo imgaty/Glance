@@ -10,10 +10,11 @@ import AppKit
 import CoreAudio
 import os
 
-/// A key for the sound or the brightness going down or up, as `LevelKeys` hears it.
+/// A key for the sound, the brightness or the keyboard's light going down or up, as `LevelKeys` hears it.
 struct LevelKey: Equatable {
-    /// As IOKit numbers them (NX_KEYTYPE).
-    enum Name: Int { case soundUp = 0, soundDown = 1, brighter = 2, dimmer = 3, mute = 7 }
+    /// As IOKit numbers them (NX_KEYTYPE). There's a 23 too, which turns the keyboard's light on and off, and with
+    /// which macOS does nothing.
+    enum Name: Int { case soundUp = 0, soundDown = 1, brighter = 2, dimmer = 3, mute = 7, lightUp = 21, lightDown = 22 }
 
     let name: Name
     /// Pressed, or held; not let go.
@@ -25,9 +26,15 @@ struct LevelKey: Equatable {
     /// With Shift held alone, the sound's click is made if it's off in Settings, and not if it's on.
     let shift: Bool
 
-    var up: Bool { name == .soundUp || name == .brighter }
+    var up: Bool { name == .soundUp || name == .brighter || name == .lightUp }
     /// What it changes.
-    var kind: LevelKind { name == .brighter || name == .dimmer ? .display : .volume }
+    var kind: LevelKind {
+        switch name {
+        case .soundUp, .soundDown, .mute: .volume
+        case .brighter, .dimmer: .display
+        case .lightUp, .lightDown: .keyboard
+        }
+    }
 
     /// Nil for any other key, and pressed with any other keys held, which do something else in macOS:
     /// Option opens the level's page in System Settings, Command mirrors the displays, and Control is
@@ -48,16 +55,17 @@ struct LevelKey: Equatable {
     }
 }
 
-/// Changes the sound and the brightness as their keys are pressed, in macOS's place, so that only the
-/// notch says so. macOS shows a banner for every press that reaches it, which can only be covered, and
-/// only with Screen Recording: without it, a level showed twice, and with the notch open, only as the
-/// banner (the user, 2026-12-24).
+/// Changes the sound, the brightness and the keyboard's light as their keys are pressed, in macOS's place, so
+/// that only the notch says so. macOS shows a banner for every press that reaches it, which can only be
+/// covered, and only with Screen Recording: without it, a level showed twice, and with the notch open, only
+/// as the banner (the user, 2026-12-24).
 ///
 /// Each press does what Control Center's own code does with it on macOS 27.4: the same steps, muted at
 /// nothing and heard again as it's turned, the same pace while a key's held and the same click. What it
 /// can't do as macOS would is left to macOS (see `takes`).
 ///
-/// `LevelKeys` hands it each press. It needs Accessibility, as that does.
+/// `LevelKeys` hands it each press. It needs Accessibility, as that does. The level's slider, dragged in the
+/// notch, changes them here too, as the one in macOS's banner does (see `drag`), which needs nothing.
 final class LevelChange: @unchecked Sendable {
     static let shared = LevelChange()
 
@@ -75,6 +83,8 @@ final class LevelChange: @unchecked Sendable {
         contentsOf: URL(fileURLWithPath: "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff"))
     /// When it last clicked at full, once a second at most.
     private var clicked: ContinuousClock.Instant?
+    /// The level the slider was last dragged to, until it's set.
+    private let dragged = OSAllocatedUnfairLock<LevelShown?>(initialState: nil)
 
     // MARK: The keys
 
@@ -103,7 +113,7 @@ final class LevelChange: @unchecked Sendable {
     func letGo(of key: LevelKey) {
         queue.async { [self] in
             if held?.key.name == key.name { letGo() }
-            if key.kind == .volume { click(key) }
+            if key.kind == .volume { click(shift: key.shift) }
         }
     }
 
@@ -135,13 +145,15 @@ final class LevelChange: @unchecked Sendable {
     /// Whether a key's Glance's to answer: with a notch there to show its level, or none to show anywhere, and
     /// for what macOS would change the same way. Left to it are an output that takes no level or can't be muted, a Mac whose
     /// loudest is limited, a call ringing, which the mute key silences, and the brightness with several
-    /// displays it can change, as it goes by the keyboard pressed, or held in a reference mode.
+    /// displays it can change, as it goes by the keyboard pressed, or held in a reference mode. So is the
+    /// keyboard's light where there's none, or held back as the room is bright.
     private func takes(_ key: LevelKey) -> Bool {
         guard LevelWatch.silences() else { return false }
         switch key.name {
         case .mute: return SoundOutput.current()?.isMuted != nil && !Self.callRings.withLock { $0 }
         case .soundUp, .soundDown: return SoundOutput.current()?.canSet == true && !SoundOutput.isLimited
         case .brighter, .dimmer: return DisplayServices.only().map { !DisplayServices.isHeld($0) } == true
+        case .lightUp, .lightDown: return KeyboardLight.isThere && !KeyboardLight.isHeld
         }
     }
 
@@ -165,11 +177,15 @@ final class LevelChange: @unchecked Sendable {
             guard let display = DisplayServices.only(), let level = DisplayServices.brightness(of: display) else { return false }
             next = Self.step(from: level, up: key.up, fine: key.fine)
             DisplayServices.change(display, by: next - level)
+        case .lightUp, .lightDown:
+            guard let level = KeyboardLight.level else { return false }
+            next = Self.step(from: level, up: key.up, fine: key.fine)
+            KeyboardLight.set(next)
         }
         show(key.kind, at: next)
         if key.name == .soundUp, next == 1, clicked.map({ $0.duration(to: .now) >= .seconds(1) }) != false {
             clicked = .now
-            click(key)
+            click(shift: key.shift)
         }
         return key.up ? next < 1 : next > 0
     }
@@ -188,10 +204,52 @@ final class LevelChange: @unchecked Sendable {
         return min(max(next / steps, 0), 1)
     }
 
+    // MARK: The slider
+
+    /// The level's slider, dragged in the notch: set as Control Center sets it as its banner's is, the latest
+    /// alone, should one take longer to set than the next takes to come. A test's drag changes nothing.
+    func drag(to shown: LevelShown) {
+        guard NotchSwipes.isGlance else { return }
+        if let monitor = shown.monitor { return MonitorBrightness.shared.drag(monitor, to: shown.value) }
+        let waits = dragged.withLock { dragged in
+            defer { dragged = shown }
+            return dragged != nil
+        }
+        guard !waits else { return }
+        queue.async { [self] in
+            letGo()
+            let latest = dragged.withLock { dragged in
+                defer { dragged = nil }
+                return dragged
+            }
+            if let latest { set(latest) }
+        }
+    }
+
+    private func set(_ shown: LevelShown) {
+        switch shown.kind {
+        case .volume:
+            guard let output = SoundOutput.current() else { return }
+            // Muted below a thousandth, and heard again above it.
+            let silent = shown.value < 0.001
+            if let muted = output.isMuted, muted != silent { output.mute(silent) }
+            output.set(min(shown.value, SoundOutput.loudest))
+        case .display: if let display = LevelWatch.changedDisplay()?.id { DisplayServices.set(display, to: shown.value) }
+        case .keyboard: KeyboardLight.set(shown.value)
+        }
+    }
+
+    /// The sound's slider is let go of, which clicks as its keys do.
+    func soundLetGo() {
+        guard NotchSwipes.isGlance else { return }
+        let shift = NSEvent.modifierFlags.contains(.shift)
+        queue.async { [self] in click(shift: shift) }
+    }
+
     /// macOS's click as a key for the sound is let go: with `Play feedback when volume is changed` on in
     /// Sound's settings, or with it off and Shift held. Not while it's muted.
-    private func click(_ key: LevelKey) {
-        guard UserDefaults.standard.bool(forKey: "com.apple.sound.beep.feedback") != key.shift, let output = SoundOutput.current(), output.canSet,
+    private func click(shift: Bool) {
+        guard UserDefaults.standard.bool(forKey: "com.apple.sound.beep.feedback") != shift, let output = SoundOutput.current(), output.canSet,
             output.isMuted != true
         else { return }
         clicker?.stop()
@@ -212,11 +270,13 @@ struct SoundOutput {
         return SoundOutput(device: device)
     }
 
-    /// Whether this Mac's loudest is set lower than full, which its own keys keep to.
-    static var isLimited: Bool {
-        guard let limit = CFPreferencesCopyAppValue("VolumeLimit" as CFString, "com.apple.soundpref" as CFString) as? Double else { return false }
-        return limit < 1
+    /// How loud this Mac may go, which its own keys keep to: full, unless it's set lower.
+    static var loudest: Double {
+        guard let limit = CFPreferencesCopyAppValue("VolumeLimit" as CFString, "com.apple.soundpref" as CFString) as? Double else { return 1 }
+        return min(max(limit, 0), 1)
     }
+
+    static var isLimited: Bool { loudest < 1 }
 
     /// From 0 to 1, even while it's muted; nil for one with no level, as most displays have none.
     var level: Double? {
@@ -298,6 +358,8 @@ enum DisplayServices {
     private static let canChange = call("DisplayServicesCanChangeBrightness", as: CanChange.self)
     /// Goes there smoothly, as the keys do, though it reads as there at once.
     private static let change = call("DisplayServicesSetBrightnessSmooth", as: Change.self)
+    /// Goes there at once.
+    private static let setAtOnce = call("DisplayServicesSetBrightness", as: Change.self)
 
     static func displays() -> [CGDirectDisplayID] {
         var count: UInt32 = 0
@@ -321,6 +383,20 @@ enum DisplayServices {
 
     static func change(_ display: CGDirectDisplayID, by amount: Double) { _ = change?(display, Float(amount)) }
 
+    /// Sets it as Control Center does as its slider is dragged: through CoreBrightness, as a level chosen by hand,
+    /// or as anything else sets it, should that not take it. (`DisplayController.setBrightness(_:on:)`, read from
+    /// its code, 27.4.)
+    static func set(_ display: CGDirectDisplayID, to level: Double) {
+        let set = NSSelectorFromString("setProperty:withKey:andDisplay:")
+        if let client, let method = class_getInstanceMethod(type(of: client), set) {
+            let call = unsafeBitCast(method_getImplementation(method), to: SetProperty.self)
+            let chosen: NSDictionary = ["Type": NSNumber(value: UInt32(1)), "Value": NSNumber(value: level)]
+            if call(client, set, chosen, "DisplayServicesBrightness", UInt64(display)) { return }
+        }
+        _ = setAtOnce?(display, Float(level))
+    }
+
+    private typealias SetProperty = @convention(c) (AnyObject, Selector, NSDictionary, NSString, UInt64) -> Bool
     private typealias Copy = @convention(c) (AnyObject, Selector, NSString, UInt64) -> Unmanaged<AnyObject>?
     nonisolated(unsafe) private static let client: NSObject? = {
         guard dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_LAZY) != nil else { return nil }
@@ -334,4 +410,50 @@ enum DisplayServices {
         let read = unsafeBitCast(method_getImplementation(method), to: Copy.self)
         return (read(client, copy, "CBDisplayPresetLockBrightnessUpdates", UInt64(display))?.takeRetainedValue() as? NSNumber)?.boolValue == true
     }
+}
+
+/// The light under the MacBook's own keys, through the framework macOS's keys and sliders change it with, which is
+/// in no header. Most MacBooks with Apple's own chip have no keys for it, but another keyboard may, or keys made to be them.
+enum KeyboardLight {
+    private typealias Read = @convention(c) (AnyObject, Selector, UInt64) -> Float
+    private typealias Set = @convention(c) (AnyObject, Selector, Float, UInt64) -> Bool
+    private typealias Ask = @convention(c) (AnyObject, Selector, UInt64) -> Bool
+
+    nonisolated(unsafe) private static let framework = dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_LAZY)
+    nonisolated(unsafe) private static let client: NSObject? = {
+        guard framework != nil else { return nil }
+        return (NSClassFromString("KeyboardBrightnessClient") as? NSObject.Type)?.init()
+    }()
+    /// The number CoreBrightness has for the Mac's own keyboard, by which Control Center asks for it.
+    private static let builtIn = framework.flatMap { dlsym($0, "kKBIDBuiltIn") }?.load(as: UInt64.self) ?? 1
+    /// Asked from the keys' queue and the notch alike.
+    private static let lock = NSLock()
+
+    private static func call<Call, Answer>(_ name: String, as call: Call.Type, _ ask: (Call, NSObject, Selector) -> Answer) -> Answer? {
+        lock.withLock {
+            let selector = NSSelectorFromString(name)
+            guard let client, let method = class_getInstanceMethod(type(of: client), selector) else { return nil }
+            return ask(unsafeBitCast(method_getImplementation(method), to: call), client, selector)
+        }
+    }
+
+    /// Whether this Mac's keyboard has one.
+    static var isThere: Bool {
+        lock.withLock {
+            let copy = NSSelectorFromString("copyKeyboardBacklightIDs")
+            guard let client, client.responds(to: copy) else { return false }
+            return (client.perform(copy)?.takeRetainedValue() as? [NSNumber])?.isEmpty == false
+        }
+    }
+
+    /// From 0 to 1; nil with none.
+    static var level: Double? {
+        guard let level = call("brightnessForKeyboard:", as: Read.self, { $0($1, $2, builtIn) }), level >= 0 else { return nil }
+        return Double(level)
+    }
+
+    /// Whether it's kept off as the room is bright, so nothing changes it.
+    static var isHeld: Bool { call("isBacklightSaturatedOnKeyboard:", as: Ask.self) { $0($1, $2, builtIn) } == true }
+
+    static func set(_ level: Double) { _ = call("setBrightness:forKeyboard:", as: Set.self) { $0($1, $2, Float(level), builtIn) } }
 }

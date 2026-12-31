@@ -73,6 +73,12 @@ struct LevelShown: Equatable {
     /// The sound's output, pictured in place of the speaker when macOS's banner pictures it (see
     /// `AudioOutput.bannerSymbol`); nil for the speaker.
     var device: String? = nil
+    /// Whether its slider can be dragged, as macOS's can't be for an output that takes no level, a display held
+    /// in a reference mode, or the keyboard's light held back in a bright room.
+    var takesLevel = true
+    /// The monitor whose brightness it is, changed over its cable (see `MonitorBrightness`); nil for what macOS
+    /// changes.
+    var monitor: CGDirectDisplayID? = nil
 
     /// The symbol it shows: the output's own, or the kind's for the level.
     var symbol: String { kind == .volume ? device ?? kind.symbol(at: value) : kind.symbol(at: value) }
@@ -87,9 +93,12 @@ struct LevelShown: Equatable {
     /// Changed to a new level, bouncing at an end it's just reached while it showed: one that comes
     /// already at an end, or another kind taking its place, comes still, as SystemBannerUI bounces
     /// only on a change of the level it shows.
-    func changed(to kind: LevelKind, value: Double, showing: Bool, device: String? = nil) -> LevelShown {
+    func changed(
+        to kind: LevelKind, value: Double, showing: Bool, device: String? = nil, takesLevel: Bool = true, monitor: CGDirectDisplayID? = nil
+    ) -> LevelShown {
         let value = min(max(value, 0), 1)
-        var next = LevelShown(kind: kind, value: value, bounces: bounces, device: kind == .volume ? device : nil)
+        var next = LevelShown(
+            kind: kind, value: value, bounces: bounces, device: kind == .volume ? device : nil, takesLevel: takesLevel, monitor: monitor)
         if showing, kind == self.kind, value != self.value, value <= 0 || value >= 1 { next.bounces += 1 }
         return next
     }
@@ -98,7 +107,7 @@ struct LevelShown: Equatable {
 /// The sound, the display's brightness or the keyboard's, changed by their keys, shown as macOS 27.3
 /// shows it: at once, in place of whatever else the notch shows, which comes back after; pressed
 /// again, it changes in place and stays a second more after the last press, as long as macOS's
-/// banner does (its timeout is 1 s).
+/// banner does (its timeout is 1 s). Its slider is dragged as the banner's is (the user, 2026-12-31).
 @MainActor
 final class LevelActivity: ObservableObject {
     static let shared = LevelActivity()
@@ -106,8 +115,20 @@ final class LevelActivity: ObservableObject {
     static let preview = LevelActivity()
 
     @Published private(set) var shown = LevelShown(kind: .volume, value: 0)
+    /// Its slider is held, from the press to letting go, and it stays for as long.
+    @Published private(set) var isPressed = false
     /// How long it stays after the last change, as macOS's banner does.
     static let seconds = 1.0
+    /// What a drag changes, and what letting go of the sound's does: the Mac's own, but in a test.
+    private let change: (LevelShown) -> Void
+    private let soundLetGo: () -> Void
+
+    init(
+        change: @escaping (LevelShown) -> Void = { LevelChange.shared.drag(to: $0) }, soundLetGo: @escaping () -> Void = { LevelChange.shared.soundLetGo() }
+    ) {
+        self.change = change
+        self.soundLetGo = soundLetGo
+    }
 
     /// What's shown, as the picture in Settings makes it up: nothing is announced.
     func set(_ shown: LevelShown) {
@@ -115,13 +136,36 @@ final class LevelActivity: ObservableObject {
     }
 
     /// A level changed: shown, or changed where it shows, which is the display in focus.
-    func changed(_ kind: LevelKind, to value: Double) {
+    func changed(_ kind: LevelKind, to value: Double, takesLevel: Bool = true, monitor: CGDirectDisplayID? = nil) {
         let showing = Activities.shared.alert?.kind == .level
         let output = AudioOutput.shared
         let device = kind == .volume ? AudioOutput.bannerSymbol(device: output.devices.first { $0.id == output.current }) : nil
-        let next = shown.changed(to: kind, value: value, showing: showing, device: device)
+        let next = shown.changed(to: kind, value: value, showing: showing, device: device, takesLevel: takesLevel, monitor: monitor)
         if next != shown { shown = next }
         Activities.shared.level(NotchAlert(kind: .level, content: .level, spoken: next.spoken, seconds: Self.seconds))
+    }
+
+    // MARK: The slider
+
+    /// Its slider dragged to a level: it follows the finger at once, and the Mac's own follows it.
+    func drag(_ kind: LevelKind, to value: Double) {
+        guard kind == shown.kind, shown.takesLevel else { return }
+        LevelWatch.shared.dragged()
+        shown.value = min(max(value, 0), 1)
+        change(shown)
+        Activities.shared.keep(.level, for: Self.seconds)
+    }
+
+    /// Its slider pressed, or let go of: a second more from then.
+    func press(_ on: Bool) {
+        guard on != isPressed else { return }
+        isPressed = on
+        Activities.shared.keep(.level, for: Self.seconds)
+    }
+
+    /// macOS's own slider for the sound says when it's let go of, as its keys do: then comes their click.
+    func editing(_ on: Bool) {
+        if !on { soundLetGo() }
     }
 }
 
@@ -245,12 +289,12 @@ final class LevelWatch {
             Self.log.notice("\(line.kind.rawValue, privacy: .public) at \(value, privacy: .public): left to its banner")
             return
         }
-        show(line.kind, at: value)
+        show(line.kind, at: value, takesLevel: Self.takesLevel(line.kind))
     }
 
-    private func show(_ kind: LevelKind, at value: Double) {
+    private func show(_ kind: LevelKind, at value: Double, takesLevel: Bool) {
         Self.log.notice("\(kind.rawValue, privacy: .public) at \(value, privacy: .public)")
-        LevelActivity.shared.changed(kind, to: value)
+        LevelActivity.shared.changed(kind, to: value, takesLevel: takesLevel)
         // Read again once the change has settled, should the first read have come before it, or the level
         // not have been taken. What an output rounds is no change.
         settle?.cancel()
@@ -260,22 +304,25 @@ final class LevelWatch {
                 let settled = Self.read(kind), abs(settled - LevelActivity.shared.shown.value) > 1.0 / 128
             else { return }
             Self.log.notice("\(kind.rawValue, privacy: .public) settled at \(settled, privacy: .public)")
-            LevelActivity.shared.changed(kind, to: settled)
+            LevelActivity.shared.changed(kind, to: settled, takesLevel: takesLevel)
         }
     }
+
+    /// Dragged now, a level isn't read again: it would jump back to where it was.
+    func dragged() { settle?.cancel() }
 
     /// A level Glance changed itself as its key was pressed (see `LevelChange`), which has no banner.
     func changed(_ kind: LevelKind, to value: Double) {
         guard Self.shows() else { return }
-        show(kind, at: value)
+        show(kind, at: value, takesLevel: true)
     }
 
     /// The brightness of a monitor Glance changed itself (see `MonitorBrightness`), of which Control
     /// Center says nothing: shown as the MacBook's is, with nothing to read again.
-    func changed(monitor value: Double) {
+    func changed(monitor display: CGDirectDisplayID, to value: Double) {
         settle?.cancel()
         guard Self.shows() else { return }
-        LevelActivity.shared.changed(.display, to: value)
+        LevelActivity.shared.changed(.display, to: value, monitor: display)
     }
 
     // MARK: Reading the levels
@@ -284,8 +331,17 @@ final class LevelWatch {
     nonisolated static func read(_ kind: LevelKind) -> Double? {
         switch kind {
         case .volume: volume()
-        case .display: displayBrightness()
-        case .keyboard: keyboardBrightness()
+        case .display: changedDisplay()?.level
+        case .keyboard: KeyboardLight.level
+        }
+    }
+
+    /// Whether a level can be changed at all, as Control Center says of its banner's slider.
+    nonisolated static func takesLevel(_ kind: LevelKind) -> Bool {
+        switch kind {
+        case .volume: SoundOutput.current()?.canSet == true
+        case .display: changedDisplay().map { !DisplayServices.isHeld($0.id) } == true
+        case .keyboard: !KeyboardLight.isHeld
         }
     }
 
@@ -308,33 +364,11 @@ final class LevelWatch {
         return channels.isEmpty ? nil : Double(channels.reduce(0, +)) / Double(channels.count)
     }
 
-    /// The brightness of the display the keys change: the Mac's own, or the main display's.
-    nonisolated static func displayBrightness() -> Double? {
+    /// The display the keys change, and its brightness: the Mac's own, or the main display's.
+    nonisolated static func changedDisplay() -> (id: CGDirectDisplayID, level: Double)? {
         let main = CGMainDisplayID()
         func place(_ display: CGDirectDisplayID) -> Int { CGDisplayIsBuiltin(display) != 0 ? 0 : display == main ? 1 : 2 }
-        return DisplayServices.displays().sorted { place($0) < place($1) }.lazy.compactMap(DisplayServices.brightness).first
-    }
-
-    private typealias BrightnessForKeyboard = @convention(c) (AnyObject, Selector, UInt64) -> Float
-    nonisolated(unsafe) private static let keyboardClient: NSObject? = {
-        guard dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_LAZY) != nil,
-            let type = NSClassFromString("KeyboardBrightnessClient") as? NSObject.Type
-        else { return nil }
-        return type.init()
-    }()
-    nonisolated private static let keyboardLock = NSLock()
-
-    /// The keyboard's backlight, the Mac's own keyboard's first.
-    nonisolated static func keyboardBrightness() -> Double? {
-        keyboardLock.withLock {
-            guard let client = keyboardClient else { return nil }
-            let copyIDs = NSSelectorFromString("copyKeyboardBacklightIDs")
-            let brightness = NSSelectorFromString("brightnessForKeyboard:")
-            guard client.responds(to: copyIDs), let method = class_getInstanceMethod(type(of: client), brightness),
-                let ids = client.perform(copyIDs)?.takeRetainedValue() as? [NSNumber], let first = ids.first
-            else { return nil }
-            let read = unsafeBitCast(method_getImplementation(method), to: BrightnessForKeyboard.self)
-            return Double(read(client, brightness, first.uint64Value))
-        }
+        return DisplayServices.displays().sorted { place($0) < place($1) }.lazy
+            .compactMap { display in DisplayServices.brightness(of: display).map { (display, $0) } }.first
     }
 }

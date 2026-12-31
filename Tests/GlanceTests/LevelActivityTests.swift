@@ -64,6 +64,40 @@ struct LevelActivityTests {
         #expect(half.changed(to: .volume, value: 1.4, showing: true).value == 1)
     }
 
+    @Test("Its slider dragged, it follows at once and is told, unless it can't be changed or another took its place")
+    @MainActor func dragged() {
+        var told: [LevelShown] = [], clicks = 0
+        let level = LevelActivity(change: { told.append($0) }, soundLetGo: { clicks += 1 })
+        level.set(LevelShown(kind: .display, value: 0.5, monitor: 7))
+        level.drag(.display, to: 0.625)
+        #expect(level.shown.value == 0.625 && told == [LevelShown(kind: .display, value: 0.625, monitor: 7)])
+        level.drag(.display, to: 1.2)
+        level.drag(.display, to: -0.1)
+        #expect(told.map(\.value) == [0.625, 1, 0])
+        level.drag(.volume, to: 0.3)
+        level.set(LevelShown(kind: .keyboard, value: 0.5, takesLevel: false))
+        level.drag(.keyboard, to: 0.3)
+        #expect(told.count == 3 && level.shown.value == 0.5)
+        // The sound's click comes as it's let go of, not as it's taken.
+        level.editing(true)
+        #expect(clicks == 0)
+        level.editing(false)
+        #expect(clicks == 1)
+        level.press(true)
+        #expect(level.isPressed)
+        level.press(false)
+        #expect(!level.isPressed)
+    }
+
+    @Test("A level is a monitor's, or can't be changed, only while it's the one that says so")
+    func whose() {
+        let monitor = LevelShown(kind: .display, value: 0.5).changed(to: .display, value: 0.6, showing: true, monitor: 3)
+        #expect(monitor.monitor == 3 && monitor.takesLevel)
+        let held = monitor.changed(to: .display, value: 0.6, showing: true, takesLevel: false)
+        #expect(held.monitor == nil && !held.takesLevel)
+        #expect(held.changed(to: .display, value: 0.7, showing: true).takesLevel)
+    }
+
     @Test("Control Center's lines say which level changed, and to what as a banner starts")
     func lines() {
         let present = LevelWatch.said("Did present banner of type VolumeSystemBannerContent: true")

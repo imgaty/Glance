@@ -1,6 +1,6 @@
 # Contributing
 
-`Created: 11 October 2026` | `Last updated: 27 December 2026`
+`Created: 11 October 2026` | `Last updated: 31 December 2026`
 
 A guide to contributing to the Glance project.
 
@@ -112,11 +112,12 @@ and can load a library, so Glance runs its Now Playing reader inside it.
 ### Why SystemBannerUI is in the sources
 
 macOS 27.3 draws its banners under the menu bar with SystemBannerUI, a private
-framework. The welcome tour and the pictures in Settings show those same banners
-rather than drawings of them, and the folder has what building with it takes:
-its interface, and the names of the parts Glance uses. It's linked weakly, so
-Glance opens without it on an earlier macOS. To use one more part of it, add its
-name to `SystemBannerUI.tbd` and to `MacBanners.names`, or Glance won't link.
+framework. The welcome tour, the pictures in Settings, and the notch's volume
+and brightness show those same views rather than drawings of them, and the
+folder has what building with it takes: its interface, and the names of the
+parts Glance uses. It's linked weakly, so Glance opens without it on an earlier
+macOS. To use one more part of it, add its name to `SystemBannerUI.tbd` and to
+`MacBanners.names`, or Glance won't link.
 
 ### Why the welcome tour's pills are menu bar items
 

@@ -1,6 +1,6 @@
 # Features
 
-`Created: 11 October 2026` | `Last updated: 28 December 2026`
+`Created: 11 October 2026` | `Last updated: 31 December 2026`
 
 Glance's current, planned, and rejected features.
 
@@ -106,9 +106,10 @@ Glance checks for a new version once a day and installs it on its own. See the
 later.
 
 **Before macOS 27.3.** The menu bar has no Live Activities of the Mac's own, so
-they can only show in the notch or be turned off. The keyboard's brightness
-doesn't show, nor does `App Control`, which macOS 27.4 is the first to have. The
-welcome tour shows its Live Activities in the notch only.
+they can only show in the notch or be turned off. The slider of the volume and
+the brightness shows the level and can't be dragged. `App Control` doesn't show,
+as macOS 27.4 is the first to have it. The welcome tour shows its Live
+Activities in the notch only.
 
 **Titles in the menu bar.** macOS sets the titles of an app's menus round the
 camera and nothing else, and lets no other app move them. Glance shows them
