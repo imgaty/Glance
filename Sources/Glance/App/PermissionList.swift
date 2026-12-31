@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import ServiceManagement
 
 /// Asks for a permission the way this Mac does, whichever macOS it has: with macOS's own question, or, where
 /// none comes, with the permission's list open in System Settings, put away once Glance is allowed in it.
@@ -26,8 +27,20 @@ final class PermissionList {
         case media = "Privacy_Media"
         case microphone = "Privacy_Microphone"
         case pasteboard = "Privacy_Pasteboard"
+        /// What runs in the background, Glance's helper among it: a page of its own, which macOS opens itself.
+        case loginItems
 
-        var place: URL { URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?" + rawValue)! }
+        @discardableResult func open() -> Bool {
+            if self == .loginItems {
+                SMAppService.openSystemSettingsLoginItems()
+                return true
+            }
+            return NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?" + rawValue)!)
+        }
+
+        /// macOS tells at once whether Glance is allowed; the others take a fresh copy of Glance to tell (see
+        /// `Permissions.recheck`).
+        fileprivate var isTold: Bool { [.accessibility, .loginItems].contains(self) }
     }
 
     /// Tests have their own, so that nothing is asked of this Mac.
@@ -36,11 +49,11 @@ final class PermissionList {
         var isGlance: () -> Bool = { Bundle.main.bundleIdentifier == "dev.vibe.Glance" }
         /// macOS's question is up, Accessibility's or another's.
         var isAsking: (Kind) -> Bool = { kind in
-            PermissionDialog.shown().contains { $0.accessibility ? [.accessibility, .screen].contains(kind) : kind != .accessibility }
+            PermissionDialog.shown().contains { $0.accessibility ? [.accessibility, .screen].contains(kind) : ![.accessibility, .loginItems].contains(kind) }
         }
         /// The System Settings that are open, by their process.
         var open: () -> Set<pid_t> = { Set(NSRunningApplication.runningApplications(withBundleIdentifier: settingsApp).map(\.processIdentifier)) }
-        var show: (URL) -> Void = { NSWorkspace.shared.open($0) }
+        var show: (Kind) -> Void = { $0.open() }
         var quit: (pid_t) -> Void = { NSRunningApplication(processIdentifier: $0)?.terminate() }
         /// How long macOS's question is waited for, how often the answer is looked for, and how long the list
         /// stays in sight with Glance allowed.
@@ -62,13 +75,15 @@ final class PermissionList {
 
     init(system: System = System()) { self.system = system }
 
-    /// Where macOS is known not to ask, its question isn't waited for as long. Accessibility is told at once
-    /// whether it's allowed; the others take a fresh copy of Glance to tell (see `Permissions.recheck`).
+    /// Where macOS is known not to ask, its question isn't waited for as long, or at all.
     private func pauses(for kind: Kind) -> (question: Duration, look: Duration, seen: Duration) {
-        system.pauses ?? (
-            kind == .accessibility && Self.addsApps ? .seconds(1) : .seconds(3), .milliseconds(kind == .accessibility ? 250 : 1000),
-            .milliseconds(600)
-        )
+        let question: Duration =
+            switch kind {
+            case .loginItems: .zero
+            case .accessibility where Self.addsApps: .seconds(1)
+            default: .seconds(3)
+            }
+        return system.pauses ?? (question, .milliseconds(kind.isTold ? 250 : 1000), .milliseconds(600))
     }
 
     /// `request` has macOS ask. `isAllowed` is nil while there's no telling, as with Spotify still opening, and
@@ -90,7 +105,7 @@ final class PermissionList {
                     guard !Task.isCancelled else { return }
                     // Late, on a busy Mac, the question may have come while that was read.
                     showed = !answer && !system.isAsking(kind)
-                    if showed { system.show(kind.place) }
+                    if showed { system.show(kind) }
                     break
                 }
                 guard !Task.isCancelled, clock.now - start < Self.patience else { return }
@@ -100,7 +115,7 @@ final class PermissionList {
             }
             while true {
                 // With System Settings closed there's nothing to put away, so only what's told at once is read.
-                if kind == .accessibility || !opened.isEmpty, await isAllowed() == true { break }
+                if kind.isTold || !opened.isEmpty, await isAllowed() == true { break }
                 guard !Task.isCancelled else { return }
                 // Only those from before it's allowed: Glance opens one of its own after, out of sight.
                 opened = system.open().subtracting(before)

@@ -34,6 +34,10 @@ enum TourStep: CaseIterable {
     /// What comes to the notch by itself, there one after another (the user, 2026-12-23: "a page on the
     /// onboarding dedicated to live activities"), and whether it does or stays in the menu bar.
     case activities
+    /// The battery running low, with its button for Low Power Mode: Glance's helper for that (the user, 2026-12-31:
+    /// "the onboarding should request power control"). After the step that says where Live Activities show, as only the
+    /// notch's has that button.
+    case battery
     /// Whether Glance opens with the Mac, and where its settings are.
     case ready
 
@@ -49,6 +53,8 @@ enum TourStep: CaseIterable {
         var players = true
         var tray = true
         var screenshots = true
+        /// There's one, and the notch says when it's low.
+        var battery = true
     }
 
     static func all(_ room: Room) -> [TourStep] {
@@ -62,6 +68,7 @@ enum TourStep: CaseIterable {
             case .drop: room.tray
             case .screenshots: room.tray && room.screenshots
             case .pages: room.tray && room.trackpad && room.turns
+            case .battery: room.battery
             case .open, .activities, .ready: true
             }
         }
@@ -74,12 +81,13 @@ enum TourStep: CaseIterable {
         // Control alone: Repeat One's Accessibility has a step of its own.
         case .players: [.music, .spotifyControl]
         case .screenshots: [.captures]
+        case .battery: [.power]
         case .open, .songs, .close, .lyrics, .drop, .pages, .activities, .ready: []
         }
     }
 
     /// Something to do once it's asked for: the rest only show what was allowed at work.
-    var hasLesson: Bool { ![.sound, .players, .screenshots].contains(self) }
+    var hasLesson: Bool { ![.sound, .players, .screenshots, .battery].contains(self) }
 
     /// Something to pick or turn on, with the keyboard too: a switch is gray without it.
     var takesKeyboard: Bool { [.activities, .ready].contains(self) }
@@ -92,7 +100,8 @@ extension TourStep.Room {
             trackpad: hasTrackpad, skips: defaults.bool(forKey: Preferences.swipeToSkip), closes: defaults.bool(forKey: Preferences.swipeToOpen),
             turns: defaults.bool(forKey: Preferences.swipeToSwitch), barsMove: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
             lyrics: defaults.bool(forKey: Preferences.lyrics),
-            players: !TourWords.players.isEmpty, tray: Tray.isOn, screenshots: Tray.keepsScreenshots)
+            players: !TourWords.players.isEmpty, tray: Tray.isOn, screenshots: Tray.keepsScreenshots,
+            battery: BatteryWatch.read() != nil && defaults.bool(forKey: Preferences.activityLowBattery))
     }
 
     /// Whether there's a trackpad or a Magic Mouse to swipe on, as macOS lists what takes fingers.
@@ -173,6 +182,9 @@ struct TourWords: Hashable {
         case .activities:
             title = inMenuBar ? String(localized: "In the menu bar") : String(localized: "In the notch")
             text = String(localized: "Calls, timers, recordings and more show up here.")
+        case .battery:
+            title = String(localized: "Save your battery")
+            text = String(localized: "To use Low Power Mode from the notch, turn on Glance in System Settings.")
         case .ready:
             title = String(localized: "You're all set")
             text = String(localized: "Settings are in the menu bar.")
@@ -266,6 +278,7 @@ struct TourAccess {
         case .accessibility: permissions.accessibility
         case .captures: permissions.captures
         case .screen: permissions.screen
+        case .power: permissions.powerControl
         }
     } ask: { permissions, permission in
         permissions.allow(permission)

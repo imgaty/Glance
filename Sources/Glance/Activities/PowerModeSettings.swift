@@ -17,9 +17,29 @@ enum PowerModeSettings {
     private static let service = SMAppService.daemon(plistName: PowerControlIdentity.plist)
     private static let log = Logger(subsystem: "dev.vibe.Glance", category: "power")
     static var isReady: Bool { service.status == .enabled }
+    /// Registered, and still to be turned on in Login Items.
+    static var needsApproval: Bool { service.status == .requiresApproval }
+
+    /// The welcome tour goes on only with what it asks for, so where macOS can't turn this on, there's nothing
+    /// to ask for.
+    static var state: Permissions.State { isReady ? .granted : canBeApproved && !hasFailed ? .notDetermined : .notInstalled }
+    /// The helper serves only a Glance signed by its own team, which one built without a certificate isn't, and
+    /// macOS takes only an administrator's word for it.
+    private static let canBeApproved = PowerControlIdentity.requirement(for: PowerControlIdentity.helper) != nil && isAdministrator
+    private static var hasFailed = false
+
+    private static var isAdministrator: Bool {
+        let admins: Int32 = 80
+        var count: Int32 = 256, groups = [Int32](repeating: 0, count: 256)
+        guard let account = getpwuid(getuid())?.pointee,
+            getgrouplist(account.pw_name, Int32(bitPattern: account.pw_gid), &groups, &count) >= 0
+        else { return false }
+        return groups.prefix(Int(count)).contains(admins)
+    }
 
     /// Registration is an explicit setup action. Merely starting Glance or reviewing permissions
-    /// never registers a privileged service or opens System Settings.
+    /// never registers a privileged service or opens System Settings. The welcome tour's card says
+    /// what it's for, and asks without this question.
     static func requestAuthorization() {
         guard !isReady else { return }
         let alert = NSAlert()
@@ -30,24 +50,28 @@ enum PowerModeSettings {
         alert.addButton(withTitle: String(localized: "Cancel"))
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Permissions.shared.allow(.power)
+    }
+
+    /// macOS turns the helper on at once where it was approved before (seen on macOS 27.4). Otherwise it's
+    /// turned on in Login Items, which `Permissions` opens.
+    static func register() {
+        hasFailed = false
         do {
             log.notice("Power helper setup status: \(service.status.rawValue, privacy: .public)")
-            if service.status != .requiresApproval { try service.register() }
+            if !needsApproval { try service.register() }
             log.notice("Power helper registration status: \(service.status.rawValue, privacy: .public)")
-            if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
         } catch {
             // macOS can register the item, then report that starting it is not permitted until
             // the administrator approves it. That is the normal setup step, not a failure.
-            if service.status == .requiresApproval {
-                SMAppService.openSystemSettingsLoginItems()
-            } else {
-                let failure = NSAlert()
-                failure.messageText = String(localized: "Power control")
-                failure.informativeText = error.localizedDescription
-                failure.runModal()
-            }
+            guard !needsApproval else { return }
+            hasFailed = true
+            log.error("Power helper registration failed: \(error.localizedDescription, privacy: .public)")
+            let failure = NSAlert()
+            failure.messageText = String(localized: "Power control")
+            failure.informativeText = error.localizedDescription
+            failure.runModal()
         }
-        Permissions.shared.refresh()
     }
 
     /// Removes the approved service without changing either power source's current policy.

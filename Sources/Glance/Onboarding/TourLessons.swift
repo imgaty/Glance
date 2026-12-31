@@ -54,10 +54,12 @@ final class TourLessons {
 
     func start() {
         tidy()
-        // What's allowed already isn't asked for, and has nothing else to show.
-        steps = TourStep.all(.here).filter { $0.hasLesson || !progress.access.missing(at: $0, permissions).isEmpty }
+        plan()
         if let first = steps.first { arrive(at: first) }
     }
+
+    /// What there is to teach. What's allowed already isn't asked for, and has nothing else to show.
+    private func plan() { steps = TourStep.all(.here).filter(shows) }
 
     /// The tour's notch is there, or another one, as its display changed.
     func take(_ notch: NotchController) {
@@ -106,7 +108,7 @@ final class TourLessons {
             // Gone back to, it's still open.
             notch?.closeAfterLesson()
             invite()
-        case .sound, .players, .drop, .screenshots, .pages, .activities, .ready: notch?.closeAfterLesson()
+        case .sound, .players, .drop, .screenshots, .pages, .activities, .battery, .ready: notch?.closeAfterLesson()
         }
     }
 
@@ -125,6 +127,8 @@ final class TourLessons {
     /// the other.
     func choose(_ place: LiveActivityPlace) {
         LiveActivityPlace.turn(on: place != .menuBar)
+        // What only the notch's have is asked for with them there.
+        plan()
         playActivities()
         say()
     }

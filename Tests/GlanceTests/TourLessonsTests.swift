@@ -260,6 +260,25 @@ struct TourLessonsTests {
         }
     }
 
+    @Test("Power control is asked for only with Live Activities in the notch, which is where the battery's button is")
+    func batteryInNotch() throws {
+        Preferences.registerDefaults()
+        try #require(LiveActivityPlace.current() == .notch)
+        let access = TourAccess(dialogs: { [] }, read: { _, _ in .notDetermined }, ask: { _, _ in })
+        let lessons = TourLessons(permissions: Permissions(), access: access, dragged: {}, ended: {})
+        lessons.start()
+        defer {
+            lessons.end()
+            LiveActivityPlace.choose(.notch)
+        }
+        let steps = lessons.steps
+        #expect(steps.contains(.battery) == (BatteryWatch.read() != nil))
+        lessons.choose(.menuBar)
+        #expect(lessons.steps == steps.filter { $0 != .battery })
+        lessons.choose(.notch)
+        #expect(lessons.steps == steps)
+    }
+
     @Test("Each Live Activity lights in the color it has on the notch, and never in that of one next to it")
     func colors() {
         let kinds = TourRound.activities, all = kinds.map { TourActivities.color(of: $0) }, wide = TourActivities.columns

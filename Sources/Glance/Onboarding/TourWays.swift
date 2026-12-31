@@ -34,7 +34,7 @@ enum TourWay: Hashable {
             case .songs: [.swipe(.songs, held: false), .buttons]
             case .close: [.swipe(.close, held: false), .outside, combo(for: page).map { .keys($0.keys) }]
             case .pages: [.swipe(.tools, held: false), .swipe(.tools, held: true), thereAndBack.map { .keys($0.tray.keys) }]
-            case .sound, .lyrics, .players, .drop, .screenshots, .activities, .ready: []
+            case .sound, .lyrics, .players, .drop, .screenshots, .activities, .battery, .ready: []
             }
         return ways.compactMap(\.self)
     }

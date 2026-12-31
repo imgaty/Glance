@@ -19,10 +19,11 @@ struct PermissionListTests {
         var asked = 0, shown = 0
         var quit: [pid_t] = []
 
-        var places: [URL] = []
+        var places: [PermissionList.Kind] = []
         var glance = true
 
-        @MainActor func settings() -> PermissionList {
+        /// `ownPace`: waiting for as long as Glance does.
+        @MainActor func settings(ownPace: Bool = false) -> PermissionList {
             PermissionList(
                 system: PermissionList.System(
                     isGlance: { self.glance }, isAsking: { _ in self.asking }, open: { self.open },
@@ -34,7 +35,7 @@ struct PermissionListTests {
                     quit: {
                         self.quit.append($0)
                         self.open.remove($0)
-                    }, pauses: (.milliseconds(60), .milliseconds(10), .milliseconds(20))))
+                    }, pauses: ownPace ? nil : (.milliseconds(60), .milliseconds(10), .milliseconds(20))))
         }
 
         @MainActor func ask(_ settings: PermissionList, _ kind: PermissionList.Kind = .accessibility, allowed: @escaping () -> Void = {}) {
@@ -114,12 +115,21 @@ struct PermissionListTests {
         var went = 0
         mac.ask(settings, kind) { went += 1 }
         try await settle("Never opened") { mac.shown == 1 }
-        #expect(mac.places == [kind.place] && kind.place.query == kind.rawValue)
+        #expect(mac.places == [kind])
         try await Task.sleep(for: .milliseconds(50))
         #expect(went == 0)
         mac.allowed = true
         await settings.following?.value
         #expect(went == 1 && mac.quit == [7])
+    }
+
+    @Test("Login Items, which macOS never asks about, opens at once, and closes just after Glance is turned on there")
+    func loginItems() async throws {
+        let mac = Mac(), settings = mac.settings(ownPace: true)
+        mac.ask(settings, .loginItems)
+        try await settle("Waited for a question", timeout: .milliseconds(500)) { mac.shown == 1 }
+        mac.allowed = true
+        try await settle("Never closed", timeout: .seconds(2)) { mac.quit == [7] }
     }
 
     @Test("A question turned down opens nothing", arguments: PermissionList.Kind.allCases)

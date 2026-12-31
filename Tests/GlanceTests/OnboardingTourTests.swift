@@ -15,7 +15,7 @@ struct OnboardingTourTests {
         #expect(all == TourStep.allCases)
         #expect(all.prefix(3).allSatisfy { $0.asksFirst.isEmpty })
         let asked = all.flatMap(\.asksFirst)
-        #expect(asked == [.audio, .music, .spotifyControl, .captures])
+        #expect(asked == [.audio, .music, .spotifyControl, .captures, .power])
         #expect(Set(all.map { TourWords($0).title }).count == all.count)
     }
 
@@ -155,8 +155,8 @@ struct OnboardingTourTests {
     @Test("What's already allowed, or isn't on this Mac, isn't asked for, nor is what needs nothing")
     func asksOnlyWhatsMissing() {
         let answers = Answers(), permissions = Permissions(), tour = answers.tour()
-        answers.states = [.audio: .granted, .spotifyControl: .notInstalled]
-        for step in [TourStep.sound, .open, .songs, .close, .lyrics, .drop, .pages, .activities, .ready] {
+        answers.states = [.audio: .granted, .spotifyControl: .notInstalled, .power: .notInstalled]
+        for step in [TourStep.sound, .open, .songs, .close, .lyrics, .drop, .pages, .activities, .battery, .ready] {
             tour.arrive(at: step, permissions)
             #expect(!tour.asking)
         }
@@ -266,8 +266,9 @@ struct OnboardingTourTests {
 
     @Test("Nothing is taught that this Mac doesn't have, or that's off")
     func fewerSteps() {
-        #expect(TourStep.all(TourStep.Room(trackpad: false)) == [.open, .sound, .lyrics, .players, .drop, .screenshots, .activities, .ready])
-        #expect(TourStep.all(TourStep.Room(skips: false, closes: false, turns: false)) == [.open, .sound, .lyrics, .players, .drop, .screenshots, .activities, .ready])
+        let still: [TourStep] = [.open, .sound, .lyrics, .players, .drop, .screenshots, .activities, .battery, .ready]
+        #expect(TourStep.all(TourStep.Room(trackpad: false)) == still)
+        #expect(TourStep.all(TourStep.Room(skips: false, closes: false, turns: false)) == still)
         #expect(!TourStep.all(TourStep.Room(players: false)).contains(.players))
         // With Reduce Motion they hold still, so there's nothing to listen for.
         #expect(!TourStep.all(TourStep.Room(barsMove: false)).contains(.sound))
@@ -275,6 +276,8 @@ struct OnboardingTourTests {
         // Not kept in the tray, or with no tray, they need no folder seen.
         #expect(!TourStep.all(TourStep.Room(screenshots: false)).contains(.screenshots))
         #expect(!TourStep.all(TourStep.Room(tray: false)).contains(.screenshots))
+        // A desktop Mac has none to run low.
+        #expect(!TourStep.all(TourStep.Room(battery: false)).contains(.battery))
         let trayless = TourStep.all(TourStep.Room(tray: false))
         #expect(!trayless.contains(.drop) && !trayless.contains(.pages))
     }

@@ -357,6 +357,7 @@ private struct TourLesson: View {
         case .drop: if let photo = lessons.photo { TourPhoto(file: photo, moved: lessons.dragged) }
         case .screenshots: TourScreenshot()
         case .activities: TourActivities(round: lessons.round) { place.moved() }
+        case .battery: TourBattery()
         case .ready: TourIcon(size: TourPicture.size.height)
         }
     }

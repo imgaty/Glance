@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 28 December 2026`
+`Created: 11 October 2026` | `Last updated: 31 December 2026`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -100,6 +100,14 @@ notch** brings them back: yours show wherever they are.
 
 Until the tour is over yours stay hidden, on every display, but for what rings:
 a call, a timer or an alarm.
+
+On a MacBook whose low battery shows in the notch, the tour then asks for power
+control, which lets the button beside it turn on Low Power Mode. **Allow** opens
+**System Settings > General > Login Items & Extensions**: turn on Glance under
+**Background App Activity**, with an administrator's approval, and System
+Settings closes by itself. If macOS remembers that you allowed it before, it's
+on at once. The tour doesn't ask if your account isn't an administrator's, or if
+your copy of Glance was built without a signing certificate.
 
 **Allow** means macOS asks next. **Skip** goes on to the next step, and the arrow
 beside them goes back to the one before. A permission can't be skipped.
@@ -778,10 +786,11 @@ Compact accessory percentages stay at least 10 points tall, and the Low Power
 Mode instruction uses the notch's readable secondary text color.
 While a change is pending, the capsule ignores additional presses. A failed
 change keeps the actual mode visible and offers another try in the subtitle.
-Turn on `Power control` in **Settings > General > Permissions** to use the Low
-Power Mode button, choose **Continue**, and approve Glance's helper in
-**System Settings > General > Login Items & Extensions**. This setup
-is optional and needs an administrator's approval. The helper can change only
+The Low Power Mode button needs power control, which the welcome tour asks for.
+To set it up later, turn on `Power control` in
+**Settings > General > Permissions**, choose **Continue**, and turn on Glance in
+**System Settings > General > Login Items & Extensions**, which closes by itself
+once you have. It needs an administrator's approval. The helper can change only
 Low Power Mode, and only for a signed copy of Glance from the same developer.
 After setup, the battery button turns the mode on and off directly, without
 opening Battery settings or its policy menu. It changes the source currently
@@ -1492,7 +1501,7 @@ Review them in **Settings > General > Permissions**, or in
 | `Automation` for `Spotify` | The shuffle, repeat and volume controls, reading the song link as a fallback when the cover is clicked, and showing Spotify's own lyrics for a song that was already playing when Glance opened |
 | `Automation` for your browser | Switching to the tab that's playing when the cover is clicked (`Safari`, `Chrome`, `Brave`, `Edge` and `Vivaldi`) |
 | `Automation` for `Shortcuts Events` | Showing each shortcut's own icon and color while it runs |
-| `Power control` | Optional, one-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
+| `Power control` | One-time administrator approval for the signed helper that turns Low Power Mode on and off with the battery button. It does not change other power settings |
 | `Accessibility` | Opening the current song in its source in `Spotify`; repeating one song there in an older Spotify, through its own Repeat command; pasting from the tray; pressing Clock's buttons for its timer and stopwatch; taking away macOS's own alert when a timer rings, to ring in its place, and its Low Battery notification; hiding macOS's own banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness; answering the keys for the volume and the brightness, the monitor in focus included; finding macOS's own timer and stopwatch in the menu bar, to cover them while the notch shows them, and dismissing a timer that's done there; stopping a screen recording, with the keys that stop it or its stop button in the menu bar; finding macOS's pill in the menu bar for the screen shared by another app or the microphone in use; telling a paused voice memo from one that's done, and pressing Voice Memos' **Done**; and switching to the tab that's playing in other browsers |
 | `Screen & System Audio Recording` (screen) | Reading macOS's popup for a FaceTime or phone call during one: the caller, the time, its waveform and where its buttons are; and, on macOS 27.3, covering macOS's banners under the menu bar for AirPods, a low battery, Focus, the volume and the brightness with what's behind them, for the few seconds they show, and, where the menu bar has a background, Clock's pill while the notch shows its timer or stopwatch, and the pill for the microphone or a shared screen, should macOS still show it. macOS also asks to let Glance skip its window picker. Nothing is recorded or leaves your Mac |
 | `Microphone` | Your half of the waveform on calls in other apps, during those calls, and the waveform of a voice memo while Voice Memos records it |

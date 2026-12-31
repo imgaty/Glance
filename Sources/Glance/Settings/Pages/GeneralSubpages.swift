@@ -236,7 +236,7 @@ struct PermissionChoice: Identifiable {
                     PowerModeSettings.requestAuthorization()
                     permissions.refresh()
                 },
-                turnOff: PowerModeSettings.removeAuthorization,
+                turnOff: { permissions.remove(.power) },
                 icon: AnyView(SettingsIcon(symbol: "battery.100percent", color: .green, size: side))),
         ]
         return all

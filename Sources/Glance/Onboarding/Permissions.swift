@@ -29,7 +29,8 @@ final class Permissions: ObservableObject {
     /// Screen Recording, which hides macOS's own banners and pills (see `SharingPillCover`).
     @Published private(set) var screen: State = ScreenCapture.isAllowed ? .granted : .notDetermined
 
-    @Published private(set) var powerControl: State = PowerModeSettings.isReady ? .granted : .notDetermined
+    /// Glance's helper for Low Power Mode.
+    @Published private(set) var powerControl = PowerModeSettings.state
 
     /// The folder macOS saves screenshots in. Spotlight leaves out what's in a folder an app may not see,
     /// and says nothing of it, so without this none reaches the tray (2026-12-22: 725 found, or none).
@@ -123,7 +124,7 @@ final class Permissions: ObservableObject {
     }
 
     func refresh() {
-        powerControl = PowerModeSettings.isReady ? .granted : .notDetermined
+        powerControl = PowerModeSettings.state
         Task {
             let fresh = await Self.recheck()
             audio = fresh.audio
@@ -213,6 +214,14 @@ final class Permissions: ObservableObject {
             let read = (try? FileManager.default.contentsOfDirectory(atPath: folder)) != nil
             DispatchQueue.main.async { MainActor.assumeIsolated { self.captures = read ? .granted : .denied } }
         }
+    }
+
+    /// macOS never asks for it: it's on at once, or turned on in Login Items.
+    private func requestPower() {
+        PowerModeSettings.register()
+        refresh()
+        guard PowerModeSettings.needsApproval else { return }
+        ask(.loginItems, isAllowed: { PowerModeSettings.isReady }) {}
     }
 
     /// macOS shows its prompt only once, or none at all since 27.4; after that, Settings is the way.
@@ -311,7 +320,7 @@ final class Permissions: ObservableObject {
 
     /// A permission as Settings' switches give and take it.
     enum Permission {
-        case audio, music, spotify, accessibility, captures, screen
+        case audio, music, spotify, accessibility, captures, screen, power
         /// Spotify without Accessibility, which the welcome tour asks for at another stop.
         case spotifyControl
     }
@@ -328,6 +337,7 @@ final class Permissions: ObservableObject {
             case .accessibility: askForAccessibility()
             case .captures: requestCaptures()
             case .screen: requestScreen()
+            case .power: requestPower()
             }
         }
         var turnedDown: [String] = []
@@ -347,6 +357,8 @@ final class Permissions: ObservableObject {
         case .captures: if captures == .denied { turnedDown = [CaptureFolder.current.reset] }
         // macOS has it as turned down from the moment it asks.
         case .screen: if screen == .denied { turnedDown = [Self.screenReset] }
+        // Never turned down for good: it stays there to be turned on.
+        case .power: break
         }
         guard !turnedDown.isEmpty else { return ask() }
         reset(turnedDown, then: ask)
@@ -364,6 +376,7 @@ final class Permissions: ObservableObject {
         case .accessibility: reset([Self.accessibilityReset])
         case .captures: reset([CaptureFolder.current.reset])
         case .screen: reset([Self.screenReset])
+        case .power: PowerModeSettings.removeAuthorization()
         }
     }
 

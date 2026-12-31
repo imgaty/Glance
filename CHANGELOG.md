@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 28 December 2026`
+`Created: 11 October 2026` | `Last updated: 31 December 2026`
 
 <br>
 
@@ -595,7 +595,7 @@
   sharing on macOS 27.3. It now shows only as a recording.
 - Added charging and low-battery announcements on MacBooks. The low-battery
   alert includes a Low Power Mode button, using power control approved once
-  in **Settings > General > Permissions**.
+  in the welcome tour or in **Settings > General > Permissions**.
   Its instruction has stronger contrast, and compact accessory percentages
   stay at least 10 points tall.
   The Low Power Mode button explains pending and failed changes and permits
@@ -1080,6 +1080,11 @@
 - Changed the welcome tour to need each permission it asks for: if you turn one
   down, **Allow** asks again. **Skip** goes past one step at a time, but not past
   a permission.
+- Added power control to what the welcome tour asks for on a MacBook, so the low
+  battery's button can turn on Low Power Mode. **Allow** opens
+  **System Settings > General > Login Items & Extensions**, which closes by
+  itself once Glance is turned on there, also when it's opened from
+  **Settings > General > Permissions**.
 - Changed the tick after a step of the welcome tour to show for a second,
   whatever the step.
 - Changed the large waveform in the welcome tour to move as the notch's own does
