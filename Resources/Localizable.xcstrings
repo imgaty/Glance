@@ -71506,214 +71506,6 @@
         }
       }
     },
-    "Save your battery": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "وفّر طاقة البطارية"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estalvia bateria"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Šetřete baterii"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spar på batteriet"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Batterie sparen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εξοικονομήστε μπαταρία"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahorra batería"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Säästä akkua"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Économisez la batterie"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "חיסכון בסוללה"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बैटरी बचाएँ"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Štedite bateriju"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kímélje az akkumulátort"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hemat baterai Anda"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risparmia batteria"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バッテリーを節約"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "배터리 절약"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jimatkan bateri anda"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spar batteri"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bespaar batterij"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oszczędzaj baterię"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Economize bateria"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Poupe bateria"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Economisiți bateria"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Экономьте заряд"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Šetrite batériu"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Varčujte z baterijo"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spara batteri"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ประหยัดแบตเตอรี่"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pilden tasarruf edin"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заощаджуйте заряд"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiết kiệm pin"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "节省电量"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "節省電池"
-          }
-        }
-      }
-    },
     "Saving Recording…": {
       "localizations": {
         "ar": {
@@ -92328,6 +92120,214 @@
         }
       }
     },
+    "To do it from the notch when your battery is low, turn on Glance in System Settings.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للقيام بذلك من الشق عند انخفاض شحن البطارية، فعّل Glance في إعدادات النظام."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per fer-ho des del notch quan la bateria estigui baixa, activa el Glance a la Configuració del Sistema."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aby to šlo z výřezu, když je baterie slabá, zapněte Glance v Nastavení systému."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For at slå den til fra notchen, når batteriet er lavt, skal du slå Glance til i Systemindstillinger."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit das bei schwacher Batterie von der Notch aus geht, aktiviere Glance in den Systemeinstellungen."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Για να την ενεργοποιείτε από την εγκοπή όταν η μπαταρία είναι χαμηλή, ενεργοποιήστε το Glance στις Ρυθμίσεις συστήματος."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para hacerlo desde el notch cuando quede poca batería, activa Glance en Ajustes del Sistema."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotta se onnistuisi lovesta akun ollessa vähissä, laita Glance päälle Järjestelmäasetuksissa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour le faire depuis l’encoche quand la batterie est faible, activez Glance dans Réglages Système."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כדי לעשות זאת מהמגרעת כשהסוללה חלשה, יש להפעיל את Glance ב«הגדרות המערכת»."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बैटरी कम होने पर नॉच से ऐसा करने के लिए सिस्टम सेटिंग में Glance चालू करें।"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da biste ga uključili iz zareza kad je baterija slaba, uključite Glance u Postavkama sustava."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hogy a notchból is bekapcsolhassa, amikor alacsony a töltöttség, kapcsolja be a Glance-t a Rendszerbeállításokban."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk melakukannya dari takik saat baterai lemah, aktifkan Glance di Pengaturan Sistem."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per farlo dal notch quando la batteria è quasi scarica, attiva Glance in Impostazioni di Sistema."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バッテリー残量が少ないときにノッチから行うには、「システム設定」でGlanceをオンにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "배터리가 부족할 때 노치에서 하려면 시스템 설정에서 Glance를 켜십시오."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk melakukannya dari takuk apabila bateri lemah, hidupkan Glance dalam Seting Sistem."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For å gjøre det fra notchen når batterinivået er lavt, må du slå på Glance i Systeminnstillinger."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Om die vanuit de notch aan te zetten als de batterij bijna leeg is, zet je Glance aan in Systeeminstellingen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aby włączać go z notcha, gdy poziom baterii jest niski, włącz Glance w Ustawieniach systemowych."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para fazer isso pelo notch quando a bateria estiver fraca, ative o Glance nos Ajustes."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para o fazer a partir do notch quando a bateria estiver fraca, ative o Glance nas Definições do Sistema."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pentru a face asta din notch când bateria este slabă, activați Glance în Configurări sistem."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы делать это из выреза при низком заряде, включите Glance в Системных настройках."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aby to šlo z výrezu, keď je batéria slabá, zapnite Glance v Systémových nastaveniach."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da bo to šlo iz izreza, ko je baterija skoraj prazna, vklopite Glance v Nastavitvah sistema."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "För att göra det från notchen när batterinivån är låg slår du på Glance i Systeminställningar."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หากต้องการทำจากรอยบากเมื่อแบตเตอรี่ต่ำ ให้เปิด Glance ในการตั้งค่าระบบ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pil azaldığında bunu çentikten yapmak için Sistem Ayarları’nda Glance’i etkinleştirin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Щоб вмикати його з вирізу, коли заряд низький, увімкніть Glance у Системних параметрах."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để làm việc đó từ phần khuyết khi pin yếu, hãy bật Glance trong Cài đặt hệ thống."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电量低时要在刘海中操作，请在“系统设置”中启用 Glance。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電量不足時若要在瀏海中操作，請在「系統設定」中啟用 Glance。"
+          }
+        }
+      }
+    },
     "To do it from the notch, Glance has to control %@.": {
       "localizations": {
         "ar": {
@@ -93156,214 +93156,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "若要將截圖放入托盤，Glance 需要查看「%@」檔案夾。"
-          }
-        }
-      }
-    },
-    "To use Low Power Mode from the notch, turn on Glance in System Settings.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لاستخدام نمط الطاقة المنخفضة من الشق، فعّل Glance في إعدادات النظام."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per fer servir el Mode de baix consum des del notch, activa el Glance a la Configuració del Sistema."
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chcete-li používat Režim nízké spotřeby z výřezu, zapněte Glance v Nastavení systému."
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For at bruge Energibesparende funktion fra notchen skal du slå Glance til i Systemindstillinger."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um den Stromsparmodus von der Notch aus zu verwenden, aktiviere Glance in den Systemeinstellungen."
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Για να χρησιμοποιείτε τη Λειτουργία χαμηλής ισχύος από την εγκοπή, ενεργοποιήστε το Glance στις Ρυθμίσεις συστήματος."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para usar el Modo de bajo consumo desde el notch, activa Glance en Ajustes del Sistema."
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jotta voit käyttää Alhaisen virran tilaa lovesta, laita Glance päälle Järjestelmäasetuksissa."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pour utiliser le Mode Économie d’énergie depuis l’encoche, activez Glance dans Réglages Système."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "כדי להשתמש במצב חיסכון באנרגיה מהמגרעת, יש להפעיל את Glance ב«הגדרות המערכת»."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नॉच से निम्न पावर मोड इस्तेमाल करने के लिए सिस्टम सेटिंग में Glance चालू करें।"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Da biste Mod slabog napajanja koristili iz zareza, uključite Glance u Postavkama sustava."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Az Alacsony fogyasztású mód notchból való használatához kapcsolja be a Glance-t a Rendszerbeállításokban."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untuk menggunakan Mode Daya Rendah dari takik, aktifkan Glance di Pengaturan Sistem."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per usare Risparmio energetico dal notch, attiva Glance in Impostazioni di Sistema."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノッチから低電力モードを使うには、「システム設定」でGlanceをオンにしてください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노치에서 저전력 모드를 사용하려면 시스템 설정에서 Glance를 켜십시오."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untuk menggunakan Mod Kuasa Rendah dari takuk, hidupkan Glance dalam Seting Sistem."
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For å bruke Spareblussmodus fra notchen må du slå på Glance i Systeminnstillinger."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Om Energiebesparingsmodus vanuit de notch te gebruiken, zet je Glance aan in Systeeminstellingen."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aby używać trybu Niskie zużycie energii z notcha, włącz Glance w Ustawieniach systemowych."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para usar o Modo Pouca Energia pelo notch, ative o Glance nos Ajustes."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para usar o Modo de baixo consumo a partir do notch, ative o Glance nas Definições do Sistema."
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pentru a folosi modul Consum redus din notch, activați Glance în Configurări sistem."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чтобы пользоваться Режимом энергосбережения из выреза, включите Glance в Системных настройках."
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ak chcete používať Režim nízkej spotreby z výrezu, zapnite Glance v Systémových nastaveniach."
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Če želite Način nizke porabe uporabljati iz izreza, vklopite Glance v Nastavitvah sistema."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "För att använda Strömsparläge från notchen slår du på Glance i Systeminställningar."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "หากต้องการใช้โหมดประหยัดพลังงานจากรอยบาก ให้เปิด Glance ในการตั้งค่าระบบ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Düşük Güç Modu’nu çentikten kullanmak için Sistem Ayarları’nda Glance’i etkinleştirin."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Щоб користуватися Режимом економії заряду з вирізу, увімкніть Glance у Системних параметрах."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Để dùng Chế độ nguồn điện thấp từ phần khuyết, hãy bật Glance trong Cài đặt hệ thống."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要在刘海中使用低电量模式，请在“系统设置”中启用 Glance。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "若要在瀏海中使用低耗電模式，請在「系統設定」中啟用 Glance。"
           }
         }
       }
@@ -95842,6 +95634,221 @@
           "stringUnit": {
             "state": "translated",
             "value": "Увімкнути Режим економії заряду"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật Chế độ nguồn điện thấp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开低电量模式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟低耗電模式"
+          }
+        }
+      }
+    },
+    "Turn on Low Power Mode (tour)": {
+      "comment": "The title of the welcome tour's step for it, on one line: only the mode's name where the whole is too long",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشغيل نمط الطاقة المنخفضة"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar el Mode de baix consum"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapnout Režim nízké spotřeby"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Energibesparende funktion"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stromsparmodus aktivieren"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Λειτουργία χαμηλής ισχύος"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Low Power Mode"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar Modo de bajo consumo"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laita Alhaisen virran tila päälle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer le Mode Économie d’énergie"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הפעלת מצב חיסכון באנרגיה"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निम्न पावर मोड चालू करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mod slabog napajanja"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alacsony fogyasztású mód"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktifkan Mode Daya Rendah"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva Risparmio energetico"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低電力モードをオンにする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저전력 모드 켜기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidupkan Mod Kuasa Rendah"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå på Spareblussmodus"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Energiebesparingsmodus"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryb Niskie zużycie energii"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar Modo Pouca Energia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar Modo de baixo consumo"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activează Mod Consum redus"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить Режим энергосбережения"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapnúť Režim nízkej spotreby"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vklopi Način nizke porabe"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå på Strömsparläge"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดโหมดประหยัดพลังงาน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşük Güç Modu özelliğini aç"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим економії заряду"
           }
         },
         "vi": {

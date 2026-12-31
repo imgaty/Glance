@@ -187,8 +187,10 @@ struct TourWords: Hashable {
             title = inMenuBar ? String(localized: "In the menu bar") : String(localized: "In the notch")
             text = String(localized: "Calls, timers, recordings and more show up here.")
         case .battery:
-            title = String(localized: "Save your battery")
-            text = String(localized: "To use Low Power Mode from the notch, turn on Glance in System Settings.")
+            title = String(
+                localized: "Turn on Low Power Mode (tour)", defaultValue: "Turn on Low Power Mode",
+                comment: "The title of the welcome tour's step for it, on one line: only the mode's name where the whole is too long")
+            text = String(localized: "To do it from the notch when your battery is low, turn on Glance in System Settings.")
         case .ready:
             title = String(localized: "You're all set")
             text = String(localized: "Settings are in the menu bar.")
