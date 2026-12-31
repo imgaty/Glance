@@ -846,6 +846,60 @@ struct OnboardingTourTests {
         #expect(view.alphaValue == 1 && view.layer?.animation(forKey: "words") == nil)
     }
 
+    @Test("What a picture sets for itself stays as the card is drawn again: right to left, the pointer went missing")
+    func picturesKeepTheirDirection() async throws {
+        final class Beat: ObservableObject { @Published var count = 0 }
+        /// A pointer 20 points into a picture, which is drawn left to right whichever way the words read.
+        struct Picture: View {
+            @ObservedObject var beat: Beat
+            let seen: (CGFloat) -> Void
+            var body: some View {
+                TimelineView(.animation) { _ in
+                    Color.white
+                        .frame(width: 10, height: 10)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.frame(in: .global).minX
+                        } action: {
+                            seen($0)
+                        }
+                        .offset(x: 20 + CGFloat(beat.count))
+                }
+                .frame(width: 100, height: 20, alignment: .topLeading)
+                .environment(\.layoutDirection, .leftToRight)
+            }
+        }
+        struct Card: View {
+            @ObservedObject var beat: Beat
+            let picture: Beat
+            let seen: (CGFloat) -> Void
+            var body: some View {
+                TourServed(run: nil, shows: true) { Picture(beat: picture, seen: seen).padding(.top, CGFloat(beat.count) * 0) }
+                    .frame(width: 100, height: 20)
+                    .environment(\.layoutDirection, .rightToLeft)
+            }
+        }
+        _ = NSApplication.shared
+        let card = Beat(), picture = Beat()
+        var places: [CGFloat] = []
+        let screen = try #require(NSScreen.screens.first(where: \.isBuiltIn) ?? NSScreen.main)
+        let panel = TourPanel(
+            frame: CGRect(x: screen.frame.minX, y: screen.frame.minY, width: 100, height: 20),
+            content: NSHostingView(rootView: Card(beat: card, picture: picture) { places.append($0) }))
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
+        panel.ignoresMouseEvents = true
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        let first = await eventually(timeout: .seconds(2)) { places.last == 20 }
+        #expect(first, "drawn at \(places)")
+        for count in 1...3 {
+            card.count = count
+            try await Task.sleep(for: .milliseconds(60))
+            picture.count = count
+            let there = await eventually(timeout: .seconds(2)) { places.last == 20 + CGFloat(count) }
+            #expect(there, "drawn at \(places)")
+        }
+    }
+
     @Test("One step's words fade out before the next one's come in")
     func stepsFade() async throws {
         Preferences.registerDefaults()

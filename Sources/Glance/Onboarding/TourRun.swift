@@ -141,7 +141,18 @@ struct TourServed<Content: View>: NSViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: TourServedView, context: Context) -> CGSize? { nsView.size }
 
-    private func root(_ context: Context) -> AnyView { AnyView(content.environment(\.self, context.environment)) }
+    /// What's set around it is passed on one by one. All at once (`\.self`), SwiftUI kept to what it had read out here, over
+    /// what the pictures set for themselves: right to left, their pointer was gone and the lyrics' was cut off.
+    private func root(_ context: Context) -> AnyView {
+        let around = context.environment
+        return AnyView(
+            content
+                .environment(\.layoutDirection, around.layoutDirection)
+                .environment(\.locale, around.locale)
+                .environment(\.colorScheme, around.colorScheme)
+                .environment(\.controlActiveState, around.controlActiveState)
+                .buttonBorderShape(.capsule))
+    }
 }
 
 final class TourServedView: NSHostingView<AnyView> {
