@@ -282,8 +282,6 @@ private struct TourLesson: View {
     @ObservedObject var place: TourCardPlace
     let lessons: TourLessons
     @AppStorage(Preferences.liveActivityPlace) private var activities = LiveActivityPlace.notch
-    /// Which of a step's ways the picture shows, one after the other.
-    @State private var turn = 0
 
     private var words: TourWords { TourWords(progress.step, page: model.page, inMenuBar: activities == .menuBar) }
 
@@ -307,16 +305,11 @@ private struct TourLesson: View {
             ZStack {
                 if progress.done {
                     TourCheck().transition(TourCard.turn)
-                } else if words.ways.isEmpty {
-                    picture.transition(TourCard.turn)
                 } else {
-                    let shown = min(turn, words.ways.count - 1)
-                    // From its start as the card comes out, which is made before (see `OnboardingWindowController.ready`).
-                    TourWayPicture(way: words.ways[shown]).id([place.times, shown]).transition(TourCard.turn)
+                    picture(words).transition(TourCard.turn)
                 }
             }
             .animation(.easeInOut(duration: 0.25), value: progress.done)
-            .animation(.easeInOut(duration: 0.25), value: turn)
             .frame(width: TourPicture.size.width, height: TourPicture.size.height)
             VStack(alignment: .leading, spacing: 0) {
                 // In place of its own words, a moment, and no lower than them.
@@ -336,28 +329,17 @@ private struct TourLesson: View {
             .frame(width: TourCard.column, height: TourPicture.size.height, alignment: .top)
         }
         .padding(TourCard.room)
-        .task(id: place.out ? words.ways : []) {
-            guard place.out else { return }
-            turn = 0
-            while words.ways.count > 1 {
-                try? await Task.sleep(for: .seconds(words.ways[turn].lasts))
-                guard !Task.isCancelled else { return }
-                turn = (turn + 1) % words.ways.count
-            }
-        }
     }
 
-    @ViewBuilder private var picture: some View {
+    @ViewBuilder private func picture(_ words: TourWords) -> some View {
         switch progress.step {
-        // Theirs are of each way.
-        case .open, .songs, .close, .pages: EmptyView()
+        case .open, .songs, .close, .lyrics, .screenshots, .pages, .battery:
+            // From its start as the card comes out, which is made before (see `OnboardingWindowController.ready`).
+            TourStage(progress.step, ways: words.ways, song: lessons.song).id(place.times)
         case .sound: TourBars(song: lessons.song)
-        case .lyrics: TourLyrics(song: lessons.song)
         case .players: TourPlayers()
         case .drop: if let photo = lessons.photo { TourPhoto(file: photo, moved: lessons.dragged) }
-        case .screenshots: TourScreenshot()
         case .activities: TourActivities(round: lessons.round) { place.moved() }
-        case .battery: TourBattery()
         case .ready: TourIcon(size: TourPicture.size.height)
         }
     }

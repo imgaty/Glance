@@ -61,94 +61,42 @@ struct TourIcon: View {
     }
 }
 
-/// Fingers on a trackpad making a gesture, round after round. How large they are, how far apart, how far they
-/// go and how long that takes are Trackpad settings' own, at the picture's scale; only the wait between
-/// rounds, which there is with none on it, is mostly spent about to touch it.
-struct TourTrackpad: View {
-    let gesture: NotchGesture
-    /// With two fingers and Shift instead of three.
-    var held = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// How far a hand is in a gesture on a drawn trackpad, each from 0 to 1.
+struct TrackpadHand: Equatable {
+    var seen = 0.0
+    /// On the trackpad, rather than over it.
+    var down = 0.0
+    var gone = 0.0
+    var trail = 0.0
+}
 
-    private struct Hand {
-        var seen = 0.0
-        /// On the trackpad, rather than over it.
-        var down = 0.0
-        var gone = 0.0
-        var trail = 0.0
-    }
+/// The fingers of a hand on a drawn trackpad, going one way across it, or up or down it.
+struct TrackpadFingers: View {
+    let count: Int
+    /// Right and down are 1.
+    let way: CGSize
+    let hand: TrackpadHand
+    /// How much larger the trackpad is than the one in Trackpad settings.
+    var scale = TourPicture.scale
+    /// How far they go, in its own points, if that's not as far as there.
+    var goes: CGFloat?
 
-    private static let finger = 11 * TourPicture.scale
-    private static let hovering = 12.25 * TourPicture.scale
-    private static let trail = 10 * TourPicture.scale
-
-    private var fingers: Int { held ? 2 : gesture.fingers }
-    private var gap: CGFloat { (fingers == 3 ? 16 : 15) * TourPicture.scale }
-    private var travel: CGFloat { (gesture == .close ? 31.5 : fingers == 3 ? 22 : 27.5) * TourPicture.scale }
-    /// Which way they go: right and down are 1.
-    private var way: CGSize {
-        switch gesture {
-        case .songs: CGSize(width: NotchGesture.towardNextSong, height: 0)
-        case .tools: CGSize(width: NotchGesture.towardTray, height: 0)
-        case .close, .putAway: CGSize(width: 0, height: NotchGesture.towardClosed)
-        }
-    }
+    private var goesAcross: Bool { way.width != 0 }
+    private var finger: CGFloat { 11 * scale }
+    private var gap: CGFloat { (count == 3 ? 16 : 15) * scale }
+    private var travel: CGFloat { (goes ?? (!goesAcross ? 31.5 : count == 3 ? 22 : 27.5)) * scale }
 
     var body: some View {
-        TourPicture.outline
-            .overlay {
-                if reduceMotion {
-                    draw(Hand(seen: 1, down: 1, gone: 1, trail: 1))
-                } else {
-                    TourLoop(Hand()) {
-                        draw($0)
-                    } keyframes: {
-                        KeyframeTrack(\.seen) {
-                            LinearKeyframe(1, duration: 0.2)
-                            LinearKeyframe(1, duration: 2.5)
-                            LinearKeyframe(0, duration: 0.2)
-                            LinearKeyframe(0, duration: 0.3)
-                        }
-                        KeyframeTrack(\.down) {
-                            LinearKeyframe(0, duration: 0.95)
-                            LinearKeyframe(1, duration: 0.13)
-                            LinearKeyframe(1, duration: 1.47)
-                            LinearKeyframe(0, duration: 0.13)
-                            LinearKeyframe(0, duration: 0.52)
-                        }
-                        KeyframeTrack(\.gone) {
-                            LinearKeyframe(0, duration: 1.48)
-                            LinearKeyframe(1, duration: 1, timingCurve: .easeInOut)
-                            LinearKeyframe(1, duration: 0.72)
-                        }
-                        KeyframeTrack(\.trail) {
-                            LinearKeyframe(0, duration: 1.48)
-                            LinearKeyframe(1, duration: 0.3)
-                            LinearKeyframe(1, duration: 0.45)
-                            LinearKeyframe(0, duration: 0.3)
-                            LinearKeyframe(0, duration: 0.67)
-                        }
-                    }
-                }
-            }
-            .overlay(alignment: .bottomLeading) { if held { ShiftKey() } }
-            // Fingers go the same way whichever way the words read.
-            .environment(\.layoutDirection, .leftToRight)
-            .accessibilityHidden(true)
-    }
-
-    private func draw(_ hand: Hand) -> some View {
         ZStack {
-            ForEach(0..<fingers, id: \.self) { finger in
-                let place = place(of: finger, gone: hand.gone)
-                let size = Self.hovering + (Self.finger - Self.hovering) * hand.down
+            ForEach(0..<count, id: \.self) { index in
+                let size = (12.25 - 1.25 * hand.down) * scale
                 ZStack {
                     trail.opacity(0.6 * hand.trail)
                     Circle().fill(.blue.opacity(0.25 + 0.75 * hand.down))
                         .strokeBorder(.blue, lineWidth: 1)
                         .frame(width: size, height: size)
                 }
-                .offset(place)
+                .offset(place(of: index))
             }
         }
         .opacity(hand.seen)
@@ -156,128 +104,22 @@ struct TourTrackpad: View {
 
     /// Behind the finger, from its middle, gone within a finger's width of its edge.
     private var trail: some View {
-        let across = way.width != 0
-        let long = Self.finger / 2 + Self.trail
+        let long = finger / 2 + 10 * scale
         return Rectangle()
             .fill(
                 LinearGradient(
                     colors: [.blue, .blue.opacity(0)], startPoint: UnitPoint(x: way.width > 0 ? 1 : 0, y: way.height > 0 ? 1 : 0),
-                    endPoint: across ? UnitPoint(x: way.width > 0 ? 0 : 1, y: 0) : UnitPoint(x: 0, y: way.height > 0 ? 0 : 1))
+                    endPoint: goesAcross ? UnitPoint(x: way.width > 0 ? 0 : 1, y: 0) : UnitPoint(x: 0, y: way.height > 0 ? 0 : 1))
             )
-            .frame(width: across ? long : Self.finger, height: across ? Self.finger : long)
+            .frame(width: goesAcross ? long : finger, height: goesAcross ? finger : long)
             .offset(x: -way.width * long / 2, y: -way.height * long / 2)
     }
 
-    private func place(of finger: Int, gone: CGFloat) -> CGSize {
-        let along = (gone - 0.5) * travel
+    private func place(of index: Int) -> CGSize {
+        let along = (hand.gone - 0.5) * travel
         // Three rest on a trackpad with the middle one furthest up, and sideways ones above its middle.
-        let up = (fingers == 3 ? (finger == 1 ? 11.8 : 7.3) : gesture == .close ? 0 : 12.1) * TourPicture.scale
-        return CGSize(width: (CGFloat(finger) - CGFloat(fingers - 1) / 2) * gap + way.width * along, height: way.height * along - up)
-    }
-}
-
-/// The Shift key, held: in a corner of the trackpad, its outline cut clear of it.
-private struct ShiftKey: View {
-    var body: some View {
-        let scale = TourPicture.scale
-        Image(systemName: "shift")
-            .font(.system(size: 12 * scale, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: 40 * scale, height: 24 * scale)
-            .background(.blue, in: .rect(cornerRadius: 6 * scale, style: .continuous))
-            .background { RoundedRectangle(cornerRadius: 9 * scale, style: .continuous).fill(.black).padding(-3 * scale) }
-    }
-}
-
-/// A moment of the pointer going up to the notch and clicking it.
-struct TourClickScene {
-    var seen = 0.0
-    /// How far from where it's going the pointer is, of all the way there.
-    var away = 1.0
-    var pressed = 0.0
-    var open = 0.0
-    /// How far what it opened has gone since.
-    var gone = 0.0
-}
-
-/// The pointer going up to the notch at the top of a display and clicking it, or only coming onto it: how it
-/// comes, and how what it opens does, are the same whatever that is.
-struct TourClick<Notch: View>: View {
-    var clicks = true
-    /// Where its tip ends up, in Trackpad settings' own points.
-    var tip = CGPoint(x: 57, y: 6)
-    /// How long it stays open for.
-    let stays: Double
-    /// With Reduce Motion, it's open rather than about to be clicked.
-    var restsOpen = false
-    /// The pointer stays on what it opens, and that closes as it goes back (the user, 2026-12-24: "the cursor in
-    /// the animation fades when hovering the notch"); otherwise it's gone once it has opened it.
-    var staysOver = false
-    @ViewBuilder let notch: (TourClickScene) -> Notch
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static var start: CGPoint { CGPoint(x: 77, y: 46) }
-    /// When it opens, and how long it takes to close.
-    private static var opens: Double { 1.42 }
-    private static var closes: Double { 0.98 }
-
-    var body: some View {
-        let round = Self.opens + stays + Self.closes
-        ZStack(alignment: .top) {
-            if reduceMotion {
-                draw(TourClickScene(seen: restsOpen ? 0 : 1, away: 0, open: restsOpen ? 1 : 0))
-            } else {
-                TourLoop(TourClickScene(seen: staysOver ? 1 : 0)) {
-                    draw($0)
-                } keyframes: {
-                    KeyframeTrack(\.seen) {
-                        LinearKeyframe(1, duration: 0.2)
-                        LinearKeyframe(1, duration: 1.4)
-                        LinearKeyframe(staysOver ? 1 : 0, duration: 0.25)
-                        LinearKeyframe(staysOver ? 1 : 0, duration: round - 1.85)
-                    }
-                    KeyframeTrack(\.away) {
-                        LinearKeyframe(1, duration: 0.35)
-                        LinearKeyframe(0, duration: 0.8, timingCurve: .easeInOut)
-                        LinearKeyframe(0, duration: Self.opens + stays - 1.15)
-                        LinearKeyframe(staysOver ? 1 : 0, duration: 0.8, timingCurve: .easeInOut)
-                        LinearKeyframe(staysOver ? 1 : 0, duration: Self.closes - 0.8)
-                    }
-                    KeyframeTrack(\.pressed) {
-                        LinearKeyframe(0, duration: 1.3)
-                        LinearKeyframe(1, duration: 0.08)
-                        LinearKeyframe(0, duration: 0.12)
-                        LinearKeyframe(0, duration: round - 1.5)
-                    }
-                    KeyframeTrack(\.open) {
-                        LinearKeyframe(0, duration: Self.opens)
-                        SpringKeyframe(1, duration: stays, spring: Spring(response: NotchMotion.response, dampingRatio: NotchMotion.damping))
-                        SpringKeyframe(0, duration: Self.closes, spring: Spring(response: NotchMotion.response, dampingRatio: 1))
-                    }
-                    KeyframeTrack(\.gone) {
-                        LinearKeyframe(0, duration: Self.opens + stays * 0.42)
-                        SpringKeyframe(1, duration: stays * 0.58 + Self.closes, spring: Spring(response: 0.6, dampingRatio: 0.9))
-                    }
-                }
-            }
-        }
-        .frame(width: TourPicture.size.width, height: TourPicture.size.height, alignment: .top)
-        // The screen's edge goes over all of it, and nothing past it.
-        .clipShape(TourPicture.shape)
-        .overlay { TourPicture.outline }
-        .environment(\.layoutDirection, .leftToRight)
-        .accessibilityHidden(true)
-    }
-
-    private func draw(_ scene: TourClickScene) -> some View {
-        let scale = TourPicture.scale
-        let point = CGPoint(x: (tip.x + (Self.start.x - tip.x) * scene.away) * scale, y: (tip.y + (Self.start.y - tip.y) * scene.away) * scale)
-        return ZStack(alignment: .topLeading) {
-            notch(scene)
-            TourPointer(pressed: clicks ? scene.pressed : 0)
-                .offset(x: point.x, y: point.y)
-                .opacity(scene.seen)
-        }
+        let up = (count == 3 ? (index == 1 ? 11.8 : 7.3) : goesAcross ? 12.1 : 0) * scale
+        return CGSize(width: (CGFloat(index) - CGFloat(count - 1) / 2) * gap + way.width * along, height: way.height * along - up)
     }
 }
 
@@ -295,18 +137,8 @@ struct TourPointer: View {
     }
 }
 
-/// The notch opened to what's playing.
-struct TourOpening: View {
-    let clicks: Bool
-
-    var body: some View {
-        // Where it stays, it's clear of the title.
-        TourClick(clicks: clicks, tip: CGPoint(x: 60.5, y: 6), stays: 1.3, staysOver: true) { TourPlaying.notch(open: $0.open) }
-    }
-}
-
 /// What's in the notch comes in as it opens, in its middle and never past its edge.
-private struct TourUnfold: ViewModifier {
+struct TourUnfold: ViewModifier {
     let open: Double
 
     func body(content: Content) -> some View {
@@ -348,9 +180,9 @@ struct TourPlaying: View {
 /// buttons, white and gray alone (the user, 2026-12-25: "remove the cover and title keep just the play line and the
 /// buttons", "only feature 2 colors, white and gray").
 struct TourPlayer: View {
-    /// Songs gone by, and whether the button for the next is down.
-    var skips = 0
-    var pressed = false
+    /// Songs gone by, how far this one has got, and how far down the button for the next is, both from 0 to 1.
+    let skips: Int
+    let played: Double, pressed: Double
 
     // In Trackpad settings' own points.
     private static let notch = CGSize(width: 74, height: 36)
@@ -360,25 +192,23 @@ struct TourPlayer: View {
     /// How large the buttons are beside the notch's own.
     private static let glyph: CGFloat = 0.5
 
-    /// In the notch, on its way from closed to open.
-    static func notch(open: Double, skips: Int = 0, pressed: Bool = false) -> some View {
-        TourPicture.notch(open: open, height: notch.height, width: notch.width) {
-            TourPlayer(skips: skips, pressed: pressed).modifier(TourUnfold(open: open))
+    static func notch(skips: Int, played: Double, pressed: Double) -> some View {
+        TourPicture.notch(open: 1, height: notch.height, width: notch.width) {
+            TourPlayer(skips: skips, played: played, pressed: pressed).modifier(TourUnfold(open: 1))
         }
     }
 
     var body: some View {
         let scale = TourPicture.scale, wide = Self.notch.width - Self.around * 2
         VStack(spacing: (Self.down - Self.high / 2 - Self.around - Self.thin) * scale) {
-            // From the start again with each song.
             Capsule().fill(TourPicture.gray)
-                .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: (skips == 0 ? 26 : 5) * scale) }
+                .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(wide * played, Self.thin) * scale) }
                 .frame(width: wide * scale, height: Self.thin * scale)
             HStack(spacing: 0) {
                 button { SkipSymbol(forward: false, skips: 0) }
                 button { PlayPauseSymbol(playing: true) }
                 button { SkipSymbol(forward: true, skips: skips) }
-                    .scaleEffect(pressed ? 0.82 : 1)
+                    .scaleEffect(1 - 0.18 * pressed)
             }
             .foregroundStyle(.white)
         }
@@ -388,164 +218,6 @@ struct TourPlayer: View {
     private func button(@ViewBuilder _ glyph: () -> some View) -> some View {
         let scale = TourPicture.scale
         return glyph().scaleEffect(Self.glyph * scale / 1.1).frame(width: Self.apart * scale, height: Self.high * scale)
-    }
-}
-
-/// The player's bars, as few as still read as sound.
-struct TourLittleBars: View {
-    let levels: (Date) -> [Float]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    static let size = CGSize(width: 8.5, height: 8.7)
-    private static let bar: CGFloat = 1.9
-
-    var body: some View {
-        let scale = TourPicture.scale, thick = Self.bar * scale
-        Beating(every: 1.0 / WaveformGlyph.demoRate, paused: reduceMotion) { now in
-            let levels = reduceMotion ? WaveformGlyph.motionless : levels(now)
-            HStack(spacing: 0) {
-                ForEach([1, 2, 4], id: \.self) { band in
-                    if band > 1 { Spacer(minLength: 0) }
-                    Capsule().fill(.white)
-                        .frame(width: thick, height: thick + (Self.size.height * scale - thick) * CGFloat(min(max(levels[band], 0), 1)))
-                }
-            }
-            .animation(WaveformGlyph.readingCurve, value: now)
-        }
-        .frame(width: Self.size.width * scale, height: Self.size.height * scale)
-        .geometryGroup()
-    }
-}
-
-/// The open notch with only a cover, a small waveform and how far the song's got. The waveform is clicked, and the
-/// notch widens for the song's words, which come in beside them and go up a line as they're sung (the user,
-/// 2026-12-24: "keep just the cover and the lyrics and waveform", "and the playback bar").
-struct TourLyrics: View {
-    @ObservedObject var song: NowPlaying
-
-    // In Trackpad settings' own points. The player makes room for the words.
-    private static let around: CGFloat = 8
-    private static let player = CGSize(width: 44, height: 20.5)
-    private static let narrowed: CGFloat = 31
-    private static let cover: CGFloat = 13
-    private static let thin: CGFloat = 2.5
-    /// From the player to the words, as much black as there is around them, inside the outline (the user, 2026-12-24);
-    /// how wide each line of them is, and from one to the next.
-    private static let between = around - TourPicture.line / TourPicture.scale
-    private static let words: [CGFloat] = [20, 14, 18, 12]
-    private static let step: CGFloat = 7.4
-
-    var body: some View {
-        // On the bars, clear of their middle.
-        TourClick(tip: CGPoint(x: 67.5, y: 16.5), stays: 3, restsOpen: true) { scene in
-            let scale = TourPicture.scale, corner = 9 * scale, player = Self.player.width + (Self.narrowed - Self.player.width) * scene.open
-            TourPicture.notch(open: 1, height: 36, width: Self.around * 2 + player + (Self.between + Self.words[0]) * scene.open) {
-                ZStack(alignment: .topLeading) {
-                    self.player(width: player, pressed: scene.pressed)
-                    words(scene)
-                }
-                .padding([.leading, .top], Self.around * scale)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                // The words are there as the notch gets to them.
-                .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: corner, bottomTrailingRadius: corner, style: .continuous).inset(by: TourPicture.line))
-            }
-        }
-    }
-
-    /// The bars end where how far it's got does.
-    private func player(width: CGFloat, pressed: Double) -> some View {
-        let scale = TourPicture.scale
-        return VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 3 * scale, style: .continuous).fill(.white).frame(width: Self.cover * scale, height: Self.cover * scale)
-                Spacer(minLength: 0)
-                TourLittleBars { TourSound.levels(of: song, at: $0) }.scaleEffect(1 - 0.14 * pressed)
-            }
-            Spacer(minLength: 0)
-            Capsule().fill(TourPicture.gray).frame(height: Self.thin * scale)
-        }
-        .frame(width: width * scale, height: Self.player.height * scale)
-    }
-
-    /// Three lines, level with the player's middle, the second being sung: as they go up, the first goes, the third
-    /// is sung and a fourth comes in under it.
-    private func words(_ scene: TourClickScene) -> some View {
-        let scale = TourPicture.scale
-        return ForEach(Self.words.indices, id: \.self) { line in
-            let place = Double(line) - scene.gone, lit = max(1 - abs(place - 1), 0)
-            let there = place < 0 ? max(1 + place * 2, 0) : min(max(1 - (place - 2) * 1.5, 0), 1)
-            // One after another, from the side the notch widens to.
-            let wait = 0.08 * min(max(place, 0), 2), shown = TourFlight.ease(0.42 + wait, 0.84 + wait, scene.open)
-            ZStack {
-                Capsule().fill(TourPicture.gray.opacity(1 - lit))
-                Capsule().fill(.white.opacity(lit))
-            }
-            .frame(width: Self.words[line] * scale, height: Self.thin * scale)
-            .offset(
-                x: (Self.narrowed + Self.between + 6 * (1 - shown)) * scale,
-                y: ((Self.player.height - Self.thin) / 2 + Self.step * (place - 1)) * scale
-            )
-            .opacity(there * shown)
-        }
-    }
-}
-
-/// A screenshot, in the corner macOS shows it in as it's taken, going up into the tray by itself.
-struct TourScreenshot: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private struct Scene {
-        var seen = 0.0
-        /// How far it's come, from the corner to the tray.
-        var gone = 0.0
-        var open = 0.0
-    }
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            if reduceMotion {
-                draw(Scene(seen: 1, gone: 1, open: 1))
-            } else {
-                TourLoop(Scene()) {
-                    draw($0)
-                } keyframes: {
-                    KeyframeTrack(\.seen) {
-                        LinearKeyframe(0, duration: 0.35)
-                        LinearKeyframe(1, duration: 0.2)
-                        LinearKeyframe(1, duration: 2.75)
-                        LinearKeyframe(0, duration: 0.15)
-                        LinearKeyframe(0, duration: 0.75)
-                    }
-                    KeyframeTrack(\.gone) {
-                        LinearKeyframe(0, duration: 1.35)
-                        LinearKeyframe(1, duration: 0.7, timingCurve: .easeInOut)
-                        LinearKeyframe(1, duration: 2.15)
-                    }
-                    KeyframeTrack(\.open) {
-                        LinearKeyframe(0, duration: 1.35)
-                        SpringKeyframe(1, duration: 1.95, spring: Spring(response: NotchMotion.response, dampingRatio: NotchMotion.damping))
-                        SpringKeyframe(0, duration: 0.9, spring: Spring(response: NotchMotion.response, dampingRatio: 1))
-                    }
-                }
-            }
-        }
-        .frame(width: TourPicture.size.width, height: TourPicture.size.height, alignment: .top)
-        .overlay { TourPicture.outline }
-        .environment(\.layoutDirection, .leftToRight)
-        .accessibilityHidden(true)
-    }
-
-    private func draw(_ scene: Scene) -> some View {
-        let scale = TourPicture.scale, middle = TourPicture.size.width / 2
-        let corner = CGPoint(x: TourPicture.size.width - 18 * scale, y: TourPicture.size.height - 14.5 * scale), tray = CGPoint(x: middle, y: 13 * scale)
-        return ZStack(alignment: .topLeading) {
-            TourPicture.notch(open: scene.open, height: 26) { EmptyView() }
-            RoundedRectangle(cornerRadius: 3 * scale, style: .continuous)
-                .fill(.blue)
-                .frame(width: 22 * scale, height: 15 * scale)
-                .position(x: corner.x + (tray.x - corner.x) * scene.gone, y: corner.y + (tray.y - corner.y) * scene.gone)
-                .opacity(scene.seen)
-        }
     }
 }
 
@@ -564,12 +236,14 @@ struct TourBars: View {
     static let takingUp = Animation.spring(response: 0.35, dampingFraction: 1)
 
     var body: some View {
+        // With nothing round them (the user, 2026-12-25: "remove the white border around"), as tall as the picture.
         Beating(every: 1 / Self.pace, paused: reduceMotion) { now in
-            bars(reduceMotion ? WaveformGlyph.motionless : Self.levels(of: song, after: now.timeIntervalSince(began)))
-                .animation(Self.takingUp, value: now)
+            TourWaveform(
+                levels: reduceMotion ? WaveformGlyph.motionless : Self.levels(of: song, after: now.timeIntervalSince(began)), side: TourPicture.size.height,
+                color: .blue
+            )
+            .animation(Self.takingUp, value: now)
         }
-        // With nothing round them, as wide as the picture (the user, 2026-12-25: "remove the white border around").
-        .frame(width: TourPicture.size.width, height: TourPicture.size.width * 45 / 62)
         .frame(width: TourPicture.size.width, height: TourPicture.size.height)
         .accessibilityHidden(true)
     }
@@ -579,22 +253,40 @@ struct TourBars: View {
         let reading = (seconds * pace).rounded()
         return TourSound.levels(of: song, at: Date(timeIntervalSinceReferenceDate: (reading + 0.5) / WaveformGlyph.demoRate))
     }
+}
 
-    private func bars(_ levels: [Float]) -> some View {
-        GeometryReader { proxy in
+/// The bars of what plays, this large: macOS's own, in every measure of the notch's (see `WaveformGlyph`). They're as
+/// tall at most as all six are wide, or they'd look too thick for it (the user, 2026-12-31: "the waveform looks off, its
+/// size and corner radius and all").
+struct TourWaveform: View {
+    let levels: [Float]
+    let side: CGFloat
+    var color = Color.white
+
+    var body: some View {
+        ZStack {
             ForEach(0..<AudioLevels.bands, id: \.self) { band in
-                let bar = WaveformGlyph.bar(band, level: levels[band], in: proxy.size)
-                Capsule()
-                    .fill(.blue)
+                let bar = WaveformGlyph.bar(band, level: levels[band], in: CGSize(width: side, height: side))
+                RoundedRectangle(cornerRadius: Self.corner(of: bar.height, in: side), style: .continuous)
+                    .fill(color)
                     .frame(width: bar.width, height: bar.height)
                     .position(x: bar.midX, y: bar.midY)
             }
         }
+        .frame(width: side, height: side)
+        // From low to high whichever way the words read, as on the notch.
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// Of its Live Activity's 22 points, 1, and 1.5 where a bar is over 16 tall: this large, it would be seen to jump.
+    private static func corner(of height: CGFloat, in side: CGFloat) -> CGFloat {
+        let point = side / 22
+        return point * (1 + 0.5 * TourFlight.ease(14, 18, height / point))
     }
 }
 
 /// What the tour's song sounds like.
-@MainActor private enum TourSound {
+@MainActor enum TourSound {
     /// Those the notch will have once it's allowed, its own still at rest.
     static func levels(of song: NowPlaying, at now: Date) -> [Float] {
         guard var sound = song.picturedSound else { return WaveformGlyph.resting }
@@ -622,28 +314,30 @@ struct TourPlayers: View {
                 }
             }
             Spacer(minLength: 0)
-            if reduceMotion {
-                row(lit: 0)
-            } else {
-                PhaseAnimator(Self.buttons.indices) {
-                    row(lit: $0)
-                } animation: { _ in
-                    .easeInOut(duration: 0.25).delay(0.65)
-                }
-            }
+            if reduceMotion { row(at: Self.each / 2) } else { TourLoop { row(at: $0 - 0.6) } }
         }
         .frame(width: TourPicture.size.width, height: TourPicture.size.height)
         .accessibilityHidden(true)
     }
 
-    private func row(lit: Int) -> some View {
+    /// Each comes on as it's pressed, and the one before it goes off with that, round and round.
+    private static let each = 1.2
+
+    private func row(at time: Double) -> some View {
         HStack(spacing: 0) {
             ForEach(Self.buttons.indices, id: \.self) { index in
+                let round = Self.each * Double(Self.buttons.count), since = time - Self.each * Double(index)
+                // Since it was last pressed, and until it's pressed again.
+                let gone = since - round * max((since / round).rounded(.down), 0), next = round - gone
+                let on = TourFlight.ease(0, 0.2, gone) - TourFlight.ease(Self.each, Self.each + 0.2, gone)
+                let pressed = 1 - TourFlight.ease(0, 0.1, abs(since < 0 ? since : min(gone, next)))
                 if index > 0 { Spacer(minLength: 0) }
-                Image(systemName: Self.buttons[index].symbol)
-                    .symbolVariant(lit == index && Self.buttons[index] == .favorite ? .fill : .none)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(lit == index ? .blue : .white)
+                ZStack {
+                    Image(systemName: Self.buttons[index].symbol).foregroundStyle(Color.white.mix(with: .blue, by: on))
+                    if Self.buttons[index] == .favorite { Image(systemName: Self.buttons[index].symbol).symbolVariant(.fill).foregroundStyle(.blue).opacity(on) }
+                }
+                .font(.system(size: 20, weight: .semibold))
+                .scaleEffect(1 - 0.14 * pressed)
             }
         }
     }
@@ -805,17 +499,21 @@ struct TourPhoto: View {
     var body: some View {
         let picture = NSImage(contentsOf: file)
         let shape = picture.map { $0.size.height / max($0.size.width, 1) } ?? 0.62
-        TourHandle(file: file, picture: picture, moved: moved)
-            .frame(width: TourPicture.size.width, height: min(TourPicture.size.width * shape, TourPicture.size.height))
-            .phaseAnimator([4.0, -4.0]) { view, lift in
-                view.offset(y: reduceMotion ? 0 : lift)
-            } animation: { _ in
-                .easeInOut(duration: 1.1)
-            }
-            .frame(width: TourPicture.size.width, height: TourPicture.size.height)
-            .pointerStyle(.grabIdle)
-            .accessibilityElement()
-            .accessibilityLabel(Text("Photo"))
+        TourLoop { time in
+            TourHandle(file: file, picture: picture, moved: moved)
+                .frame(width: TourPicture.size.width, height: min(TourPicture.size.width * shape, TourPicture.size.height))
+                .offset(y: reduceMotion ? 0 : -Self.lift(at: time))
+        }
+        .frame(width: TourPicture.size.width, height: TourPicture.size.height)
+        .pointerStyle(.grabIdle)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Photo"))
+    }
+
+    /// Every so often it goes up a little way toward the notch, where it's to be dragged, and settles back.
+    private static func lift(at time: Double) -> CGFloat {
+        let at = TourMoment(now: time.truncatingRemainder(dividingBy: 2.6))
+        return 10 * (at.glide(1, 1.35) - at.opens(1.4))
     }
 }
 

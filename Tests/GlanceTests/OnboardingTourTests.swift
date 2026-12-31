@@ -253,7 +253,8 @@ struct OnboardingTourTests {
         #expect(player != tray)
         for (step, page, combo) in [(TourStep.open, NotchPage.player, player), (.close, .player, player), (.close, .tray, tray), (.pages, .player, tray)] {
             let words = TourWords(step, page: page)
-            #expect(words.ways.last == .keys(combo.keys) && words.text.contains(combo.symbols), "\(step): \(words.text)")
+            // There and back, where its words name both.
+            #expect(words.ways.last == .keys(combo.keys, back: step == .pages ? player.keys : nil) && words.text.contains(combo.symbols), "\(step): \(words.text)")
         }
         #expect(!TourWords(.close, page: .tray).text.contains(player.symbols) && !TourWords(.close).text.contains(tray.symbols))
         // Each closes its own page, and no more is said of it.
@@ -296,11 +297,11 @@ struct OnboardingTourTests {
         #expect(!above.contains { out.contains($0) })
     }
 
-    @Test("The song's bars keep still until Glance may hear what plays")
+    @Test("The song's bars stand still, as macOS's do for one that plays unheard, until Glance may hear what plays")
     func unheard() {
         let song = NowPlaying.demo(.tour, looksUpSong: false)
         song.isUnheard = true
-        #expect(song.picturedSound?.levels(at: 3) == WaveformGlyph.resting)
+        #expect(song.picturedSound?.levels(at: 3) == WaveformGlyph.motionless)
         song.isUnheard = false
         #expect(song.picturedSound?.levels(at: 3) == WaveformGlyph.demoLevels(at: 3))
     }
@@ -950,7 +951,7 @@ struct OnboardingTourTests {
 
     @Test("A drawing holds still while desktops slide, and goes on from there")
     func holds() {
-        let clock = TourLoop<Double, EmptyView>.Clock(), start = Date(timeIntervalSinceReferenceDate: 1000)
+        let clock = TourLoop<EmptyView>.Clock(), start = Date(timeIntervalSinceReferenceDate: 1000)
         #expect(clock.gone(at: start, held: false) == 0 && clock.gone(at: start + 2, held: false) == 2)
         #expect(clock.gone(at: start + 3, held: true) == 3 && clock.gone(at: start + 5, held: true) == 3)
         #expect(clock.gone(at: start + 6, held: false) == 3 && clock.gone(at: start + 7, held: false) == 4)

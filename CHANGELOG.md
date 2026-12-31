@@ -1087,8 +1087,11 @@
   **Settings > General > Permissions**.
 - Changed the tick after a step of the welcome tour to show for a second,
   whatever the step.
-- Changed the large waveform in the welcome tour to move as the notch's own does
-  with a song, so it never stops to start over.
+- Changed the pictures on the welcome tour's cards to go on as one scene: the
+  notch stays in sight, and the pointer, the fingers and the keys come and go
+  round it, where each picture started over before.
+- Changed the waveforms in the welcome tour to look and move as the notch's own
+  does with a song, so they never stop to start over.
 - Fixed the welcome tour cutting from one step to the next instead of fading.
 - Added moving Glance to Applications by itself: opened from anywhere else, it
   offers to at the notch, where you drag its icon up to **Applications**.

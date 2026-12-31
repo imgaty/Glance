@@ -69,6 +69,15 @@ enum NotchGesture: CaseIterable, Hashable {
     /// Fingers it takes, drawn side by side.
     var fingers: Int { self == .tools ? 3 : 2 }
 
+    /// Which way they go on the trackpad, for the next song or for the tray: right and down are 1.
+    @MainActor var way: CGSize {
+        switch self {
+        case .songs: CGSize(width: Self.towardNextSong, height: 0)
+        case .tools: CGSize(width: Self.towardTray, height: 0)
+        case .close, .putAway: CGSize(width: 0, height: Self.towardClosed)
+        }
+    }
+
     /// Those there are: going between tools only with the tray on.
     static func all(tray: Bool) -> [NotchGesture] { tray ? allCases : allCases.filter { $0 != .tools } }
 

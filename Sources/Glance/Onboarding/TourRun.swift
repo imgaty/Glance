@@ -291,24 +291,16 @@ final class TourCalm: ObservableObject {
     }
 }
 
-/// Keyframes played round after round, held where they are while desktops slide, and on from there.
-struct TourLoop<Value, Content: View>: View {
-    let timeline: KeyframeTimeline<Value>
-    @ViewBuilder let content: (Value) -> Content
+/// What moves by itself, drawn for every moment since it came, held where it is while desktops slide, and on from there.
+struct TourLoop<Content: View>: View {
+    @ViewBuilder let content: (Double) -> Content
     @ObservedObject private var calm = TourCalm.shared
     @State private var clock = Clock()
 
-    init(
-        _ initial: Value, @ViewBuilder content: @escaping (Value) -> Content, @KeyframesBuilder<Value> keyframes: () -> some Keyframes<Value>
-    ) {
-        timeline = KeyframeTimeline(initialValue: initial, content: keyframes)
-        self.content = content
-    }
+    init(@ViewBuilder content: @escaping (Double) -> Content) { self.content = content }
 
     var body: some View {
-        TimelineView(.animation(paused: calm.isSliding)) { now in
-            content(timeline.value(time: clock.gone(at: now.date, held: calm.isSliding).truncatingRemainder(dividingBy: max(timeline.duration, 0.01))))
-        }
+        TimelineView(.animation(paused: calm.isSliding)) { now in content(clock.gone(at: now.date, held: calm.isSliding)) }
     }
 
     /// The time it has played for.

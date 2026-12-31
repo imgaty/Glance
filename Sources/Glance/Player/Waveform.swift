@@ -189,7 +189,7 @@ struct WaveformGlyph: View {
     /// The bars while nothing plays: six dots, as Apple's waveform paused (`WaveformState.paused`),
     /// rather than the arch it shows playing with nothing to show.
     static let resting: [Float] = Array(repeating: 0, count: AudioLevels.bands)
-    /// Native playing(.motionless), used when the user reduces motion.
+    /// Native playing(.motionless), used when the user reduces motion, and for a song that plays unheard.
     static let motionless: [Float] = [0.25, 0.5, 0.75, 0.75, 0.5, 0.25]
     /// Measured for the native custom-size renderer at both 16 and 21 points.
     static let cornerRadius: CGFloat = 1

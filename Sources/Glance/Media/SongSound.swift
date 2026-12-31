@@ -72,11 +72,11 @@ struct PicturedSound: Equatable {
     var sound: SongSound?
     /// When the song started, by the clock the bars are drawn by.
     var start = 0.0
-    /// It plays unheard.
+    /// It plays unheard: its bars stand still as macOS's do then, rather than as they do paused.
     var isSilent = false
 
     func levels(at time: Double) -> [Float] {
-        isSilent ? WaveformGlyph.resting : sound?.levels(at: time - start) ?? WaveformGlyph.demoLevels(at: time)
+        isSilent ? WaveformGlyph.motionless : sound?.levels(at: time - start) ?? WaveformGlyph.demoLevels(at: time)
     }
 
     func reports(at time: Double) -> [SIMD4<Float>] {
