@@ -263,8 +263,11 @@ enum NotchSpace {
     static func isSwitching(_ display: String) -> Bool {
         guard let calls, let isAnimating else { return false }
         let connection = calls.connection()
+        // As it's unplugged, a display has no identifier any longer, only its name (see `NSScreen.notchID`), and Glance would quit
+        // if it asked by that (2026-12-31): macOS takes whatever it's given for one.
+        let isKnown = UUID(uuidString: display) != nil
         // With one set of Spaces for every display, WindowServer knows them all as "Main".
-        return isAnimating(connection, display as CFString) || isAnimating(connection, "Main" as CFString)
+        return isKnown && isAnimating(connection, display as CFString) || isAnimating(connection, "Main" as CFString)
     }
 
     /// A desktop's Space and a full-screen app's, among WindowServer's kinds of Space.

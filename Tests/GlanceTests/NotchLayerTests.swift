@@ -33,6 +33,12 @@ struct NotchLayerTests {
         }
     }
 
+    /// Glance quit as a monitor was unplugged (2026-12-31).
+    @Test("A display that has just gone, with only its name left, isn't sliding")
+    func goneDisplay() {
+        #expect(!NotchSpace.isSwitching("A display that's gone") && !NotchSpace.isSwitching(""))
+    }
+
     /// WindowServer froze the welcome on its way into the notch as desktops slid, for 0.6 and 0.7 s (the user, 2026-12-26).
     @Test("As desktops slide, macOS goes on drawing the notch's window and the tour's, however they change, rather than freeze them")
     func staysLiveInSlides() async throws {
