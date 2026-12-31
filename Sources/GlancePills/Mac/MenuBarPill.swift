@@ -16,7 +16,7 @@ import AppKit
     /// All there is of one of them, whenever any of it changes (`ApplePill`).
     fileprivate struct Order: Decodable {
         struct Layer: Decodable, Equatable { var number: UInt32, size: CGSize }
-        enum Click: String, Decodable { case pill, elsewhere }
+        enum Click: String, Decodable { case pill, down, up, elsewhere }
 
         /// Which it is, and what it's called, for VoiceOver.
         var kind: String, name: String
@@ -32,7 +32,8 @@ import AppKit
         /// The same in another menu bar.
         var copy: CGRect?
         var isDark: Bool, isMirrored: Bool
-        /// What the pointer has just been pressed on: the pill, or anything but it and its card.
+        /// What has just been pressed: the pill, or anything but it and its card. By the pointer, the pill as it goes down on it and
+        /// up again, wherever that is.
         var click: Click?
         /// Its card is only to be tried, and not to be seen.
         var isHidden: Bool?
@@ -81,6 +82,8 @@ import AppKit
     private var isUnsigned = false
     /// What the app draws in each.
     private var contents: [String: Contents] = [:]
+    /// The press that's down on it.
+    private var down: Any?
     private let ids: (pill: Any, activity: Any, drag: Any, bar: Any)
     private var said: [String: String] = [:]
 
@@ -283,7 +286,9 @@ import AppKit
         }
         if isOther { try change(tell) }
         switch order.click {
-        case .pill: try press()
+        case .pill: try press(["began", "ended"])
+        case .down: try press(["began"])
+        case .up: try press(["ended"])
         case .elsewhere: try pressElsewhere()
         case nil: break
         }
@@ -357,14 +362,15 @@ import AppKit
 
     // MARK: Clicks
 
-    /// The pointer goes down on the pill and up again, as macOS would tell of it.
-    private func press() throws {
+    /// The pointer goes down on the pill, and up again, as macOS would tell of it: both by the same press.
+    private func press(_ phases: [String]) throws {
         guard let drawn = pill?.content else { return }
-        let press = try agent.type("GestureEvent.DisplayItemLongPressInfo"), pill = try item(), at = try kind("location", of: press), one = try made(kind("id", of: press))
+        let press = try agent.type("GestureEvent.DisplayItemLongPressInfo"), pill = try item(), at = try kind("location", of: press), one = try down ?? made(kind("id", of: press))
         // The one of no time at all.
         let gestures = try pairs(get(pill, "standard.gestures.underlyingDictionary")).map(\.value)
         guard let gesture = try gestures.first(where: { "\(try get($0, "kind"))".hasPrefix("longPress") }) else { throw Missing(name: "longPress") }
-        for phase in ["began", "ended"] {
+        down = phases.last == "began" ? one : nil
+        for phase in phases {
             try hear(
                 "displayItemLongPressed",
                 holding: made(

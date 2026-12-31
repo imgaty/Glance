@@ -34,11 +34,12 @@ struct MacActivitiesTests {
         // Side by side, on a Mac that may be busy with the other tests. A pill with nothing in it doesn't come, and every card has
         // something to press.
         _ = await eventually(timeout: .seconds(20)) { pills.allSatisfy { $0.pill != nil && !$0.buttons.isEmpty } }
-        // By its own code it opens as it's pressed, and closes at a click elsewhere.
+        // By its own code it opens as the pointer goes down on it, and closes at a click elsewhere.
         var place = ApplePill.Place.coming
         place.isSeen = false
-        pills.forEach { $0.click(.pill, at: place) }
+        pills.forEach { $0.click(.down, at: place) }
         _ = await eventually(timeout: .seconds(10)) { pills.allSatisfy(\.isOpen) }
+        pills.forEach { $0.click(.up) }
         let opened = Set(pills.filter(\.isOpen).map(\.kind))
         // One that's pressed gives way to another, as Pause does to Resume, and there are as many as before (2026-12-27: with
         // more, nothing but the last was known any longer). A call with its camera on has one more, unless the Mac is locked.

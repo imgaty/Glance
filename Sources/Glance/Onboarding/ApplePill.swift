@@ -79,8 +79,9 @@ final class ApplePill {
     /// opens from it, and what else it does.
     struct CardButton { var name: String, place = CGRect.zero, menu: Layer? = nil, press: () -> Void = {} }
 
-    /// What the pointer has been pressed on: the pill, or anything but it and its card.
-    enum Click: String, Encodable { case pill, elsewhere }
+    /// What has been pressed: the pill, or anything but it and its card. By the pointer, the pill as it goes down on it and up
+    /// again, wherever that is.
+    enum Click: String, Encodable { case pill, down, up, elsewhere }
 
     /// Where the pill is, and where another menu bar has a copy of it, each as high as its menu bar.
     struct Place: Equatable {

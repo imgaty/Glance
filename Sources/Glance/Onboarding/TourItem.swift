@@ -19,6 +19,9 @@ final class TourItem: NSObject {
     private let own = LiveView(), copies = NSHashTable<LiveView>.weakObjects()
     /// The one that's pressed: only that menu bar's opens.
     private var pressed: LiveView
+    private var presses: PillPresses?
+    /// Down on the pill since the last press, and not up again yet.
+    private var isDown = false
     private var clicks: [Any] = []
     /// When a press elsewhere last closed its card.
     private var closed: ContinuousClock.Instant?
@@ -35,19 +38,25 @@ final class TourItem: NSObject {
         // Private: who's asked for each menu bar's copy, which would else be a picture that stands still.
         if item.responds(to: NSSelectorFromString("setDelegate:")) { item.setValue(self, forKey: "delegate") }
         if let button = item.button {
-            // From the keyboard and by VoiceOver. The pointer's presses the view takes, before macOS lights the item up: the pill
-            // has a light of its own.
+            // From the keyboard and by VoiceOver. The pointer's own are taken before they come to it.
             (button.target, button.action) = (self, #selector(press))
             own.frame = button.bounds
             own.autoresizingMask = [.width, .height]
             button.addSubview(own)
         }
         own.pressed = { [weak self] in self?.press() }
+        presses = PillPresses { [weak self] in
+            self?.place(at: $0)
+        } told: { [weak self] in
+            self?.take($0)
+        }
         show(pill)
     }
 
     /// This one from here on, in the same place.
     func show(_ pill: ApplePill) {
+        // The one before isn't left pressed.
+        take(.up)
         (self.pill, pressed, count) = (pill, own, count + 1)
         item.button?.setAccessibilityLabel(pill.kind.name)
         follow(count)
@@ -59,6 +68,7 @@ final class TourItem: NSObject {
         withObservationTracking {
             if let width = pill.pill?.size.width, width != item.length { item.length = width }
             draw()
+            presses?.follow()
             card.show(pill.buttons, on: pill.card)
             pill.isOpen ? watchClicks() : ignoreClicks()
         } onChange: { [weak self] in
@@ -73,6 +83,7 @@ final class TourItem: NSObject {
     func remove() {
         count += 1
         ignoreClicks()
+        presses?.remove()
         card.show([], on: nil)
         NSStatusBar.system.removeStatusItem(item)
     }
@@ -87,8 +98,19 @@ final class TourItem: NSObject {
 
     // MARK: Pressed
 
+    /// Of the pill that's there, in whichever menu bar.
+    private func place(at point: CGPoint) -> CGRect? { views.lazy.compactMap(\.place).first { $0.contains(point) } }
+
     /// macOS has every press come to the item itself, wherever the copy is that it was on.
-    @objc private func press() {
+    @objc private func press() { take(.pill) }
+
+    /// The pill's own code has it open or close as the pointer goes down on it, and lights it up until that's up again.
+    private func take(_ click: ApplePill.Click) {
+        if click == .up {
+            guard isDown else { return }
+            isDown = false
+            return pill.click(.up)
+        }
         // The one that closes it is never one that opens it again.
         if let closed, .now - closed < .seconds(0.3) { return }
         let pointer = NSEvent.mouseLocation, there = views.first { $0.place?.contains(pointer) == true } ?? own
@@ -98,7 +120,8 @@ final class TourItem: NSObject {
         draw()
         guard let place = there.place else { return }
         let other = views.first { $0 !== there }?.place
-        pill.click(.pill, at: .init(own: ApplePill.Place.fromTop(place), copy: other.map(ApplePill.Place.fromTop), isDark: there.isDark))
+        isDown = click == .down
+        pill.click(click, at: .init(own: ApplePill.Place.fromTop(place), copy: other.map(ApplePill.Place.fromTop), isDark: there.isDark))
     }
 
     /// macOS tells of none that isn't on the pill.
@@ -126,6 +149,87 @@ final class TourItem: NSObject {
         guard pill.card?.frame.contains(place) == false, !card.isOpen(at: place), !views.contains(where: { $0.place?.contains(place) == true }) else { return }
         closed = .now
         pill.click(.elsewhere)
+    }
+}
+
+/// Clear, over the menu bar where the pill is, for as long as the pointer is on that, and takes the presses there. macOS lights
+/// up any app's item that's pressed, 10 points wider than what's in it on either side, and has no way for the app to say
+/// otherwise (read from MenuBarAgent, 27.4). So none reaches the item, and all that's lit is the pill, by its own code (the
+/// user, 2026-12-31: "the menubar pill click state is wider than pill itself").
+@available(macOS 27.3, *)
+@MainActor
+final class PillPresses {
+    let panel: TourPanel
+    private let find: (CGPoint) -> CGRect?
+    private let view: Clear
+    private var monitors: [Any] = []
+
+    /// `find` tells where the pill is that a place on the screen is on.
+    init(level: NSWindow.Level = TourBanner.level, over find: @escaping (CGPoint) -> CGRect?, told: @escaping (ApplePill.Click) -> Void) {
+        (self.find, view) = (find, Clear(told))
+        panel = TourPanel(frame: .zero, content: view)
+        panel.ignoresMouseEvents = true
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.setAccessibilityElement(false)
+        panel.level = level
+        panel.orderFrontRegardless()
+        view.left = { [weak self] in self?.follow() }
+        monitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in MainActor.assumeIsolated { self?.follow() } },
+            NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+                MainActor.assumeIsolated { self?.follow() }
+                return event
+            },
+        ].compactMap { $0 }
+    }
+
+    /// Where the pointer is, or the pill has gone. What's down on it stays its own until it's up again.
+    func follow(_ pointer: CGPoint = NSEvent.mouseLocation) {
+        guard !view.isDown else { return }
+        // Windows are whole points wide.
+        let place = find(pointer)?.integral
+        if let place, place != panel.frame { panel.setFrame(place, display: false) }
+        if panel.ignoresMouseEvents != (place == nil) { panel.ignoresMouseEvents = place == nil }
+    }
+
+    func remove() {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        view.letGo()
+        panel.orderOut(nil)
+    }
+
+    private final class Clear: NSView {
+        private let told: (ApplePill.Click) -> Void
+        private(set) var isDown = false
+        var left: () -> Void = {}
+
+        init(_ told: @escaping (ApplePill.Click) -> Void) {
+            self.told = told
+            super.init(frame: .zero)
+            setAccessibilityElement(false)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseExited(with event: NSEvent) { left() }
+
+        override func mouseDown(with event: NSEvent) {
+            isDown = true
+            told(.down)
+        }
+
+        override func mouseUp(with event: NSEvent) { letGo() }
+
+        /// Wherever that is, as macOS takes it (an `NSPressGestureRecognizer`), or as it goes in the middle of a press.
+        func letGo() {
+            guard isDown else { return }
+            isDown = false
+            told(.up)
+            left()
+        }
     }
 }
 

@@ -127,8 +127,10 @@ hold Apple's views or move as they do. A menu bar item can hold anything, so the
 tour has one that shows each pill in its turn (`TourItem`). macOS places it,
 brings it in and takes it away as it does any other. It also asks for a copy of
 it for the menu bar of each other display. That's private, and without it those
-copies stand still. The view in it takes the press itself, before macOS lights
-the item up, as the pill has a light of its own.
+copies stand still. The menu bar lights up any item that's pressed, 10 points
+wider than what's in it on either side, and an app can't turn that off. The pill
+has a light of its own, so a clear window over it takes the presses
+(`PillPresses`), and none reaches the item.
 
 ### Why GlancePills runs code from Apple's own apps
 

@@ -1096,6 +1096,8 @@
   round it, where each picture started over before.
 - Changed the waveforms in the welcome tour to look and move as the notch's own
   does with a song, so they never stop to start over.
+- Fixed the pills the welcome tour shows in the menu bar lighting up wider than
+  they are as you press them.
 - Fixed the welcome tour cutting from one step to the next instead of fading.
 - Added moving Glance to Applications by itself: opened from anywhere else, it
   offers to at the notch, where you drag its icon up to **Applications**.

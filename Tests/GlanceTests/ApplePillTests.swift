@@ -209,7 +209,8 @@ struct ApplePillTests {
         #expect(told("app").last?.isVideo == true && pill.buttons[2].place.minX == 159.5 && pill.buttons.last?.place.origin == CGPoint(x: column, y: 68))
         // What it opens from Glance has macOS show, and Apple's code isn't told.
         pill.buttons[2].press()
-        #expect(told("app").count == 2 && told("bar", Bar.self).last?.uses == "camera")
+        try await settle("No sign") { told("bar", Bar.self).last?.uses == "camera" }
+        #expect(told("app").count == 2)
         if !isLocked {
             // FaceTime would come to the front, and there's none behind this: its card closes as it would then.
             pill.click(.pill)
@@ -306,7 +307,7 @@ struct ApplePillTests {
         #expect(card.panel == nil && panel.ignoresMouseEvents)
     }
 
-    @Test("A press on the pill is taken by what shows it, before macOS lights up the item")
+    @Test("One that comes to the item all the same is taken by what shows the pill")
     func press() throws {
         guard #available(macOS 27.3, *) else { return }
         let view = LiveView(), button = NSButton(frame: CGRect(x: 0, y: 0, width: 64, height: 24))
@@ -326,6 +327,53 @@ struct ApplePillTests {
         window.sendEvent(down)
         #expect(count == 1)
         #expect(!button.isHighlighted)
+    }
+
+    /// macOS lit up its whole item under it, wider than the pill (the user, 2026-12-31).
+    @Test("With the pointer on the pill a clear window lies right over it and takes the press, for the pill's own code to show")
+    func presses() throws {
+        guard #available(macOS 27.3, *) else { return }
+        // Off every display, and none of it by the pointer that's really there.
+        let pill = CGRect(x: -30000, y: 500, width: 64.5, height: 33), other = pill.offsetBy(dx: 3000, dy: 0)
+        var told: [ApplePill.Click] = []
+        let presses = PillPresses(level: .init(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)) { point in
+            [pill, other].first { $0.contains(point) }
+        } told: {
+            told.append($0)
+        }
+        let panel = presses.panel, view = try #require(panel.contentView), off = CGPoint(x: pill.maxX + 2, y: pill.midY)
+        defer { presses.remove() }
+        func send(_ type: NSEvent.EventType, _ point: CGPoint) throws {
+            panel.sendEvent(
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: panel.convertPoint(fromScreen: point), modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                        pressure: type == .leftMouseDown ? 1 : 0)))
+        }
+        let on = CGPoint(x: pill.midX, y: pill.midY)
+        #expect(panel.ignoresMouseEvents && view.acceptsFirstMouse(for: nil) && !panel.isAccessibilityElement())
+        presses.follow(on)
+        #expect(!panel.ignoresMouseEvents && panel.frame == pill.integral)
+        // Down on it, it stays its own wherever the pointer goes.
+        try send(.leftMouseDown, on)
+        presses.follow(off)
+        #expect(told == [.down] && !panel.ignoresMouseEvents)
+        try send(.leftMouseUp, on)
+        #expect(told == [.down, .up])
+        presses.follow(CGPoint(x: other.midX, y: other.midY))
+        #expect(!panel.ignoresMouseEvents && panel.frame == other.integral)
+        presses.follow(off)
+        #expect(panel.ignoresMouseEvents)
+        // Let go of beside it, and taken away in the middle of one.
+        told = []
+        presses.follow(on)
+        try send(.leftMouseDown, on)
+        try send(.leftMouseUp, off)
+        #expect(told == [.down, .up])
+        presses.follow(on)
+        try send(.leftMouseDown, on)
+        presses.remove()
+        #expect(told == [.down, .up, .down, .up] && panel.ignoresMouseEvents)
     }
 
     @Test("AirDrop's is told who sends, as the rest is in its own words, and has a photo to show")
