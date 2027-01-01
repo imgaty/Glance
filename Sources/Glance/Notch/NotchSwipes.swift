@@ -190,6 +190,11 @@ final class NotchSwipes: @unchecked Sendable {
             DispatchQueue.main.async { [self, looks = now.looks] in MainActor.assumeIsolated { compare(looks) } }
         }
         let isNotchs = hand.withLockUnchecked { $0.map { !$0.isLost } ?? false }
+        if leftAlone(fingers, least: least, isNotchs: isNotchs) {
+            let top = fingers.map(\.y).max() ?? 0, apart = Int(fingers.map { top - $0.y }.max() ?? 0), together = FingerSwipe.together(fingers).count
+            Trackpads.log.notice(
+                "\(fingers.count, privacy: .public) fingers on a notch left to macOS: \(together, privacy: .public) together, \(apart, privacy: .public) mm up and down, two scrolling \(scrolls, privacy: .public)")
+        }
         let change: Bool? = theirs.withLock { down in
             let now = !fingers.isEmpty && !isNotchs && (down || FingerSwipe.together(fingers).count >= least)
             defer { down = now }
@@ -198,6 +203,20 @@ final class NotchSwipes: @unchecked Sendable {
         guard let change else { return }
         DispatchQueue.main.async { MainActor.assumeIsolated { NotchSwipes.shared.following?(change) } }
     }
+
+    /// Whether they're enough, on a notch, and still macOS's: once for as long as any touch.
+    private func leftAlone(_ fingers: [Trackpads.Finger], least: Int, isNotchs: Bool) -> Bool {
+        isToldOf.withLock { told in
+            guard !fingers.isEmpty else {
+                told = false
+                return false
+            }
+            guard !told, !isNotchs, fingers.count >= least, CGEvent(source: nil).flatMap({ claimant(of: $0.location) }) != nil else { return false }
+            told = true
+            return true
+        }
+    }
+    private let isToldOf = OSAllocatedUnfairLock(initialState: false)
 
     /// A gesture on a notch's window, with the fingers that make it.
     @MainActor func given(_ gesture: NSEvent) {

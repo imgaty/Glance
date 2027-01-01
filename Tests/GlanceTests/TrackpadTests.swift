@@ -85,6 +85,17 @@ struct TrackpadTests {
         #expect(motions.last == .ended(flick: nil))
     }
 
+    @Test("Three fingers of a hand from the side, one under the other, swipe too, but not two over a thumb")
+    func fromTheSide() {
+        func told(_ below: (Double, Double)) -> [NotchSwipes.Motion] {
+            let fingers = [Finger(id: 1, x: 60, y: 60), Finger(id: 2, x: 52, y: 60 - below.0), Finger(id: 3, x: 47, y: 60 - below.1)]
+            return Self.told(fingers, by: CGVector(dx: -25, dy: 0))
+        }
+        // As the user's lay on a MacBook.
+        for below: (Double, Double) in [(13, 29), (13, 34), (16, 37), (18, 36), (17, 41)] { #expect(Self.sideways(told(below)) > 0.3, "\(below)") }
+        for below: (Double, Double) in [(0, 31), (5, 36), (2, 48)] { #expect(told(below).isEmpty, "\(below)") }
+    }
+
     @Test("Resting fingers, a pinch, two that scroll beside one and two over a thumb aren't swipes")
     func others() {
         #expect(Self.told(Self.hand(3), by: CGVector(dx: 1, dy: 0)).isEmpty)

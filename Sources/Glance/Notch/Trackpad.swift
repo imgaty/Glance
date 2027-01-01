@@ -431,7 +431,7 @@ struct FingerSwipe {
     /// In seconds: how far apart fingers land together, how long one can be gone without having lifted, and how long
     /// all of them are still for to have rested.
     static let landing = 0.09, lost = 0.045, rest = 0.25
-    /// Fingertips next to each other are never further apart up and down than this; a thumb resting under them is.
+    /// A fingertip is never further below the next one above it than this; a thumb resting under them is.
     static let reach = 30.0
 
     /// What the fingers do, told once they've gone far enough since the last of them landed, for as long as they neither
@@ -455,10 +455,13 @@ struct FingerSwipe {
 
     init(least: Int = 3) { self.least = least }
 
-    /// The fingertips that go together: those near the one furthest up.
+    /// The fingertips that go together, from the one furthest up. Those of a hand that comes from the side lie one under
+    /// the other, as much as 41 apart, but never more than 24 from the next (the user's own, 2027-01-01).
     static func together(_ fingers: [Trackpads.Finger]) -> [Trackpads.Finger] {
-        let top = fingers.map(\.y).max() ?? 0
-        return fingers.filter { top - $0.y < reach }
+        let heights = fingers.map(\.y).sorted(by: >)
+        var lowest = heights.first ?? 0
+        for height in heights where lowest - height < reach { lowest = height }
+        return fingers.filter { $0.y >= lowest }
     }
 
     /// What the fingers did since the last look.
