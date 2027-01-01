@@ -35,11 +35,14 @@ private typealias SetArtworkSize = @convention(c) (AnyObject, Double, Double) ->
 private typealias QueueCallback = @convention(block) (AnyObject?, AnyObject?) -> Void
 /// The request, the player and the origin, both as they are when left out, and who to tell.
 private typealias RequestQueue = @convention(c) (AnyObject, AnyObject?, AnyObject?, DispatchQueue, @escaping QueueCallback) -> Void
+/// One player's, by its path.
+private typealias RequestQueueOf = @convention(c) (AnyObject, AnyObject, DispatchQueue, @escaping QueueCallback) -> Void
 private typealias QueueRange = @convention(c) (AnyObject) -> CFRange
 private typealias CopyItems = @convention(c) (AnyObject) -> Unmanaged<NSArray>?
 private typealias ItemString = @convention(c) (AnyObject) -> Unmanaged<NSString>?
 private typealias ItemData = @convention(c) (AnyObject) -> Unmanaged<NSData>?
 private typealias ItemNumber = @convention(c) (AnyObject) -> Double
+private typealias ItemID = @convention(c) (AnyObject) -> Int64
 
 private let mediaRemote = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY)
 
@@ -224,6 +227,46 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
         }
     }
 
+    /// Music's own player, whatever else plays.
+    func music() -> AnyObject? {
+        typealias Make = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?, AnyObject?) -> Unmanaged<AnyObject>?
+        let here = NSSelectorFromString("localOrigin"), named = NSSelectorFromString("initWithBundleIdentifier:"), placed = NSSelectorFromString("initWithOrigin:client:player:")
+        let alloc = NSSelectorFromString("alloc")
+        guard let origins = NSClassFromString("MROrigin") as? NSObject.Type, origins.responds(to: here), let clients = NSClassFromString("MRClient") as? NSObject.Type,
+            clients.instancesRespond(to: named), let paths = NSClassFromString("MRPlayerPath") as? NSObject.Type, paths.instancesRespond(to: placed),
+            let client = clients.perform(alloc)?.takeUnretainedValue().perform(named, with: "com.apple.Music")?.takeUnretainedValue(),
+            let blank = paths.perform(alloc)?.takeUnretainedValue()
+        else { return nil }
+        return unsafeBitCast(paths.instanceMethod(for: placed), to: Make.self)(blank, placed, origins.perform(here)?.takeUnretainedValue(), client, nil)?.takeUnretainedValue()
+    }
+
+    /// Asks Music for its song with its lyrics. To answer, Music asks Apple for them, as it does for its own lyrics view,
+    /// open or not, and keeps what it gets, where the app reads it: Apple's aren't in the answer. That's which song it is,
+    /// and the ids Apple may have its lyrics under. Whether it has any isn't to be gone by: for a song that hadn't begun
+    /// to play, Music said it had none where Apple had some (2027-01-01).
+    func reportLyrics() {
+        func answer(_ title: String?, _ ids: [Int64]) {
+            let report: [String: Any] = ["title": title ?? "", "ids": ids.filter { $0 > 0 }]
+            guard let line = try? JSONSerialization.data(withJSONObject: ["lyrics": report]) else { return }
+            FileHandle.standardOutput.write(line + Data("\n".utf8))
+        }
+        guard let create = load("MRPlaybackQueueRequestCreate", CreateQueueRequest.self),
+            let request = load("MRMediaRemoteRequestNowPlayingPlaybackQueueForPlayer", RequestQueueOf.self),
+            let includeMetadata = load("MRPlaybackQueueRequestSetIncludeMetadata", SetIncluded.self),
+            let includeLyrics = load("MRPlaybackQueueRequestSetIncludeLyrics", SetIncluded.self),
+            let copyItems = load("MRPlaybackQueueCopyContentItems", CopyItems.self),
+            let titleOf = load("MRContentItemGetTitle", ItemString.self),
+            let music = music(), let wanted = create(0, 1)?.takeRetainedValue()
+        else { return answer(nil, []) }
+        let ids = ["LyricsAdamID", "ITunesStoreSubscriptionIdentifier", "ITunesStoreIdentifier"].compactMap { load("MRContentItemGet\($0)", ItemID.self) }
+        includeMetadata(wanted, true)
+        includeLyrics(wanted, true)
+        request(wanted, music, .main) { queue, _ in
+            guard let queue, let song = copyItems(queue)?.takeRetainedValue().firstObject as AnyObject? else { return answer(nil, []) }
+            answer(titleOf(song)?.takeUnretainedValue() as String?, ids.map { $0(song) })
+        }
+    }
+
     register(.main)
     for name in [
         "kMRMediaRemoteNowPlayingInfoDidChangeNotification",
@@ -243,6 +286,7 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
                 switch words.first {
                 case "toggle": _ = send(2, nil)
                 case "queue": reportQueue()
+                case "lyrics": reportLyrics()
                 case "next": _ = send(4, nil)
                 case "previous": _ = send(5, nil)
                 // Held: fast forward or rewind from the press until it's let go.

@@ -11,11 +11,13 @@ import SQLite3
 import os
 
 /// The lyrics Music and Spotify fetch for the song they play, read from where each app keeps them
-/// on the Mac, so the notch shows the same lines, timed the same, as the app. Both apps ask their
-/// own servers for a song's lyrics as it starts, whether or not their lyrics are open, and keep the
-/// reply in a cache of their own. Nothing is sent anywhere: only those files are read, and a song
-/// the app has no lyrics for, as one it couldn't fetch them for while offline, has none here
-/// either. Read on macOS 27.3, with Music 1.7.3 and Spotify 1.3.14.
+/// on the Mac, so the notch shows the same lines, timed the same, as the app. Both keep what their
+/// own servers say in a cache of their own. Spotify asks for a song's lyrics as it starts, for the
+/// lyrics button that's always in its player, whether or not its lyrics are open. Music asks only
+/// while its lyrics are open, or as macOS asks it for its song with them, which Glance has it do
+/// (see `MusicLyrics.ask`). Glance itself sends nothing anywhere: only those files are read, and a
+/// song the app has no lyrics for, as one it couldn't fetch them for while offline, has none here
+/// either. Read on macOS 27.3 and 27.4, with Music 1.7.3 and Spotify 1.3.14.
 enum AppLyrics {
     /// Whether the app's own lyrics are the ones shown for what it plays.
     static func reads(_ app: String?) -> Bool { app == PlayerScripting.music || app == PlayerScripting.spotify }
@@ -32,16 +34,30 @@ enum AppLyrics {
     static let spotifyQuiet = 1.5
     /// How often to look for lyrics the app fetched after `find` gave up, in seconds.
     static let lateInterval = 2.0
+    /// When to have Music ask again then, by how many of those looks: at once, and after half a minute and a minute, as the
+    /// Mac may have been offline.
+    static let lateAsks: Set<Int> = [0, 15, 30]
 
     /// The playing app's lyrics for the song: nil if it has none kept for it, within `patience`.
     nonisolated static func find(
-        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache
+        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache,
+        ask: @escaping MusicLyrics.Ask = MusicLyrics.ask
     ) async -> LyricsStore.Content? {
         let start = Date.now
         var spotifyTrack: SpotifyLyrics.Track?
+        // Music is asked once, and then the ids it may look for them by are known.
+        var asking: Task<Void, Never>?
+        let ids = OSAllocatedUnfairLock(initialState: [Int]())
+        defer { asking?.cancel() }
         while !Task.isCancelled {
             if app == PlayerScripting.music {
-                if let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration, in: musicCache) { return found }
+                for id in MusicLyrics.ids(songID, ids.withLock { $0 }) {
+                    if let found = MusicLyrics.lyrics(songID: id, title: title, artist: artist, duration: duration, in: musicCache) { return found }
+                }
+                asking = asking ?? Task {
+                    let all = await ask(title)
+                    ids.withLock { $0 = all }
+                }
             } else {
                 if spotifyTrack == nil { spotifyTrack = await SpotifyLyrics.playingTrack(titled: title) }
                 if let track = spotifyTrack {
@@ -71,14 +87,20 @@ enum AppLyrics {
     /// there are some or the task is cancelled: late, as when the app was slow or offline, or asked
     /// only when its own lyrics were opened.
     nonisolated static func late(
-        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache
+        app: String, songID: Int?, title: String, artist: String, duration: Double, musicCache: URL = MusicLyrics.cache,
+        ask: @escaping MusicLyrics.Ask = MusicLyrics.ask
     ) async -> LyricsStore.Content? {
         var spotifyTrack: SpotifyLyrics.Track?
+        var looks = 0, ids: [Int] = []
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(lateInterval))
             guard !Task.isCancelled else { break }
             if app == PlayerScripting.music {
-                if let found = MusicLyrics.lyrics(songID: songID, title: title, artist: artist, duration: duration, in: musicCache) { return found }
+                if lateAsks.contains(looks) { ids = await ask(title) }
+                looks += 1
+                for id in MusicLyrics.ids(songID, ids) {
+                    if let found = MusicLyrics.lyrics(songID: id, title: title, artist: artist, duration: duration, in: musicCache) { return found }
+                }
             } else {
                 if spotifyTrack == nil { spotifyTrack = await SpotifyLyrics.playingTrack(titled: title) }
                 if let track = spotifyTrack, let found = SpotifyLyrics.lyrics(of: track, duration: duration) { return found }
@@ -90,14 +112,25 @@ enum AppLyrics {
 
 // MARK: - Music
 
-/// Music's lyrics, from Apple's catalog. As a song starts, Music asks the catalog about it
-/// (`amp-api.music.apple.com/v1/catalog/{storefront}/songs?filter[equivalents]={id}&include=syllable-lyrics`)
-/// and keeps the reply in its URL cache: `Cache.db` lists each request and where its reply is,
-/// usually a file under `fsCachedData`. The reply holds the song's lyrics as TTML, timed by the
-/// line or by the word. The request names the song by its catalog id, which the system's Now
-/// Playing gives too (`kMRMediaRemoteNowPlayingInfoiTunesStoreIdentifier`).
+/// Music's lyrics, from Apple's catalog. With its lyrics open, Music asks the catalog about a song
+/// (`amp-api.music.apple.com/v1/catalog/{storefront}/songs?filter[equivalents]={id}&include=syllable-lyrics`),
+/// and asked for its song with its lyrics by macOS, for the lyrics alone (`MPStoreLyricsRequest`,
+/// whose reply is its `ttml`). It keeps the reply in its URL cache: `Cache.db` lists each request and
+/// where its reply is, usually a file under `fsCachedData`. The reply holds the song's lyrics as
+/// TTML, timed by the line or by the word. The request names the song by its catalog id, which the
+/// system's Now Playing gives too (`kMRMediaRemoteNowPlayingInfoiTunesStoreIdentifier`).
 enum MusicLyrics {
+    /// Has Music ask Apple for the lyrics of the song it plays, if that's the one of this title, and says which ids it may
+    /// do so by; none if nobody is there to ask.
+    typealias Ask = @Sendable (_ title: String) async -> [Int]
+    static let ask: Ask = { title in await asker.withLock({ $0 })?(title) ?? [] }
+    /// The helper that reads what's playing, once it runs (see `NowPlaying.askForLyrics`).
+    static let asker = OSAllocatedUnfairLock<Ask?>(initialState: nil)
+
     static var cache: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Caches/com.apple.Music") }
+
+    /// The id macOS gives for the song, if it gives one, and the others.
+    nonisolated static func ids(_ songID: Int?, _ others: [Int]) -> [Int?] { [songID] + others.filter { $0 != songID }.map { $0 } }
 
     /// What Music fetched for the song, found by its catalog id, or without one by its title, artist
     /// and length; nil if Music keeps nothing for it.
@@ -140,8 +173,8 @@ enum MusicLyrics {
         let query = """
             SELECT r.request_key, d.isDataOnFS, d.receiver_data
             FROM cfurl_cache_response r JOIN cfurl_cache_receiver_data d ON d.entry_ID = r.entry_ID
-            WHERE r.request_key LIKE 'https://amp-api.music.apple.com/%'
-                AND instr(r.request_key, 'lyrics') > 0 AND instr(r.request_key, ?1) > 0
+            WHERE r.request_key LIKE 'https://%.apple.com/%'
+                AND r.request_key LIKE '%lyrics%' AND instr(r.request_key, ?1) > 0
             ORDER BY r.entry_ID DESC LIMIT ?2
             """
         var statement: OpaquePointer?
@@ -171,10 +204,12 @@ enum MusicLyrics {
     nonisolated static func content(
         ofReply body: Data, key: String, songID: Int?, title: String, artist: String, duration: Double
     ) -> LyricsStore.Content? {
-        guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-            let resources = json["data"] as? [[String: Any]]
-        else { return nil }
         let asked = songID.map { asks(key, about: $0) } ?? false
+        let read = (try? JSONSerialization.jsonObject(with: body)) ?? (try? PropertyListSerialization.propertyList(from: body, format: nil))
+        guard let reply = read as? [String: Any] else { return nil }
+        // Of the lyrics alone.
+        if asked, let ttml = reply["ttml"] as? String { return MusicTTML.content(ttml, duration: duration) }
+        guard let resources = reply["data"] as? [[String: Any]] else { return nil }
         for resource in resources {
             let attributes = resource["attributes"] as? [String: Any] ?? [:]
             if let type = resource["type"] as? String, type.hasSuffix("lyrics") {
@@ -204,13 +239,12 @@ enum MusicLyrics {
         return nil
     }
 
-    /// Whether a catalog request asks about the song: `filter[equivalents]={id}`, or `/songs/{id}`.
+    /// Whether a request asks about the song: `filter[equivalents]={id}`, `/songs/{id}`, or `id={id}`.
     nonisolated static func asks(_ key: String, about songID: Int) -> Bool {
         guard let components = URLComponents(string: key) else { return false }
         let id = String(songID)
         if components.path.split(separator: "/").contains(Substring(id)) { return true }
-        let ids = components.queryItems?.first { $0.name == "filter[equivalents]" }?.value?.split(separator: ",") ?? []
-        return ids.contains(Substring(id))
+        return components.queryItems?.contains { $0.value?.split(separator: ",").contains(Substring(id)) == true } ?? false
     }
 
     /// The lyrics' TTML, in the language they're sung in.

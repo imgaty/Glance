@@ -10,6 +10,7 @@ import QuartzCore
 import SQLite3
 import Synchronization
 import Testing
+import os
 
 @testable import Glance
 
@@ -491,6 +492,7 @@ struct AppLyricsTests {
         #expect(!MusicLyrics.asks(Self.request(1_099_843_339), about: 109_984_333))
         #expect(MusicLyrics.asks("https://amp-api.music.apple.com/v1/catalog/pt/songs/42/syllable-lyrics?l=en-GB", about: 42))
         #expect(!MusicLyrics.asks("https://amp-api.music.apple.com/v1/catalog/pt/songs/421/syllable-lyrics", about: 42))
+        #expect(MusicLyrics.asks(Self.lyricsRequest(42), about: 42) && !MusicLyrics.asks(Self.lyricsRequest(421), about: 42))
     }
 
     @Test("A reply about the song gives its lyrics; one saying it has none, none; one about another song, nothing")
@@ -573,6 +575,33 @@ struct AppLyricsTests {
         _ = try timed(MusicLyrics.lyrics(songID: 2, title: "", artist: "", duration: 200, in: folder))
         #expect(MusicLyrics.lyrics(songID: 3, title: "", artist: "", duration: 200, in: folder) == nil)
         #expect(MusicLyrics.lyrics(songID: nil, title: "Two", artist: "Deftones", duration: 200, in: folder) != nil)
+    }
+
+    /// For the lyrics alone, as Music asks for them when macOS wants its song with them.
+    private static func lyricsRequest(_ id: Int) -> String { "https://se2.itunes.apple.com/WebObjects/MZStoreElements2.woa/wa/ttmlLyrics?id=\(id)&l=en-GB" }
+
+    @Test("Music is asked once for a song it keeps no lyrics of, and what it fetches then is found, by whichever id", arguments: [PropertyListSerialization.PropertyListFormat.xml, nil])
+    func asksMusic(format: PropertyListSerialization.PropertyListFormat?) async throws {
+        let reply = ["ttml": Self.wordTTML, "lyricsId": "9"]
+        let body = try format.map { try PropertyListSerialization.data(fromPropertyList: reply, format: $0, options: 0) } ?? JSONSerialization.data(withJSONObject: reply)
+        let folder = try musicCache([]), fetched = try musicCache([(Self.lyricsRequest(77), body, false)])
+        defer { for cache in [folder, fetched] { try? FileManager.default.removeItem(at: cache) } }
+        let asked = OSAllocatedUnfairLock(initialState: [String]())
+        let found = await AppLyrics.find(app: PlayerScripting.music, songID: 12, title: "Headup", artist: "Deftones", duration: 200, musicCache: folder) { title in
+            asked.withLock { $0.append(title) }
+            let file = folder.appending(path: "Cache.db")
+            try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.copyItem(at: fetched.appending(path: "Cache.db"), to: file)
+            return [77, 12]
+        }
+        _ = try timed(found)
+        #expect(asked.withLock { $0 } == ["Headup"])
+        // One there are some of isn't asked about.
+        let again = await AppLyrics.find(app: PlayerScripting.music, songID: 77, title: "Headup", artist: "Deftones", duration: 200, musicCache: folder) { _ in
+            Issue.record("Asked for what's there")
+            return []
+        }
+        _ = try timed(again)
     }
 
     @Test("Without Music's cache there are no lyrics, rather than an error")

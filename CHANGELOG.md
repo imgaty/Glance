@@ -810,6 +810,8 @@
 
 ### Lyrics
 
+- Changed the lyrics of a song in `Music` to be asked for as it starts: Glance
+  has `Music` fetch them, whether or not its own lyrics are open.
 - Changed the lyrics of songs playing in `Music` or `Spotify` to the app's own:
   the same lines, timed the same, with pauses in the singing where the app
   shows them, read from what the app keeps on your Mac, so nothing is sent for

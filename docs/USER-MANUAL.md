@@ -496,8 +496,10 @@ from there instead.
 
 For songs playing in `Music` or `Spotify`, the lyrics are the app's own: the
 same lines, timed the same, with pauses in the singing where the app shows
-them. The app fetches them as each song starts, and Glance reads them from where
-the app keeps them on your Mac, so nothing is sent for them. A song the app has
+them. `Spotify` fetches them as each song starts. `Music` does so by itself only
+while its own lyrics are open, so Glance asks it to, whether they're open or
+not. Glance then reads them from where the app keeps them on your Mac, and sends
+nothing itself. A song the app has
 no lyrics for shows `No Lyrics Available`, and so does one playing offline whose
 lyrics the app hasn't fetched before. If the app fetches them later, they show
 as soon as it has them.

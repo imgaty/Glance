@@ -901,23 +901,52 @@ final class NowPlaying: ObservableObject {
         guard (try? process.run()) != nil else { return }
         helper = process
         commands = input.fileHandleForWriting
+        MusicLyrics.asker.withLock { $0 = { [weak self] title in await self?.askForLyrics(title) ?? [] } }
     }
 
     private func send(_ command: String) {
         try? commands?.write(contentsOf: Data((command + "\n").utf8))
     }
 
-    /// The requests for the queue not answered yet, by number.
+    /// What's asked of the helper and not answered yet, by number: for the queue, and for Music's song with its lyrics.
     private var queueAsked: [Int: CheckedContinuation<[[String: Any]], Never>] = [:]
-    private var queueAsks = 0
+    private var lyricsAsked: [Int: CheckedContinuation<[[String: Any]], Never>] = [:]
+    private var asks = 0
     /// The song before this one, as it was shown, and the app that played it; none after going back,
     /// when that's the one up next.
     private var before: (song: PicturedSong, app: String?)?
 
-    private func answerQueue(_ songs: [[String: Any]]) {
-        let asked = queueAsked.values
-        queueAsked = [:]
+    private typealias Waiting = ReferenceWritableKeyPath<NowPlaying, [Int: CheckedContinuation<[[String: Any]], Never>]>
+
+    private func answer(_ waiting: Waiting, _ songs: [[String: Any]]) {
+        let asked = self[keyPath: waiting].values
+        self[keyPath: waiting] = [:]
         asked.forEach { $0.resume(returning: songs) }
+    }
+
+    /// The songs the helper answers with, none if it doesn't in time.
+    private func ask(_ command: String, _ waiting: Waiting, within time: Duration) async -> [[String: Any]] {
+        asks += 1
+        let ask = asks
+        return await withCheckedContinuation { asked in
+            self[keyPath: waiting][ask] = asked
+            send(command)
+            // A helper on its way back never answers.
+            Task {
+                try? await Task.sleep(for: time)
+                self[keyPath: waiting].removeValue(forKey: ask)?.resume(returning: [])
+            }
+        }
+    }
+
+    /// Has Music ask Apple for the lyrics of its song, which by itself it does only while its own lyrics are open (the
+    /// user, 2026-12-31: "find function that requests and run it without having to open the view"). The ids it may ask for
+    /// them by; none if it plays another song by now.
+    func askForLyrics(_ title: String) async -> [Int] {
+        guard commands != nil, let song = await ask("lyrics", \.lyricsAsked, within: .seconds(AppLyrics.patience)).first,
+            LyricsMatch.core(song["title"] as? String ?? "") == LyricsMatch.core(title)
+        else { return [] }
+        return (song["ids"] as? [NSNumber])?.map(\.intValue) ?? []
     }
 
     /// The song playing and those up next in its app's queue, with the one that played before it, if
@@ -927,18 +956,7 @@ final class NowPlaying: ObservableObject {
         guard hasMedia else { return ([], 0) }
         var songs = [pictured(of: self)]
         if directPoll == nil, commands != nil, let said = latest["title"] as? String {
-            queueAsks += 1
-            let ask = queueAsks
-            let answer = await withCheckedContinuation { asked in
-                queueAsked[ask] = asked
-                send("queue")
-                // A helper on its way back never answers.
-                Task {
-                    try? await Task.sleep(for: .seconds(1))
-                    queueAsked.removeValue(forKey: ask)?.resume(returning: [])
-                }
-            }
-            songs += PicturedSong.upNext(in: answer, after: said, cover: artwork)
+            songs += PicturedSong.upNext(in: await ask("queue", \.queueAsked, within: .seconds(1)), after: said, cover: artwork)
         }
         guard let before, before.app == appBundleID, !songs.contains(where: { $0.title == before.song.title }) else { return (songs, 0) }
         return ([before.song] + songs, 1)
@@ -957,7 +975,11 @@ final class NowPlaying: ObservableObject {
             if var report = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
                 // What's up next, asked for by Settings' pictures.
                 if let songs = report["queue"] as? [[String: Any]] {
-                    answerQueue(songs)
+                    answer(\.queueAsked, songs)
+                    continue
+                }
+                if let song = report["lyrics"] as? [String: Any] {
+                    answer(\.lyricsAsked, [song])
                     continue
                 }
                 // The welcome tour's, made up: what the Mac really played stays, and is said again once that's over.
