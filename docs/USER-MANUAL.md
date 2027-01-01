@@ -672,6 +672,12 @@ low, `No song found.`, microphone access that's off or restricted, recognition
 that's offline or failing, a shortcut that couldn't finish, and a recording
 saved or not saved.
 
+Right-click the notch or a circle beside it, or click it with Control held, for
+the menu macOS gives its own live activities. **Hide Live Activity** keeps the one
+you clicked out of the notch until it ends; the menu then has a **Show** for each
+hidden one, such as **Show Timer**. **Menu Bar Settings…** opens that page of
+System Settings. An alarm and a call you haven't answered can't be hidden.
+
 Swipe the notch with two fingers, the way that closes it, to swipe away what it
 shows, as on the iPhone. What only tells you how something went ends: an
 announcement folds away, a timer that's ringing stops, and a result, such as

@@ -10,6 +10,9 @@
 
 ### Live Activities
 
+- Added macOS's own menu for a live activity to the notch and its circles, with a
+  right click or with Control held. It hides the live activity you click until
+  that ends, shows the hidden ones again, and opens the menu bar's settings.
 - Fixed the volume and the brightness showing only in macOS's banner, and not in
   the notch, until `Accessibility` was allowed. Glance now answers their keys with
   no permission.

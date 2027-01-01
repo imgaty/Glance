@@ -560,7 +560,11 @@ final class NotchModel: ObservableObject {
 
     private func arrived(_ activity: Activity, _ present: Bool) {
         guard present else {
-            if keepsOrder, arrivals[activity] != nil { Self.log.notice("\(activity.rawValue, privacy: .public) ended") }
+            if keepsOrder, arrivals[activity] != nil {
+                Self.log.notice("\(activity.rawValue, privacy: .public) ended")
+                // Hidden, music is gone from here too, and ends with its app.
+                if activity != .music { HiddenActivities.shared.show(activity) }
+            }
             arrivals[activity] = nil
             return saveOrder()
         }
@@ -587,6 +591,11 @@ final class NotchModel: ObservableObject {
     /// Swiped away, each until it changes: Clock's timer or stopwatch, AirDrop. Music's
     /// goes with `activity`.
     @NotchValue var dismissed: Set<Activity> = [] {
+        didSet { keptOrder = nil }
+    }
+
+    /// Hidden from the notch's menu (see `HiddenActivities`).
+    @NotchValue var hidden: Set<Activity> = [] {
         didSet { keptOrder = nil }
     }
 
@@ -625,7 +634,7 @@ final class NotchModel: ObservableObject {
         if recognition != nil { shown.append(.recognition) }
         if shortcut != nil { shown.append(.shortcut) }
         if control != nil { shown.append(.control) }
-        let ordered = shown.filter { !dismissed.contains($0) }.enumerated()
+        let ordered = shown.filter { !dismissed.contains($0) && !hidden.contains($0) }.enumerated()
             .sorted { (arrivals[$0.element] ?? .max, $0.offset) < (arrivals[$1.element] ?? .max, $1.offset) }.map(\.element)
         return Self.controlLast(Self.searchBeforeMusic(ordered))
     }

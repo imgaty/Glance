@@ -135,6 +135,7 @@ final class NotchController {
     private var dragTold = Date.distantPast
     /// Music's wings were swiped away, until the next song or until it plays again.
     private var musicDismissed = false
+    private var hiddenWatch: AnyCancellable?
     private var playingWatch: AnyCancellable?
     private var activityTask: Task<Void, Never>?
     /// The app the music came from, and whether it has quit: the closed player folds at once then,
@@ -435,6 +436,7 @@ final class NotchController {
             view.onMouseDown = { [weak self] p in self?.press(at: p) }
             view.onMouseDragged = { [weak self] p in self?.dragged(to: p) }
             view.onMouseUp = { [weak self] p in self?.release(at: p) }
+            view.onMenu = { [weak self] in self?.menu() }
             view.onScroll = { [weak self] event in self?.scrolled(event) }
             view.onMouseMoved = { [weak self] move in self?.pointerMoved(to: NSEvent.mouseLocation, move: move) }
             view.onTap = { [weak self] p in self?.tapped(at: p) }
@@ -551,6 +553,9 @@ final class NotchController {
         // The apps in control of the Mac (see `AppControlWatch`).
         controlWatch = AppControlWatch.shared.$control.removeDuplicates().sink { [weak self] control in
             MainActor.assumeIsolated { self?.show(control: control) }
+        }
+        hiddenWatch = HiddenActivities.shared.$list.sink { [weak self] list in
+            MainActor.assumeIsolated { self?.follow(hidden: list) }
         }
         // The tour's shows no share.
         if ActivityBench.scene == nil, !touring, let display = displayNumber {
@@ -988,6 +993,7 @@ final class NotchController {
     private func appQuit(_ app: String?) {
         guard let app, Self.quitFoldsAtOnce(quit: app, source: musicSource) else { return }
         musicSourceQuit = true
+        HiddenActivities.shared.show(.music)
         showActivity(false, immediately: true)
     }
 
@@ -1001,7 +1007,7 @@ final class NotchController {
         let immediately = immediately || (!playing && musicSourceQuit)
         activityTask?.cancel()
         let wanted = touring ? !rehearses : UserDefaults.standard.bool(forKey: Preferences.liveActivity) && LiveActivityPlace.allows(Preferences.liveActivity)
-        let shown = playing && wanted && !musicDismissed
+        let shown = playing && wanted && !musicDismissed && !model.hidden.contains(.music)
         activityTask = Task { [weak self] in
             guard !Task.isCancelled else { return }
             // A pause folds it away after a moment; turning it off in Settings, at once.
@@ -1566,7 +1572,7 @@ final class NotchController {
     /// `NotchModel.announcedFirst`).
     private func announceTrack() {
         let defaults = UserDefaults.standard
-        guard Date.now.timeIntervalSince(createdAt) > 2, !rehearses, defaults.bool(forKey: Preferences.liveActivity),
+        guard Date.now.timeIntervalSince(createdAt) > 2, !rehearses, !model.hidden.contains(.music), defaults.bool(forKey: Preferences.liveActivity),
             defaults.bool(forKey: Preferences.musicTrackPop), LiveActivityPlace.allows(Preferences.musicTrackPop, in: defaults)
         else { return }
         popTask?.cancel()
@@ -2208,7 +2214,8 @@ final class NotchController {
             try? await Task.sleep(for: .seconds(delay))
             guard let self, !Task.isCancelled else { return }
             self.openingZone = nil
-            guard target.contains(NSEvent.mouseLocation) else { return }
+            // Nor under a menu of its own, which the pointer goes to through the notch.
+            guard target.contains(NSEvent.mouseLocation), RunLoop.main.currentMode != .eventTracking else { return }
             self.open(byClick: byClick, byHover: !byClick)
         }
     }
@@ -2781,6 +2788,40 @@ final class NotchController {
             NSEvent.removeMonitor(escapeWatch)
             self.escapeWatch = nil
         }
+    }
+
+    /// A right click on the notch or a circle: macOS's own menu for the Live Activity there (see `NotchMenu`). On an
+    /// announcement, the tray or nothing at all, it's for those hidden, and the menu bar.
+    private func menu() -> NSMenu? {
+        guard !touring, !locked, !model.activityControlsHidden, !holds.contains(.sound) else { return nil }
+        openTask?.cancel()
+        restPoint = nil
+        let clicked: NotchModel.Activity? =
+            if model.alert != nil {
+                nil
+            } else if model.state == .open {
+                model.page == .tray ? nil : model.expanded ?? (model.activity ? .music : nil)
+            } else {
+                model.bubbleHovered ? model.detached : model.activities.first
+            }
+        let player = musicSource.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.map(SystemNotices.name)
+        let hidden = HiddenActivities.shared.list.map { ($0, $0 == .music ? player ?? model.name(of: $0) : model.name(of: $0)) }
+        return NotchMenu.make(for: clicked.flatMap { NotchMenu.canHide($0, in: model) ? $0 : nil }, hidden: hidden) { [weak self] choice in
+            switch choice {
+            case .hide(let activity):
+                if self?.model.state == .open { self?.close(holdUntilExit: true) }
+                HiddenActivities.shared.hide(activity)
+            case .show(let activity): HiddenActivities.shared.show(activity)
+            case .settings: NSWorkspace.shared.open(NotchMenu.settings)
+            }
+        }
+    }
+
+    private func follow(hidden list: [NotchModel.Activity]) {
+        guard !touring, model.hidden != Set(list) else { return }
+        let music = model.hidden.contains(.music) != list.contains(.music)
+        model.changeActivityPresentation(animation: list.count > model.hidden.count ? IslandMotion.fold : IslandMotion.open) { model.hidden = Set(list) }
+        if music { showActivity(nowPlaying.isPlaying, immediately: true) }
     }
 
     /// A menu opened while the pointer is in the open notch was opened from it.
@@ -3873,6 +3914,8 @@ final class NotchEventView: NSView {
     var onMouseDown: (@MainActor (CGPoint) -> Void)?
     var onMouseDragged: (@MainActor (CGPoint) -> Void)?
     var onMouseUp: (@MainActor (CGPoint) -> Void)?
+    /// The menu for a right click, or for one with Control held.
+    var onMenu: (@MainActor () -> NSMenu?)?
     var onScroll: (@MainActor (NSEvent) -> Void)?
     /// With the move's time, or none for the pointer leaving. A move comes twice: from this view's own
     /// tracking area, and passed up by SwiftUI's view in it.
@@ -3936,7 +3979,11 @@ final class NotchEventView: NSView {
             ))
     }
 
-    override func mouseDown(with event: NSEvent) { onMouseDown?(screenPoint(event.locationInWindow)) }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let menu = menu(for: event) { return NSMenu.popUpContextMenu(menu, with: event, for: self) }
+        onMouseDown?(screenPoint(event.locationInWindow))
+    }
+    override func menu(for event: NSEvent) -> NSMenu? { onMenu?() }
     override func mouseDragged(with event: NSEvent) { onMouseDragged?(screenPoint(event.locationInWindow)) }
     override func mouseUp(with event: NSEvent) { onMouseUp?(screenPoint(event.locationInWindow)) }
     override func scrollWheel(with event: NSEvent) { onScroll?(event) }
