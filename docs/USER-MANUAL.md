@@ -824,9 +824,10 @@ Low Battery stays while the
 pointer is on it, and with VoiceOver or Switch Control on, it stays until you
 press its button or swipe it away.
 
-With `Accessibility` allowed, Glance answers the keys for the volume, the
-display's brightness and the keyboard's itself while a notch is in sight, so
-macOS shows no banner for them. Each press is the step macOS takes. The keys
+Glance answers the keys for the volume and the display's brightness itself while
+a notch is in sight, so macOS shows no banner for them. They take no permission:
+see [Permissions](#permissions). The keys for the keyboard's brightness need
+`Accessibility`. Each press is the step macOS takes. The keys
 with Option, Command or Control held, and what Glance can't change, such as an
 output with no volume of its own, stay with macOS. On macOS 27.3, its banner for
 those is covered the same way while the notch shows the level. Glance reads
