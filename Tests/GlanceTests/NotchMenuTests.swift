@@ -27,10 +27,14 @@ struct NotchMenuTests {
 
     @Test("A right click hides what the notch shows, until it's shown again from there or over")
     func rightClick() async throws {
-        let notch = try await HiddenNotch.closed(), model = notch.model, shared = HiddenActivities.shared
+        // The order kept from before would put the stopwatch first, as this leaves them.
+        let defaults = UserDefaults.standard, shared = HiddenActivities.shared
+        defaults.removeObject(forKey: NotchModel.orderKey)
+        let notch = try await HiddenNotch.closed(), model = notch.model
         defer {
             for activity in shared.list { shared.show(activity) }
             notch.end()
+            defaults.removeObject(forKey: NotchModel.orderKey)
         }
         let click = try #require(
             NSEvent.mouseEvent(

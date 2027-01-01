@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import OSLog
 import Quartz
 
 @main
@@ -181,9 +182,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Thread.detachNewThread {
             while true {
                 watch.ask()
-                Thread.sleep(forTimeInterval: 2)
-                guard watch.silent > MainThreadWatch.limit, !MainThreadWatch.debugged else { continue }
-                NSLog("Glance stopped itself: its main thread hadn't answered for %.0f seconds", watch.silent)
+                Thread.sleep(forTimeInterval: MainThreadWatch.every)
+                guard watch.unanswered >= MainThreadWatch.limit, !MainThreadWatch.debugged else { continue }
+                Logger(subsystem: "dev.vibe.Glance", category: "app")
+                    .error("Glance stopped itself: its main thread left \(watch.unanswered, privacy: .public) questions in a row unanswered")
                 kill(getpid(), SIGKILL)
             }
         }
@@ -1010,27 +1012,27 @@ final class NotchManager: TourNotches {
     }
 }
 
-/// When the main thread last answered, asked from another thread. Time stands still while the Mac
-/// sleeps, as `DispatchTime` does, so waking isn't taken for silence.
+/// How often in a row the main thread hasn't answered, asked from another thread. Not for how long: `DispatchTime` stands
+/// still while the Mac sleeps, but not while it hibernates with its battery empty, which was taken for silence, and Glance
+/// stopped itself as the Mac woke (2027-01-01).
 final class MainThreadWatch: @unchecked Sendable {
-    static let limit: TimeInterval = 10
+    /// Ten seconds of them.
+    static let every: TimeInterval = 2
+    static let limit = 5
     private let lock = NSLock()
-    private var answered = DispatchTime.now()
+    private var asked = 0
 
     func ask() {
+        lock.withLock { asked += 1 }
         // A native menu can run a responsive nested loop while its caller still occupies the
         // main dispatch queue. Ask the run loop itself, including menu and modal tracking.
         let main = CFRunLoopGetMain()
         let modes = [RunLoop.Mode.common.rawValue, RunLoop.Mode.eventTracking.rawValue, RunLoop.Mode.modalPanel.rawValue] as CFArray
-        CFRunLoopPerformBlock(main, modes) { [self] in lock.withLock { answered = .now() } }
+        CFRunLoopPerformBlock(main, modes) { [self] in lock.withLock { asked = 0 } }
         CFRunLoopWakeUp(main)
     }
 
-    /// Seconds since the main thread last answered.
-    var silent: TimeInterval {
-        let last = lock.withLock { answered }
-        return Double(DispatchTime.now().uptimeNanoseconds - last.uptimeNanoseconds) / 1e9
-    }
+    var unanswered: Int { lock.withLock { asked } }
 
     /// Glance is being debugged, and stopped at a breakpoint is no reason to quit.
     static var debugged: Bool {

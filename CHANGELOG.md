@@ -895,6 +895,7 @@
 
 ### Opening and displays
 
+- Fixed Glance quitting as the Mac woke after its battery had run out.
 - Added actions for the Shortcuts app: `Open Player`, `Open Tray`, and
   `Keep in Tray`, which keeps the files it's given.
 - Fixed the notch fading away under the lock screen while its unseen sides
