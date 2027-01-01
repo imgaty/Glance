@@ -457,7 +457,7 @@ final class NotchController {
             self.takeKeys()
         }
         eventView.passesThrough = { [weak self] point in
-            guard let self, self.model.state == .open || self.showsLevel, !self.model.activityControlsHidden else { return false }
+            guard let self, self.model.state == .open || self.showsMacControl, !self.model.activityControlsHidden else { return false }
             return self.onControl(point)
         }
         eventView.registerForDraggedTypes(
@@ -1835,6 +1835,9 @@ final class NotchController {
     /// screen, where nothing of the notch's does.
     private var showsLevel: Bool { model.alert?.kind == .level && model.state != .open && !locked }
 
+    /// Whether what's announced may have a control of macOS's own, which takes its own clicks as well.
+    private var showsMacControl: Bool { model.alert?.kind.hasMacControl == true && model.state != .open && !locked }
+
     /// Whether a point on the screen is on that slider.
     private func levelSlider(at p: CGPoint) -> Bool {
         guard showsLevel, !model.activityControlsHidden, let view = panel.contentView else { return false }
@@ -2154,7 +2157,10 @@ final class NotchController {
     /// clicks/hovers on the notch"; 2026-12-16, of AirPods running low: "shows in line and on hover
     /// expands").
     static func extendedWing(for alert: NotchAlert, closed: CGSize) -> CGFloat? {
-        switch alert.content {
+        if !alert.tall, alert.kind != .charging, let wing = MacAlerts.openWing(for: alert, restingHeight: closed.height, closedWidth: closed.width) {
+            return wing
+        }
+        return switch alert.content {
         case .device: ExpandedDeviceLayout.wing(name: alert.name ?? "", restingHeight: closed.height, closedWidth: closed.width)
         case .status where alert.kind == .focus: FocusExtendedView.wing(restingHeight: closed.height, closedWidth: closed.width)
         default: nil

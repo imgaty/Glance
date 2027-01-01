@@ -71,7 +71,7 @@ final class MacBanner {
     private func device() {
         let content: SmartRoutingSystemBannerContent = .smartRouting(
             event: .connected, asset: SystemBannerAsset(symbol: Image(systemName: "airpods.pro"), symbolColor: nil, image: nil, icon: nil, video: nil),
-            title: "AirPods Pro", message: SystemNotices.words("HID_DEVICE_CONNECTED", table: "SystemBannerUI", of: Self.framework),
+            title: "AirPods Pro", message: MacBanners.connected,
             needsAlerting: false, batteryLevel: SystemBannerBatteryLevel(batteryLevel: 0.88, isLowBattery: false), completion: nil)
         show(content)
     }
@@ -92,8 +92,6 @@ final class MacBanner {
         ) { [weak self] in self?.battery(saving: $0) }
         show(content)
     }
-
-    private static let framework = URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemBannerUI.framework")
 }
 
 /// Where macOS has banners of its own, and where it puts them.
@@ -110,6 +108,11 @@ enum MacBanners {
             false
         }
     }
+
+    /// What it says of headphones, in the Mac's language.
+    static let connected = SystemNotices.words("HID_DEVICE_CONNECTED", table: "SystemBannerUI", of: framework)
+    static let lowBattery = SystemNotices.words("Low Battery", table: "SystemBannerUI", of: framework)
+    private static let framework = URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemBannerUI.framework")
 
     /// The icon each hangs from, as Control Center's code has it, or Control Center's own while that isn't in the
     /// menu bar.
@@ -139,10 +142,13 @@ enum MacBanners {
     /// All that `MacBanner` uses, optimized or not, which is all that it's linked with (`SystemBannerUI.tbd`). Weakly
     /// linked, any that a macOS doesn't have would be a crash.
     static let names = [
+        "$s14CompactLeading14SystemBannerUI0cD7ContentPTl",
         "$s14SystemBannerUI010LowBatteryaB5StyleO7warningyACSb_tcACmFWC",
+        "$s14SystemBannerUI010LowBatteryaB5StyleO8chargingyACSb_tcACmFWC",
         "$s14SystemBannerUI010LowBatteryaB5StyleOMa",
         "$s14SystemBannerUI010LowBatteryaB7ContentVAA0abF0AAMc",
         "$s14SystemBannerUI010LowBatteryaB7ContentVMa",
+        "$s14SystemBannerUI012SmartRoutingaB7ContentV5EventO10lowBatteryyA2EmFWC",
         "$s14SystemBannerUI012SmartRoutingaB7ContentV5EventO9connectedyA2EmFWC",
         "$s14SystemBannerUI012SmartRoutingaB7ContentV5EventOMa",
         "$s14SystemBannerUI012SmartRoutingaB7ContentVAA0abF0AAMc",
@@ -165,13 +171,20 @@ enum MacBanners {
         "$s14SystemBannerUI0aB5AssetV6symbol0E5Color5image4icon5videoAC05SwiftC05ImageV_AC06SymbolF0OSgAKSgSo6ISIconCSgSo7AVAssetCSgtcfC",
         "$s14SystemBannerUI0aB5AssetVMa",
         "$s14SystemBannerUI0aB7ContentMp",
+        "$s14SystemBannerUI0aB7ContentP14CompactLeadingAC_05SwiftC04ViewTn",
+        "$s14SystemBannerUI0aB7ContentP14compactLeading07CompactF0QzvgTj",
+        "$s14SystemBannerUI0aB7ContentP15CompactTrailingAC_05SwiftC04ViewTn",
+        "$s14SystemBannerUI0aB7ContentP15compactTrailing07CompactF0QzvgTj",
         "$s14SystemBannerUI0aB7ContentP4kindSivgTj",
+        "$s14SystemBannerUI0aB7ContentP8ExpandedAC_05SwiftC04ViewTn",
+        "$s14SystemBannerUI0aB7ContentP8expanded8ExpandedQzvgTj",
         "$s14SystemBannerUI0aB7ContentPA2A010LowBatteryabD0VRszrlE03lowF012batteryLevel5style14powerStateText13toggleHandlerAeA0abfI0V_AA0efaB5StyleO05SwiftC00M0VSgySbctFZ",
         "$s14SystemBannerUI0aB7ContentPA2A012SmartRoutingabD0VRszrlE05smartF05event5asset5title7message13needsAlerting12batteryLevel10completionA2E5EventO_AA0aB5AssetVS2SSbAA0ab7BatteryO0VSgyycSgtFZ",
         "$s14SystemBannerUI0aB7ContentPA2A017DisplayBrightnessabD0VRszrlE07displayF00G4Name5value5range9isEnabled8duration06targetE2ID14onValueChangedAESSSg_SdSNySdGSbSdSgs6UInt32VSgySd_SdtcSgtFZ",
         "$s14SystemBannerUI0aB7ContentPA2A018KeyboardBrightnessabD0VRszrlE08keyboardF05value5range9isEnabled8duration14onValueChangedAESd_SNySdGSbSdSgySd_SdtcSgtFZ",
         "$s14SystemBannerUI0aB7ContentPA2A06VolumeabD0VRszrlE6volume5value5range11deviceImage11displayName27displaysDetailedInformation8duration9isEnabled14onValueChanged0s7EditingU0AESd_SNySdG05SwiftC00J0VSgSSSgSbSdSgSbySd_SdtcSgySbcSgtFZ",
         "$s14SystemBannerUI0aB7ContentPA2A09FocusModeabD0VRszrlE05focusF08activity4isOn13toggleHandlerAeA0abE8ActivityV_SbySbctFZ",
+        "$s14SystemBannerUI0aB7ContentTL",
         "$s14SystemBannerUI0aB7TriggerO13userInitiatedyA2CmFWC",
         "$s14SystemBannerUI0aB7TriggerOMa",
         "$s14SystemBannerUI0aB9PresenterC04makeB4View3forQrSi_tFQOMQ",
@@ -185,8 +198,10 @@ enum MacBanners {
         "$s14SystemBannerUI0aB9PresenterCACycfc",
         "$s14SystemBannerUI0aB9PresenterCMa",
         "$s14SystemBannerUI0aB9PresenterCMn",
+        "$s15CompactTrailing14SystemBannerUI0cD7ContentPTl",
+        "$s8Expanded14SystemBannerUI0bC7ContentPTl",
     ]
-    private static let isThere: Bool = {
+    static let isThere: Bool = {
         guard #available(macOS 27.3, *) else { return false }
         let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
         return names.allSatisfy { dlsym(all, $0) != nil }

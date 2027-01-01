@@ -20,6 +20,8 @@ struct NotchAlert: Identifiable, Equatable {
         var runsLow: Bool { self == .deviceBattery || self == .caseBattery }
         /// With a button of its own to reach, which a timed one can't take away.
         var hasButton: Bool { self == .lowBattery }
+        /// Shown by macOS's own view, with a control that takes the pointer: a level's slider, Low Power Mode's button.
+        var hasMacControl: Bool { self == .level || self == .lowBattery }
         /// A timer or an alarm going off, which shows on every display, as it did while it ran.
         var showsEverywhere: Bool { self == .timerDone || self == .alarm }
         /// While the welcome tour teaches at the notch too: a battery or a Focus can wait.
@@ -83,6 +85,8 @@ struct NotchAlert: Identifiable, Equatable {
     var waitsToBeReached: Bool { kind.hasButton }
     /// A device's name, as it extends under the pointer.
     var name: String?
+    /// Which product it is, by its Bluetooth ID, where that's known, for macOS's own film of it.
+    var product: Int?
     /// The display whose notch shows it, chosen as it first shows (see `ActivityDisplay`); nil for
     /// every one.
     var display: String?

@@ -60,6 +60,28 @@ enum Headphones: String, CaseIterable {
         "com.apple.beats-solo-buds": .beatsSoloBuds, "com.apple.beats-fit-pro-2025": .powerbeatsFit, "com.apple.beats-360": .beats360,
     ]
 
+    /// One of the products it stands for, by its Bluetooth ID, the earbuds' for their case: which film of macOS's shows
+    /// it where the product itself isn't known (see `DeviceFilm`).
+    var product: Int {
+        switch self {
+        case .airpodsPro, .airpodsProCase: 0x200E
+        case .airpodsPro2, .airpodsPro2Case: 0x2014
+        case .airpodsPro3, .airpodsPro3Case: 0x2027
+        case .airpods3, .airpods3Case: 0x2013
+        case .airpods, .airpodsCase: 0x2019
+        case .airpodsMax: 0x201F
+        case .beatsSoloBuds, .beatsSoloBudsCase: 0x2026
+        case .beatsStudioBudsPlus, .beatsStudioBudsPlusCase: 0x2016
+        case .powerbeatsPro2, .powerbeatsPro2Case: 0x201D
+        case .powerbeatsFit, .powerbeatsFitCase: 0x202F
+        case .beatsFlex: 0x2010
+        case .beatsSolo4: 0x2025
+        case .beatsStudioPro: 0x2017
+        case .beats360: 0x2038
+        case .beatsPill: 0x201A
+        }
+    }
+
     /// The case they charge in, for earbuds whose maker's model has one.
     var chargingCase: Headphones? { Headphones(rawValue: rawValue + "-case") }
 

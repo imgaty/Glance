@@ -11,7 +11,8 @@ import SwiftUI
 /// Low Power Mode, changed by the approved power helper and read back from macOS.
 @MainActor
 final class LowPowerMode: ObservableObject {
-    static let shared = LowPowerMode()
+    /// Another in a test, so the Mac's own stays as it is.
+    static var shared = LowPowerMode()
 
     @Published private(set) var isOn: Bool
     @Published private(set) var isChanging = false

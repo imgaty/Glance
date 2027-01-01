@@ -1,6 +1,6 @@
 # User Manual
 
-`Created: 11 October 2026` | `Last updated: 31 December 2026`
+`Created: 11 October 2026` | `Last updated: 1 January 2027`
 
 Installing, using, updating, and removing Glance and all its features.
 
@@ -712,14 +712,20 @@ sliding under the notch as it folds:
 | Moment | What shows |
 | --- | --- |
 | Plugging in a MacBook | `Charging`, and the battery's level beside a battery, yellow in Low Power Mode |
-| A MacBook's battery at 20%, again at 10%, and when macOS warns that it's low | The notch grows taller: its level, as `10% Battery`, and the battery in a capsule, a ripple running out of its level every two seconds. Click the capsule to turn on Low Power Mode: it turns yellow, the ripple stops, and the notch says `Low Power Mode enabled`. Click it again to turn it off |
-| AirPods or Beats connecting | The AirPods or Beats themselves in 3D, from Apple's and Beats' own models, turning, and their battery as a ring: the lower earbud's |
+| A MacBook's battery at 20%, again at 10%, and when macOS warns that it's low | The notch grows taller: its level, as `10% Battery`, and a button with a battery in it. Click the button to turn on Low Power Mode: it turns yellow, and the words beside it say so. Click it again to turn it off |
+| AirPods or Beats connecting | The AirPods or Beats themselves, turning, and their battery as a ring: the lower earbud's |
 | A device's battery at 20%, and again at 10% | The device as it shows connecting, its ring red, with its level in numbers inside, for as long as the Mac's low battery shows. Extended, it says `Low Battery` with its name |
-| The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning in 3D from the front, from Apple's and Beats' own models, its ring red, with its level in numbers inside. It extends as the earbuds do. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
+| The charging case's battery at 20%, again at 10%, and when macOS warns that it's low | The case on its own, closed and turning, its ring red, with its level in numbers inside. It extends as the earbuds do. It also takes priority when the earbuds connect while their case is at 20% or lower. The case doesn't count towards the earbuds' ring |
 | Pressing the keys for the volume, the display's brightness or the keyboard's | The notch grows taller, with the speaker, the sun or the keyboard's light at the left end and a slider in 16 steps, as macOS's own banner shows it. While the sound plays through AirPods, Beats, a HomePod, a TV or a display, that shows in place of the speaker. Each press changes it in place, and it goes a second after the last one. Drag the slider, or click on it, to set the level there, as in macOS's banner: it stays while the pointer is on the slider. It comes at once, in place of whatever the notch shows. Before macOS 27.3, it needs `Accessibility`, and the slider shows the level but can't be dragged |
 | A call coming in | The notch grows as tall as the Alarm: the caller and what the call is over, with a red button to decline and a green one to accept, in place of macOS's popup, or from macOS 27.3, of the call's banner and pill in the menu bar, which stay out of sight while the notch's buttons press them. FaceTime and phone callers show their initial in a purple to teal circle; other apps' show no picture. Swiped away, a gray handset stays beside the camera while it rings, with the caller's initial for FaceTime and phone calls |
 | A phone call you place from your Mac | From macOS 27.3, from the moment you place it: a green phone beside the camera, with no time until they answer, in place of the call's pill in the menu bar, which stays out of sight, as does macOS's banner saying the call ended. Click it and the notch opens to who you're calling, or `Phone` when macOS doesn't say, with a red button to end the call. Without `Accessibility` and `Screen & System Audio Recording`, only macOS's pill can end it, so that stays in the menu bar and the notch has no red button. Once they answer, it's as on a call |
 | On a call | A green phone and the call's time beside the camera, and on the other side a waveform of both voices, the other person's green from the left and yours orange from the right, each crossing the whole waveform and fading as it goes, yellow where they overlap, so quiet bars are yellow dots. With Reduce Motion on, each bar follows the voices without flickering on its own. Click it and the notch opens. What's beside the camera goes at once, and the open call comes in out of a blur. For FaceTime and phone calls it's laid out as the player: the caller's photo from Contacts in the top corner, or their initial in a circle when they have none, and beside it their name, with the call's time on the circle's bottom edge; under them, buttons for the sound output, video, which is off, muting your microphone, going to the call, and a red one to end it. For calls in other apps it's one row, as tall as the Alarm: the caller's name, a button for the sound output and, where Glance can press the app's own, a red one to end it. Click the caller to go to the call. If you mute your microphone from the notch, it's unmuted when the call ends. With music or anything else going on, whichever started first keeps its side by the camera as it is, and the other takes the notch's right side's place in a bubble off its end: the call as a pill as wide as its green phone and time need, the time as large as beside the camera, or a circle with its phone while it rings or goes out, music by its cover, dimmed while paused |
+
+On macOS 27.3 and later, macOS itself draws the battery, AirPods, Beats, their
+case, a Focus, the volume and the brightness in the notch, by the views its own
+banners have, so they change when an update of macOS changes those. Glance draws
+them on earlier versions, and where macOS has no banner, such as for a MacBook
+that's plugged in and not charging.
 
 Only the latest thing shows. Something new ends what was showing for a moment,
 which doesn't come back after it: changing the volume ends a new song's name, and

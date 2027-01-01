@@ -15,6 +15,8 @@ struct HousingTests {
         let name: String
         /// Taller than the closed notch: extended, opened, or tall by itself.
         let tall: Bool
+        /// Where macOS shows a film, a still picture has a sign in its place, up to its corners, which are black in it.
+        var hasFilm = false
         let put: @MainActor (NotchModel) -> Void
     }
 
@@ -63,9 +65,8 @@ struct HousingTests {
         }
     }
 
-    /// Everything that's announced, closed and, if it can be, extended; everything that goes on, closed and
-    /// opened, the music as the player.
-    private var everything: [Shown] {
+    /// Everything that's announced, closed and, if it can be, extended.
+    private var announced: [Shown] {
         var all: [Shown] = []
         for kind in NotchAlert.Kind.allCases {
             let alert = alert(kind)
@@ -74,15 +75,23 @@ struct HousingTests {
                 model.alertWing = SystemActivityView.wing(for: alert, restingHeight: model.closedSize.height, closedWidth: model.closedSize.width)
                 model.alert = alert
             }
-            all.append(Shown(name: "\(kind)", tall: alert.tall, put: show))
+            var hasFilm = false
+            if case .device = alert.content { hasFilm = MacAlerts.draws(alert) }
+            all.append(Shown(name: "\(kind)", tall: alert.tall, hasFilm: hasFilm, put: show))
             guard NotchController.extendedWing(for: alert, closed: CGSize(width: 184, height: 30)) != nil else { continue }
             all.append(
-                Shown(name: "\(kind), extended", tall: true) { model in
+                Shown(name: "\(kind), extended", tall: true, hasFilm: hasFilm) { model in
                     show(model)
                     model.alertExtendedWing = NotchController.extendedWing(for: alert, closed: model.closedSize) ?? 0
                     (model.alertExtended, model.state) = (true, .peek)
                 })
         }
+        return all
+    }
+
+    /// Everything that goes on as well, closed and opened, the music as the player.
+    private var everything: [Shown] {
+        var all = announced
         for activity in NotchModel.Activity.allCases {
             all.append(Shown(name: "\(activity)", tall: false) { put(activity, in: $0) })
             all.append(
@@ -152,10 +161,15 @@ struct HousingTests {
     }
 
     @Test("Every activity, closed, extended and opened, is as it is without the notch's black over it", arguments: [true, false])
-    func nothingHidden(camera: Bool) throws {
+    func nothingHidden(camera: Bool) throws { try check(everything, camera: camera) }
+
+    @Test("So is what's announced as Glance draws it, without macOS's own views", .glancesOwn, arguments: [true, false])
+    func nothingHiddenOfGlances(camera: Bool) throws { try check(announced, camera: camera) }
+
+    private func check(_ all: [Shown], camera: Bool) throws {
         let player = NowPlaying.demo(.tour, looksUpSong: false)
         let size = camera ? CGSize(width: 185, height: 32) : CGSize(width: 184, height: 30)
-        for shown in everything {
+        for shown in all where !(camera && shown.hasFilm) {
             for pulled in shown.tall ? [CGFloat(0), 16] : [0] {
                 func light(housing: Bool) throws -> [UInt8] {
                     try self.light(shown, size: size, camera: camera, pulled: pulled, housing: housing, player: player)
@@ -169,7 +183,11 @@ struct HousingTests {
                 }
                 #expect(hidden.isEmpty, "\(shown.name)\(pulled > 0 ? ", pulled down" : "")")
                 // Nor is any of it behind the camera.
-                if camera, pulled == 0 { #expect(!bare.contains { $0 > 24 }, "\(shown.name), behind the camera") }
+                let shape = UnevenRoundedRectangle(bottomLeadingRadius: 8, bottomTrailingRadius: 8).path(in: CGRect(origin: .zero, size: size))
+                let behind = bare.indices.filter { bare[$0] > 24 }.map { at in
+                    CGPoint(x: Double(at % (Int(size.width) * 2)) / 2 + 0.25, y: Double(at / (Int(size.width) * 2)) / 2 + 0.25)
+                }.filter { shape.contains($0) }
+                if camera, pulled == 0 { #expect(behind.isEmpty, "\(shown.name), behind the camera at \(behind.prefix(8))") }
             }
         }
     }

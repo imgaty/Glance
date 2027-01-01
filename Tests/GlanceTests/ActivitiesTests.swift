@@ -154,7 +154,7 @@ struct ActivitiesTests {
         #expect(ClockActivity.ringsFor == 10)
     }
 
-    @Test("Plugged in is announced with the level; running low, at 20% and again at 10%")
+    @Test("Plugged in is announced with the level; running low, at 20% and again at 10%", .glancesOwn)
     func battery() {
         typealias Reading = BatteryWatch.Reading
         let charging = BatteryWatch.alert(from: Reading(percent: 54, onPower: false, charging: false), to: Reading(percent: 54, onPower: true, charging: true), lowPower: false)
@@ -386,7 +386,7 @@ struct ActivitiesTests {
         #expect(model.metrics(for: .open).bodyWidth == open.bodyWidth)
     }
 
-    @Test("A device extended is the iPhone's size under the pointer, with no swell on top, its device and ring grown")
+    @Test("A device extended is the iPhone's size under the pointer, with no swell on top, its device and ring grown", .glancesOwn)
     func deviceExtended() {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         model.alert = DeviceWatch.alert(name: "AirPods", model: .airpods, battery: 50)
@@ -489,7 +489,7 @@ struct ActivitiesTests {
         #expect(NotchTimer.length(300) == NotchTimer.length(300).capitalized)
     }
 
-    @Test("The wings widen for an announcement over a song's, and for a timer, as far as their words need")
+    @Test("The wings widen for an announcement over a song's, and for a timer, as far as their words need", .glancesOwn)
     func wings() async {
         let model = NotchModel(closedSize: CGSize(width: 185, height: 32), layout: .top, hasCamera: true)
         let resting = model.closedSize.height
@@ -750,7 +750,7 @@ struct ActivitiesTests {
         }
     }
 
-    @Test("Low Battery is as tall as the Alarm, its capsule against the camera, its level and offer just under it")
+    @Test("Low Battery is as tall as the Alarm, its capsule against the camera, its level and offer just under it", .glancesOwn)
     func lowBattery() {
         let alert = BatteryWatch.lowBattery(.init(percent: 10, onPower: false, charging: false))
         #expect(alert.content == .lowBattery(percent: 10))

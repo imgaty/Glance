@@ -923,6 +923,7 @@ final class NotchModel: ObservableObject {
         // A call coming in and a Focus extended stand as tall as the iPhone's island for them; the
         // rest as tall as its Clock.
         let h = closedSize.height
+        if let alert, let height = MacAlerts.openHeight(for: alert, restingHeight: h, closedWidth: closedSize.width, hasCamera: hasCamera) { return height }
         switch alert?.content {
         case .incomingCall(let call): return CallLayout.comingHeight(for: call, restingHeight: h)
         // Each as tall as its padding, the same all around, needs (the user, 2026-11-28).
@@ -1560,8 +1561,8 @@ struct NotchView: View {
             .environment(\.activityPreview, activityPreview)
             .environment(\.hasCamera, model.hasCamera)
             .atNotchStep(width: m.bodyWidth, height: m.height)
-            // Only a level's slider takes the pointer itself; the notch presses every other button here.
-            .allowsHitTesting(!isOpen && model.alert?.kind == .level)
+            // Only macOS's own controls take the pointer themselves; the notch presses every other button here.
+            .allowsHitTesting(!isOpen && model.alert?.kind.hasMacControl == true)
             // What grew out of it fades on its own, as the Mac's island's does: gone at once as the
             // notch opens, and back out of a blur as it closes. Faded here too, it would fade twice.
             // AirDrop's symbol has nothing opened that grows out of it, so it fades here.

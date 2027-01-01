@@ -71,7 +71,7 @@ struct MacBannerTests {
         #expect(!MacBanners.has(.timer) && !MacBanners.has(.announcement))
         // One that's used and isn't in the list doesn't link, and one that's only in the list isn't looked for.
         let linked = try String(contentsOfFile: "Sources/SystemBannerUI/SystemBannerUI.framework/SystemBannerUI.tbd", encoding: .utf8)
-            .split(separator: "'").filter { $0.hasPrefix("_$s14") }.map { String($0.dropFirst()) }
+            .split(separator: "'").filter { $0.hasPrefix("_$s") }.map { String($0.dropFirst()) }
         #expect(linked == MacBanners.names)
     }
 }

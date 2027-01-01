@@ -210,6 +210,7 @@ final class DeviceWatch {
     /// A device's battery as read, with what it's shown as, and its case's, apart from its own.
     struct Battery: Equatable {
         var model: Headphones
+        var product: Int?
         var percent: Int?
         var casePercent: Int?
 
@@ -218,6 +219,7 @@ final class DeviceWatch {
         init?(_ info: BluetoothInfo) {
             guard let model = info.model else { return nil }
             self.model = model
+            product = info.product
             percent = [info.levels.left, info.levels.right].compactMap { $0 }.min() ?? info.levels.main
             casePercent = info.levels.chargingCase
         }
@@ -258,12 +260,12 @@ final class DeviceWatch {
         for (name, battery) in found {
             let short = Self.shortName(name)
             if let before = batteries[name], let percent = battery.percent, Self.runsLow(from: before, to: percent) {
-                announceLow(Self.lowBattery(name: short, model: battery.model, battery: percent), model: battery.model)
+                announceLow(Self.lowBattery(name: short, model: battery.model, product: battery.product, battery: percent), model: battery.model)
             }
             if let chargingCase = battery.model.chargingCase, let before = caseBatteries[name], let percent = battery.casePercent,
                 Self.runsLow(from: before, to: percent)
             {
-                announceLow(Self.caseLowBattery(name: short, model: chargingCase, battery: percent), model: chargingCase)
+                announceLow(Self.caseLowBattery(name: short, model: chargingCase, product: battery.product, battery: percent), model: chargingCase)
             }
         }
     }
@@ -297,18 +299,18 @@ final class DeviceWatch {
     }
 
     /// Running low: as it connects, its ring red, for as long as the Mac's own low battery shows.
-    static func lowBattery(name: String, model: Headphones, battery: Int) -> NotchAlert {
+    static func lowBattery(name: String, model: Headphones, product: Int? = nil, battery: Int) -> NotchAlert {
         NotchAlert(
             kind: .deviceBattery, content: .device(model: model, battery: battery),
-            spoken: String(localized: "\(name) battery low, \(battery) percent"), seconds: BatteryWatch.lowShows, name: name)
+            spoken: String(localized: "\(name) battery low, \(battery) percent"), seconds: BatteryWatch.lowShows, name: name, product: product)
     }
 
     /// A case running low: on its own, closed, without its earbuds, its ring red.
-    static func caseLowBattery(name: String, model: Headphones, battery: Int) -> NotchAlert {
+    static func caseLowBattery(name: String, model: Headphones, product: Int? = nil, battery: Int) -> NotchAlert {
         NotchAlert(
             kind: .caseBattery, content: .device(model: model, battery: battery),
             spoken: String(localized: "\(name) Case battery low, \(battery) percent"), seconds: BatteryWatch.lowShows,
-            name: String(localized: "\(name) Case"))
+            name: String(localized: "\(name) Case"), product: product)
     }
 
     // MARK: Announcing
@@ -344,10 +346,10 @@ final class DeviceWatch {
         if let chargingCase = battery.model.chargingCase, let percent = battery.casePercent,
             percent <= (BatteryWatch.warnings.max() ?? 20)
         {
-            return caseLowBattery(name: name, model: chargingCase, battery: percent)
+            return caseLowBattery(name: name, model: chargingCase, product: battery.product, battery: percent)
         }
         guard let percent = battery.percent else { return nil }
-        return alert(name: name, model: battery.model, battery: percent)
+        return alert(name: name, model: battery.model, product: battery.product, battery: percent)
     }
 
     /// macOS announced a device with a banner, which was taken away for the notch to say the same.
@@ -393,7 +395,7 @@ final class DeviceWatch {
         guard let chargingCase = battery.model.chargingCase, battery.casePercent == level, battery.percent != level,
             level <= (BatteryWatch.warnings.max() ?? 20)
         else { return nil }
-        return caseLowBattery(name: name, model: chargingCase, battery: level)
+        return caseLowBattery(name: name, model: chargingCase, product: battery.product, battery: level)
     }
 
     /// Without its owner's name, as the iPhone names AirPods: Sam's AirPods Pro as AirPods Pro.
@@ -405,9 +407,10 @@ final class DeviceWatch {
     }
 
     /// A device: turning, and its battery, as AirPods are shown.
-    static func alert(name: String, model: Headphones, battery: Int? = nil) -> NotchAlert {
+    static func alert(name: String, model: Headphones, product: Int? = nil, battery: Int? = nil) -> NotchAlert {
         return NotchAlert(
             kind: .device, content: .device(model: model, battery: battery),
-            spoken: battery.map { String(localized: "\(name) connected, \($0) percent") } ?? String(localized: "\(name) connected"), name: name)
+            spoken: battery.map { String(localized: "\(name) connected, \($0) percent") } ?? String(localized: "\(name) connected"), name: name,
+            product: product)
     }
 }

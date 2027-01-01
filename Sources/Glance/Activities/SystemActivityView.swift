@@ -121,6 +121,15 @@ struct SystemActivityView: View {
                     .modifier(IslandReveal(hidden: self.alert == nil))
                     .id(alert.id)
                     .transition(IslandMotion.fade)
+            } else if let alert = shownAlert, #available(macOS 27.3, *), MacAlerts.draws(alert) {
+                // Beside the camera and opened, each gives way to the other as two of macOS's own do.
+                let isOpen = alert.tall || extended
+                MacAlertView(alert: alert, restingHeight: restingHeight, closedWidth: closedWidth, isOpen: isOpen, hovered: hoveredButton == .lowPower)
+                    .modifier(IslandReveal(hidden: self.alert == nil))
+                    .id("\(alert.id) \(isOpen)")
+                    .transition(IslandMotion.fade)
+                    .accessibilityElement(children: alert.tall ? .contain : .ignore)
+                    .accessibilityLabel(alert.spoken)
             } else if let alert = shownAlert, case .lowBattery(let percent) = alert.content {
                 LowBatteryView(percent: percent, restingHeight: restingHeight, hovered: hoveredButton == .lowPower)
                     .modifier(IslandReveal(hidden: self.alert == nil))
@@ -509,6 +518,7 @@ struct SystemActivityView: View {
     /// wider one. Low Battery's row has a width of its own, which the notch at rest takes part of.
     @MainActor
     static func wing(for alert: NotchAlert, restingHeight: CGFloat, closedWidth: CGFloat) -> CGFloat {
+        if let wing = MacAlerts.wing(for: alert, restingHeight: restingHeight, closedWidth: closedWidth) { return wing }
         let size = LiveActivityView.textSize(for: restingHeight)
         let side = side(restingHeight)
         let gap = LiveActivityView.cameraGap
