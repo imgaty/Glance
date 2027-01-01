@@ -10,6 +10,9 @@
 
 ### Live Activities
 
+- Fixed the volume and the brightness showing only in macOS's banner, and not in
+  the notch, until `Accessibility` was allowed. Glance now answers their keys with
+  no permission.
 - Changed the battery, headphones, their case and a Focus in the notch to macOS's
   own banners on macOS 27.3 and later, so they look and move as macOS's do, and
   change when macOS does. Low Power Mode's button is macOS's own too.
@@ -24,7 +27,8 @@
   showed. Click the level beside its slider to go back at once.
 - Changed the keys for the volume, the display's brightness and the keyboard's
   to be answered by Glance while a notch is in sight, so macOS's banner no
-  longer shows beside the notch, or a second time. It needs `Accessibility`.
+  longer shows beside the notch, or a second time. The keyboard's needs
+  `Accessibility`.
 - Changed every permission you turn on to be asked for the same way on any
   version of macOS: with macOS's own question or, where it doesn't ask, with the
   permission's list open in **System Settings**, which closes by itself once

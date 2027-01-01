@@ -11,6 +11,7 @@
 // its output, and writes playback commands to its input.
 
 import Foundation
+import IOKit.hidsystem
 
 private typealias InfoCallback = @convention(block) (NSDictionary?) -> Void
 private typealias GetInfo = @convention(c) (DispatchQueue, @escaping InfoCallback) -> Void
@@ -317,4 +318,25 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
         exit(0)
     }
     CFRunLoopRun()
+}
+
+/// Another perl calls this one, and waits in it for as long as Glance is open (see KeyReturn in LevelKeyMap.swift).
+/// Glance writes which keys it may have the keyboards send as others, and however it ends, its end of the line goes
+/// with it. Then every keyboard has those keys as they are again, and keeps what anything else has them sent as.
+@_cdecl("glance_give_keys_back")
+public func glanceGiveKeysBack(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMutableRawPointer?) {
+    // Told to end, as everything is when the user logs out, it has them to give back first.
+    for told in [SIGTERM, SIGINT, SIGHUP] { signal(told, SIG_IGN) }
+    let said = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
+    let own = Set(said.split(separator: "\n").map(String.init))
+    let map = "UserKeyMapping" as CFString, client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+    for service in IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] ?? [] {
+        guard let pairs = IOHIDServiceClientCopyProperty(service, map) as? [[String: NSNumber]] else { continue }
+        let others = pairs.filter { pair in
+            guard let from = pair["HIDKeyboardModifierMappingSrc"], let to = pair["HIDKeyboardModifierMappingDst"] else { return true }
+            return !own.contains("\(from) \(to)")
+        }
+        if others.count < pairs.count { IOHIDServiceClientSetProperty(service, map, others as CFArray) }
+    }
+    exit(0)
 }

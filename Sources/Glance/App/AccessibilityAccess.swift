@@ -17,6 +17,13 @@ final class AccessibilityAccess: NSObject {
     private static let listChanged = Notification.Name("com.apple.accessibility.api")
     private static let pauses: [Duration] = [.zero, .milliseconds(200), .milliseconds(300), .milliseconds(500), .seconds(1)]
 
+    /// Whether Glance may control every app, as taking a key on its way to macOS takes. Since macOS 27.3 one may be
+    /// allowed by itself, and `AXIsProcessTrusted` says yes to that too.
+    nonisolated static var isWhole: Bool {
+        guard #available(macOS 27.3, *) else { return AXIsProcessTrusted() }
+        return AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionTargetBundleIdentifier: kAXTrustedCheckTargetAllApplications] as CFDictionary)
+    }
+
     /// Off in tests, which would hear this Mac's own swipes and keys.
     private var watching = false
     private var looking: Task<Void, Never>?
@@ -42,7 +49,10 @@ final class AccessibilityAccess: NSObject {
 
     /// What's going already stays as it is.
     func look() {
-        guard watching, AXIsProcessTrusted() else { return }
+        guard watching else { return }
+        // They're taken in another way without it.
+        LevelKeyMap.shared.update()
+        guard AXIsProcessTrusted() else { return }
         NotchSwipes.shared.start()
         MenuBarBanners.shared.follow()
         if MonitorBrightness.isOn() { LevelKeys.shared.start() }

@@ -72,9 +72,13 @@ final class MonitorBrightness: @unchecked Sendable {
 
     /// With no monitor to change, the keys aren't followed for this.
     @MainActor private func followKeys() {
-        guard Self.isOn(), lock.withLock({ !monitors.isEmpty }) else { return }
+        LevelKeyMap.shared.update()
+        guard Self.isOn(), hasAny else { return }
         LevelKeys.shared.start()
     }
+
+    /// Whether any monitor connected is changed here.
+    var hasAny: Bool { lock.withLock { !monitors.isEmpty } }
 
     /// With Glance's notch on, wherever its Live Activities show. Not at the bench.
     static func isOn(defaults: UserDefaults = .standard, atBench: Bool = ActivityBench.scene != nil) -> Bool {
@@ -119,18 +123,23 @@ final class MonitorBrightness: @unchecked Sendable {
     /// The display in focus, if it's a monitor changed here. Asked from the keys' own thread, and only
     /// with such a monitor connected, so that the keys are never held back otherwise.
     func inFocus() -> CGDirectDisplayID? {
-        guard Self.isOn(), lock.withLock({ !monitors.isEmpty }) else { return nil }
-        let focused = OSAllocatedUnfairLock<CGDirectDisplayID?>(initialState: nil)
+        guard Self.isOn(), hasAny else { return nil }
+        let found = OSAllocatedUnfairLock<CGDirectDisplayID?>(initialState: nil)
         let said = DispatchSemaphore(value: 0)
         DispatchQueue.main.async {
-            MainActor.assumeIsolated {
-                let id = NotchSpace.focusedDisplay()
-                let display = NSScreen.screens.first { $0.notchID == id }?.displayID
-                focused.withLock { $0 = display }
-            }
+            let display = MainActor.assumeIsolated { MonitorBrightness.shared.focused() }
+            found.withLock { $0 = display }
             said.signal()
         }
-        guard said.wait(timeout: .now() + Self.longest) == .success, let display = focused.withLock({ $0 }) else { return nil }
+        guard said.wait(timeout: .now() + Self.longest) == .success else { return nil }
+        return found.withLock { $0 }
+    }
+
+    /// The same, asked where the displays are.
+    @MainActor func focused() -> CGDirectDisplayID? {
+        guard Self.isOn(), hasAny else { return nil }
+        let id = NotchSpace.focusedDisplay()
+        guard let display = NSScreen.screens.first(where: { $0.notchID == id })?.displayID else { return nil }
         return lock.withLock { monitors[display] != nil } ? display : nil
     }
 

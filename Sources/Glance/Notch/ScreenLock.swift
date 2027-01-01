@@ -86,6 +86,7 @@ final class ScreenLock: NSObject {
         state = state.heard(name)
         Self.log.notice("\(name, privacy: .public): locked \(self.state.locked, privacy: .public)")
         guard state.locked != was else { return }
+        LevelKeyMap.shared.update()
         changed?(state.locked)
     }
 }

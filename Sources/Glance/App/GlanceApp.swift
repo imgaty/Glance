@@ -874,7 +874,11 @@ final class NotchManager: TourNotches {
             controller.fullScreen = hides
         }
         let inSight = controllers.contains { !$0.fullScreen }
-        LevelWatch.inSight.withLock { $0 = inSight }
+        let wasInSight = LevelWatch.inSight.withLock { was in
+            defer { was = inSight }
+            return was
+        }
+        if inSight != wasInSight { LevelKeyMap.shared.update() }
         guard !sliding.isEmpty, slideWait == nil else { return }
         // Checked every frame, on the run loop: a block on the main queue can be held up while the
         // slide runs. A slide takes about half a second; past a second and a half, it's let go.

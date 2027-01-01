@@ -53,6 +53,22 @@ struct LevelKey: Equatable {
         shift = held == .shift
         guard !pressed || held.isEmpty || fine || shift && kind == .volume else { return nil }
     }
+
+    /// As `LevelHotKeys` hears it.
+    init(_ name: Name, pressed: Bool = true, fine: Bool = false, shift: Bool = false) {
+        (self.name, self.pressed, again, self.fine, self.shift) = (name, pressed, false, fine, shift)
+    }
+
+    /// The page of System Settings macOS opens for a key with Option held.
+    static func openSettings(for kind: LevelKind) {
+        let page =
+            switch kind {
+            case .volume: "Sound"
+            case .display: "Displays"
+            case .keyboard: "Keyboard"
+            }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.\(page)-Settings.extension") { NSWorkspace.shared.open(url) }
+    }
 }
 
 /// Changes the sound, the brightness and the keyboard's light as their keys are pressed, in macOS's place, so
@@ -64,13 +80,27 @@ struct LevelKey: Equatable {
 /// nothing and heard again as it's turned, the same pace while a key's held and the same click. What it
 /// can't do as macOS would is left to macOS (see `takes`).
 ///
-/// `LevelKeys` hands it each press. It needs Accessibility, as that does. The level's slider, dragged in the
-/// notch, changes them here too, as the one in macOS's banner does (see `drag`), which needs nothing.
+/// `LevelKeys` hands it each press with `Accessibility` allowed, and `LevelKeyMap` without it. The level's slider,
+/// dragged in the notch, changes them here too, as the one in macOS's banner does (see `drag`).
 final class LevelChange: @unchecked Sendable {
     static let shared = LevelChange()
 
     /// A call is ringing: the mute key silences that instead, which is macOS's to do. Said by `CallWatch`.
-    static let callRings = OSAllocatedUnfairLock(initialState: false)
+    static let callRings = Ringing()
+
+    /// Told apart as it changes, as the key is macOS's again from then.
+    struct Ringing: Sendable {
+        private let on = OSAllocatedUnfairLock(initialState: false)
+
+        func withLock<Answer: Sendable>(_ body: @Sendable (inout Bool) -> Answer) -> Answer {
+            let (answer, changed) = on.withLock { on in
+                let was = on
+                return (body(&on), on != was)
+            }
+            if changed { DispatchQueue.main.async { MainActor.assumeIsolated { LevelKeyMap.shared.update() } } }
+            return answer
+        }
+    }
     /// The longest a press waits to hear whether it's Glance's; it's macOS's after that.
     private static let longest: DispatchTimeInterval = .milliseconds(200)
 
@@ -107,6 +137,23 @@ final class LevelChange: @unchecked Sendable {
         }
         _ = answered.wait(timeout: .now() + Self.longest)
         return settle(false)
+    }
+
+    /// A press that has reached Glance alone, so if it can't answer it no one does (see `LevelKeyMap`).
+    func pressed(_ key: LevelKey) {
+        queue.async { [self] in
+            letGo()
+            if takes(key), change(key) { hold(key) }
+        }
+    }
+
+    /// The keys it would answer if they were pressed now. A monitor's brightness is `MonitorBrightness`'s, with no more
+    /// than one display that macOS changes: with several, it's macOS that chooses.
+    func answers() -> Set<LevelKey.Name> {
+        let names: [LevelKey.Name] = [.soundUp, .soundDown, .mute, .brighter, .dimmer]
+        let own = queue.sync { Set(names.filter { takes(LevelKey($0)) }) }
+        guard LevelWatch.silences(), MonitorBrightness.shared.hasAny, DisplayServices.able().count < 2 else { return own }
+        return own.union([.brighter, .dimmer])
     }
 
     /// A key pressed here is let go.
@@ -369,10 +416,15 @@ enum DisplayServices {
         return Array(displays.prefix(Int(count)))
     }
 
+    /// Those macOS can change.
+    static func able() -> [CGDirectDisplayID] {
+        guard let canChange, change != nil else { return [] }
+        return displays().filter { canChange($0) }
+    }
+
     /// The one display macOS can change; nil with none, or with several, which it chooses from.
     static func only() -> CGDirectDisplayID? {
-        guard let canChange, change != nil else { return nil }
-        let able = displays().filter { canChange($0) }
+        let able = able()
         return able.count == 1 ? able[0] : nil
     }
 

@@ -205,6 +205,7 @@ final class LevelWatch {
             MainActor.assumeIsolated { LevelWatch.shared.end() }
         }
         update()
+        LevelKeyMap.shared.start()
     }
 
     /// Whether the notch shows the levels, and so covers macOS's banners for them: with the notch on

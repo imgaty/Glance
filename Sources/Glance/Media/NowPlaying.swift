@@ -876,7 +876,7 @@ final class NowPlaying: ObservableObject {
         guard helper == nil, let library = Self.helperLibrary else { return }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = ["-e", Self.loader, library.path]
+        process.arguments = ["-e", Self.loader(for: "notch_now_playing_run"), library.path]
         let output = Pipe(), input = Pipe()
         process.standardOutput = output
         process.standardInput = input
@@ -1353,17 +1353,20 @@ final class NowPlaying: ObservableObject {
     }
 
     /// Inside the app bundle, or next to the executable for `swift build` runs.
-    private static var helperLibrary: URL? {
+    static var helperLibrary: URL? {
         [Bundle.main.privateFrameworksURL, Bundle.main.executableURL?.deletingLastPathComponent()]
             .compactMap { $0?.appending(path: "libGlanceNowPlaying.dylib") }
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    private static let loader = """
+    /// Has perl call a function of the library.
+    static func loader(for function: String) -> String {
+        """
         use DynaLoader;
         my $library = DynaLoader::dl_load_file($ARGV[0], 0) or die DynaLoader::dl_error();
-        my $run = DynaLoader::dl_find_symbol($library, "notch_now_playing_run") or die DynaLoader::dl_error();
+        my $run = DynaLoader::dl_find_symbol($library, "\(function)") or die DynaLoader::dl_error();
         DynaLoader::dl_install_xsub("main::run", $run);
         run();
         """
+    }
 }

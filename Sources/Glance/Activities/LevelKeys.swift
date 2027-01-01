@@ -20,7 +20,8 @@ import os
 /// for a moment, 7 and 36 ms, on 2026-12-12.
 ///
 /// A tap on the session's events, as `NotchSwipes` has, for these keys' kind of event only and on a
-/// thread of its own. It needs Accessibility, as the cover does.
+/// thread of its own. It needs Accessibility, as the cover does. Without it, `LevelKeyMap` has the keyboards
+/// send Glance those it can answer.
 final class LevelKeys: @unchecked Sendable {
     static let shared = LevelKeys()
 
@@ -42,7 +43,7 @@ final class LevelKeys: @unchecked Sendable {
     /// Taps once Accessibility is allowed; asked again as soon as it is (see `AccessibilityAccess`), and as
     /// the settings change. Taken away and allowed again, the old tap stays off: a new one takes its place.
     @MainActor func start() {
-        guard NotchSwipes.isGlance, AXIsProcessTrusted() else { return }
+        guard NotchSwipes.isGlance, AccessibilityAccess.isWhole else { return }
         lock.withLock {
             if let tap, !CGEvent.tapIsEnabled(tap: tap) {
                 CFMachPortInvalidate(tap)
