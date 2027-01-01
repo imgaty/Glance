@@ -13,9 +13,21 @@ import SwiftUI
 enum LevelLayout {
     static let width: CGFloat = 309
     static let row: CGFloat = 11
-    static func height(restingHeight h: CGFloat) -> CGFloat { h * 2 + row }
+    @MainActor static func height(restingHeight h: CGFloat, hasCamera: Bool = false) -> CGFloat {
+        macs.map { $0.height + top(restingHeight: h, hasCamera: hasCamera) } ?? h * 2 + row
+    }
+    /// How far down macOS's own starts: under a camera, as far as the glass its slider becomes while it's held needs to be
+    /// clear of it, which stands that much higher than the slider.
+    static func top(restingHeight h: CGFloat, hasCamera: Bool) -> CGFloat {
+        hasCamera ? max(h + UnderCamera.clearance + 2 - sliderPlace.minY, 0) : 0
+    }
     /// Each wing, so the notch is as wide as the banner.
-    static func wing(closedWidth: CGFloat) -> CGFloat { max((width - closedWidth) / 2, 0) }
+    @MainActor static func wing(closedWidth: CGFloat) -> CGFloat { max(((macs?.width ?? width) - closedWidth) / 2, 0) }
+    /// As large as macOS makes its own, whatever the display. None where it doesn't draw it.
+    @MainActor private static let macs: CGSize? = {
+        guard #available(macOS 27.3, *), MacBanners.has(.level) else { return nil }
+        return MacLevelView.size
+    }()
 
     /// The symbol's column: in from the leading end, its width, and the room after it before the
     /// slider; the symbol 26 points, regular, medium scale.
@@ -33,6 +45,7 @@ enum LevelLayout {
     /// once it's full.
     static let slider = CGSize(width: 214, height: 14)
     static let sliderTrailing: CGFloat = 31
+    static let sliderPlace = CGRect(origin: CGPoint(x: symbolLeading + symbolColumn + symbolTrailing, y: 32.5), size: slider)
     /// How far round it a click is the slider's to take or to leave, rather than the notch's, so one that just misses
     /// it doesn't open the notch.
     static let reach: CGFloat = 9
@@ -97,20 +110,14 @@ extension VerticalAlignment {
 struct LiveLevelView: View {
     @Environment(\.activityPreview) private var preview
     @Environment(\.macDrawsLevel) private var isMacs
+    @Environment(\.hasCamera) private var hasCamera
     let restingHeight: CGFloat
 
     var body: some View {
         let level = preview ? LevelActivity.preview : .shared
         if #available(macOS 27.3, *), isMacs, MacBanners.has(.level) {
             MacLevelView(level: level, acts: !preview)
-                .frame(width: LevelLayout.width, height: LevelLayout.height(restingHeight: restingHeight))
-                .background {
-                    Color.clear
-                        .frame(height: LevelLayout.slider.height + LevelLayout.reach * 2)
-                        .notchControl(enabled: !preview)
-                        .padding(.leading, LevelLayout.symbolLeading + LevelLayout.symbolColumn + LevelLayout.symbolTrailing - LevelLayout.reach)
-                        .padding(.trailing, LevelLayout.sliderTrailing - LevelLayout.reach)
-                }
+                .padding(.top, LevelLayout.top(restingHeight: restingHeight, hasCamera: hasCamera))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             Followed(level: level, restingHeight: restingHeight)

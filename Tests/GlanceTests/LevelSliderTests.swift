@@ -11,89 +11,17 @@ import Testing
 
 @testable import Glance
 
-/// The pointer where a test has it, for the notch, which asks macOS for its place too: the Mac's own may be in use meanwhile.
-private enum Pointer {
-    nonisolated(unsafe) static var place: CGPoint?
-    /// Once, for good: with no place given, it's macOS's.
-    static let given: Void = {
-        if let own = class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.mouseLocation)),
-            let made = class_getClassMethod(NSEvent.self, #selector(NSEvent.placeInTest))
-        {
-            method_exchangeImplementations(own, made)
-        }
-    }()
-}
-
-extension NSEvent {
-    @objc fileprivate class func placeInTest() -> CGPoint { Pointer.place ?? placeInTest() }
-}
-
 /// The slider of a level in the closed notch, which macOS draws, dragged by events handed to the notch's own window.
 /// The Mac's own sound and brightness stay as they are: a test's drag changes neither (see `LevelChange.drag`).
 @Suite("A level's slider in the notch", .serialized)
 @MainActor
 struct LevelSliderTests {
-    @MainActor private struct Notch {
-        let controller: NotchController
-        let panel: NotchPanel
-        let view: NotchEventView
-        var model: NotchModel { controller.model }
-
-        /// The slider, in the notch's window as its events have it: the whole of it, without the room round it.
-        var slider: CGRect? {
-            model.controlFrames.first.flatMap { view.subviews.first?.convert($0.insetBy(dx: LevelLayout.reach, dy: LevelLayout.reach), to: nil) }
-        }
-
-        func place(_ part: Double) throws -> CGPoint {
-            let slider = try #require(slider)
-            return CGPoint(x: slider.minX + slider.width * part, y: slider.midY)
-        }
-
-        func send(_ type: NSEvent.EventType, at place: CGPoint) {
-            let event = NSEvent.mouseEvent(
-                with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
-                eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
-            if let event { panel.sendEvent(event) }
-        }
-
-        /// The pointer, made up, at a place in the notch's window.
-        func point(at place: CGPoint) { move(to: panel.convertPoint(toScreen: place)) }
-
-        func move(to place: CGPoint) {
-            Pointer.place = place
-            controller.pointerMoved(to: place)
-        }
-    }
-
-    private func closed() async throws -> Notch {
-        _ = NSApplication.shared
-        _ = Pointer.given
-        Preferences.registerDefaults()
-        let current = ActivityDisplay.shared.current()
-        let screen = try #require(NSScreen.screens.first { $0.notchID == current } ?? NSScreen.main)
-        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
-        let controller = try #require(NotchController(screen: screen, onExternal: true, nowPlaying: NowPlaying(followsPlayers: false)))
-        let panel = try #require(NSApp.windows.compactMap { $0 as? NotchPanel }.first { !before.contains(ObjectIdentifier($0)) && $0.contentView is NotchEventView })
-        // Behind the wallpaper, and taking nothing from the real pointer; shown there, as SwiftUI takes no press out of sight.
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 4)
-        panel.ignoresMouseEvents = true
-        panel.orderFrontRegardless()
-        controller.model.activityReducesMotion = false
-        let notch = Notch(controller: controller, panel: panel, view: try #require(panel.contentView as? NotchEventView))
-        Activities.shared.holding = { controller.holdsAlert }
-        try await settle { notch.model.activityTransitionTask == nil && !notch.model.activityControlsHidden }
-        // Where the pointer is, far from the notch.
-        notch.move(to: CGPoint(x: screen.frame.midX, y: screen.frame.minY + 100))
-        return notch
-    }
+    private typealias Notch = HiddenNotch
+    private func closed() async throws -> Notch { try await .closed() }
 
     private func end(_ notch: Notch) {
         LevelActivity.shared.press(false)
-        Activities.shared.holding = nil
-        Activities.shared.dismiss(.level)
-        Activities.shared.dismiss(.focus)
-        notch.controller.tearDown()
-        Pointer.place = nil
+        notch.end(.level, .focus)
     }
 
     private func show(_ kind: LevelKind, at value: Double, in notch: Notch) async throws {
@@ -127,6 +55,26 @@ struct LevelSliderTests {
         #expect(notch.model.alert?.kind == .level)
         try await settle("Then it goes") { notch.model.alert == nil }
         #expect(notch.panel.ignoresMouseEvents)
+    }
+
+    @Test("Under the pointer macOS makes it a line with a knob, and nothing of the notch's own is over that", arguments: LevelKind.allCases)
+    func knob(kind: LevelKind) async throws {
+        guard #available(macOS 27.3, *), MacBanners.has(.level) else { return }
+        let notch = try await closed()
+        defer { end(notch) }
+        try await show(kind, at: 0.5, in: notch)
+        // Only told apart by how wide macOS has it: with the knob it's a little wider.
+        func width() -> CGFloat { notch.focusRings.map(\.bounds.width).max() ?? 0 }
+        let pieces = width(), slider = try notch.place(0.4)
+        // Moving on it, as a hand does: it's all the way there when it stops getting wider.
+        var last: CGFloat = 0
+        try await settle("The knob's there") {
+            notch.hover(at: CGPoint(x: notch.pointed.x == slider.x ? slider.x + 1 : slider.x, y: slider.y))
+            defer { last = width() }
+            return width() > pieces + 1 && width() == last
+        }
+        // And it stands higher than the pieces, with nothing of the notch's own over it.
+        #expect(notch.model.liftsHousing(isOpen: false))
     }
 
     @Test("The level going from another display's notch doesn't let go of this one's")

@@ -19,6 +19,15 @@ struct MacLevelView: View {
     @StateObject private var mac: MacLevel
     /// Held, wherever the finger goes, until it's let go of, or taken from it.
     @GestureState private var held = false
+    /// Where its slider is, in it, once it's there.
+    @State private var slider: CGRect?
+
+    /// As large as macOS makes it. None, if nothing comes of it.
+    static let size: CGSize? = {
+        let mac = MacLevel(LevelActivity(change: { _ in }, soundLetGo: {}), acts: false)
+        let size = NSHostingView(rootView: mac.view).fittingSize
+        return size.width > 1 && size.height > 1 ? size : nil
+    }()
 
     init(level: LevelActivity, acts: Bool) {
         self.level = level
@@ -49,6 +58,64 @@ struct MacLevelView: View {
                 .accessibilityValue(Int((level.shown.value * 100).rounded()).formatted(.percent))
             }
             .allowsHitTesting(acts)
+            .fixedSize()
+            .background { MacControlFinder(found: $slider) }
+            // Its slider's, and a little more round it, so a click that just misses it doesn't open the notch.
+            .background(alignment: .topLeading) {
+                let place = (slider ?? LevelLayout.sliderPlace).insetBy(dx: -LevelLayout.reach, dy: -LevelLayout.reach)
+                Color.clear
+                    .frame(width: place.width, height: place.height)
+                    .notchControl(enabled: acts)
+                    .offset(x: place.minX, y: place.minY)
+            }
+    }
+}
+
+/// Where what macOS draws takes the pointer. SwiftUI puts a view of AppKit's over each control, for the keyboard, and says
+/// it nowhere else.
+struct MacControlFinder: View {
+    @Binding var found: CGRect?
+
+    var body: some View {
+        MacViewFinder { views, here in
+            // The first to say so: under the pointer it's a little wider, and back once that's gone.
+            let places = views.filter { $0.className.contains("FocusRing") }.map { here.convert($0.bounds, from: $0) }
+            if let place = places.first(where: { here.bounds.contains($0) }), place != found { found = place }
+        }
+        // A still picture has a sign of its own in place of a view of AppKit's that shows.
+        .opacity(0)
+    }
+}
+
+/// Goes through the views AppKit has for what's drawn, each time they may have changed.
+struct MacViewFinder: NSViewRepresentable {
+    let seen: ([NSView], NSView) -> Void
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) {
+        view.seen = seen
+        view.look()
+    }
+
+    final class Finder: NSView {
+        var seen: (([NSView], NSView) -> Void)?
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func layout() {
+            super.layout()
+            look()
+        }
+
+        /// Once SwiftUI has put them there, which is after this.
+        func look() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, var host = superview else { return }
+                while !(host.className.contains("HostingView")), let next = host.superview { host = next }
+                seen?(views(in: host), self)
+            }
+        }
+
+        private func views(in view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + views(in: $0) } }
     }
 }
 

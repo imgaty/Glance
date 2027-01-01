@@ -913,6 +913,10 @@ final class NotchModel: ObservableObject {
     /// What's announced is as tall as the Dynamic Island's Alarm (see `NotchAlert.tall`).
     var restingTall: Bool { alert.map { $0.tall || alertExtended } == true && !folded }
 
+    /// Whether the black of the notch at rest is off what's there, which is taller. Under a camera only for a level: macOS
+    /// gives its slider a knob under the pointer, and glass while it's held, which stand higher (2026-12-31).
+    func liftsHousing(isOpen: Bool) -> Bool { isOpen || restingTall && (!hasCamera || alert?.kind == .level) }
+
     /// The closed notch's height: more than twice as tall while what's announced is.
     var restingHeight: CGFloat {
         guard restingTall else { return closedSize.height }
@@ -925,7 +929,7 @@ final class NotchModel: ObservableObject {
         case .timerDone: return TimerDoneView.height(restingHeight: h)
         case .alarm(let title): return AlarmRingingView.height(title: title, restingHeight: h)
         case .lowBattery(let percent): return LowBatteryLayout.height(percent: percent, restingHeight: h)
-        case .level: return LevelLayout.height(restingHeight: h)
+        case .level: return LevelLayout.height(restingHeight: h, hasCamera: hasCamera)
         case .device: return ExpandedDeviceLayout.height(name: alert?.name ?? "", low: alert?.kind.runsLow == true, restingHeight: h)
         default: break
         }
@@ -1570,7 +1574,7 @@ struct NotchView: View {
             // as its words run just under it. Without a camera, that has the notch to itself, as what's open
             // does: this hid the top of what stands higher there (the user, 2026-12-27, of App Control's
             // name and icons), and stands out from the glass around it.
-            let lifts = isOpen || tall && !model.hasCamera
+            let lifts = model.liftsHousing(isOpen: isOpen)
             let rest = isOpen ? model.metrics(for: .closed) : m
             let restHeight = model.restingTall ? closed.height : min(rest.height, model.metrics(for: isOpen ? .closed : model.state, short: true).height)
             NotchShape(corners: model.corners).fill(.black)

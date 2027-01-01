@@ -1,6 +1,6 @@
 # Changelog
 
-`Created: 11 October 2026` | `Last updated: 31 December 2026`
+`Created: 11 October 2026` | `Last updated: 1 January 2027`
 
 <br>
 
@@ -10,6 +10,9 @@
 
 ### Live Activities
 
+- Fixed the slider of the volume and the brightness in the notch staying in steps
+  under the pointer. As in macOS's banner, it now turns into a line with a knob,
+  and the knob into clear glass while you drag it.
 - Changed the open notch to close for the volume and the brightness as you
   press their keys, show the level, and open again right after to what it
   showed. Click the level beside its slider to go back at once.

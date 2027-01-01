@@ -122,12 +122,23 @@ struct LevelActivityTests {
         #expect(!matches("MenuBarAgent", "Did present banner of type VolumeSystemBannerContent: true"))
     }
 
-    @Test("As wide as macOS's banner whatever the notch, and as tall as the notch twice and its row")
-    func layout() {
-        #expect(LevelLayout.height(restingHeight: 34) == 79)
-        #expect(LevelLayout.height(restingHeight: 32) == 75)
-        #expect(LevelLayout.wing(closedWidth: 59) == 125)
-        #expect(LevelLayout.wing(closedWidth: 185) == 62)
+    @Test("As large as macOS makes its own, whatever the notch; else as wide as that, and as tall as the notch twice and its row")
+    @MainActor func layout() {
+        if #available(macOS 27.3, *), MacBanners.has(.level), let macs = MacLevelView.size {
+            #expect(macs.width > LevelLayout.slider.width && macs.height > LevelLayout.slider.height)
+            for height: CGFloat in [30, 32, 34] {
+                #expect(LevelLayout.height(restingHeight: height) == macs.height)
+                // Under a camera the slider is clear of it, held too.
+                let top = LevelLayout.top(restingHeight: height, hasCamera: true)
+                #expect(LevelLayout.height(restingHeight: height, hasCamera: true) == macs.height + top && top + LevelLayout.sliderPlace.minY - 2 > height)
+            }
+            for width: CGFloat in [59, 185] { #expect(LevelLayout.wing(closedWidth: width) == (macs.width - width) / 2) }
+        } else {
+            #expect(LevelLayout.height(restingHeight: 34) == 79)
+            #expect(LevelLayout.height(restingHeight: 32) == 75)
+            #expect(LevelLayout.wing(closedWidth: 59) == 125)
+            #expect(LevelLayout.wing(closedWidth: 185) == 62)
+        }
         #expect(LevelLayout.symbolLeading + LevelLayout.symbolColumn + LevelLayout.symbolTrailing + LevelLayout.slider.width + 31 == LevelLayout.width)
     }
 

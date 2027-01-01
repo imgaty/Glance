@@ -258,7 +258,7 @@ struct TourCard: View {
     var body: some View {
         // Under Live Activities one after another it's clear of the tallest all along: pointed at, none slips
         // from under the pointer.
-        let clear = progress.step == .activities && !place.leaves ? LevelLayout.height(restingHeight: model.closedSize.height) : 0
+        let clear = progress.step == .activities && !place.leaves ? LevelLayout.height(restingHeight: model.closedSize.height, hasCamera: model.hasCamera) : 0
         HangingCard(
             place: place, closed: model.closedSize, pushed: max(model.metrics.height, clear) - model.closedSize.height, width: Self.width,
             window: Self.window, served: true
