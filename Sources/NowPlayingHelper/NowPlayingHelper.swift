@@ -245,8 +245,9 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
     /// and the ids Apple may have its lyrics under. Whether it has any isn't to be gone by: for a song that hadn't begun
     /// to play, Music said it had none where Apple had some (2027-01-01).
     func reportLyrics() {
-        func answer(_ title: String?, _ ids: [Int64]) {
-            let report: [String: Any] = ["title": title ?? "", "ids": ids.filter { $0 > 0 }]
+        func answer(_ title: String?, _ ids: [Int64], error: String? = nil) {
+            var report: [String: Any] = ["title": title ?? "", "ids": ids.filter { $0 > 0 }]
+            report["error"] = error
             guard let line = try? JSONSerialization.data(withJSONObject: ["lyrics": report]) else { return }
             FileHandle.standardOutput.write(line + Data("\n".utf8))
         }
@@ -257,7 +258,7 @@ public func notchNowPlayingRun(_ perl: UnsafeMutableRawPointer?, _ cv: UnsafeMut
             let copyItems = load("MRPlaybackQueueCopyContentItems", CopyItems.self),
             let titleOf = load("MRContentItemGetTitle", ItemString.self),
             let music = music(), let wanted = create(0, 1)?.takeRetainedValue()
-        else { return answer(nil, []) }
+        else { return answer(nil, [], error: "MediaRemote no longer takes a request for Music's song with its lyrics") }
         let ids = ["LyricsAdamID", "ITunesStoreSubscriptionIdentifier", "ITunesStoreIdentifier"].compactMap { load("MRContentItemGet\($0)", ItemID.self) }
         includeMetadata(wanted, true)
         includeLyrics(wanted, true)

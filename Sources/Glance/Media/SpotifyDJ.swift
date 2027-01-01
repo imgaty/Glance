@@ -328,8 +328,8 @@ enum SpotifyDJ {
 
     nonisolated private static let unzip = URL(fileURLWithPath: "/usr/bin/unzip")
 
-    /// What a tool prints; nil if it isn't there, fails, or hasn't finished in 2 seconds.
-    nonisolated private static func output(of tool: URL, _ arguments: [String]) -> Data? {
+    /// What a tool prints; nil if it isn't there, fails, or hasn't finished in so many seconds.
+    nonisolated static func output(of tool: URL, _ arguments: [String], within limit: Double = 2) -> Data? {
         let process = Process()
         process.executableURL = tool
         process.arguments = arguments
@@ -337,7 +337,7 @@ enum SpotifyDJ {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return nil }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { if process.isRunning { process.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + limit) { if process.isRunning { process.terminate() } }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return process.terminationStatus == 0 ? data : nil

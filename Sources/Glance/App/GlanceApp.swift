@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Relaunch.launched()
         // Before anything reads a setting.
         Preferences.migrateSettings()
+        MacTroubles.start()
         ActivityBench.shared.isolate()
         NSApp.mainMenu = makeMainMenu()
         nowPlaying.start()

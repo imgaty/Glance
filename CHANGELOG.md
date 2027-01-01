@@ -13,6 +13,9 @@
 - Changed the battery, headphones, their case and a Focus in the notch to macOS's
   own banners on macOS 27.3 and later, so they look and move as macOS's do, and
   change when macOS does. Low Power Mode's button is macOS's own too.
+- Added an issue on Glance's GitHub page for anything of macOS's own that Glance
+  can no longer reach, as after an update of macOS, with the error. It's sent
+  only from the Mac of somebody who may write to the repository.
 - Fixed the slider of the volume and the brightness in the notch staying in steps
   under the pointer. As in macOS's banner, it now turns into a line with a knob,
   and the knob into clear glass while you drag it.

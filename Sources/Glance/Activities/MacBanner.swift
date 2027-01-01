@@ -201,10 +201,15 @@ enum MacBanners {
         "$s15CompactTrailing14SystemBannerUI0cD7ContentPTl",
         "$s8Expanded14SystemBannerUI0bC7ContentPTl",
     ]
+    /// Those this macOS doesn't have though it should; none before macOS 27.3, which has none of it.
+    static let missing: [String] = {
+        guard #available(macOS 27.3, *) else { return [] }
+        let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+        return names.filter { dlsym(all, $0) == nil }
+    }()
     static let isThere: Bool = {
         guard #available(macOS 27.3, *) else { return false }
-        let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
-        return names.allSatisfy { dlsym(all, $0) != nil }
+        return missing.isEmpty
     }()
 }
 

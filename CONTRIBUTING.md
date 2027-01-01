@@ -120,6 +120,16 @@ parts Glance uses. It's linked weakly, so Glance opens without it on an earlier
 macOS, and draws its own. To use one more part of it, add its name to `SystemBannerUI.tbd` and to
 `MacBanners.names`, or Glance won't link.
 
+### When macOS moves its own code
+
+Glance runs macOS's own code wherever it can, and has a drawing of its own for
+when it can't. An update of macOS can move that code, so what can't be reached
+is told in an issue on GitHub, with the error and the versions of macOS and
+Glance, and nothing else. Glance has no account there: it sends the issue
+through GitHub's `gh`, and only where that's signed in as somebody who may write
+to the repository. On any other Mac nothing is sent. To have something new told
+too, call `MacTroubles.tell`.
+
 ### Why the welcome tour's pills are menu bar items
 
 macOS lets only Apple's own programs have it show a view of theirs in a pill.

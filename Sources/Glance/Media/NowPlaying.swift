@@ -943,9 +943,9 @@ final class NowPlaying: ObservableObject {
     /// user, 2026-12-31: "find function that requests and run it without having to open the view"). The ids it may ask for
     /// them by; none if it plays another song by now.
     func askForLyrics(_ title: String) async -> [Int] {
-        guard commands != nil, let song = await ask("lyrics", \.lyricsAsked, within: .seconds(AppLyrics.patience)).first,
-            LyricsMatch.core(song["title"] as? String ?? "") == LyricsMatch.core(title)
-        else { return [] }
+        guard commands != nil, let song = await ask("lyrics", \.lyricsAsked, within: .seconds(AppLyrics.patience)).first else { return [] }
+        if let error = song["error"] as? String { MacTroubles.tell("Music's lyrics", error) }
+        guard LyricsMatch.core(song["title"] as? String ?? "") == LyricsMatch.core(title) else { return [] }
         return (song["ids"] as? [NSNumber])?.map(\.intValue) ?? []
     }
 

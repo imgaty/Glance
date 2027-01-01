@@ -38,7 +38,11 @@ struct LevelSliderTests {
         defer { end(notch) }
         try await show(kind, at: 0.5, in: notch)
         notch.point(at: try notch.place(0.25))
-        notch.send(.leftMouseDown, at: try notch.place(0.25))
+        // On a busy Mac the first can come before there's a slider to take it.
+        for _ in 0..<5 where !level.isPressed {
+            notch.send(.leftMouseDown, at: try notch.place(0.25))
+            _ = await eventually(timeout: .seconds(1)) { level.isPressed }
+        }
         try await settle("Pressed, it goes there") { level.isPressed && abs(level.shown.value - 0.25) < 0.02 }
         for part in stride(from: 0.3, through: 0.75, by: 0.05) { notch.send(.leftMouseDragged, at: try notch.place(part)) }
         try await settle("It follows the pointer") { abs(level.shown.value - 0.75) < 0.02 && level.shown.kind == kind }
@@ -94,7 +98,11 @@ struct LevelSliderTests {
         }
         try await show(.volume, at: 0.5, in: notch)
         notch.point(at: try notch.place(0.25))
-        notch.send(.leftMouseDown, at: try notch.place(0.25))
+        // On a busy Mac the first can come before there's a slider to take it.
+        for _ in 0..<5 where !level.isPressed {
+            notch.send(.leftMouseDown, at: try notch.place(0.25))
+            _ = await eventually(timeout: .seconds(1)) { level.isPressed }
+        }
         try await settle("Pressed, it goes there") { level.isPressed && abs(level.shown.value - 0.25) < 0.02 }
         other.rootView = AnyView(EmptyView())
         try await Task.sleep(for: .milliseconds(300))

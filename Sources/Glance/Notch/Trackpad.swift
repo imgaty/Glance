@@ -71,6 +71,7 @@ final class Trackpads: @unchecked Sendable {
         let gone = gone()
         guard !gone.isEmpty else { return log.notice("macOS has all that three fingers take") }
         log.error("macOS no longer has \(gone.joined(separator: ", "), privacy: .public)")
+        MacTroubles.tell("The trackpad's swipes with three fingers", "macOS no longer has:\n" + gone.joined(separator: "\n"))
     }
 
     /// What three fingers on the notch take that macOS doesn't document, by the names this one no longer has. None on a
